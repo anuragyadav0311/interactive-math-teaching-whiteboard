@@ -1,0 +1,2063 @@
+{
+  "active_added": 0,
+  "counts": {
+    "actual_source_parts": 43,
+    "author_keys_confirmed": 24,
+    "new_system_signatures_distinct": 12,
+    "prior_system_signatures_reviewed": 29,
+    "source_lists": 15,
+    "verified_review_only": 43
+  },
+  "rejected": [],
+  "schema": 1,
+  "verified_review_only": [
+    {
+      "active": false,
+      "author_answer": null,
+      "author_key_confirmed": false,
+      "end_line": 4169,
+      "independent_exact_result": {
+        "augmented_rank": 2,
+        "free_columns": [],
+        "kind": "unique",
+        "null_basis": [],
+        "particular": [
+          "-2",
+          "2"
+        ],
+        "rank": 2
+      },
+      "operands": {
+        "A": [
+          [
+            "4",
+            "3"
+          ],
+          [
+            "-1",
+            "1"
+          ]
+        ],
+        "b": [
+          "-2",
+          "4"
+        ],
+        "variables": [
+          "x_1",
+          "x_2"
+        ]
+      },
+      "operation": "system",
+      "original_url": "https://www.jirka.org/diffyqs/",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_id": "lebl-diffyqs-2026",
+      "source_locator": "Exercise A.3.3(a)",
+      "source_path": "ap-linear-algebra.tex",
+      "source_task": "$\\begin{aligned}\n 4x_1+3x_2 & = -2 \\\\\n -x_1+\\phantom{3} x_2 & = 4\n\\end{aligned}$",
+      "source_task_sha256": "d3867c5d3ff457dbe09d59a59fce2502c6ed98ed22874d4560bfaa514442c1e9",
+      "start_line": 4142
+    },
+    {
+      "active": false,
+      "author_answer": null,
+      "author_key_confirmed": false,
+      "end_line": 4169,
+      "independent_exact_result": {
+        "augmented_rank": 3,
+        "free_columns": [],
+        "kind": "unique",
+        "null_basis": [],
+        "particular": [
+          "-21",
+          "-16",
+          "36"
+        ],
+        "rank": 3
+      },
+      "operands": {
+        "A": [
+          [
+            "1",
+            "5",
+            "3"
+          ],
+          [
+            "8",
+            "7",
+            "8"
+          ],
+          [
+            "4",
+            "8",
+            "6"
+          ]
+        ],
+        "b": [
+          "7",
+          "8",
+          "4"
+        ],
+        "variables": [
+          "x_1",
+          "x_2",
+          "x_3"
+        ]
+      },
+      "operation": "system",
+      "original_url": "https://www.jirka.org/diffyqs/",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_id": "lebl-diffyqs-2026",
+      "source_locator": "Exercise A.3.3(b)",
+      "source_path": "ap-linear-algebra.tex",
+      "source_task": "$\\begin{aligned}\n  x_1+5x_2+3x_3 & = 7 \\\\\n 8x_1+7x_2+8x_3 & = 8 \\\\\n 4x_1+8x_2+6x_3 & = 4\n\\end{aligned}$",
+      "source_task_sha256": "c4ad086ab325094eefbc2d8d78cc477bcb2522e714ba803deb13a0a7b2eaf0c7",
+      "start_line": 4142
+    },
+    {
+      "active": false,
+      "author_answer": null,
+      "author_key_confirmed": false,
+      "end_line": 4169,
+      "independent_exact_result": {
+        "augmented_rank": 2,
+        "free_columns": [
+          1
+        ],
+        "kind": "affine-family",
+        "null_basis": [
+          [
+            "-2",
+            "1",
+            "0"
+          ]
+        ],
+        "particular": [
+          "1/2",
+          "0",
+          "1/2"
+        ],
+        "rank": 2
+      },
+      "operands": {
+        "A": [
+          [
+            "4",
+            "8",
+            "2"
+          ],
+          [
+            "-1",
+            "-2",
+            "3"
+          ],
+          [
+            "4",
+            "8",
+            "0"
+          ]
+        ],
+        "b": [
+          "3",
+          "1",
+          "2"
+        ],
+        "variables": [
+          "x_1",
+          "x_2",
+          "x_3"
+        ]
+      },
+      "operation": "system",
+      "original_url": "https://www.jirka.org/diffyqs/",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_id": "lebl-diffyqs-2026",
+      "source_locator": "Exercise A.3.3(c)",
+      "source_path": "ap-linear-algebra.tex",
+      "source_task": "$\\begin{aligned}\n 4x_1+8x_2+2x_3 & = 3 \\\\\n -x_1-2x_2+3x_3 & = 1 \\\\\n 4x_1+8x_2 \\phantom{{}+3x_3} & = 2\n\\end{aligned}$",
+      "source_task_sha256": "15016b9ed2e03de663b21c1ec5582eb03f2e136d5ff6e40af4ca30a56b52c889",
+      "start_line": 4142
+    },
+    {
+      "active": false,
+      "author_answer": null,
+      "author_key_confirmed": false,
+      "end_line": 4169,
+      "independent_exact_result": {
+        "augmented_rank": 3,
+        "kind": "no-solution",
+        "rank": 2
+      },
+      "operands": {
+        "A": [
+          [
+            "1",
+            "2",
+            "3"
+          ],
+          [
+            "2",
+            "-1",
+            "3"
+          ],
+          [
+            "3",
+            "1",
+            "6"
+          ]
+        ],
+        "b": [
+          "4",
+          "1",
+          "6"
+        ],
+        "variables": [
+          "x",
+          "y",
+          "z"
+        ]
+      },
+      "operation": "system",
+      "original_url": "https://www.jirka.org/diffyqs/",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_id": "lebl-diffyqs-2026",
+      "source_locator": "Exercise A.3.3(d)",
+      "source_path": "ap-linear-algebra.tex",
+      "source_task": "$\\begin{aligned}\n  x+2y+3z & = 4 \\\\\n2  x-\\phantom{2} y+3z & = 1 \\\\\n3  x+\\phantom{2} y+6z & = 6\n\\end{aligned}$",
+      "source_task_sha256": "bf7eed543ab047a67f9ec826c2999f01e1b579268c0ed2e89268b0d76d3f52e9",
+      "start_line": 4142
+    },
+    {
+      "active": false,
+      "author_answer": null,
+      "author_key_confirmed": false,
+      "end_line": 4188,
+      "independent_exact_result": {
+        "augmented_rank": 2,
+        "free_columns": [],
+        "kind": "unique",
+        "null_basis": [],
+        "particular": [
+          "1",
+          "9"
+        ],
+        "rank": 2
+      },
+      "operands": {
+        "A": [
+          [
+            "4",
+            "1"
+          ],
+          [
+            "-1",
+            "3"
+          ]
+        ],
+        "b": [
+          "13",
+          "26"
+        ],
+        "variables": [
+          "x_1",
+          "x_2"
+        ]
+      },
+      "operation": "inverse-system",
+      "original_url": "https://www.jirka.org/diffyqs/",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_id": "lebl-diffyqs-2026",
+      "source_locator": "Exercise A.3.4(a)",
+      "source_path": "ap-linear-algebra.tex",
+      "source_task": "$\\begin{bmatrix}\n4 & 1 \\\\\n-1 & 3\n\\end{bmatrix} \\vec{x} =\n\\begin{bmatrix} 13 \\\\ 26 \\end{bmatrix}$",
+      "source_task_sha256": "319185a8670cdee2f188ddb8a9b0f5502d57263023d6802065cc37e96a76e54d",
+      "start_line": 4171
+    },
+    {
+      "active": false,
+      "author_answer": null,
+      "author_key_confirmed": false,
+      "end_line": 4188,
+      "independent_exact_result": {
+        "augmented_rank": 2,
+        "free_columns": [],
+        "kind": "unique",
+        "null_basis": [],
+        "particular": [
+          "11/3",
+          "-3"
+        ],
+        "rank": 2
+      },
+      "operands": {
+        "A": [
+          [
+            "3",
+            "3"
+          ],
+          [
+            "3",
+            "4"
+          ]
+        ],
+        "b": [
+          "2",
+          "-1"
+        ],
+        "variables": [
+          "x_1",
+          "x_2"
+        ]
+      },
+      "operation": "inverse-system",
+      "original_url": "https://www.jirka.org/diffyqs/",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_id": "lebl-diffyqs-2026",
+      "source_locator": "Exercise A.3.4(b)",
+      "source_path": "ap-linear-algebra.tex",
+      "source_task": "$\\begin{bmatrix}\n3 & 3 \\\\\n3 & 4\n\\end{bmatrix} \\vec{x} =\n\\begin{bmatrix} 2 \\\\ -1 \\end{bmatrix}$",
+      "source_task_sha256": "a2da55325f8581969db15d806fe366562a481a20a39aadbc294fc3b20f194f4d",
+      "start_line": 4171
+    },
+    {
+      "active": false,
+      "author_answer": null,
+      "author_key_confirmed": false,
+      "end_line": 4246,
+      "independent_exact_result": {
+        "basis": [
+          [
+            "-1",
+            "1",
+            "2"
+          ],
+          [
+            "-2",
+            "4",
+            "1"
+          ],
+          [
+            "-1",
+            "3",
+            "-2"
+          ]
+        ],
+        "dimension": 3
+      },
+      "operands": {
+        "source_vectors": [
+          [
+            "-1",
+            "1",
+            "2"
+          ],
+          [
+            "2",
+            "-2",
+            "-4"
+          ],
+          [
+            "-2",
+            "4",
+            "1"
+          ],
+          [
+            "-1",
+            "3",
+            "-2"
+          ]
+        ]
+      },
+      "operation": "span",
+      "original_url": "https://www.jirka.org/diffyqs/",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_id": "lebl-diffyqs-2026",
+      "source_locator": "Exercise A.3.8",
+      "source_path": "ap-linear-algebra.tex",
+      "source_task": "Find a linearly independent subset of the following vectors that has\nthe same span:\n\\begin{equation*}\n\\begin{bmatrix}\n-1 \\\\ 1 \\\\ 2\n\\end{bmatrix}\n, \\quad\n\\begin{bmatrix}\n2 \\\\ -2 \\\\ -4\n\\end{bmatrix}\n, \\quad\n\\begin{bmatrix}\n-2 \\\\ 4 \\\\ 1\n\\end{bmatrix}\n, \\quad\n\\begin{bmatrix}\n-1 \\\\ 3 \\\\ -2\n\\end{bmatrix}\n\\end{equation*}",
+      "source_task_sha256": "1735806a695778f5eeb51ea2dd307e3c6b6196efffdbe2b784679c0911455140",
+      "start_line": 4226
+    },
+    {
+      "active": false,
+      "author_answer": "$x_1=-2$, $x_2 = \\nicefrac{7}{3}$\n\\quad",
+      "author_key_confirmed": true,
+      "end_line": 4415,
+      "independent_exact_result": {
+        "augmented_rank": 2,
+        "free_columns": [],
+        "kind": "unique",
+        "null_basis": [],
+        "particular": [
+          "-2",
+          "7/3"
+        ],
+        "rank": 2
+      },
+      "operands": {
+        "A": [
+          [
+            "4",
+            "3"
+          ],
+          [
+            "5",
+            "6"
+          ]
+        ],
+        "b": [
+          "-1",
+          "4"
+        ],
+        "variables": [
+          "x_1",
+          "x_2"
+        ]
+      },
+      "operation": "system",
+      "original_url": "https://www.jirka.org/diffyqs/",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_id": "lebl-diffyqs-2026",
+      "source_locator": "Exercise A.3.103(a)",
+      "source_path": "ap-linear-algebra.tex",
+      "source_task": "$\\begin{aligned}\n4x_1+3x_2 & = -1 \\\\\n5x_1+6x_2 & = 4\n\\end{aligned}$",
+      "source_task_sha256": "11b5b49b4c98d222ae5dcb8934c7772a23917ef4db0c7433437bb9f25d5e2869",
+      "start_line": 4379
+    },
+    {
+      "active": false,
+      "author_answer": "no solution\n\\quad",
+      "author_key_confirmed": true,
+      "end_line": 4415,
+      "independent_exact_result": {
+        "augmented_rank": 3,
+        "kind": "no-solution",
+        "rank": 2
+      },
+      "operands": {
+        "A": [
+          [
+            "5",
+            "6",
+            "5"
+          ],
+          [
+            "6",
+            "8",
+            "6"
+          ],
+          [
+            "5",
+            "2",
+            "5"
+          ]
+        ],
+        "b": [
+          "7",
+          "-1",
+          "2"
+        ],
+        "variables": [
+          "x",
+          "y",
+          "z"
+        ]
+      },
+      "operation": "system",
+      "original_url": "https://www.jirka.org/diffyqs/",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_id": "lebl-diffyqs-2026",
+      "source_locator": "Exercise A.3.103(b)",
+      "source_path": "ap-linear-algebra.tex",
+      "source_task": "$\\begin{aligned}\n 5x+6y+5z & = 7 \\\\\n 6x+8y+6z & = -1 \\\\\n 5x+2y+5z & = 2\n\\end{aligned}$",
+      "source_task_sha256": "ba0b128b047c8ca94e57998c1a3ba52864711e2cfa50e088f01bd780748691ba",
+      "start_line": 4379
+    },
+    {
+      "active": false,
+      "author_answer": "$a = -3$, $b=10$, $c=-8$\n\\quad",
+      "author_key_confirmed": true,
+      "end_line": 4415,
+      "independent_exact_result": {
+        "augmented_rank": 3,
+        "free_columns": [],
+        "kind": "unique",
+        "null_basis": [],
+        "particular": [
+          "-3",
+          "10",
+          "-8"
+        ],
+        "rank": 3
+      },
+      "operands": {
+        "A": [
+          [
+            "1",
+            "1",
+            "1"
+          ],
+          [
+            "1",
+            "5",
+            "6"
+          ],
+          [
+            "-2",
+            "5",
+            "6"
+          ]
+        ],
+        "b": [
+          "-1",
+          "-1",
+          "8"
+        ],
+        "variables": [
+          "a",
+          "b",
+          "c"
+        ]
+      },
+      "operation": "system",
+      "original_url": "https://www.jirka.org/diffyqs/",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_id": "lebl-diffyqs-2026",
+      "source_locator": "Exercise A.3.103(c)",
+      "source_path": "ap-linear-algebra.tex",
+      "source_task": "$\\begin{aligned}\na+\\phantom{5}b+\\phantom{6}c & = -1 \\\\\na+5b+6c & = -1 \\\\\n-2a+5b+6c & = 8\n\\end{aligned}$",
+      "source_task_sha256": "6642651869a2c856edcbad686fdc07c3392f7df0c1740e4516f71ec73947d20c",
+      "start_line": 4379
+    },
+    {
+      "active": false,
+      "author_answer": "$x_3$ is free, $x_1 = -1+3x_3$, $x_2 = 2-x_3$",
+      "author_key_confirmed": true,
+      "end_line": 4415,
+      "independent_exact_result": {
+        "augmented_rank": 2,
+        "free_columns": [
+          2
+        ],
+        "kind": "affine-family",
+        "null_basis": [
+          [
+            "3",
+            "-1",
+            "1"
+          ]
+        ],
+        "particular": [
+          "-1",
+          "2",
+          "0"
+        ],
+        "rank": 2
+      },
+      "operands": {
+        "A": [
+          [
+            "-2",
+            "2",
+            "8"
+          ],
+          [
+            "0",
+            "1",
+            "1"
+          ],
+          [
+            "1",
+            "4",
+            "1"
+          ]
+        ],
+        "b": [
+          "6",
+          "2",
+          "7"
+        ],
+        "variables": [
+          "x_1",
+          "x_2",
+          "x_3"
+        ]
+      },
+      "operation": "system",
+      "original_url": "https://www.jirka.org/diffyqs/",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_id": "lebl-diffyqs-2026",
+      "source_locator": "Exercise A.3.103(d)",
+      "source_path": "ap-linear-algebra.tex",
+      "source_task": "$\\begin{aligned}\n-2 x_1+2x_2+8x_3 & = 6 \\\\\nx_2+\\phantom{8}x_3 & = 2 \\\\\nx_1+4x_2+\\phantom{8}x_3 & = 7\n\\end{aligned}$",
+      "source_task_sha256": "e77dfd6fc099d0077279ddc96c103fa09747d6083b2fc8e1f0be0b6466ec4b2c",
+      "start_line": 4379
+    },
+    {
+      "active": false,
+      "author_answer": "$\\begin{bmatrix} -1 \\\\ 3 \\end{bmatrix}$ \\quad",
+      "author_key_confirmed": true,
+      "end_line": 4438,
+      "independent_exact_result": {
+        "augmented_rank": 2,
+        "free_columns": [],
+        "kind": "unique",
+        "null_basis": [],
+        "particular": [
+          "-1",
+          "3"
+        ],
+        "rank": 2
+      },
+      "operands": {
+        "A": [
+          [
+            "-1",
+            "1"
+          ],
+          [
+            "3",
+            "3"
+          ]
+        ],
+        "b": [
+          "4",
+          "6"
+        ],
+        "variables": [
+          "x_1",
+          "x_2"
+        ]
+      },
+      "operation": "inverse-system",
+      "original_url": "https://www.jirka.org/diffyqs/",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_id": "lebl-diffyqs-2026",
+      "source_locator": "Exercise A.3.104(a)",
+      "source_path": "ap-linear-algebra.tex",
+      "source_task": "$\\begin{bmatrix}\n-1 & 1 \\\\\n3 & 3\n\\end{bmatrix} \\vec{x} =\n\\begin{bmatrix} 4 \\\\ 6 \\end{bmatrix}$",
+      "source_task_sha256": "959c1da809f9782830af73b021093cb17616a12280c1859d29a3fa518f7e3d1a",
+      "start_line": 4417
+    },
+    {
+      "active": false,
+      "author_answer": "$\\begin{bmatrix} -3 \\\\ 1 \\end{bmatrix}$",
+      "author_key_confirmed": true,
+      "end_line": 4438,
+      "independent_exact_result": {
+        "augmented_rank": 2,
+        "free_columns": [],
+        "kind": "unique",
+        "null_basis": [],
+        "particular": [
+          "-3",
+          "1"
+        ],
+        "rank": 2
+      },
+      "operands": {
+        "A": [
+          [
+            "2",
+            "7"
+          ],
+          [
+            "1",
+            "6"
+          ]
+        ],
+        "b": [
+          "1",
+          "3"
+        ],
+        "variables": [
+          "x_1",
+          "x_2"
+        ]
+      },
+      "operation": "inverse-system",
+      "original_url": "https://www.jirka.org/diffyqs/",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_id": "lebl-diffyqs-2026",
+      "source_locator": "Exercise A.3.104(b)",
+      "source_path": "ap-linear-algebra.tex",
+      "source_task": "$\\begin{bmatrix}\n2 & 7 \\\\\n1 & 6\n\\end{bmatrix} \\vec{x} =\n\\begin{bmatrix} 1 \\\\ 3 \\end{bmatrix}$",
+      "source_task_sha256": "05470ea093366ee474716a2d487b0acbe6f08b3a666fcb45cac19f54bb604c73",
+      "start_line": 4417
+    },
+    {
+      "active": false,
+      "author_answer": "$\\begin{bmatrix}\n3 \\\\ 1 \\\\ -5\n\\end{bmatrix}\n,\n\\begin{bmatrix}\n0 \\\\ 3 \\\\ -1\n\\end{bmatrix}$",
+      "author_key_confirmed": true,
+      "end_line": 4528,
+      "independent_exact_result": {
+        "basis": [
+          [
+            "3",
+            "1",
+            "-5"
+          ],
+          [
+            "0",
+            "3",
+            "-1"
+          ]
+        ],
+        "dimension": 2
+      },
+      "operands": {
+        "source_vectors": [
+          [
+            "0",
+            "0",
+            "0"
+          ],
+          [
+            "3",
+            "1",
+            "-5"
+          ],
+          [
+            "0",
+            "3",
+            "-1"
+          ],
+          [
+            "-3",
+            "2",
+            "4"
+          ]
+        ]
+      },
+      "operation": "span",
+      "original_url": "https://www.jirka.org/diffyqs/",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_id": "lebl-diffyqs-2026",
+      "source_locator": "Exercise A.3.108",
+      "source_path": "ap-linear-algebra.tex",
+      "source_task": "Find a linearly independent subset of the following vectors that has\nthe same span:\n\\begin{equation*}\n\\begin{bmatrix}\n0 \\\\ 0 \\\\ 0\n\\end{bmatrix}\n, \\quad\n\\begin{bmatrix}\n3 \\\\ 1 \\\\ -5\n\\end{bmatrix}\n, \\quad\n\\begin{bmatrix}\n0 \\\\ 3 \\\\ -1\n\\end{bmatrix}\n, \\quad\n\\begin{bmatrix}\n-3 \\\\ 2 \\\\ 4\n\\end{bmatrix}\n\\end{equation*}",
+      "source_task_sha256": "ac776cd1d021b222e05ac0b0fa582e5aaed3f469ccaeb794eaeab05b33208669",
+      "start_line": 4499
+    },
+    {
+      "active": false,
+      "author_answer": null,
+      "author_key_confirmed": false,
+      "end_line": 5094,
+      "independent_exact_result": {
+        "basis": [
+          [
+            "1",
+            "1",
+            "1"
+          ]
+        ],
+        "dimension": 1
+      },
+      "operands": {
+        "source_vectors": [
+          [
+            "1",
+            "1",
+            "1"
+          ],
+          [
+            "-1",
+            "-1",
+            "-1"
+          ]
+        ]
+      },
+      "operation": "basis",
+      "original_url": "https://www.jirka.org/diffyqs/",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_id": "lebl-diffyqs-2026",
+      "source_locator": "Exercise A.4.1(a)",
+      "source_path": "ap-linear-algebra.tex",
+      "source_task": "$\n\\begin{bmatrix}\n1 \\\\ 1 \\\\ 1\n\\end{bmatrix}\n, \\quad\n\\begin{bmatrix}\n-1 \\\\ -1 \\\\ -1\n\\end{bmatrix}\n$",
+      "source_task_sha256": "d8c1ec87423d0943cfba0e7365948482b49fc76f5f3f9868bd57e73ec7955fbe",
+      "start_line": 5009
+    },
+    {
+      "active": false,
+      "author_answer": null,
+      "author_key_confirmed": false,
+      "end_line": 5094,
+      "independent_exact_result": {
+        "basis": [
+          [
+            "1",
+            "0",
+            "5"
+          ],
+          [
+            "0",
+            "1",
+            "0"
+          ]
+        ],
+        "dimension": 2
+      },
+      "operands": {
+        "source_vectors": [
+          [
+            "1",
+            "0",
+            "5"
+          ],
+          [
+            "0",
+            "1",
+            "0"
+          ],
+          [
+            "0",
+            "-1",
+            "0"
+          ]
+        ]
+      },
+      "operation": "basis",
+      "original_url": "https://www.jirka.org/diffyqs/",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_id": "lebl-diffyqs-2026",
+      "source_locator": "Exercise A.4.1(b)",
+      "source_path": "ap-linear-algebra.tex",
+      "source_task": "$\n\\begin{bmatrix}\n1 \\\\ 0 \\\\ 5\n\\end{bmatrix}\n, \\quad\n\\begin{bmatrix}\n0 \\\\ 1 \\\\ 0\n\\end{bmatrix}\n, \\quad\n\\begin{bmatrix}\n0 \\\\ -1 \\\\ 0\n\\end{bmatrix}\n$",
+      "source_task_sha256": "eb3f7fd85dbd94bf8fd566bbac7c18cc69e8a61c61d2010b1077ad5534558779",
+      "start_line": 5009
+    },
+    {
+      "active": false,
+      "author_answer": null,
+      "author_key_confirmed": false,
+      "end_line": 5094,
+      "independent_exact_result": {
+        "basis": [
+          [
+            "-4",
+            "-3",
+            "5"
+          ],
+          [
+            "2",
+            "3",
+            "3"
+          ],
+          [
+            "2",
+            "0",
+            "2"
+          ]
+        ],
+        "dimension": 3
+      },
+      "operands": {
+        "source_vectors": [
+          [
+            "-4",
+            "-3",
+            "5"
+          ],
+          [
+            "2",
+            "3",
+            "3"
+          ],
+          [
+            "2",
+            "0",
+            "2"
+          ]
+        ]
+      },
+      "operation": "basis",
+      "original_url": "https://www.jirka.org/diffyqs/",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_id": "lebl-diffyqs-2026",
+      "source_locator": "Exercise A.4.1(c)",
+      "source_path": "ap-linear-algebra.tex",
+      "source_task": "$\n\\begin{bmatrix}\n-4 \\\\ -3 \\\\ 5\n\\end{bmatrix}\n, \\quad\n\\begin{bmatrix}\n2 \\\\ 3 \\\\ 3\n\\end{bmatrix}\n, \\quad\n\\begin{bmatrix}\n2 \\\\ 0 \\\\ 2\n\\end{bmatrix}\n$",
+      "source_task_sha256": "f2ac6930897a47c4a5649c51c9c84d8cd8c2f22012054a9bf0287e1076bc983e",
+      "start_line": 5009
+    },
+    {
+      "active": false,
+      "author_answer": null,
+      "author_key_confirmed": false,
+      "end_line": 5094,
+      "independent_exact_result": {
+        "basis": [
+          [
+            "1",
+            "3",
+            "0"
+          ],
+          [
+            "0",
+            "2",
+            "2"
+          ]
+        ],
+        "dimension": 2
+      },
+      "operands": {
+        "source_vectors": [
+          [
+            "1",
+            "3",
+            "0"
+          ],
+          [
+            "0",
+            "2",
+            "2"
+          ],
+          [
+            "-1",
+            "-1",
+            "2"
+          ]
+        ]
+      },
+      "operation": "basis",
+      "original_url": "https://www.jirka.org/diffyqs/",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_id": "lebl-diffyqs-2026",
+      "source_locator": "Exercise A.4.1(d)",
+      "source_path": "ap-linear-algebra.tex",
+      "source_task": "$\n\\begin{bmatrix}\n1 \\\\ 3 \\\\ 0\n\\end{bmatrix}\n, \\quad\n\\begin{bmatrix}\n0 \\\\ 2 \\\\ 2\n\\end{bmatrix}\n, \\quad\n\\begin{bmatrix}\n-1 \\\\ -1 \\\\ 2\n\\end{bmatrix}\n$",
+      "source_task_sha256": "589364465df94936615567c3b2cc900ecf554524380a3c25ebc285ca84b6e9d0",
+      "start_line": 5009
+    },
+    {
+      "active": false,
+      "author_answer": null,
+      "author_key_confirmed": false,
+      "end_line": 5094,
+      "independent_exact_result": {
+        "basis": [
+          [
+            "1",
+            "3"
+          ],
+          [
+            "0",
+            "2"
+          ]
+        ],
+        "dimension": 2
+      },
+      "operands": {
+        "source_vectors": [
+          [
+            "1",
+            "3"
+          ],
+          [
+            "0",
+            "2"
+          ],
+          [
+            "-1",
+            "-1"
+          ]
+        ]
+      },
+      "operation": "basis",
+      "original_url": "https://www.jirka.org/diffyqs/",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_id": "lebl-diffyqs-2026",
+      "source_locator": "Exercise A.4.1(e)",
+      "source_path": "ap-linear-algebra.tex",
+      "source_task": "$\n\\begin{bmatrix}\n1 \\\\ 3\n\\end{bmatrix}\n, \\quad\n\\begin{bmatrix}\n0 \\\\ 2\n\\end{bmatrix}\n, \\quad\n\\begin{bmatrix}\n-1 \\\\ -1\n\\end{bmatrix}\n$",
+      "source_task_sha256": "dc50d851804c30d160df6856f62680284270b87b9ec975fdb6633f2ca16d00cc",
+      "start_line": 5009
+    },
+    {
+      "active": false,
+      "author_answer": null,
+      "author_key_confirmed": false,
+      "end_line": 5094,
+      "independent_exact_result": {
+        "basis": [
+          [
+            "3",
+            "1",
+            "3"
+          ],
+          [
+            "2",
+            "4",
+            "-4"
+          ],
+          [
+            "-5",
+            "-5",
+            "-2"
+          ]
+        ],
+        "dimension": 3
+      },
+      "operands": {
+        "source_vectors": [
+          [
+            "3",
+            "1",
+            "3"
+          ],
+          [
+            "2",
+            "4",
+            "-4"
+          ],
+          [
+            "-5",
+            "-5",
+            "-2"
+          ]
+        ]
+      },
+      "operation": "basis",
+      "original_url": "https://www.jirka.org/diffyqs/",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_id": "lebl-diffyqs-2026",
+      "source_locator": "Exercise A.4.1(f)",
+      "source_path": "ap-linear-algebra.tex",
+      "source_task": "$\n\\begin{bmatrix}\n3 \\\\ 1 \\\\ 3\n\\end{bmatrix}\n, \\quad\n\\begin{bmatrix}\n2 \\\\ 4 \\\\ -4\n\\end{bmatrix}\n, \\quad\n\\begin{bmatrix}\n-5 \\\\ -5 \\\\ -2\n\\end{bmatrix}\n$",
+      "source_task_sha256": "2e0c06b5c64c937c80e9f79ba75cd163fd830f679a765a66dd37428d956b0a6e",
+      "start_line": 5009
+    },
+    {
+      "active": false,
+      "author_answer": null,
+      "author_key_confirmed": false,
+      "end_line": 5125,
+      "independent_exact_result": {
+        "basis": [
+          [
+            "-1",
+            "1",
+            "0"
+          ]
+        ],
+        "nullity": 1
+      },
+      "operands": {
+        "A": [
+          [
+            "1",
+            "1",
+            "1"
+          ],
+          [
+            "1",
+            "1",
+            "5"
+          ],
+          [
+            "1",
+            "1",
+            "-4"
+          ]
+        ]
+      },
+      "operation": "kernel",
+      "original_url": "https://www.jirka.org/diffyqs/",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_id": "lebl-diffyqs-2026",
+      "source_locator": "Exercise A.4.2(a)",
+      "source_path": "ap-linear-algebra.tex",
+      "source_task": "$\\begin{bmatrix}\n1 & 1 & 1 \\\\\n1 & 1 & 5 \\\\\n1 & 1 & -4\n\\end{bmatrix}$",
+      "source_task_sha256": "b71e03b56e5ff8ef998d6db15dd7644907d317a7ec88410ad090bb710d7a7fa6",
+      "start_line": 5096
+    },
+    {
+      "active": false,
+      "author_answer": null,
+      "author_key_confirmed": false,
+      "end_line": 5125,
+      "independent_exact_result": {
+        "basis": [
+          [
+            "1",
+            "-1",
+            "1"
+          ]
+        ],
+        "nullity": 1
+      },
+      "operands": {
+        "A": [
+          [
+            "2",
+            "-1",
+            "-3"
+          ],
+          [
+            "4",
+            "0",
+            "-4"
+          ],
+          [
+            "-1",
+            "1",
+            "2"
+          ]
+        ]
+      },
+      "operation": "kernel",
+      "original_url": "https://www.jirka.org/diffyqs/",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_id": "lebl-diffyqs-2026",
+      "source_locator": "Exercise A.4.2(b)",
+      "source_path": "ap-linear-algebra.tex",
+      "source_task": "$\\begin{bmatrix}\n2 & -1 & -3 \\\\\n4 & 0 & -4 \\\\\n-1 & 1 & 2\n\\end{bmatrix}$",
+      "source_task_sha256": "e30b1eb57bc6a02c1a8a149a1d99bccf04baafc079b29962a7910d5d0ff9b280",
+      "start_line": 5096
+    },
+    {
+      "active": false,
+      "author_answer": null,
+      "author_key_confirmed": false,
+      "end_line": 5125,
+      "independent_exact_result": {
+        "basis": [
+          [
+            "1",
+            "1",
+            "0"
+          ],
+          [
+            "1",
+            "0",
+            "1"
+          ]
+        ],
+        "nullity": 2
+      },
+      "operands": {
+        "A": [
+          [
+            "-4",
+            "4",
+            "4"
+          ],
+          [
+            "-1",
+            "1",
+            "1"
+          ],
+          [
+            "-5",
+            "5",
+            "5"
+          ]
+        ]
+      },
+      "operation": "kernel",
+      "original_url": "https://www.jirka.org/diffyqs/",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_id": "lebl-diffyqs-2026",
+      "source_locator": "Exercise A.4.2(c)",
+      "source_path": "ap-linear-algebra.tex",
+      "source_task": "$\\begin{bmatrix}\n-4 & 4 & 4 \\\\\n-1 & 1 & 1 \\\\\n-5 & 5 & 5\n\\end{bmatrix}$",
+      "source_task_sha256": "262a68149e2604f1c0095dec03e8979cbd91cbcc7df402c6039c9dd54c96ce63",
+      "start_line": 5096
+    },
+    {
+      "active": false,
+      "author_answer": null,
+      "author_key_confirmed": false,
+      "end_line": 5125,
+      "independent_exact_result": {
+        "basis": [
+          [
+            "-4",
+            "-9",
+            "1",
+            "0"
+          ],
+          [
+            "-3",
+            "-7",
+            "0",
+            "1"
+          ]
+        ],
+        "nullity": 2
+      },
+      "operands": {
+        "A": [
+          [
+            "-2",
+            "1",
+            "1",
+            "1"
+          ],
+          [
+            "-4",
+            "2",
+            "2",
+            "2"
+          ],
+          [
+            "1",
+            "0",
+            "4",
+            "3"
+          ]
+        ]
+      },
+      "operation": "kernel",
+      "original_url": "https://www.jirka.org/diffyqs/",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_id": "lebl-diffyqs-2026",
+      "source_locator": "Exercise A.4.2(d)",
+      "source_path": "ap-linear-algebra.tex",
+      "source_task": "$\\begin{bmatrix}\n-2 & 1 & 1 & 1 \\\\\n-4 & 2 & 2 & 2 \\\\\n1 & 0 & 4 & 3\n\\end{bmatrix}$",
+      "source_task_sha256": "11610ad916ea44e46c1adbd7a4843ac05b6b187ad74676c7edb275de6c3c6509",
+      "start_line": 5096
+    },
+    {
+      "active": false,
+      "author_answer": "$\\begin{bmatrix}\n1 \\\\ 2\n\\end{bmatrix}\n,\n\\begin{bmatrix}\n1 \\\\ 1\n\\end{bmatrix}$ dimension 2,\n\\quad",
+      "author_key_confirmed": true,
+      "end_line": 5299,
+      "independent_exact_result": {
+        "basis": [
+          [
+            "1",
+            "2"
+          ],
+          [
+            "1",
+            "1"
+          ]
+        ],
+        "dimension": 2
+      },
+      "operands": {
+        "source_vectors": [
+          [
+            "1",
+            "2"
+          ],
+          [
+            "1",
+            "1"
+          ]
+        ]
+      },
+      "operation": "basis",
+      "original_url": "https://www.jirka.org/diffyqs/",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_id": "lebl-diffyqs-2026",
+      "source_locator": "Exercise A.4.101(a)",
+      "source_path": "ap-linear-algebra.tex",
+      "source_task": "$\n\\begin{bmatrix}\n1 \\\\ 2\n\\end{bmatrix}\n, \\quad\n\\begin{bmatrix}\n1 \\\\ 1\n\\end{bmatrix}\n$",
+      "source_task_sha256": "de39d2abc4fa3b8b55929830c608c84912c64d9f4feedf219edac813ba7ee4f5",
+      "start_line": 5159
+    },
+    {
+      "active": false,
+      "author_answer": "$\n\\begin{bmatrix}\n1 \\\\ 1 \\\\ 1\n\\end{bmatrix}\n,\n\\begin{bmatrix}\n1 \\\\ 1 \\\\ 2\n\\end{bmatrix}$ dimension 2,\n\\quad",
+      "author_key_confirmed": true,
+      "end_line": 5299,
+      "independent_exact_result": {
+        "basis": [
+          [
+            "1",
+            "1",
+            "1"
+          ],
+          [
+            "1",
+            "1",
+            "2"
+          ]
+        ],
+        "dimension": 2
+      },
+      "operands": {
+        "source_vectors": [
+          [
+            "1",
+            "1",
+            "1"
+          ],
+          [
+            "2",
+            "2",
+            "2"
+          ],
+          [
+            "1",
+            "1",
+            "2"
+          ]
+        ]
+      },
+      "operation": "basis",
+      "original_url": "https://www.jirka.org/diffyqs/",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_id": "lebl-diffyqs-2026",
+      "source_locator": "Exercise A.4.101(b)",
+      "source_path": "ap-linear-algebra.tex",
+      "source_task": "$\n\\begin{bmatrix}\n1 \\\\ 1 \\\\ 1\n\\end{bmatrix}\n, \\quad\n\\begin{bmatrix}\n2 \\\\ 2 \\\\ 2\n\\end{bmatrix}\n, \\quad\n\\begin{bmatrix}\n1 \\\\ 1 \\\\ 2\n\\end{bmatrix}\n$",
+      "source_task_sha256": "f4ba988459c4753df81de74d168fa884d5a49c75fed9c79cc7943a12c81a699f",
+      "start_line": 5159
+    },
+    {
+      "active": false,
+      "author_answer": "$\n\\begin{bmatrix}\n5 \\\\ 3 \\\\ 1\n\\end{bmatrix}\n,\n\\begin{bmatrix}\n5 \\\\ -1 \\\\ 5\n\\end{bmatrix}\n,\n\\begin{bmatrix}\n-1 \\\\ 3 \\\\ -4\n\\end{bmatrix}\n$ dimension 3,\n\\quad",
+      "author_key_confirmed": true,
+      "end_line": 5299,
+      "independent_exact_result": {
+        "basis": [
+          [
+            "5",
+            "3",
+            "1"
+          ],
+          [
+            "5",
+            "-1",
+            "5"
+          ],
+          [
+            "-1",
+            "3",
+            "-4"
+          ]
+        ],
+        "dimension": 3
+      },
+      "operands": {
+        "source_vectors": [
+          [
+            "5",
+            "3",
+            "1"
+          ],
+          [
+            "5",
+            "-1",
+            "5"
+          ],
+          [
+            "-1",
+            "3",
+            "-4"
+          ]
+        ]
+      },
+      "operation": "basis",
+      "original_url": "https://www.jirka.org/diffyqs/",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_id": "lebl-diffyqs-2026",
+      "source_locator": "Exercise A.4.101(c)",
+      "source_path": "ap-linear-algebra.tex",
+      "source_task": "$\n\\begin{bmatrix}\n5 \\\\ 3 \\\\ 1\n\\end{bmatrix}\n, \\quad\n\\begin{bmatrix}\n5 \\\\ -1 \\\\ 5\n\\end{bmatrix}\n, \\quad\n\\begin{bmatrix}\n-1 \\\\ 3 \\\\ -4\n\\end{bmatrix}\n$",
+      "source_task_sha256": "ede616a54d57055b0b2c76e83efdf28407cc600655330c4477ccf4daff2ccc5b",
+      "start_line": 5159
+    },
+    {
+      "active": false,
+      "author_answer": "$\n\\begin{bmatrix}\n2 \\\\ 2 \\\\ 4\n\\end{bmatrix}\n,\n\\begin{bmatrix}\n2 \\\\ 2 \\\\ 3\n\\end{bmatrix}\n$ dimension 2,\n\\quad",
+      "author_key_confirmed": true,
+      "end_line": 5299,
+      "independent_exact_result": {
+        "basis": [
+          [
+            "2",
+            "2",
+            "4"
+          ],
+          [
+            "2",
+            "2",
+            "3"
+          ]
+        ],
+        "dimension": 2
+      },
+      "operands": {
+        "source_vectors": [
+          [
+            "2",
+            "2",
+            "4"
+          ],
+          [
+            "2",
+            "2",
+            "3"
+          ],
+          [
+            "4",
+            "4",
+            "-3"
+          ]
+        ]
+      },
+      "operation": "basis",
+      "original_url": "https://www.jirka.org/diffyqs/",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_id": "lebl-diffyqs-2026",
+      "source_locator": "Exercise A.4.101(d)",
+      "source_path": "ap-linear-algebra.tex",
+      "source_task": "$\n\\begin{bmatrix}\n2 \\\\ 2 \\\\ 4\n\\end{bmatrix}\n, \\quad\n\\begin{bmatrix}\n2 \\\\ 2 \\\\ 3\n\\end{bmatrix}\n, \\quad\n\\begin{bmatrix}\n4 \\\\ 4 \\\\ -3\n\\end{bmatrix}\n$",
+      "source_task_sha256": "296e771d5dc2d8c65a79aca1cc018f056e6410cf1897357d53be62fd70a46731",
+      "start_line": 5159
+    },
+    {
+      "active": false,
+      "author_answer": "$\\begin{bmatrix}\n1 \\\\ 0\n\\end{bmatrix}$ dimension 1,\n\\quad",
+      "author_key_confirmed": true,
+      "end_line": 5299,
+      "independent_exact_result": {
+        "basis": [
+          [
+            "1",
+            "0"
+          ]
+        ],
+        "dimension": 1
+      },
+      "operands": {
+        "source_vectors": [
+          [
+            "1",
+            "0"
+          ],
+          [
+            "2",
+            "0"
+          ],
+          [
+            "3",
+            "0"
+          ]
+        ]
+      },
+      "operation": "basis",
+      "original_url": "https://www.jirka.org/diffyqs/",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_id": "lebl-diffyqs-2026",
+      "source_locator": "Exercise A.4.101(e)",
+      "source_path": "ap-linear-algebra.tex",
+      "source_task": "$\n\\begin{bmatrix}\n1 \\\\ 0\n\\end{bmatrix}\n, \\quad\n\\begin{bmatrix}\n2 \\\\ 0\n\\end{bmatrix}\n, \\quad\n\\begin{bmatrix}\n3 \\\\ 0\n\\end{bmatrix}\n$",
+      "source_task_sha256": "78574c744de5b08518e8e0511141760a1857244ccce1f38eaae099b8ec292214",
+      "start_line": 5159
+    },
+    {
+      "active": false,
+      "author_answer": "$\\begin{bmatrix}\n1 \\\\ 0 \\\\ 0\n\\end{bmatrix}\n,\n\\begin{bmatrix}\n0 \\\\ 1 \\\\ 2\n\\end{bmatrix}\n$ dimension~2",
+      "author_key_confirmed": true,
+      "end_line": 5299,
+      "independent_exact_result": {
+        "basis": [
+          [
+            "1",
+            "0",
+            "0"
+          ],
+          [
+            "0",
+            "1",
+            "2"
+          ]
+        ],
+        "dimension": 2
+      },
+      "operands": {
+        "source_vectors": [
+          [
+            "1",
+            "0",
+            "0"
+          ],
+          [
+            "2",
+            "0",
+            "0"
+          ],
+          [
+            "0",
+            "1",
+            "2"
+          ]
+        ]
+      },
+      "operation": "basis",
+      "original_url": "https://www.jirka.org/diffyqs/",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_id": "lebl-diffyqs-2026",
+      "source_locator": "Exercise A.4.101(f)",
+      "source_path": "ap-linear-algebra.tex",
+      "source_task": "$\n\\begin{bmatrix}\n1 \\\\ 0 \\\\ 0\n\\end{bmatrix}\n, \\quad\n\\begin{bmatrix}\n2 \\\\ 0 \\\\ 0\n\\end{bmatrix}\n, \\quad\n\\begin{bmatrix}\n0 \\\\ 1 \\\\ 2\n\\end{bmatrix}\n$",
+      "source_task_sha256": "daa282f9bff39d3975a52bf98d1e9c4c192b0e5cff6f55d8c1db0826560fb71d",
+      "start_line": 5159
+    },
+    {
+      "active": false,
+      "author_answer": "$\\begin{bmatrix} 3 \\\\ -1 \\\\ 0 \\\\ 0 \\end{bmatrix}$, $\\begin{bmatrix} 3 \\\\\n0 \\\\ 3 \\\\ -1 \\end{bmatrix}$\n\\quad",
+      "author_key_confirmed": true,
+      "end_line": 5342,
+      "independent_exact_result": {
+        "basis": [
+          [
+            "-3",
+            "1",
+            "0",
+            "0"
+          ],
+          [
+            "-3",
+            "0",
+            "-3",
+            "1"
+          ]
+        ],
+        "nullity": 2
+      },
+      "operands": {
+        "A": [
+          [
+            "2",
+            "6",
+            "1",
+            "9"
+          ],
+          [
+            "1",
+            "3",
+            "2",
+            "9"
+          ],
+          [
+            "3",
+            "9",
+            "0",
+            "9"
+          ]
+        ]
+      },
+      "operation": "kernel",
+      "original_url": "https://www.jirka.org/diffyqs/",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_id": "lebl-diffyqs-2026",
+      "source_locator": "Exercise A.4.102(a)",
+      "source_path": "ap-linear-algebra.tex",
+      "source_task": "$\\begin{bmatrix}\n2 & 6 & 1 & 9 \\\\\n1 & 3 & 2 & 9 \\\\\n3 & 9 & 0 & 9\n\\end{bmatrix}$",
+      "source_task_sha256": "10480dc04f9918f0635f564b89d0a2684fb88ed65f4ae897527570ba8e6254f0",
+      "start_line": 5301
+    },
+    {
+      "active": false,
+      "author_answer": "$\\begin{bmatrix} -1 \\\\ -1 \\\\ 0 \\end{bmatrix}$\n\\quad",
+      "author_key_confirmed": true,
+      "end_line": 5342,
+      "independent_exact_result": {
+        "basis": [
+          [
+            "1",
+            "1",
+            "0"
+          ]
+        ],
+        "nullity": 1
+      },
+      "operands": {
+        "A": [
+          [
+            "2",
+            "-2",
+            "-5"
+          ],
+          [
+            "-1",
+            "1",
+            "5"
+          ],
+          [
+            "-5",
+            "5",
+            "-3"
+          ]
+        ]
+      },
+      "operation": "kernel",
+      "original_url": "https://www.jirka.org/diffyqs/",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_id": "lebl-diffyqs-2026",
+      "source_locator": "Exercise A.4.102(b)",
+      "source_path": "ap-linear-algebra.tex",
+      "source_task": "$\n\\begin{bmatrix}\n2 & -2 & -5 \\\\\n-1 & 1 & 5 \\\\\n-5 & 5 & -3\n\\end{bmatrix}$",
+      "source_task_sha256": "fadf2ea7f9f408e92901f75dd08cbf8a0816c1f09e52f8088c5fbe9082dd710d",
+      "start_line": 5301
+    },
+    {
+      "active": false,
+      "author_answer": "$\\begin{bmatrix} 1 \\\\ 1 \\\\ -1 \\end{bmatrix}$\n\\quad",
+      "author_key_confirmed": true,
+      "end_line": 5342,
+      "independent_exact_result": {
+        "basis": [
+          [
+            "-1",
+            "-1",
+            "1"
+          ]
+        ],
+        "nullity": 1
+      },
+      "operands": {
+        "A": [
+          [
+            "1",
+            "-5",
+            "-4"
+          ],
+          [
+            "2",
+            "3",
+            "5"
+          ],
+          [
+            "-3",
+            "5",
+            "2"
+          ]
+        ]
+      },
+      "operation": "kernel",
+      "original_url": "https://www.jirka.org/diffyqs/",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_id": "lebl-diffyqs-2026",
+      "source_locator": "Exercise A.4.102(c)",
+      "source_path": "ap-linear-algebra.tex",
+      "source_task": "$\n\\begin{bmatrix}\n1 & -5 & -4 \\\\\n2 & 3 & 5 \\\\\n-3 & 5 & 2\n\\end{bmatrix}$",
+      "source_task_sha256": "98ddbf36ded364d77a32d8fe9776eedbbd3feea31d5d3fae9c3bcb9cd25f21d3",
+      "start_line": 5301
+    },
+    {
+      "active": false,
+      "author_answer": "$\\begin{bmatrix} -1 \\\\ 0 \\\\ 0 \\end{bmatrix}$, $\\begin{bmatrix} 0 \\\\ 1 \\\\ -1 \\end{bmatrix}$",
+      "author_key_confirmed": true,
+      "end_line": 5342,
+      "independent_exact_result": {
+        "basis": [
+          [
+            "1",
+            "0",
+            "0"
+          ],
+          [
+            "0",
+            "-1",
+            "1"
+          ]
+        ],
+        "nullity": 2
+      },
+      "operands": {
+        "A": [
+          [
+            "0",
+            "4",
+            "4"
+          ],
+          [
+            "0",
+            "1",
+            "1"
+          ],
+          [
+            "0",
+            "5",
+            "5"
+          ]
+        ]
+      },
+      "operation": "kernel",
+      "original_url": "https://www.jirka.org/diffyqs/",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_id": "lebl-diffyqs-2026",
+      "source_locator": "Exercise A.4.102(d)",
+      "source_path": "ap-linear-algebra.tex",
+      "source_task": "$\n\\begin{bmatrix}\n0 & 4 & 4 \\\\\n0 & 1 & 1 \\\\\n0 & 5 & 5\n\\end{bmatrix}$",
+      "source_task_sha256": "a185bb5792d7a5174d5ff44c5794914222155b48d47f595b9382bdfe563bf895",
+      "start_line": 5301
+    },
+    {
+      "active": false,
+      "author_answer": "3 \\quad",
+      "author_key_confirmed": true,
+      "end_line": 5362,
+      "independent_exact_result": {
+        "nullity": 2,
+        "rank": 3,
+        "result": 3
+      },
+      "operands": {
+        "column_space_dimension": 3,
+        "columns": 5,
+        "rows": 9,
+        "target": "Rank of $A$."
+      },
+      "operation": "rank-nullity",
+      "original_url": "https://www.jirka.org/diffyqs/",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_id": "lebl-diffyqs-2026",
+      "source_locator": "Exercise A.4.103(a)",
+      "source_path": "ap-linear-algebra.tex",
+      "source_task": "Rank of $A$.",
+      "source_task_sha256": "dabe7dbd62800551372004e400ec6188c6a920ea90f011fa7b50a1cc82db63e0",
+      "start_line": 5344
+    },
+    {
+      "active": false,
+      "author_answer": "2 \\quad",
+      "author_key_confirmed": true,
+      "end_line": 5362,
+      "independent_exact_result": {
+        "nullity": 2,
+        "rank": 3,
+        "result": 2
+      },
+      "operands": {
+        "column_space_dimension": 3,
+        "columns": 5,
+        "rows": 9,
+        "target": "Nullity of $A$."
+      },
+      "operation": "rank-nullity",
+      "original_url": "https://www.jirka.org/diffyqs/",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_id": "lebl-diffyqs-2026",
+      "source_locator": "Exercise A.4.103(b)",
+      "source_path": "ap-linear-algebra.tex",
+      "source_task": "Nullity of $A$.",
+      "source_task_sha256": "0da89ba65425f257271fc34667b3202775d2bc132519b82d9c2cb5bf8aba170e",
+      "start_line": 5344
+    },
+    {
+      "active": false,
+      "author_answer": "3 \\quad",
+      "author_key_confirmed": true,
+      "end_line": 5362,
+      "independent_exact_result": {
+        "nullity": 2,
+        "rank": 3,
+        "result": 3
+      },
+      "operands": {
+        "column_space_dimension": 3,
+        "columns": 5,
+        "rows": 9,
+        "target": "Dimension of the row space of $A$."
+      },
+      "operation": "rank-nullity",
+      "original_url": "https://www.jirka.org/diffyqs/",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_id": "lebl-diffyqs-2026",
+      "source_locator": "Exercise A.4.103(c)",
+      "source_path": "ap-linear-algebra.tex",
+      "source_task": "Dimension of the row space of $A$.",
+      "source_task_sha256": "317bd913d999b7cb55c015c6a00540e0bda947db634e90ae510a10df883a31fa",
+      "start_line": 5344
+    },
+    {
+      "active": false,
+      "author_answer": "2 \\quad",
+      "author_key_confirmed": true,
+      "end_line": 5362,
+      "independent_exact_result": {
+        "nullity": 2,
+        "rank": 3,
+        "result": 2
+      },
+      "operands": {
+        "column_space_dimension": 3,
+        "columns": 5,
+        "rows": 9,
+        "target": "Dimension of the nullspace of $A$."
+      },
+      "operation": "rank-nullity",
+      "original_url": "https://www.jirka.org/diffyqs/",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_id": "lebl-diffyqs-2026",
+      "source_locator": "Exercise A.4.103(d)",
+      "source_path": "ap-linear-algebra.tex",
+      "source_task": "Dimension of the nullspace of $A$.",
+      "source_task_sha256": "9accabfdee8c45720d023db775c4f0f735143d2b2dd0e7867a47d7597182c746",
+      "start_line": 5344
+    },
+    {
+      "active": false,
+      "author_answer": "3",
+      "author_key_confirmed": true,
+      "end_line": 5362,
+      "independent_exact_result": {
+        "nullity": 2,
+        "rank": 3,
+        "result": 3
+      },
+      "operands": {
+        "column_space_dimension": 3,
+        "columns": 5,
+        "rows": 9,
+        "target": "Size of the maximum subset of linearly independent rows of $A$."
+      },
+      "operation": "rank-nullity",
+      "original_url": "https://www.jirka.org/diffyqs/",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_id": "lebl-diffyqs-2026",
+      "source_locator": "Exercise A.4.103(e)",
+      "source_path": "ap-linear-algebra.tex",
+      "source_task": "Size of the maximum subset of\nlinearly independent rows of $A$.",
+      "source_task_sha256": "4f55cb6785a97e13b0941dd06aa10e9aa4073739c5830b093400c58686fc6c44",
+      "start_line": 5344
+    },
+    {
+      "active": false,
+      "author_answer": null,
+      "author_key_confirmed": false,
+      "end_line": 6046,
+      "independent_exact_result": {
+        "basis": [
+          [
+            "1",
+            "3",
+            "-1"
+          ],
+          [
+            "8/11",
+            "2/11",
+            "14/11"
+          ]
+        ],
+        "dimension": 2
+      },
+      "operands": {
+        "source_vectors": [
+          [
+            "1",
+            "3",
+            "-1"
+          ],
+          [
+            "1",
+            "1",
+            "1"
+          ]
+        ]
+      },
+      "operation": "gram-schmidt",
+      "original_url": "https://www.jirka.org/diffyqs/",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_id": "lebl-diffyqs-2026",
+      "source_locator": "Exercise A.5.6",
+      "source_path": "ap-linear-algebra.tex",
+      "source_task": "Let $S$ be the subspace spanned by\n$(1,3,-1)$, $(1,1,1)$.  Find an orthogonal basis of $S$\nby the Gram--Schmidt process.",
+      "source_task_sha256": "f823d2f8f050061a7d2f63987105067a2a58a1c4bb3397e0128f83efd6977041",
+      "start_line": 6042
+    },
+    {
+      "active": false,
+      "author_answer": null,
+      "author_key_confirmed": false,
+      "end_line": 6051,
+      "independent_exact_result": {
+        "basis": [
+          [
+            "1",
+            "2",
+            "3"
+          ],
+          [
+            "4/7",
+            "1/7",
+            "-2/7"
+          ],
+          [
+            "-1/3",
+            "2/3",
+            "-1/3"
+          ]
+        ],
+        "dimension": 3
+      },
+      "operands": {
+        "source_vectors": [
+          [
+            "1",
+            "2",
+            "3"
+          ],
+          [
+            "1",
+            "1",
+            "1"
+          ],
+          [
+            "2",
+            "2",
+            "0"
+          ]
+        ]
+      },
+      "operation": "gram-schmidt",
+      "original_url": "https://www.jirka.org/diffyqs/",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_id": "lebl-diffyqs-2026",
+      "source_locator": "Exercise A.5.7",
+      "source_path": "ap-linear-algebra.tex",
+      "source_task": "Starting with $(1,2,3)$, $(1,1,1)$, $(2,2,0)$, follow the Gram--Schmidt\nprocess to find an orthogonal basis of ${\\mathbb{R}}^3$.",
+      "source_task_sha256": "75996792366da86735c215fd12f50300261072f16a56770bcef20a7fb0025fe0",
+      "start_line": 6048
+    },
+    {
+      "active": false,
+      "author_answer": "$(2,-1,1)$, $(\\nicefrac{2}{3},\\nicefrac{8}{3},\\nicefrac{4}{3})$",
+      "author_key_confirmed": true,
+      "end_line": 6136,
+      "independent_exact_result": {
+        "basis": [
+          [
+            "2",
+            "-1",
+            "1"
+          ],
+          [
+            "2/3",
+            "8/3",
+            "4/3"
+          ]
+        ],
+        "dimension": 2
+      },
+      "operands": {
+        "source_vectors": [
+          [
+            "2",
+            "-1",
+            "1"
+          ],
+          [
+            "2",
+            "2",
+            "2"
+          ]
+        ]
+      },
+      "operation": "gram-schmidt",
+      "original_url": "https://www.jirka.org/diffyqs/",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_id": "lebl-diffyqs-2026",
+      "source_locator": "Exercise A.5.106",
+      "source_path": "ap-linear-algebra.tex",
+      "source_task": "Let $S$ be the subspace spanned by\n$(2,-1,1)$, $(2,2,2)$.  Find an orthogonal basis of $S$\nby the Gram--Schmidt process.",
+      "source_task_sha256": "182d99181f1c85ccae21b5349e2c6f7a80565ecd7dbe50fbc5dbfe2ff46b37e6",
+      "start_line": 6129
+    },
+    {
+      "active": false,
+      "author_answer": "$(1,1,-1)$, $(0,1,1)$, $(\\nicefrac{4}{3},\\nicefrac{-2}{3},\\nicefrac{2}{3})$",
+      "author_key_confirmed": true,
+      "end_line": 6144,
+      "independent_exact_result": {
+        "basis": [
+          [
+            "1",
+            "1",
+            "-1"
+          ],
+          [
+            "0",
+            "1",
+            "1"
+          ],
+          [
+            "4/3",
+            "-2/3",
+            "2/3"
+          ]
+        ],
+        "dimension": 3
+      },
+      "operands": {
+        "source_vectors": [
+          [
+            "1",
+            "1",
+            "-1"
+          ],
+          [
+            "2",
+            "3",
+            "-1"
+          ],
+          [
+            "1",
+            "-1",
+            "1"
+          ]
+        ]
+      },
+      "operation": "gram-schmidt",
+      "original_url": "https://www.jirka.org/diffyqs/",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_id": "lebl-diffyqs-2026",
+      "source_locator": "Exercise A.5.107",
+      "source_path": "ap-linear-algebra.tex",
+      "source_task": "Starting with $(1,1,-1)$, $(2,3,-1)$, $(1,-1,1)$, follow the Gram--Schmidt\nprocess to find an orthogonal basis of ${\\mathbb{R}}^3$.",
+      "source_task_sha256": "4187193e9a88d6bd7478f15bd565ac2493d6b518a7f1aba2bbd29cad86ed8428",
+      "start_line": 6138
+    }
+  ]
+}
