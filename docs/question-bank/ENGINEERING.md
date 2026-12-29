@@ -319,3 +319,22 @@ worksheet has answer space instead of the private key. The exact independent
 solver compiled UI passed 8/8 on the integrated candidate; the existing
 production-browser CI job now runs that new regression too. No provider,
 physical-device acceptance, deployment or activation occurred.
+
+
+## Subsequent optional indexed extension
+
+The legacy 128 engineering exercises remain exact. An additional reviewed
+Lebl cohort in the optional v2 index adds 89 engineering, 17 calculus and
+8 linear algebra parts from 87 authentic source exercise units. The current
+indexed engineering branch has 217 distinct complete exercise parts (still
+seven actual engineering source works, with 140 engineering tasks from
+Lebl and 77 from other authors). The whole v2 index contains 722 exercises,
+97 topics and 16 works, while v1 remains 544. The new engineering coverage
+is matrix exponentials and linear IVPs, convolution, Green/Volterra and
+Laplace inverse, Dirac impulses and beam deflection, Fourier extensions and
+boundary-value problems, heat and separated PDEs, harmonic disk and
+Poisson kernels; calculus also receives explicit power/convergence/Taylor
+and reindex exercises. See [INDEXED-V2.md](INDEXED-V2.md) for exact pins,
+independent certificate replay, remaining scope gaps and rights. No
+unreviewed source question is returned, and the optional flag remains off
+by default. No actual provider or external service is used for retrieval.

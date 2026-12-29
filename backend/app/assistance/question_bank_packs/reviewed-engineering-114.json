@@ -1,0 +1,2948 @@
+{
+  "duplicate_ids": [],
+  "questions": [
+    {
+      "answer": [
+        "Result:",
+        "[ (exp(2*t) + 1)*exp(2*t)/2, (exp(2*t) - 1)*exp(2*t)/2 ]",
+        "[ (exp(2*t) - 1)*exp(2*t)/2, (exp(2*t) + 1)*exp(2*t)/2 ]"
+      ],
+      "branch": "engineering",
+      "fingerprint": "26d2aa3c2c2d1b174267e069e35ce99ddc20eda55e07775d6d52f0c9b24ee8c5",
+      "id": "lebl-diffyqs-3-8-2",
+      "locator": "Exercise 3.8.2, author source ch-systems.tex lines 5712-5716",
+      "match_expressions": [
+        "Find the fundamental matrix e^(tA) for the system x' = A*x.",
+        "Matrix A:",
+        "[ 3, 1 ]",
+        "[ 1, 3 ]"
+      ],
+      "question": [
+        "Find the fundamental matrix e^(tA) for the system x' = A*x.",
+        "Matrix A:",
+        "[ 3, 1 ]",
+        "[ 1, 3 ]"
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-matrix-exponentials",
+      "verification": "Independent Jordan exponential and exact original derivative, initial identity and wrong derivative control."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ exp(2*t), 3*t*exp(2*t) ]",
+        "[ 0, exp(2*t) ]"
+      ],
+      "branch": "engineering",
+      "fingerprint": "5505ea6c3d28e2944dc7c08afed8aa95cbb1e8649fd1d45480e3912d4c97be16",
+      "id": "lebl-diffyqs-3-8-3",
+      "locator": "Exercise 3.8.3, author source ch-systems.tex lines 5718-5724",
+      "match_expressions": [
+        "Compute e^(tA).",
+        "Matrix A:",
+        "[ 2, 3 ]",
+        "[ 0, 2 ]"
+      ],
+      "question": [
+        "Compute e^(tA).",
+        "Matrix A:",
+        "[ 2, 3 ]",
+        "[ 0, 2 ]"
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-matrix-exponentials",
+      "verification": "Independent Jordan exponential and exact original derivative, initial identity and wrong derivative control."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 5*exp(3*t)/3 + 2*exp(t) - 8/3, 4*exp(3*t)/3 - 4/3, 8*exp(3*t)/3 + 4*exp(t) - 20/3 ]",
+        "[ 5*exp(3*t)/6 - 3*exp(t)/2 + 2/3, 2*exp(3*t)/3 + 1/3, 4*exp(3*t)/3 - 3*exp(t) + 5/3 ]",
+        "[ -5*exp(3*t)/6 - exp(t)/2 + 4/3, 2/3 - 2*exp(3*t)/3, -4*exp(3*t)/3 - exp(t) + 10/3 ]"
+      ],
+      "branch": "engineering",
+      "fingerprint": "f55f7d7027e66854cb6fbd0f3b333380b2f8d7f41a3fe1fd129148088622b89a",
+      "id": "lebl-diffyqs-3-8-4-a",
+      "locator": "Exercise 3.8.4(a), author source ch-systems.tex lines 5726-5733",
+      "match_expressions": [
+        "Find the fundamental matrix e^(tA) for the system x' = A*x.",
+        "Matrix A: [ 7, 4, 12 ] [ 1, 2, 1 ] [ -3, -2, -5 ]"
+      ],
+      "question": [
+        "Find the fundamental matrix e^(tA) for the system x' = A*x.",
+        "Matrix A:",
+        "[ 7, 4, 12 ]",
+        "[ 1, 2, 1 ]",
+        "[ -3, -2, -5 ]"
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "eng-matrix-exponentials",
+      "verification": "Independent Jordan exponential and exact original derivative, initial identity and wrong derivative control."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ -4*exp(3*t) - 8*exp(t) + 12 ]",
+        "[ -2*exp(3*t) + 6*exp(t) - 3 ]",
+        "[ 2*exp(3*t) + 2*exp(t) - 6 ]"
+      ],
+      "branch": "engineering",
+      "fingerprint": "732dbe6e4d9c43159fcab14d885aa2308f01e3bfe8b091b128f1b651b38cb860",
+      "id": "lebl-diffyqs-3-8-4-b",
+      "locator": "Exercise 3.8.4(b), author source ch-systems.tex lines 5726-5733",
+      "match_expressions": [
+        "Solve x' = A*x with x(0) = (0, 1, -2)^T.",
+        "Matrix A: [ 7, 4, 12 ] [ 1, 2, 1 ] [ -3, -2, -5 ]"
+      ],
+      "question": [
+        "Solve x' = A*x with x(0) = (0, 1, -2)^T.",
+        "Matrix A:",
+        "[ 7, 4, 12 ]",
+        "[ 1, 2, 1 ]",
+        "[ -3, -2, -5 ]"
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "eng-matrix-exponentials",
+      "verification": "Independent certified fundamental matrix, exact ODE derivative and initial vector; rejects altered initial solution."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ e, 2*e ]",
+        "[ 0, e ]"
+      ],
+      "branch": "engineering",
+      "fingerprint": "e291ab129663205269c7a904f549e823bdb21e57fc24d56e917c523dccbdfe5f",
+      "id": "lebl-diffyqs-3-8-5",
+      "locator": "Exercise 3.8.5, author source ch-systems.tex lines 5735-5738",
+      "match_expressions": [
+        "Compute the matrix exponential e^A.",
+        "Matrix A:",
+        "[ 1, 2 ]",
+        "[ 0, 1 ]"
+      ],
+      "question": [
+        "Compute the matrix exponential e^A.",
+        "Matrix A:",
+        "[ 1, 2 ]",
+        "[ 0, 1 ]"
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "eng-matrix-exponentials",
+      "verification": "Independent Jordan exponential and exact original derivative, initial identity and wrong derivative control."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ -1, 0 ]",
+        "[ -2, 1 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "b532fd82e890835a2e46a17dcc5c80697eb64500d21ab27730e5ab368c8d760a",
+      "id": "lebl-diffyqs-3-8-8-a",
+      "locator": "Exercise 3.8.8(a), author source ch-systems.tex lines 5750-5770",
+      "match_expressions": [
+        "Find the matrix A with these eigenvalues and corresponding eigenvectors.",
+        "Eigenvalue -1: (1, 1)^T",
+        "Eigenvalue 1: (0, 1)^T"
+      ],
+      "question": [
+        "Find the matrix A with these eigenvalues and corresponding eigenvectors.",
+        "Eigenvalue -1: (1, 1)^T",
+        "Eigenvalue 1: (0, 1)^T"
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "linear-integer-matrix-powers",
+      "verification": "Exact reconstruction and original eigenvector identities; altered matrix rejected."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ exp(-t), 0 ]",
+        "[ -2*sinh(t), exp(t) ]"
+      ],
+      "branch": "engineering",
+      "fingerprint": "10a3cc5fc5179eee32e9fcdc923765ec7bb1bc97e96f0bac26bfb846e15de57a",
+      "id": "lebl-diffyqs-3-8-8-b",
+      "locator": "Exercise 3.8.8(b), author source ch-systems.tex lines 5750-5770",
+      "match_expressions": [
+        "Find the fundamental matrix e^(tA) for the system x' = A*x.",
+        "A has eigenvalues -1 and 1 with corresponding eigenvectors (1, 1)^T and (0, 1)^T."
+      ],
+      "question": [
+        "Find the fundamental matrix e^(tA) for the system x' = A*x.",
+        "A has eigenvalues -1 and 1 with corresponding eigenvectors (1, 1)^T and (0, 1)^T."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-matrix-exponentials",
+      "verification": "Independent Jordan exponential and exact original derivative, initial identity and wrong derivative control."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 2*exp(-t) ]",
+        "[ exp(t) + 2*exp(-t) ]"
+      ],
+      "branch": "engineering",
+      "fingerprint": "4bdc850e9c848362c4400dcc5926056e9a6479b4648c581e8a3655fac6344507",
+      "id": "lebl-diffyqs-3-8-8-c",
+      "locator": "Exercise 3.8.8(c), author source ch-systems.tex lines 5750-5770",
+      "match_expressions": [
+        "Solve x' = A*x with x(0) = (2, 3)^T.",
+        "A has eigenvalues -1 and 1 with corresponding eigenvectors (1, 1)^T and (0, 1)^T."
+      ],
+      "question": [
+        "Solve x' = A*x with x(0) = (2, 3)^T.",
+        "A has eigenvalues -1 and 1 with corresponding eigenvectors (1, 1)^T and (0, 1)^T."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-matrix-exponentials",
+      "verification": "Independent certified fundamental matrix, exact ODE derivative and initial vector; rejects altered initial solution."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ (t + 1)*exp(-2*t), -t*exp(-2*t) ]",
+        "[ t*exp(-2*t), (1 - t)*exp(-2*t) ]"
+      ],
+      "branch": "engineering",
+      "fingerprint": "9bc365d44cc408984fd0301035def0eda6efdc7ee8f7855fd8a2572f85e6ddcf",
+      "id": "lebl-diffyqs-3-8-10-a",
+      "locator": "Exercise 3.8.10(a), author source ch-systems.tex lines 5781-5795",
+      "match_expressions": [
+        "Compute e^(tA).",
+        "Matrix A:",
+        "[ -1, -1 ]",
+        "[ 1, -3 ]"
+      ],
+      "question": [
+        "Compute e^(tA).",
+        "Matrix A:",
+        "[ -1, -1 ]",
+        "[ 1, -3 ]"
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-matrix-exponentials",
+      "verification": "Independent Jordan exponential and exact original derivative, initial identity and wrong derivative control."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ (3*t + 1)*exp(-2*t) ]",
+        "[ (3*t - 2)*exp(-2*t) ]"
+      ],
+      "branch": "engineering",
+      "fingerprint": "7517304f671df90388b27b2b99d6021fddce5bed841d34efe79e785b0e887552",
+      "id": "lebl-diffyqs-3-8-10-b",
+      "locator": "Exercise 3.8.10(b), author source ch-systems.tex lines 5781-5795",
+      "match_expressions": [
+        "Solve x' = A*x with x(0) = (1, -2)^T.",
+        "Matrix A:",
+        "[ -1, -1 ]",
+        "[ 1, -3 ]"
+      ],
+      "question": [
+        "Solve x' = A*x with x(0) = (1, -2)^T.",
+        "Matrix A:",
+        "[ -1, -1 ]",
+        "[ 1, -3 ]"
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-matrix-exponentials",
+      "verification": "Independent certified fundamental matrix, exact ODE derivative and initial vector; rejects altered initial solution."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 37*t^3/6 + 7*t^2/2 + t + 1, 9*t^3 + 5*t^2 + 2*t ]",
+        "[ 27*t^3/2 + 15*t^2/2 + 3*t, 59*t^3/3 + 11*t^2 + 4*t + 1 ]"
+      ],
+      "branch": "engineering",
+      "fingerprint": "4bd2593abcfbce6be1a49eb09e9b90d26849b7415ad3ddb4f94f445dd858db6d",
+      "id": "lebl-diffyqs-3-8-11",
+      "locator": "Exercise 3.8.11, author source ch-systems.tex lines 5797-5804",
+      "match_expressions": [
+        "Approximate e^(tA) by its Taylor expansion through degree 3. Write one matrix.",
+        "Matrix A:",
+        "[ 1, 2 ]",
+        "[ 3, 4 ]"
+      ],
+      "question": [
+        "Approximate e^(tA) by its Taylor expansion through degree 3. Write one matrix.",
+        "Matrix A:",
+        "[ 1, 2 ]",
+        "[ 3, 4 ]"
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-matrix-exponentials",
+      "verification": "Exact finite Taylor coefficients independently checked against all derivatives at zero."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ (exp(4*t) + 1)*exp(-t)/2, (1 - exp(4*t))*exp(-t)/2 ]",
+        "[ (1 - exp(4*t))*exp(-t)/2, (exp(4*t) + 1)*exp(-t)/2 ]"
+      ],
+      "branch": "engineering",
+      "fingerprint": "9f027028f060c9711daee631ed57963feccabe3337a67627d22d2d8f6cae7941",
+      "id": "lebl-diffyqs-3-8-101",
+      "locator": "Exercise 3.8.101, author source ch-systems.tex lines 5839-5854",
+      "match_expressions": [
+        "Compute e^(tA).",
+        "Matrix A:",
+        "[ 1, -2 ]",
+        "[ -2, 1 ]"
+      ],
+      "question": [
+        "Compute e^(tA).",
+        "Matrix A:",
+        "[ 1, -2 ]",
+        "[ -2, 1 ]"
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-matrix-exponentials",
+      "verification": "Independent Jordan exponential and exact original derivative, initial identity and wrong derivative control."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ (2*exp(2*t) - 4*exp(t) + 3)*exp(t), 3*(1 - exp(2*t))*exp(t)/2, (-exp(2*t) + 4*exp(t) - 3)*exp(t) ]",
+        "[ 2*(1 - exp(t))*exp(t), exp(t), 2*(exp(t) - 1)*exp(t) ]",
+        "[ (2*exp(2*t) - 5*exp(t) + 3)*exp(t), 3*(1 - exp(2*t))*exp(t)/2, (-exp(2*t) + 5*exp(t) - 3)*exp(t) ]"
+      ],
+      "branch": "engineering",
+      "fingerprint": "e13a2ef3bd06c5a777c6b2d5f2914a9343c8fe348a0de0c4ebf456b3a3b775a8",
+      "id": "lebl-diffyqs-3-8-102",
+      "locator": "Exercise 3.8.102, author source ch-systems.tex lines 5856-5877",
+      "match_expressions": [
+        "Compute e^(tA).",
+        "Matrix A: [ 1, -3, 2 ] [ -2, 1, 2 ] [ -1, -3, 4 ]"
+      ],
+      "question": [
+        "Compute e^(tA).",
+        "Matrix A:",
+        "[ 1, -3, 2 ]",
+        "[ -2, 1, 2 ]",
+        "[ -1, -3, 4 ]"
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "eng-matrix-exponentials",
+      "verification": "Independent Jordan exponential and exact original derivative, initial identity and wrong derivative control."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ (t + 1)*exp(2*t), -t*exp(2*t) ]",
+        "[ t*exp(2*t), (1 - t)*exp(2*t) ]"
+      ],
+      "branch": "engineering",
+      "fingerprint": "9c07b2743893a2236da17107e5127a4c788f3db4bb89a5e38b1c293ec0630d0e",
+      "id": "lebl-diffyqs-3-8-103-a",
+      "locator": "Exercise 3.8.103(a), author source ch-systems.tex lines 5880-5909",
+      "match_expressions": [
+        "Compute e^(tA).",
+        "Matrix A:",
+        "[ 3, -1 ]",
+        "[ 1, 1 ]"
+      ],
+      "question": [
+        "Compute e^(tA).",
+        "Matrix A:",
+        "[ 3, -1 ]",
+        "[ 1, 1 ]"
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-matrix-exponentials",
+      "verification": "Independent Jordan exponential and exact original derivative, initial identity and wrong derivative control."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ (1 - t)*exp(2*t) ]",
+        "[ (2 - t)*exp(2*t) ]"
+      ],
+      "branch": "engineering",
+      "fingerprint": "b4b53b79c75d34e1bd9e732e749ed860ef1012148dced3fa253e4a7f5e64725f",
+      "id": "lebl-diffyqs-3-8-103-b",
+      "locator": "Exercise 3.8.103(b), author source ch-systems.tex lines 5880-5909",
+      "match_expressions": [
+        "Solve x' = A*x with x(0) = (1, 2)^T.",
+        "Matrix A:",
+        "[ 3, -1 ]",
+        "[ 1, 1 ]"
+      ],
+      "question": [
+        "Solve x' = A*x with x(0) = (1, 2)^T.",
+        "Matrix A:",
+        "[ 3, -1 ]",
+        "[ 1, 1 ]"
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-matrix-exponentials",
+      "verification": "Independent certified fundamental matrix, exact ODE derivative and initial vector; rejects altered initial solution."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 5*t^2 + 2*t + 1, 6*t^2 + 3*t ]",
+        "[ 4*t^2 + 2*t, 5*t^2 + 2*t + 1 ]"
+      ],
+      "branch": "engineering",
+      "fingerprint": "b83a66bd19f0dd82313d4773b18ed00f802baac4b35992646f52f8cf39b14773",
+      "id": "lebl-diffyqs-3-8-104-a",
+      "locator": "Exercise 3.8.104(a), author source ch-systems.tex lines 5911-5931",
+      "match_expressions": [
+        "Approximate e^(tA) by its Taylor expansion through degree 2. Write one matrix.",
+        "Matrix A:",
+        "[ 2, 3 ]",
+        "[ 2, 2 ]"
+      ],
+      "question": [
+        "Approximate e^(tA) by its Taylor expansion through degree 2. Write one matrix.",
+        "Matrix A:",
+        "[ 2, 3 ]",
+        "[ 2, 2 ]"
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-matrix-exponentials",
+      "verification": "Exact finite Taylor coefficients independently checked against all derivatives at zero."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 5/4, 9/25 ]",
+        "[ 6/25, 5/4 ]"
+      ],
+      "branch": "engineering",
+      "fingerprint": "664ea4de86746583108ebce365d9ecfbd4e4bf3b15f18534bd56f53a75da159f",
+      "id": "lebl-diffyqs-3-8-104-b",
+      "locator": "Exercise 3.8.104(b), author source ch-systems.tex lines 5911-5931",
+      "match_expressions": [
+        "Use the degree 2 Taylor approximation of e^(tA) to approximate it at t = 1/10.",
+        "Matrix A:",
+        "[ 2, 3 ]",
+        "[ 2, 2 ]"
+      ],
+      "question": [
+        "Use the degree 2 Taylor approximation of e^(tA) to approximate it at t = 1/10.",
+        "Matrix A:",
+        "[ 2, 3 ]",
+        "[ 2, 2 ]"
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-matrix-exponentials",
+      "verification": "Exact finite Taylor coefficients independently checked against all derivatives at zero; rounded approximation explicit."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 3^n, 0 ]",
+        "[ 0, 9^n ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "25fc03469f9bb80acdeeebe46a92072d1c3c0148333fa9bf8b651b7626912852",
+      "id": "lebl-diffyqs-3-8-12-a",
+      "locator": "Exercise 3.8.12(a), author source ch-systems.tex lines 5806-5835",
+      "match_expressions": [
+        "Find a formula or recipe for A^n, n any positive integer.",
+        "Matrix A:",
+        "[ 3, 0 ]",
+        "[ 0, 9 ]"
+      ],
+      "question": [
+        "Find a formula or recipe for A^n, n any positive integer.",
+        "Matrix A:",
+        "[ 3, 0 ]",
+        "[ 0, 9 ]"
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "linear-integer-matrix-powers",
+      "verification": "Exact base n=1 and symbolic multiplication recurrence, or direct nilpotent/parity cases; wrong base rejected."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 2*3^n/3 + 9^n/3, -3^n/3 + 9^n/3 ]",
+        "[ -2*3^n/3 + 2*9^n/3, 3^n/3 + 2*9^n/3 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "e5d7eaa0fb3ccc4fc7b3288e3758bcb4cafa0caa60022f04a1de0eb556f27ddf",
+      "id": "lebl-diffyqs-3-8-12-b",
+      "locator": "Exercise 3.8.12(b), author source ch-systems.tex lines 5806-5835",
+      "match_expressions": [
+        "Find a formula or recipe for A^n, n any positive integer.",
+        "Matrix A:",
+        "[ 5, 2 ]",
+        "[ 4, 7 ]"
+      ],
+      "question": [
+        "Find a formula or recipe for A^n, n any positive integer.",
+        "Matrix A:",
+        "[ 5, 2 ]",
+        "[ 4, 7 ]"
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "linear-integer-matrix-powers",
+      "verification": "Exact base n=1 and symbolic multiplication recurrence, or direct nilpotent/parity cases; wrong base rejected."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 0, 1 if n=1; 0 otherwise ]",
+        "[ 0, 0 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "74c06ae2da4211e862b0b37b8ac5d24799c74182f3dd4d0b6478ef5674d34d31",
+      "id": "lebl-diffyqs-3-8-12-c",
+      "locator": "Exercise 3.8.12(c), author source ch-systems.tex lines 5806-5835",
+      "match_expressions": [
+        "Find a formula or recipe for A^n, n any positive integer.",
+        "Matrix A:",
+        "[ 0, 1 ]",
+        "[ 0, 0 ]"
+      ],
+      "question": [
+        "Find a formula or recipe for A^n, n any positive integer.",
+        "Matrix A:",
+        "[ 0, 1 ]",
+        "[ 0, 0 ]"
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "linear-integer-matrix-powers",
+      "verification": "Exact base n=1 and symbolic multiplication recurrence, or direct nilpotent/parity cases; wrong base rejected."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 2^n, 2^(n - 1)*n ]",
+        "[ 0, 2^n ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "b856b27f1e61ecee64265854502cf831269b1448a819f84e9a006e7f1034ab1e",
+      "id": "lebl-diffyqs-3-8-12-d",
+      "locator": "Exercise 3.8.12(d), author source ch-systems.tex lines 5806-5835",
+      "match_expressions": [
+        "Find a formula or recipe for A^n, n any positive integer.",
+        "Matrix A:",
+        "[ 2, 1 ]",
+        "[ 0, 2 ]"
+      ],
+      "question": [
+        "Find a formula or recipe for A^n, n any positive integer.",
+        "Matrix A:",
+        "[ 2, 1 ]",
+        "[ 0, 2 ]"
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "linear-integer-matrix-powers",
+      "verification": "Exact base n=1 and symbolic multiplication recurrence, or direct nilpotent/parity cases; wrong base rejected."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ -2^(n + 2) + 5*3^n, -4*2^n + 4*3^n ]",
+        "[ 5*2^n - 5*3^n, 5*2^n - 4*3^n ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "deec7b747c97c7066d238b7834ba34c5dcaeda2e195d41ab63566f6aa6be84af",
+      "id": "lebl-diffyqs-3-8-105-a",
+      "locator": "Exercise 3.8.105(a), author source ch-systems.tex lines 5933-5967",
+      "match_expressions": [
+        "Find a formula or recipe for A^n, n any positive integer.",
+        "Matrix A:",
+        "[ 7, 4 ]",
+        "[ -5, -2 ]"
+      ],
+      "question": [
+        "Find a formula or recipe for A^n, n any positive integer.",
+        "Matrix A:",
+        "[ 7, 4 ]",
+        "[ -5, -2 ]"
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "linear-integer-matrix-powers",
+      "verification": "Exact base n=1 and symbolic multiplication recurrence, or direct nilpotent/parity cases; wrong base rejected."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 3 - 2*3^n, 2*3^n - 2 ]",
+        "[ 3 - 3*3^n, 3^(n + 1) - 2 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "4ec33ed8b82c23f073e809df5913a670c4634b754b1d35e04435223651fcdbb8",
+      "id": "lebl-diffyqs-3-8-105-b",
+      "locator": "Exercise 3.8.105(b), author source ch-systems.tex lines 5933-5967",
+      "match_expressions": [
+        "Find a formula or recipe for A^n, n any positive integer.",
+        "Matrix A:",
+        "[ -3, 4 ]",
+        "[ -6, 7 ]"
+      ],
+      "question": [
+        "Find a formula or recipe for A^n, n any positive integer.",
+        "Matrix A:",
+        "[ -3, 4 ]",
+        "[ -6, 7 ]"
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "linear-integer-matrix-powers",
+      "verification": "Exact base n=1 and symbolic multiplication recurrence, or direct nilpotent/parity cases; wrong base rejected."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ (-1)^n/2 + 1/2, 1/2 - (-1)^n/2 ]",
+        "[ 1/2 - (-1)^n/2, (-1)^n/2 + 1/2 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "5d58e988e24b6ab24e596d59229e5c27cdeba5ecf645249d5c014bc1e1c21130",
+      "id": "lebl-diffyqs-3-8-105-c",
+      "locator": "Exercise 3.8.105(c), author source ch-systems.tex lines 5933-5967",
+      "match_expressions": [
+        "Find a formula or recipe for A^n, n any positive integer.",
+        "Matrix A:",
+        "[ 0, 1 ]",
+        "[ 1, 0 ]"
+      ],
+      "question": [
+        "Find a formula or recipe for A^n, n any positive integer.",
+        "Matrix A:",
+        "[ 0, 1 ]",
+        "[ 1, 0 ]"
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "linear-integer-matrix-powers",
+      "verification": "Exact base n=1 and symbolic multiplication recurrence, or direct nilpotent/parity cases; wrong base rejected."
+    },
+    {
+      "answer": [
+        "Convergence region: |x-center| < exp(-1)",
+        "Radius of convergence: exp(-1)",
+        "Ratio limit: e"
+      ],
+      "branch": "calculus",
+      "fingerprint": "2a22f80843f102319e4248149fe873792c3df9a2c469fa7065fd324d930722f7",
+      "id": "lebl-diffyqs-7-1-1",
+      "locator": "Exercise 7.1.1, author source ch-power-ser.tex lines 579-582",
+      "match_expressions": [
+        "Does this power series converge away from its center? Find its radius of convergence.",
+        "sum from k=0 to infinity of (exp(k))*x^k"
+      ],
+      "question": [
+        "Does this power series converge away from its center? Find its radius of convergence.",
+        "sum from k=0 to infinity of (exp(k))*x^k"
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "calculus-power-series-radius",
+      "verification": "Exact eventual coefficient ratio and reciprocal-limit radius; independent exact symbolic limit and wrong radius control."
+    },
+    {
+      "answer": [
+        "Convergence region: |x-center| < 1",
+        "Radius of convergence: 1",
+        "Ratio limit: 1"
+      ],
+      "branch": "calculus",
+      "fingerprint": "ddcf88032aa6ec7442b90c2957a49aaab7df2598f433d141ba5810407b78b8d9",
+      "id": "lebl-diffyqs-7-1-2",
+      "locator": "Exercise 7.1.2, author source ch-power-ser.tex lines 584-587",
+      "match_expressions": [
+        "Does this power series converge away from its center? Find its radius of convergence.",
+        "sum from k=0 to infinity of (k)*x^k"
+      ],
+      "question": [
+        "Does this power series converge away from its center? Find its radius of convergence.",
+        "sum from k=0 to infinity of (k)*x^k"
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "calculus-power-series-radius",
+      "verification": "Exact eventual coefficient ratio and reciprocal-limit radius; independent exact symbolic limit and wrong radius control."
+    },
+    {
+      "answer": [
+        "Convergence region: only center",
+        "Radius of convergence: 0",
+        "Ratio limit: infinity"
+      ],
+      "branch": "calculus",
+      "fingerprint": "d801815d69e796420a7cf015958fc3b772e2a9081c4c120c5d14f6cb14f99cad",
+      "id": "lebl-diffyqs-7-1-3",
+      "locator": "Exercise 7.1.3, author source ch-power-ser.tex lines 589-592",
+      "match_expressions": [
+        "Does this power series converge away from its center? Find its radius of convergence.",
+        "sum from k=0 to infinity of (factorial(k))*x^k"
+      ],
+      "question": [
+        "Does this power series converge away from its center? Find its radius of convergence.",
+        "sum from k=0 to infinity of (factorial(k))*x^k"
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "calculus-power-series-radius",
+      "verification": "Exact eventual coefficient ratio and reciprocal-limit radius; independent exact symbolic limit and wrong radius control."
+    },
+    {
+      "answer": [
+        "Convergence region: all real x",
+        "Radius of convergence: infinity",
+        "Ratio limit: 0"
+      ],
+      "branch": "calculus",
+      "fingerprint": "fe9128d82d92dbdeab9b14ddf606789faed4a7d9a488d0c018dc25edde6fd285",
+      "id": "lebl-diffyqs-7-1-4",
+      "locator": "Exercise 7.1.4, author source ch-power-ser.tex lines 594-597",
+      "match_expressions": [
+        "Does this power series converge away from its center? Find its radius of convergence.",
+        "sum from k=0 to infinity of (1/factorial(2*k))*(x - 10)^k"
+      ],
+      "question": [
+        "Does this power series converge away from its center? Find its radius of convergence.",
+        "sum from k=0 to infinity of (1/factorial(2*k))*(x - 10)^k"
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "calculus-power-series-radius",
+      "verification": "Exact eventual coefficient ratio and reciprocal-limit radius; independent exact symbolic limit and wrong radius control."
+    },
+    {
+      "answer": [
+        "Convergence region: |x-center| < 10",
+        "Radius of convergence: 10",
+        "Ratio limit: 1/10"
+      ],
+      "branch": "calculus",
+      "fingerprint": "ad1a8a7eab38c13b46101a365f7663a72b779e09cd8127d8e38bfbaf4db02358",
+      "id": "lebl-diffyqs-7-1-101",
+      "locator": "Exercise 7.1.101, author source ch-power-ser.tex lines 641-649",
+      "match_expressions": [
+        "Does this power series converge away from its center? Find its radius of convergence.",
+        "sum from k=1 to infinity of ((1/10)^k)*x^k"
+      ],
+      "question": [
+        "Does this power series converge away from its center? Find its radius of convergence.",
+        "sum from k=1 to infinity of ((1/10)^k)*x^k"
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "calculus-power-series-radius",
+      "verification": "Exact eventual coefficient ratio and reciprocal-limit radius; independent exact symbolic limit and wrong radius control."
+    },
+    {
+      "answer": [
+        "Convergence region: |x-center| < e",
+        "Radius of convergence: e",
+        "Ratio limit: exp(-1)"
+      ],
+      "branch": "calculus",
+      "fingerprint": "179201c1b9053060b3af59bd236f81ecc4b2908b89f41f5c4f07a7e4ec3aa1ad",
+      "id": "lebl-diffyqs-7-1-102",
+      "locator": "Exercise 7.1.102, author source ch-power-ser.tex lines 651-659",
+      "match_expressions": [
+        "Does this power series converge away from its center? Find its radius of convergence.",
+        "sum from k=1 to infinity of (factorial(k)/k^k)*x^k"
+      ],
+      "question": [
+        "Does this power series converge away from its center? Find its radius of convergence.",
+        "sum from k=1 to infinity of (factorial(k)/k^k)*x^k"
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "calculus-power-series-radius",
+      "verification": "Exact eventual coefficient ratio and reciprocal-limit radius; independent exact symbolic limit and wrong radius control."
+    },
+    {
+      "answer": [
+        "Series: sum_{k>=0} (-1)^(k+1)*(x-pi)^(2*k+1)/(2*k+1)!",
+        "Radius of convergence: infinity"
+      ],
+      "branch": "calculus",
+      "fingerprint": "83b31ecb11e8a44ac07e4c3f4e8890ca43bfc7c899a5b74b75d64b9be7b7a90f",
+      "id": "lebl-diffyqs-7-1-5",
+      "locator": "Exercise 7.1.5, author source ch-power-ser.tex lines 599-601",
+      "match_expressions": [
+        "Find the Taylor series of f(x) = sin(x) about x = pi."
+      ],
+      "question": [
+        "Find the Taylor series of f(x) = sin(x) about x = pi."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "calculus-taylor-analytic-series",
+      "verification": "Full analytic identity/standard convergent power-series construction and independent exact original derivatives through order12; incorrect constant rejected."
+    },
+    {
+      "answer": [
+        "Series: sum_{k>=1} (-1)^(k+1)*(x-1)^k/k",
+        "Radius of convergence: 1"
+      ],
+      "branch": "calculus",
+      "fingerprint": "a12597ac2fcb7aec60dc5aeb7257f487235f749ef4ed03629a91bdb3c4c1671b",
+      "id": "lebl-diffyqs-7-1-6",
+      "locator": "Exercise 7.1.6, author source ch-power-ser.tex lines 603-606",
+      "match_expressions": [
+        "Find the Taylor series of f(x) = log(x) about x = 1.",
+        "Find the radius of convergence."
+      ],
+      "question": [
+        "Find the Taylor series of f(x) = log(x) about x = 1.",
+        "Find the radius of convergence."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "calculus-taylor-analytic-series",
+      "verification": "Full analytic identity/standard convergent power-series construction and independent exact original derivatives through order12; incorrect constant rejected."
+    },
+    {
+      "answer": [
+        "Series: sum_{k>=0} (-1)^k*x^k",
+        "Radius of convergence: 1"
+      ],
+      "branch": "calculus",
+      "fingerprint": "00204526e129e621d7c035218a4fb6408b5c4ef2f76c8b969b4187d3842bbd9d",
+      "id": "lebl-diffyqs-7-1-7",
+      "locator": "Exercise 7.1.7, author source ch-power-ser.tex lines 608-613",
+      "match_expressions": [
+        "Find the Taylor series of f(x) = 1/(x + 1) about x = 0.",
+        "Find the radius of convergence."
+      ],
+      "question": [
+        "Find the Taylor series of f(x) = 1/(x + 1) about x = 0.",
+        "Find the radius of convergence."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "calculus-taylor-analytic-series",
+      "verification": "Full analytic identity/standard convergent power-series construction and independent exact original derivatives through order12; incorrect constant rejected."
+    },
+    {
+      "answer": [
+        "Series: sum_{k>=0} x^(2*k+1)/4^(k+1)",
+        "Radius of convergence: 2"
+      ],
+      "branch": "calculus",
+      "fingerprint": "c87cf4c128bffb4c153f49db3f9c97479e89847937a2de23fc162596bd2c2940",
+      "id": "lebl-diffyqs-7-1-8",
+      "locator": "Exercise 7.1.8, author source ch-power-ser.tex lines 615-621",
+      "match_expressions": [
+        "Find the Taylor series of f(x) = x/(4 - x^2) about x = 0.",
+        "Find the radius of convergence.",
+        "Use the ratio test on the series itself."
+      ],
+      "question": [
+        "Find the Taylor series of f(x) = x/(4 - x^2) about x = 0.",
+        "Find the radius of convergence.",
+        "Use the ratio test on the series itself."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "calculus-taylor-analytic-series",
+      "verification": "Full analytic identity/standard convergent power-series construction and independent exact original derivatives through order12; incorrect constant rejected."
+    },
+    {
+      "answer": [
+        "Series: (x-5)^5 + 25*(x-5)^4 + 250*(x-5)^3 + 1250*(x-5)^2 + 3130*(x-5) + 3151",
+        "Radius of convergence: infinity"
+      ],
+      "branch": "calculus",
+      "fingerprint": "6915f8ba4eecd286dacbc41f46b6fcbf40baa7e2f1aab8f34c8b9a819dfd281a",
+      "id": "lebl-diffyqs-7-1-9",
+      "locator": "Exercise 7.1.9, author source ch-power-ser.tex lines 623-625",
+      "match_expressions": [
+        "Find the Taylor series of f(x) = x^5 + 5*x + 1 about x = 5."
+      ],
+      "question": [
+        "Find the Taylor series of f(x) = x^5 + 5*x + 1 about x = 5."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "calculus-taylor-analytic-series",
+      "verification": "Full analytic identity/standard convergent power-series construction and independent exact original derivatives through order12; incorrect constant rejected."
+    },
+    {
+      "answer": [
+        "Analytic function: x*exp(x)",
+        "f(1): e"
+      ],
+      "branch": "calculus",
+      "fingerprint": "24368a60100af26a7f53a5ee9744c565783d6e2291b50691c5af2ad064a2c65d",
+      "id": "lebl-diffyqs-7-1-11",
+      "locator": "Exercise 7.1.11, author source ch-power-ser.tex lines 634-637",
+      "match_expressions": [
+        "Suppose f is analytic and f^(n)(0) = n for every nonnegative integer n. Find f(1)."
+      ],
+      "question": [
+        "Suppose f is analytic and f^(n)(0) = n for every nonnegative integer n. Find f(1)."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "calculus-taylor-analytic-series",
+      "verification": "Full coefficient identity n/n! = 1/(n-1)! and entire exponential series; independent derivative checks at origin."
+    },
+    {
+      "answer": [
+        "Series: sum_{k>=0} (-1)^(k+1)*(x-2)^k",
+        "Endpoint test: nonzero term magnitude at each endpoint",
+        "Radius of convergence: 1",
+        "Interval of convergence: 1 < x < 3"
+      ],
+      "branch": "calculus",
+      "fingerprint": "64962934bd19d1b818f8686540615730d7738fa8bb596630412c5875eacd9909",
+      "id": "lebl-diffyqs-7-1-103",
+      "locator": "Exercise 7.1.103, author source ch-power-ser.tex lines 661-670",
+      "match_expressions": [
+        "Find the Taylor series of f(x) = 1/(1 - x) about x = 2.",
+        "Use the geometric series and determine all real x for which it converges."
+      ],
+      "question": [
+        "Find the Taylor series of f(x) = 1/(1 - x) about x = 2.",
+        "Use the geometric series and determine all real x for which it converges."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "calculus-taylor-analytic-series",
+      "verification": "Full analytic identity/standard convergent power-series construction and independent exact original derivatives through order12; incorrect constant rejected."
+    },
+    {
+      "answer": [
+        "Series: sum_{n>=7} x^n/(n-7)!",
+        "Radius of convergence: infinity"
+      ],
+      "branch": "calculus",
+      "fingerprint": "7bb301ad5f40a93fd016a0d676e243e07fcde22b86595a40b8b5c4ca2920a00f",
+      "id": "lebl-diffyqs-7-1-104",
+      "locator": "Exercise 7.1.104, author source ch-power-ser.tex lines 672-678",
+      "match_expressions": [
+        "Find the Taylor series of f(x) = x^7*exp(x) about x = 0."
+      ],
+      "question": [
+        "Find the Taylor series of f(x) = x^7*exp(x) about x = 0."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "calculus-taylor-analytic-series",
+      "verification": "Full analytic identity/standard convergent power-series construction and independent exact original derivatives through order12; incorrect constant rejected."
+    },
+    {
+      "answer": [
+        "Coefficient: (k - 4)*(k - 3)",
+        "New starting index: 6",
+        "Power of x: k"
+      ],
+      "branch": "calculus",
+      "fingerprint": "a822bf7e47bb027ada215e89682b754ff50ef2f5c90e1c6ed510910c925d4441",
+      "id": "lebl-diffyqs-7-1-106-a",
+      "locator": "Exercise 7.1.106(a), author source ch-power-ser.tex lines 689-703",
+      "match_expressions": [
+        "Reindex the following series so the powers are x^k.",
+        "sum from k=3 to infinity of (k*(k - 1))*x^(k+3)"
+      ],
+      "question": [
+        "Reindex the following series so the powers are x^k.",
+        "sum from k=3 to infinity of (k*(k - 1))*x^(k+3)"
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "calculus-taylor-analytic-series",
+      "verification": "Exact index bijection and symbolic coefficient substitution; independent first six term comparison and incorrect coefficient rejected."
+    },
+    {
+      "answer": [
+        "Coefficient: k + 2",
+        "New starting index: 0",
+        "Power of x: k"
+      ],
+      "branch": "calculus",
+      "fingerprint": "7d584af55de66651273432bdc69fce99a7bb139d10e7c2da4de1e1edd19a7c75",
+      "id": "lebl-diffyqs-7-1-106-b",
+      "locator": "Exercise 7.1.106(b), author source ch-power-ser.tex lines 689-703",
+      "match_expressions": [
+        "Reindex the following series so the powers are x^k.",
+        "sum from k=1 to infinity of (k + 1)*x^(k-1)"
+      ],
+      "question": [
+        "Reindex the following series so the powers are x^k.",
+        "sum from k=1 to infinity of (k + 1)*x^(k-1)"
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "calculus-taylor-analytic-series",
+      "verification": "Exact index bijection and symbolic coefficient substitution; independent first six term comparison and incorrect coefficient rejected."
+    },
+    {
+      "answer": [
+        "Coefficient: 2*k + 4",
+        "New starting index: 3",
+        "Power of x: k"
+      ],
+      "branch": "calculus",
+      "fingerprint": "27f36edcf2dbd807d01d3ce1ae0d0ba4a36828e418dad3ccd0f6e635e0465cf7",
+      "id": "lebl-diffyqs-7-1-106-c",
+      "locator": "Exercise 7.1.106(c), author source ch-power-ser.tex lines 689-703",
+      "match_expressions": [
+        "Reindex the following series so the powers are x^k.",
+        "sum from k=5 to infinity of (2*k)*x^(k-2)"
+      ],
+      "question": [
+        "Reindex the following series so the powers are x^k.",
+        "sum from k=5 to infinity of (2*k)*x^(k-2)"
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "calculus-taylor-analytic-series",
+      "verification": "Exact index bijection and symbolic coefficient substitution; independent first six term comparison and incorrect coefficient rejected."
+    },
+    {
+      "answer": [
+        "Result: 0 for 0<=t<1; (t-1)^3/3 for t>=1"
+      ],
+      "branch": "engineering",
+      "fingerprint": "1bb59c2aa8e5ce905c4e72e5cff03fc99bad6f149c8cd63ac6569b586cf205c0",
+      "id": "lebl-diffyqs-6-3-1",
+      "locator": "Exercise 6.3.1, author source ch-laplace.tex lines 1536-1539",
+      "match_expressions": [
+        "Compute the causal convolution (f * g)(t), t >= 0.",
+        "f(t) = t^2; g(t) = unit step u(t-1)."
+      ],
+      "question": [
+        "Compute the causal convolution (f * g)(t), t >= 0.",
+        "f(t) = t^2; g(t) = unit step u(t-1)."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-causal-convolution",
+      "verification": "Direct causal integration with delayed support, independent exact Laplace shift product, continuity/zero onset rejects wrong constant."
+    },
+    {
+      "answer": [
+        "Result: t - sin(t)"
+      ],
+      "branch": "engineering",
+      "fingerprint": "48f07480eaa95a32728101c91bb52e7862fdd6c70db6497492af493e956f461b",
+      "id": "lebl-diffyqs-6-3-2",
+      "locator": "Exercise 6.3.2, author source ch-laplace.tex lines 1541-1544",
+      "match_expressions": [
+        "Compute the causal convolution (f * g)(t), t >= 0.",
+        "f(t) = t; g(t) = sin(t)."
+      ],
+      "question": [
+        "Compute the causal convolution (f * g)(t), t >= 0.",
+        "f(t) = t; g(t) = sin(t)."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-causal-convolution",
+      "verification": "Independent definite convolution integral and exact product of unilateral Laplace transforms; altered result rejected."
+    },
+    {
+      "answer": [
+        "Solution: integral from 0 to t of f(tau)*g(t-tau) d tau",
+        "Kernel g(t): (exp(r1*t) - exp(r2*t))/(m*(r1 - r2))",
+        "Parameter r1,r2: (-c +/- sqrt(c^2-4km))/(2m), distinct real negative"
+      ],
+      "branch": "engineering",
+      "fingerprint": "ca26d6c0e3c1a8e38b4c6a565f052343a921ffc5e4378d2ae4902cbcedb30867",
+      "id": "lebl-diffyqs-6-3-3",
+      "locator": "Exercise 6.3.3, author source ch-laplace.tex lines 1546-1554",
+      "match_expressions": [
+        "Find x(t) as a definite integral for an arbitrary forcing f(t).",
+        "m*x'' + c*x' + k*x = f(t); x(0)=x'(0)=0.",
+        "Assume m,c,k>0 and c^2>4km."
+      ],
+      "question": [
+        "Find x(t) as a definite integral for an arbitrary forcing f(t).",
+        "m*x'' + c*x' + k*x = f(t); x(0)=x'(0)=0.",
+        "Assume m,c,k>0 and c^2>4km."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "eng-ode-green-kernels",
+      "verification": "Exact homogeneous kernel differential residual, zero lower initial derivatives, normalized highest boundary derivative; Leibniz differentiation of causal convolution yields forcing. Incorrect doubled impulse normalization rejected."
+    },
+    {
+      "answer": [
+        "Solution: integral from 0 to t of f(tau)*g(t-tau) d tau",
+        "Kernel g(t): exp(alpha*t)*sin(beta*t)/(beta*m)",
+        "Parameter alpha: -c/(2m)",
+        "Parameter beta: sqrt(4km-c^2)/(2m)"
+      ],
+      "branch": "engineering",
+      "fingerprint": "b8d8afad63cbe2ef8d99ddcdf7f693048b8aca7139fb3ca388772da118adcf26",
+      "id": "lebl-diffyqs-6-3-4",
+      "locator": "Exercise 6.3.4, author source ch-laplace.tex lines 1556-1564",
+      "match_expressions": [
+        "Find x(t) as a definite integral for an arbitrary forcing f(t).",
+        "m*x'' + c*x' + k*x = f(t); x(0)=x'(0)=0.",
+        "Assume m,c,k>0 and c^2<4km."
+      ],
+      "question": [
+        "Find x(t) as a definite integral for an arbitrary forcing f(t).",
+        "m*x'' + c*x' + k*x = f(t); x(0)=x'(0)=0.",
+        "Assume m,c,k>0 and c^2<4km."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "eng-ode-green-kernels",
+      "verification": "Exact homogeneous kernel differential residual, zero lower initial derivatives, normalized highest boundary derivative; Leibniz differentiation of causal convolution yields forcing. Incorrect doubled impulse normalization rejected."
+    },
+    {
+      "answer": [
+        "Solution: integral from 0 to t of f(tau)*g(t-tau) d tau",
+        "Kernel g(t): t*exp(r*t)/m",
+        "Parameter r: -c/(2m)"
+      ],
+      "branch": "engineering",
+      "fingerprint": "4f6b891fd59dd959b20445fb6a8fe7cb6481323dfc4bf6e1b13bcba28b184a16",
+      "id": "lebl-diffyqs-6-3-5",
+      "locator": "Exercise 6.3.5, author source ch-laplace.tex lines 1566-1574",
+      "match_expressions": [
+        "Find x(t) as a definite integral for an arbitrary forcing f(t).",
+        "m*x'' + c*x' + k*x = f(t); x(0)=x'(0)=0.",
+        "Assume m,c,k>0 and c^2=4km."
+      ],
+      "question": [
+        "Find x(t) as a definite integral for an arbitrary forcing f(t).",
+        "m*x'' + c*x' + k*x = f(t); x(0)=x'(0)=0.",
+        "Assume m,c,k>0 and c^2=4km."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "eng-ode-green-kernels",
+      "verification": "Exact homogeneous kernel differential residual, zero lower initial derivatives, normalized highest boundary derivative; Leibniz differentiation of causal convolution yields forcing. Incorrect doubled impulse normalization rejected."
+    },
+    {
+      "answer": [
+        "Solution: (2*exp(3*t/2)*sin(sqrt(3)*t/2 + pi/6) + 2)*exp(-t)/3",
+        "X(s): (s^2 + 1)/(s^3 + 1)"
+      ],
+      "branch": "engineering",
+      "fingerprint": "42ac92f31184ecc5766a5bb9e7f24adf3b0c83a314292023c1a04d58e8a8d252",
+      "id": "lebl-diffyqs-6-3-6",
+      "locator": "Exercise 6.3.6, author source ch-laplace.tex lines 1576-1581",
+      "match_expressions": [
+        "Solve the integral equation.",
+        "x(t) = exp(-t) + integral from 0 to t of cos(t-tau)*x(tau) d tau."
+      ],
+      "question": [
+        "Solve the integral equation.",
+        "x(t) = exp(-t) + integral from 0 to t of cos(t-tau)*x(tau) d tau."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "eng-causal-convolution",
+      "verification": "Exact rational Laplace equation and independent transformed homogeneous differential identity with original causal initial conditions; wrong starting value rejected."
+    },
+    {
+      "answer": [
+        "Solution: 2*sqrt(3)*exp(t/2)*sin(sqrt(3)*t/2 + pi/3)/3",
+        "X(s): s/(s^2 - s + 1)"
+      ],
+      "branch": "engineering",
+      "fingerprint": "8a8204990f1fd39c796dffe0b384bddd3e9ec8f9546e83692e3baf39ea1e7db7",
+      "id": "lebl-diffyqs-6-3-7",
+      "locator": "Exercise 6.3.7, author source ch-laplace.tex lines 1583-1588",
+      "match_expressions": [
+        "Solve the integral equation.",
+        "x(t) = cos(t) + integral from 0 to t of cos(t-tau)*x(tau) d tau."
+      ],
+      "question": [
+        "Solve the integral equation.",
+        "x(t) = cos(t) + integral from 0 to t of cos(t-tau)*x(tau) d tau."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "eng-causal-convolution",
+      "verification": "Exact rational Laplace equation and independent transformed homogeneous differential identity with original causal initial conditions; wrong starting value rejected."
+    },
+    {
+      "answer": [
+        "Inverse transform: t*sin(2*t)/4"
+      ],
+      "branch": "engineering",
+      "fingerprint": "d7f1f428090753621d36b7861202c116bba43c623fb2ac0868d8cd36ee0ab69d",
+      "id": "lebl-diffyqs-6-3-8",
+      "locator": "Exercise 6.3.8, author source ch-laplace.tex lines 1590-1593",
+      "match_expressions": [
+        "Find the inverse Laplace transform using convolution.",
+        "s/(s^2 + 4)^2"
+      ],
+      "question": [
+        "Find the inverse Laplace transform using convolution.",
+        "s/(s^2 + 4)^2"
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-causal-convolution",
+      "verification": "Exact partial product, direct convolution of inverse factors, independent Laplace of candidate; altered constant rejected."
+    },
+    {
+      "answer": [
+        "Solution: integral from 0 to t of exp(-tau^2)*sinh(sqrt(2)*(t-tau))/sqrt(2) d tau",
+        "Kernel g(t): sqrt(2)*sinh(sqrt(2)*t)/2"
+      ],
+      "branch": "engineering",
+      "fingerprint": "565d80219237672768a30b5bb874dbfd0694bdfc889376aa213c6e612adce568",
+      "id": "lebl-diffyqs-6-3-9",
+      "locator": "Exercise 6.3.9, author source ch-laplace.tex lines 1595-1600",
+      "match_expressions": [
+        "Use convolution to solve x''-2x = exp(-t^2), x(0)=x'(0)=0.",
+        "Write the result as a definite integral; do not transform the forcing directly."
+      ],
+      "question": [
+        "Use convolution to solve x''-2x = exp(-t^2), x(0)=x'(0)=0.",
+        "Write the result as a definite integral; do not transform the forcing directly."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "eng-ode-green-kernels",
+      "verification": "Exact Green-kernel homogeneous derivative and normalized initial derivative; convolution derivative theorem gives source forcing without attempting Gaussian Laplace."
+    },
+    {
+      "answer": [
+        "Result: sin(t)/2 + cos(t)/2 - exp(-t)/2"
+      ],
+      "branch": "engineering",
+      "fingerprint": "fca9cc9d9452aa89691305d2d68d1255e9a4be89d984f4e61bc914a6c711382c",
+      "id": "lebl-diffyqs-6-3-101",
+      "locator": "Exercise 6.3.101, author source ch-laplace.tex lines 1604-1610",
+      "match_expressions": [
+        "Compute the causal convolution (f * g)(t), t >= 0.",
+        "f(t) = cos(t); g(t) = exp(-t)."
+      ],
+      "question": [
+        "Compute the causal convolution (f * g)(t), t >= 0.",
+        "f(t) = cos(t); g(t) = exp(-t)."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-causal-convolution",
+      "verification": "Independent definite convolution integral and exact product of unilateral Laplace transforms; altered result rejected."
+    },
+    {
+      "answer": [
+        "Inverse transform: 5*t - 5*sin(t)"
+      ],
+      "branch": "engineering",
+      "fingerprint": "988909e7c55598dc35e7e147027d4f91162101809fbf41636f2d13cc1fcd30bc",
+      "id": "lebl-diffyqs-6-3-102",
+      "locator": "Exercise 6.3.102, author source ch-laplace.tex lines 1612-1618",
+      "match_expressions": [
+        "Find the inverse Laplace transform using convolution.",
+        "5/(s^4 + s^2)"
+      ],
+      "question": [
+        "Find the inverse Laplace transform using convolution.",
+        "5/(s^4 + s^2)"
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-causal-convolution",
+      "verification": "Exact partial product, direct convolution of inverse factors, independent Laplace of candidate; altered constant rejected."
+    },
+    {
+      "answer": [
+        "Solution: -t*cos(t)/2 + sin(t)/2"
+      ],
+      "branch": "engineering",
+      "fingerprint": "0d8a46445b33ef643d644983fb0f1ad448bf9bdb494f4f506b0e5016efa0db54",
+      "id": "lebl-diffyqs-6-3-103",
+      "locator": "Exercise 6.3.103, author source ch-laplace.tex lines 1620-1625",
+      "match_expressions": [
+        "Use convolution to solve x''+x = sin(t), x(0)=x'(0)=0."
+      ],
+      "question": [
+        "Use convolution to solve x''+x = sin(t), x(0)=x'(0)=0."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "eng-ode-green-kernels",
+      "verification": "Exact sine convolution, independent original ODE residual and both zero initial values; altered initial value rejected."
+    },
+    {
+      "answer": [
+        "Solution: integral from 0 to t of f(tau)*g(t-tau) d tau",
+        "Kernel g(t): 1 - cos(t)"
+      ],
+      "branch": "engineering",
+      "fingerprint": "b5000e77934777045c29e7d3f3e2b5bd4debb88c9e473e8913838b6ffb5b4fe3",
+      "id": "lebl-diffyqs-6-3-104",
+      "locator": "Exercise 6.3.104, author source ch-laplace.tex lines 1627-1633",
+      "match_expressions": [
+        "Solve x''' + x' = f(t) with x(0)=x'(0)=x''(0)=0.",
+        "Use convolution and write the result as a definite integral."
+      ],
+      "question": [
+        "Solve x''' + x' = f(t) with x(0)=x'(0)=x''(0)=0.",
+        "Use convolution and write the result as a definite integral."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "eng-ode-green-kernels",
+      "verification": "Exact homogeneous kernel differential residual, zero lower initial derivatives, normalized highest boundary derivative; Leibniz differentiation of causal convolution yields forcing. Incorrect doubled impulse normalization rejected."
+    },
+    {
+      "answer": [
+        "Causal solution: 0 before t=0; 2*sqrt(3)*exp(-t/2)*sin(sqrt(3)*t/2)/3 after impulse",
+        "Jump in first derivative: 1"
+      ],
+      "branch": "engineering",
+      "fingerprint": "1afd85a65e1041011da5f2c51beaee12288b6bf4a8a5b49488db5c412baa07a4",
+      "id": "lebl-diffyqs-6-4-1",
+      "locator": "Exercise 6.4.1, author source ch-laplace.tex lines 2091-2094",
+      "match_expressions": [
+        "Find the causal impulse response.",
+        "x'' + x' + x = delta(t).",
+        "x(0)=0; x'(0)=0. Use zero pre-impulse initial values."
+      ],
+      "question": [
+        "Find the causal impulse response.",
+        "x'' + x' + x = delta(t).",
+        "x(0)=0; x'(0)=0. Use zero pre-impulse initial values."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-impulse-distributions",
+      "verification": "Exact homogeneous residual for positive time, lower derivative continuity and normalized highest derivative jump (distributional delta); independent unilateral transform. Incorrect doubled jump rejected."
+    },
+    {
+      "answer": [
+        "Causal solution: 0 before t=0; t*exp(-t) after impulse",
+        "Jump in first derivative: 1"
+      ],
+      "branch": "engineering",
+      "fingerprint": "15ee6afb1b6fa1e0ff053d9977f1629efc3b489e972b967f7797577cdb6777e9",
+      "id": "lebl-diffyqs-6-4-2",
+      "locator": "Exercise 6.4.2, author source ch-laplace.tex lines 2096-2099",
+      "match_expressions": [
+        "Find the causal impulse response.",
+        "x'' + 2*x' + x = delta(t).",
+        "x(0)=0; x'(0)=0. Use zero pre-impulse initial values."
+      ],
+      "question": [
+        "Find the causal impulse response.",
+        "x'' + 2*x' + x = delta(t).",
+        "x(0)=0; x'(0)=0. Use zero pre-impulse initial values."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-impulse-distributions",
+      "verification": "Exact homogeneous residual for positive time, lower derivative continuity and normalized highest derivative jump (distributional delta); independent unilateral transform. Incorrect doubled jump rejected."
+    },
+    {
+      "answer": [
+        "Causal solution: 0 before t=1; 2*sin(2*t - 2) after impulse",
+        "Jump in first derivative: 4"
+      ],
+      "branch": "engineering",
+      "fingerprint": "824d57b43af8bffd8ce258eb1e8999263c7c657a06a6000073fc9be49ce7423a",
+      "id": "lebl-diffyqs-6-4-3",
+      "locator": "Exercise 6.4.3, author source ch-laplace.tex lines 2101-2105",
+      "match_expressions": [
+        "Find the causal impulse response.",
+        "x'' + 4*x = 4*delta(t-1).",
+        "x(0)=0; x'(0)=0. Use zero pre-impulse initial values."
+      ],
+      "question": [
+        "Find the causal impulse response.",
+        "x'' + 4*x = 4*delta(t-1).",
+        "x(0)=0; x'(0)=0. Use zero pre-impulse initial values."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-impulse-distributions",
+      "verification": "Exact homogeneous residual for positive time, lower derivative continuity and normalized highest derivative jump (distributional delta); independent unilateral transform. Incorrect doubled jump rejected."
+    },
+    {
+      "answer": [
+        "Solution: (-2*t + (t^2 - 4*t + 6)*exp(t) - 6)*exp(-t)"
+      ],
+      "branch": "engineering",
+      "fingerprint": "38ba046d99498f06dadb476131ebf5b87f069ef4597a7c0c7e20af459343155e",
+      "id": "lebl-diffyqs-6-4-5",
+      "locator": "Exercise 6.4.5, author source ch-laplace.tex lines 2116-2120",
+      "match_expressions": [
+        "The zero-state impulse response for Lx = delta(t) is t*exp(-t) for t > 0.",
+        "Find x(t) for Lx = t^2 and x(0)=x'(0)=0, t>0."
+      ],
+      "question": [
+        "The zero-state impulse response for Lx = delta(t) is t*exp(-t) for t > 0.",
+        "Find x(t) for Lx = t^2 and x(0)=x'(0)=0, t>0."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-ode-green-kernels",
+      "verification": "Exact convolution with given causal impulse response, independent original transfer product and zero-state ODE residual; wrong initial value rejected."
+    },
+    {
+      "answer": [
+        "Regular part for t >= 0: t + 1",
+        "Impulse terms: 1*delta(t)"
+      ],
+      "branch": "engineering",
+      "fingerprint": "c812871f583ae3f28884b6abf753c31633456df7e81713c7b439ea4753b86961",
+      "id": "lebl-diffyqs-6-4-6",
+      "locator": "Exercise 6.4.6, author source ch-laplace.tex lines 2122-2125",
+      "match_expressions": [
+        "Compute the causal inverse Laplace transform, allowing Dirac impulse terms.",
+        "(s^2 + s + 1)/s^2"
+      ],
+      "question": [
+        "Compute the causal inverse Laplace transform, allowing Dirac impulse terms.",
+        "(s^2 + s + 1)/s^2"
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-impulse-distributions",
+      "verification": "Exact algebraic distribution transform of each impulse including shift, independent Laplace of ordinary causal part; altered regular constant rejected."
+    },
+    {
+      "answer": [
+        "Domain: 0<=x<=L",
+        "Left polynomial (x <= load position): x^3/12 - x/4",
+        "Right polynomial (x >= load position): -x^3/12 + x^2/2 - 3*x/4 + 1/6"
+      ],
+      "branch": "engineering",
+      "fingerprint": "6d88310066eda354063db4ba6d27dc14adaca3c6f7098ce17741a7822c33058f",
+      "id": "lebl-diffyqs-6-4-7",
+      "locator": "Exercise 6.4.7, author source ch-laplace.tex lines 2127-2129",
+      "match_expressions": [
+        "A simply supported beam of length 2 has EI=1 and a unit downward point load at x=1.",
+        "Find its deflection y(x), with y(0)=y''(0)=y(L)=y''(L)=0; upward is positive.",
+        "Use four integrations in x."
+      ],
+      "question": [
+        "A simply supported beam of length 2 has EI=1 and a unit downward point load at x=1.",
+        "Find its deflection y(x), with y(0)=y''(0)=y(L)=y''(L)=0; upward is positive.",
+        "Use four integrations in x."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "eng-beam-deflection",
+      "verification": "Independent piecewise cubic linear system and fourfold truncated-power integration; four support conditions, first three continuity constraints and exact third-derivative jump -1; wrong support control rejected."
+    },
+    {
+      "answer": [
+        "Domain: 0<=x<=L",
+        "Left polynomial (x <= load position): x^3/24 - 5*x/128",
+        "Right polynomial (x >= load position): -x^3/8 + 3*x^2/8 - 41*x/128 + 9/128"
+      ],
+      "branch": "engineering",
+      "fingerprint": "a90c54d1e35cb65d04aea1c16dd1f033cdd69e8f1efbd9474d35327b63c9da23",
+      "id": "lebl-diffyqs-6-4-8",
+      "locator": "Exercise 6.4.8, author source ch-laplace.tex lines 2131-2136",
+      "match_expressions": [
+        "A simply supported beam of length 1 has EI=1 and a unit downward point load at x=3/4.",
+        "Find its deflection y(x), with y(0)=y''(0)=y(L)=y''(L)=0; upward is positive."
+      ],
+      "question": [
+        "A simply supported beam of length 1 has EI=1 and a unit downward point load at x=3/4.",
+        "Find its deflection y(x), with y(0)=y''(0)=y(L)=y''(L)=0; upward is positive."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "eng-beam-deflection",
+      "verification": "Independent piecewise cubic linear system and fourfold truncated-power integration; four support conditions, first three continuity constraints and exact third-derivative jump -1; wrong support control rejected."
+    },
+    {
+      "answer": [
+        "Causal solution: 0 before t=0; t after impulse",
+        "Jump in first derivative: 1"
+      ],
+      "branch": "engineering",
+      "fingerprint": "c5d1652d5f2419ef4386729cee2b207319acb0979b227de73a566c15c1f0943b",
+      "id": "lebl-diffyqs-6-4-101",
+      "locator": "Exercise 6.4.101, author source ch-laplace.tex lines 2140-2146",
+      "match_expressions": [
+        "Find the causal impulse response.",
+        "x'' = delta(t).",
+        "x(0)=0; x'(0)=0. Use zero pre-impulse initial values."
+      ],
+      "question": [
+        "Find the causal impulse response.",
+        "x'' = delta(t).",
+        "x(0)=0; x'(0)=0. Use zero pre-impulse initial values."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-impulse-distributions",
+      "verification": "Exact homogeneous residual for positive time, lower derivative continuity and normalized highest derivative jump (distributional delta); independent unilateral transform. Incorrect doubled jump rejected."
+    },
+    {
+      "answer": [
+        "Causal solution: 0 before t=0; exp(-a*t) after impulse",
+        "Jump in value: 1"
+      ],
+      "branch": "engineering",
+      "fingerprint": "d34f6754a831d69bbdc47421d76ec77e82ce817a3d35d27e126f96fb7f8b6df7",
+      "id": "lebl-diffyqs-6-4-102",
+      "locator": "Exercise 6.4.102, author source ch-laplace.tex lines 2148-2154",
+      "match_expressions": [
+        "Find the causal impulse response.",
+        "x' + a*x = delta(t).",
+        "x(0)=0. Use zero pre-impulse initial values."
+      ],
+      "question": [
+        "Find the causal impulse response.",
+        "x' + a*x = delta(t).",
+        "x(0)=0. Use zero pre-impulse initial values."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-impulse-distributions",
+      "verification": "Exact homogeneous residual for positive time, lower derivative continuity and normalized highest derivative jump (distributional delta); independent unilateral transform. Incorrect doubled jump rejected."
+    },
+    {
+      "answer": [
+        "Solution: (1 - cos(t))*exp(t)"
+      ],
+      "branch": "engineering",
+      "fingerprint": "66e1791b2934deb12c0c61cafc36b56dee1e40a35a0d014737d9caa5587d3efd",
+      "id": "lebl-diffyqs-6-4-103",
+      "locator": "Exercise 6.4.103, author source ch-laplace.tex lines 2158-2165",
+      "match_expressions": [
+        "The zero-state impulse response for Lx = delta(t) is exp(t)*sin(t) for t > 0.",
+        "Find x(t) for Lx = exp(t) and x(0)=x'(0)=0, t>0.",
+        "Give a closed form."
+      ],
+      "question": [
+        "The zero-state impulse response for Lx = delta(t) is exp(t)*sin(t) for t > 0.",
+        "Find x(t) for Lx = exp(t) and x(0)=x'(0)=0, t>0.",
+        "Give a closed form."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-ode-green-kernels",
+      "verification": "Exact direct convolution, independent transfer product, corresponding original homogeneous kernel operator and zero-state verification."
+    },
+    {
+      "answer": [
+        "Regular part for t >= 0: -sin(t)",
+        "Impulse terms: 1*delta(t)"
+      ],
+      "branch": "engineering",
+      "fingerprint": "3cbb300326236e12acef0f573e1f3b406d920b5d2360c656a6ec72cd3b9de5cf",
+      "id": "lebl-diffyqs-6-4-104",
+      "locator": "Exercise 6.4.104, author source ch-laplace.tex lines 2167-2173",
+      "match_expressions": [
+        "Compute the causal inverse Laplace transform, allowing Dirac impulse terms.",
+        "s^2/(s^2 + 1)"
+      ],
+      "question": [
+        "Compute the causal inverse Laplace transform, allowing Dirac impulse terms.",
+        "s^2/(s^2 + 1)"
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-impulse-distributions",
+      "verification": "Exact algebraic distribution transform of each impulse including shift, independent Laplace of ordinary causal part; altered regular constant rejected."
+    },
+    {
+      "answer": [
+        "Regular part for t >= 0: 2*t",
+        "Impulse terms: 3*delta(t-1)"
+      ],
+      "branch": "engineering",
+      "fingerprint": "68fbe2d05b738fdfa2a75fefcb0aed2b100e8414558dc22d71bfb08a2f78d3f1",
+      "id": "lebl-diffyqs-6-4-105",
+      "locator": "Exercise 6.4.105, author source ch-laplace.tex lines 2176-2182",
+      "match_expressions": [
+        "Compute the causal inverse Laplace transform, allowing Dirac impulse terms.",
+        "(3*s^2*exp(-s) + 2)/s^2"
+      ],
+      "question": [
+        "Compute the causal inverse Laplace transform, allowing Dirac impulse terms.",
+        "(3*s^2*exp(-s) + 2)/s^2"
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-impulse-distributions",
+      "verification": "Exact algebraic distribution transform of each impulse including shift, independent Laplace of ordinary causal part; altered regular constant rejected."
+    },
+    {
+      "answer": [
+        "Even extension: a0 = 2/3; a_n = 4/(pi^2*n^2); b_n = 0",
+        "Series: a0/2 + sum_(n>=1) a_n*cos(n*pi*t/L)",
+        "Odd extension: a0 = 0; a_n = 0; b_n = (4*(-1)^n + 2*pi^2*n^2 - 4)/(pi^3*n^3)",
+        "Series: sum_(n>=1) b_n*sin(n*pi*t/L)",
+        "Continuity: even extension continuous (matches at 0 and endpoints; absolute 1/n^2 convergence); odd jumps at 0 (one-sided -1 and +1); at jumps Fourier sum midpoint",
+        "Here L = 1, the half-period."
+      ],
+      "branch": "engineering",
+      "fingerprint": "97d0c025ce815011e7e81f0b66cf8b8f018a072634c8f76c92c18795f1fa40f0",
+      "id": "lebl-diffyqs-4-4-5",
+      "locator": "Exercise 4.4.5, author source ch-fourier-and-pde.tex lines 2744-2750",
+      "match_expressions": [
+        "Find the Fourier series of both the odd and even periodic extensions.",
+        "For 0 <= t <= 1: f(t) = (t - 1)^2.",
+        "Which extension is continuous? Justify from the coefficients."
+      ],
+      "question": [
+        "Find the Fourier series of both the odd and even periodic extensions.",
+        "For 0 <= t <= 1: f(t) = (t - 1)^2.",
+        "Which extension is continuous? Justify from the coefficients."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "eng-fourier-extensions",
+      "verification": "Exact sine/cosine integration, parity and direct extension endpoint limits; even coefficients absolutely summable, odd jump verified directly."
+    },
+    {
+      "answer": [
+        "Even extension: a0 = pi; a_n = (2*(-1)^n - 2)/(pi*n^2); b_n = 0",
+        "Series: a0/2 + sum_(n>=1) a_n*cos(n*pi*t/L)",
+        "Odd extension: a0 = 0; a_n = 0; b_n = 2*(-1)^(n + 1)/n",
+        "Series: sum_(n>=1) b_n*sin(n*pi*t/L)",
+        "Here L = pi, the half-period."
+      ],
+      "branch": "engineering",
+      "fingerprint": "d59e759d9ee992081226b572d2c85f34ecc7ad775c3a4c3bb794cd5d7b701a7b",
+      "id": "lebl-diffyqs-4-4-6",
+      "locator": "Exercise 4.4.6, author source ch-fourier-and-pde.tex lines 2752-2755",
+      "match_expressions": [
+        "Find the Fourier series of both the odd and even periodic extensions.",
+        "For 0 <= t <= pi: f(t) = t."
+      ],
+      "question": [
+        "Find the Fourier series of both the odd and even periodic extensions.",
+        "For 0 <= t <= pi: f(t) = t."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. Combined odd/even exercise; even half overlaps earlier Exercise 4.2.4.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "eng-fourier-extensions",
+      "verification": "Exact independent harmonic integrals and parity; wrong coefficients refused."
+    },
+    {
+      "answer": [
+        "a0: 4/pi",
+        "a_n: 4/(pi*(1-n^2)) for even n; 0 for odd n",
+        "b_n: 0",
+        "Series: a0/2 + sum_(n>=1) a_n*cos(n*pi*t/L)",
+        "Here L = pi, the half-period."
+      ],
+      "branch": "engineering",
+      "fingerprint": "7d78d66456eafc7914010655e1d57b634c617d5a07c925a0edd6c2cda23246c5",
+      "id": "lebl-diffyqs-4-4-7",
+      "locator": "Exercise 4.4.7, author source ch-fourier-and-pde.tex lines 2757-2760",
+      "match_expressions": [
+        "Find the Fourier series of the even periodic extension.",
+        "For 0 <= t <= pi: f(t) = sin(t)."
+      ],
+      "question": [
+        "Find the Fourier series of the even periodic extension.",
+        "For 0 <= t <= pi: f(t) = sin(t)."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-fourier-extensions",
+      "verification": "Exact symbolically integrated general harmonic coefficients on source half interval; parity fixes other coefficients, independent first eight exact harmonic integrals and wrong coefficient control."
+    },
+    {
+      "answer": [
+        "Solution: (-cos(t) + cos(t - 2))*sin(t)/(2*sin(2))"
+      ],
+      "branch": "engineering",
+      "fingerprint": "4ef78b3276502f2daf53d25d3236670fc973827292bb5bd31ec90bdbb6cafc4b",
+      "id": "lebl-diffyqs-4-4-8-a",
+      "locator": "Exercise 4.4.8(a), author source ch-fourier-and-pde.tex lines 2762-2773",
+      "match_expressions": [
+        "Solve x'' + 4*x = 1 on 0<t<1.",
+        "Boundary conditions: x(0)=x(1)=0."
+      ],
+      "question": [
+        "Solve x'' + 4*x = 1 on 0<t<1.",
+        "Boundary conditions: x(0)=x(1)=0."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-fourier-boundary-value",
+      "verification": "Exact particular plus independent two-constant boundary solution, original residual and both endpoint constraints; nonzero sin(sqrt(c)) proves uniqueness."
+    },
+    {
+      "answer": [
+        "Solution: 1/4"
+      ],
+      "branch": "engineering",
+      "fingerprint": "8b9ed4c1455bebd336dfcef329954289217cbd92bd705154d59af10432d6f713",
+      "id": "lebl-diffyqs-4-4-8-b",
+      "locator": "Exercise 4.4.8(b), author source ch-fourier-and-pde.tex lines 2762-2773",
+      "match_expressions": [
+        "Solve x'' + 4*x = 1 on 0<t<1.",
+        "Boundary conditions: x'(0)=x'(1)=0."
+      ],
+      "question": [
+        "Solve x'' + 4*x = 1 on 0<t<1.",
+        "Boundary conditions: x'(0)=x'(1)=0."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-fourier-boundary-value",
+      "verification": "Exact particular plus independent two-constant boundary solution, original residual and both endpoint constraints; nonzero sin(sqrt(c)) proves uniqueness."
+    },
+    {
+      "answer": [
+        "Solution: sin(2*pi*t)/(9 - 4*pi^2)"
+      ],
+      "branch": "engineering",
+      "fingerprint": "8e5a92bf6a245fa23f327543b66ac58dd2049bb829a95433a517d0c56b43b522",
+      "id": "lebl-diffyqs-4-4-9-a",
+      "locator": "Exercise 4.4.9(a), author source ch-fourier-and-pde.tex lines 2775-2785",
+      "match_expressions": [
+        "Solve x'' + 9*x = sin(2*pi*t) on 0<t<1.",
+        "Boundary conditions: x(0)=x(1)=0."
+      ],
+      "question": [
+        "Solve x'' + 9*x = sin(2*pi*t) on 0<t<1.",
+        "Boundary conditions: x(0)=x(1)=0."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-fourier-boundary-value",
+      "verification": "Exact particular plus independent two-constant boundary solution, original residual and both endpoint constraints; nonzero sin(sqrt(c)) proves uniqueness."
+    },
+    {
+      "answer": [
+        "Solution: (-4*pi*cos(3*t) + 4*pi*cos(3*t - 3) - 3*cos(2*pi*t - 3) + 3*cos(2*pi*t + 3))/(6*(-9 + 4*pi^2)*sin(3))"
+      ],
+      "branch": "engineering",
+      "fingerprint": "739e93777c1e7a31e238ba2ca8d1f7fbff0ab3b2e70ee71e022dd794d0fe797f",
+      "id": "lebl-diffyqs-4-4-9-b",
+      "locator": "Exercise 4.4.9(b), author source ch-fourier-and-pde.tex lines 2775-2785",
+      "match_expressions": [
+        "Solve x'' + 9*x = sin(2*pi*t) on 0<t<1.",
+        "Boundary conditions: x'(0)=x'(1)=0."
+      ],
+      "question": [
+        "Solve x'' + 9*x = sin(2*pi*t) on 0<t<1.",
+        "Boundary conditions: x'(0)=x'(1)=0."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-fourier-boundary-value",
+      "verification": "Exact particular plus independent two-constant boundary solution, original residual and both endpoint constraints; nonzero sin(sqrt(c)) proves uniqueness."
+    },
+    {
+      "answer": [
+        "Solution: sum b_n*sin(n*pi*t)/(3-n^2*pi^2)",
+        "Scope: Fourier solution under usual regularity or weak-series interpretation",
+        "Every unmarked mode sum runs over n=1,2,3,... ."
+      ],
+      "branch": "engineering",
+      "fingerprint": "5800533dc6c806512899bfb8f52a367ea4de4ecc64267968489317596a90edd2",
+      "id": "lebl-diffyqs-4-4-10",
+      "locator": "Exercise 4.4.10, author source ch-fourier-and-pde.tex lines 2787-2794",
+      "match_expressions": [
+        "Solve x''+3x = sum_(n>=1) b_n*sin(n*pi*t) with x(0)=x(1)=0.",
+        "Write the solution as a Fourier sine series with coefficients expressed in terms of the given forcing."
+      ],
+      "question": [
+        "Solve x''+3x = sum_(n>=1) b_n*sin(n*pi*t) with x(0)=x(1)=0.",
+        "Write the solution as a Fourier sine series with coefficients expressed in terms of the given forcing."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "eng-fourier-boundary-value",
+      "verification": "Exact individual mode operator and Dirichlet residual; n>=1 and pi^2>3 rule out resonance."
+    },
+    {
+      "answer": [
+        "Values in requested order: 1, 0, -1, -1, 3/8, 1, -1"
+      ],
+      "branch": "engineering",
+      "fingerprint": "1c7a92ca5776fb135affbbf448c107c03caf3355544ba2e0ae746b83806d3dc9",
+      "id": "lebl-diffyqs-4-4-11",
+      "locator": "Exercise 4.4.11, author source ch-fourier-and-pde.tex lines 2796-2800",
+      "match_expressions": [
+        "Let F(t) be the odd periodic extension of f(t)=t^2*(2-t) on 0 <= t <= 2.",
+        "Evaluate F at t = 1, 2, 3, -1, 9/2, 101, 103. Do not compute the sine series."
+      ],
+      "question": [
+        "Let F(t) be the odd periodic extension of f(t)=t^2*(2-t) on 0 <= t <= 2.",
+        "Evaluate F at t = 1, 2, 3, -1, 9/2, 101, 103. Do not compute the sine series."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "eng-fourier-extensions",
+      "verification": "Exact period-4 reduction into source half interval, odd sign and zero endpoints; independently shift every argument by one period."
+    },
+    {
+      "answer": [
+        "a0: 1",
+        "a_n: (2*(-1)^n - 2)/(pi^2*n^2)",
+        "b_n: 0",
+        "Series: a0/2 + sum_(n>=1) a_n*cos(n*pi*t/L)",
+        "Here L = 3, the half-period."
+      ],
+      "branch": "engineering",
+      "fingerprint": "84865ac335a02cdf187446ef39289845e2b50a1565d91c372478f04d7b8fa672",
+      "id": "lebl-diffyqs-4-4-101-a",
+      "locator": "Exercise 4.4.101(a), author source ch-fourier-and-pde.tex lines 2804-2823",
+      "match_expressions": [
+        "Find the Fourier series of the even periodic extension.",
+        "For 0 <= t <= 3: f(t) = t/3."
+      ],
+      "question": [
+        "Find the Fourier series of the even periodic extension.",
+        "For 0 <= t <= 3: f(t) = t/3."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-fourier-extensions",
+      "verification": "Exact symbolically integrated general harmonic coefficients on source half interval; parity fixes other coefficients, independent first eight exact harmonic integrals and wrong coefficient control."
+    },
+    {
+      "answer": [
+        "a0: 0",
+        "a_n: 0",
+        "b_n: 2*(-1)^(n + 1)/(pi*n)",
+        "Series: sum_(n>=1) b_n*sin(n*pi*t/L)",
+        "Here L = 3, the half-period."
+      ],
+      "branch": "engineering",
+      "fingerprint": "e4ccce02684cc0c8414a901fbe604d19b939197a5e0eacce98e8520bd0650ecf",
+      "id": "lebl-diffyqs-4-4-101-b",
+      "locator": "Exercise 4.4.101(b), author source ch-fourier-and-pde.tex lines 2804-2823",
+      "match_expressions": [
+        "Find the Fourier series of the odd periodic extension.",
+        "For 0 <= t <= 3: f(t) = t/3."
+      ],
+      "question": [
+        "Find the Fourier series of the odd periodic extension.",
+        "For 0 <= t <= 3: f(t) = t/3."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-fourier-extensions",
+      "verification": "Exact symbolically integrated general harmonic coefficients on source half interval; parity fixes other coefficients, independent first eight exact harmonic integrals and wrong coefficient control."
+    },
+    {
+      "answer": [
+        "a0: 0",
+        "a_n: 1 if n=2; 0 otherwise",
+        "b_n: 0",
+        "Series: a0/2 + sum_(n>=1) a_n*cos(n*pi*t/L)",
+        "Here L = pi, the half-period."
+      ],
+      "branch": "engineering",
+      "fingerprint": "bd3b970a4e202e0d9769af76b497abd368f8ad48b4de66c9c2d40ad7aead6fbc",
+      "id": "lebl-diffyqs-4-4-102-a",
+      "locator": "Exercise 4.4.102(a), author source ch-fourier-and-pde.tex lines 2825-2840",
+      "match_expressions": [
+        "Find the Fourier series of the even periodic extension.",
+        "For 0 <= t <= pi: f(t) = cos(2*t)."
+      ],
+      "question": [
+        "Find the Fourier series of the even periodic extension.",
+        "For 0 <= t <= pi: f(t) = cos(2*t)."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-fourier-extensions",
+      "verification": "Exact symbolically integrated general harmonic coefficients on source half interval; parity fixes other coefficients, independent first eight exact harmonic integrals and wrong coefficient control."
+    },
+    {
+      "answer": [
+        "a0: 0",
+        "a_n: 0",
+        "b_n: 4*n/(pi*(n^2-4)) for odd n; 0 for even n",
+        "Series: sum_(n>=1) b_n*sin(n*pi*t/L)",
+        "Here L = pi, the half-period."
+      ],
+      "branch": "engineering",
+      "fingerprint": "cce9335858cc1806e31fe1102cbbd5960ab7f4bdcb17d348a6b216092b50e939",
+      "id": "lebl-diffyqs-4-4-102-b",
+      "locator": "Exercise 4.4.102(b), author source ch-fourier-and-pde.tex lines 2825-2840",
+      "match_expressions": [
+        "Find the Fourier series of the odd periodic extension.",
+        "For 0 <= t <= pi: f(t) = cos(2*t)."
+      ],
+      "question": [
+        "Find the Fourier series of the odd periodic extension.",
+        "For 0 <= t <= pi: f(t) = cos(2*t)."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-fourier-extensions",
+      "verification": "Exact symbolically integrated general harmonic coefficients on source half interval; parity fixes other coefficients, independent first eight exact harmonic integrals and wrong coefficient control."
+    },
+    {
+      "answer": [
+        "Result: f(t)",
+        "Justification: both extensions equal f(t)."
+      ],
+      "branch": "engineering",
+      "fingerprint": "85a30152ed50e4d9ee4c9a954696f9fde517e8468bf3e616485ab44e5ed5b195",
+      "id": "lebl-diffyqs-4-4-103-a",
+      "locator": "Exercise 4.4.103(a), author source ch-fourier-and-pde.tex lines 2842-2855",
+      "match_expressions": [
+        "Let f be defined on 0 <= t < 1; F_odd and F_even are its odd and even periodic extensions.",
+        "Find and justify g(t)=(F_odd(t)+F_even(t))/2 for 0<=t<1."
+      ],
+      "question": [
+        "Let f be defined on 0 <= t < 1; F_odd and F_even are its odd and even periodic extensions.",
+        "Find and justify g(t)=(F_odd(t)+F_even(t))/2 for 0<=t<1."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "eng-fourier-extensions",
+      "verification": "Direct exact average of two equal source values; wrong added constant control."
+    },
+    {
+      "answer": [
+        "Result: 0",
+        "Justification: odd = -f(-t); even = f(-t)."
+      ],
+      "branch": "engineering",
+      "fingerprint": "ecb2a7905405f9f3014940e2c5b299060de563e4d043d54f59bff0d847b0a6dc",
+      "id": "lebl-diffyqs-4-4-103-b",
+      "locator": "Exercise 4.4.103(b), author source ch-fourier-and-pde.tex lines 2842-2855",
+      "match_expressions": [
+        "Let f be defined on 0 <= t < 1; F_odd and F_even are its odd and even periodic extensions.",
+        "Find and justify g(t)=(F_odd(t)+F_even(t))/2 for -1<t<0."
+      ],
+      "question": [
+        "Let f be defined on 0 <= t < 1; F_odd and F_even are its odd and even periodic extensions.",
+        "Find and justify g(t)=(F_odd(t)+F_even(t))/2 for -1<t<0."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "eng-fourier-extensions",
+      "verification": "Direct exact cancellation of opposite source values; wrong nonzero average control."
+    },
+    {
+      "answer": [
+        "Solution: -sum sin(nt)/(n^2*(1+n^2))",
+        "Every unmarked mode sum runs over n=1,2,3,... ."
+      ],
+      "branch": "engineering",
+      "fingerprint": "c036ae7d0792a7c7f44185c9425ac6f631d7f69de92be3402c6056297f6bef71",
+      "id": "lebl-diffyqs-4-4-104",
+      "locator": "Exercise 4.4.104, author source ch-fourier-and-pde.tex lines 2857-2864",
+      "match_expressions": [
+        "Solve x''-x = sum_(n>=1) sin(nt)/n^2 with x(0)=x(pi)=0.",
+        "Write the solution as a Fourier sine series with coefficients expressed in terms of the given forcing."
+      ],
+      "question": [
+        "Solve x''-x = sum_(n>=1) sin(nt)/n^2 with x(0)=x(pi)=0.",
+        "Write the solution as a Fourier sine series with coefficients expressed in terms of the given forcing."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "eng-fourier-boundary-value",
+      "verification": "Exact per-mode differential/Dirichlet residual; second derivative series bounded by summable 1/(1+n^2), justifies termwise differentiation."
+    },
+    {
+      "answer": [
+        "Solution: t/pi+sum sin(nt)/(2^n*(pi-n^2))",
+        "Every unmarked mode sum runs over n=1,2,3,... ."
+      ],
+      "branch": "engineering",
+      "fingerprint": "dbe0bf6fdaf28c5975811c0567dd15074b009d3121d14ed36c6695202bbdbc66",
+      "id": "lebl-diffyqs-4-4-105",
+      "locator": "Exercise 4.4.105, author source ch-fourier-and-pde.tex lines 2866-2874",
+      "match_expressions": [
+        "Solve x''+pi*x = t+sum_(n>=1) sin(nt)/2^n with x(0)=0, x(pi)=1.",
+        "Write the solution as a Fourier sine series with coefficients expressed in terms of the given forcing."
+      ],
+      "question": [
+        "Solve x''+pi*x = t+sum_(n>=1) sin(nt)/2^n with x(0)=0, x(pi)=1.",
+        "Write the solution as a Fourier sine series with coefficients expressed in terms of the given forcing."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "eng-fourier-boundary-value",
+      "verification": "Exact particular linear function and independent modal residual, pi noninteger eliminates resonance; geometric coefficient decay justifies termwise derivative; original boundary values."
+    },
+    {
+      "answer": [
+        "b_n: -200*(-1)^n/(pi*n)",
+        "Steady term: 0",
+        "Series: 0 + sum_(n>=1) b_n*sin(n*pi*x/L)*exp(-k*(n*pi/L)^2*t)",
+        "Scope: t>0 and initial limit at interior continuity points"
+      ],
+      "branch": "engineering",
+      "fingerprint": "9a17189b1e8baa1b62f40d2b4286f8613d214f8db11222f7757b816bf8615410",
+      "id": "lebl-diffyqs-4-6-2",
+      "locator": "Exercise 4.6.2, author source ch-fourier-and-pde.tex lines 3980-3984",
+      "match_expressions": [
+        "Find a series solution to the heat equation.",
+        "u_t = k*u_xx, 0 < x < L, t>0; L=2, k=1/1000.",
+        "u(0,t)=0; u(L,t)=0.",
+        "u(x,0) = 50*x."
+      ],
+      "question": [
+        "Find a series solution to the heat equation.",
+        "u_t = k*u_xx, 0 < x < L, t>0; L=2, k=1/1000.",
+        "u(0,t)=0; u(L,t)=0.",
+        "u(x,0) = 50*x."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-heat-boundary-series",
+      "verification": "Exact separation eigenmode heat residual, zero homogeneous boundaries, sine normalization and original symbolic projection integral; steady lift verified separately. Exponential time decay yields regular series for t>0. Incorrect coefficient rejected."
+    },
+    {
+      "answer": [
+        "b_n: (200 - 200*(-1)^n)/(pi*n)",
+        "Steady term: 0",
+        "Series: 0 + sum_(n>=1) b_n*sin(n*pi*x/L)*exp(-k*(n*pi/L)^2*t)",
+        "Scope: t>0 and initial limit at interior continuity points"
+      ],
+      "branch": "engineering",
+      "fingerprint": "bfd059aad2c93bdad094c665e51d28d2e6467c3a607c616297208399b008982c",
+      "id": "lebl-diffyqs-4-6-3",
+      "locator": "Exercise 4.6.3, author source ch-fourier-and-pde.tex lines 3986-3995",
+      "match_expressions": [
+        "Find a series solution to the heat equation.",
+        "u_t = k*u_xx, 0 < x < L, t>0; L=1, k=1.",
+        "u(0,t)=0; u(L,t)=0.",
+        "u(x,0) = 100."
+      ],
+      "question": [
+        "Find a series solution to the heat equation.",
+        "u_t = k*u_xx, 0 < x < L, t>0; L=1, k=1.",
+        "u(0,t)=0; u(L,t)=0.",
+        "u(x,0) = 100."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-heat-boundary-series",
+      "verification": "Exact separation eigenmode heat residual, zero homogeneous boundaries, sine normalization and original symbolic projection integral; steady lift verified separately. Exponential time decay yields regular series for t>0. Incorrect coefficient rejected."
+    },
+    {
+      "answer": [
+        "b_n: 200*(-1)^n/(pi*n) + KroneckerDelta(1, n)",
+        "Steady term: 100*x",
+        "Series: 100*x + sum b_n*sin(n*pi*x)*exp(-n^2*pi^2*t)",
+        "Scope: interior initial Fourier limit; no assumption of compatible endpoint at t=0",
+        "KroneckerDelta(1,n) equals 1 for n=1, and 0 otherwise.",
+        "Every unmarked mode sum runs over n=1,2,3,... ."
+      ],
+      "branch": "engineering",
+      "fingerprint": "34c5a2ccebdf280015dbaa5bc8fa2ac5ff4bbf82b6e4c6f97cebb7ceee03dfeb",
+      "id": "lebl-diffyqs-4-6-6",
+      "locator": "Exercise 4.6.6, author source ch-fourier-and-pde.tex lines 4019-4030",
+      "match_expressions": [
+        "Find a series solution to the heat equation.",
+        "u_t = k*u_xx, 0 < x < L, t>0; L=1, k=1.",
+        "u(0,t)=0,u(1,t)=100.",
+        "u(x,0) = sin(pi*x)."
+      ],
+      "question": [
+        "Find a series solution to the heat equation.",
+        "u_t = k*u_xx, 0 < x < L, t>0; L=1, k=1.",
+        "u(0,t)=0,u(1,t)=100.",
+        "u(x,0) = sin(pi*x)."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "eng-heat-boundary-series",
+      "verification": "Exact steady lift, symbolic projection checked for n=1 and all n>=2, heat and boundary eigenmode residual, incorrect first coefficient rejected."
+    },
+    {
+      "answer": [
+        "a_n: 20*((-1)^n - 1)/(pi^2*n^2)",
+        "Steady term: 5",
+        "Series: 5 + sum a_n*cos(n*x)*exp(-n^2*t/3)",
+        "Every unmarked mode sum runs over n=1,2,3,... ."
+      ],
+      "branch": "engineering",
+      "fingerprint": "8157d72666907f7309c35ad27615521674221ec0f5134a1f46ebef86f987e612",
+      "id": "lebl-diffyqs-4-6-5",
+      "locator": "Exercise 4.6.5, author source ch-fourier-and-pde.tex lines 4008-4017",
+      "match_expressions": [
+        "Find a series solution to the heat equation.",
+        "u_t = k*u_xx, 0 < x < L, t>0; L=pi, k=1/3.",
+        "u_x(0,t)=u_x(L,t)=0.",
+        "u(x,0) = 10*x/pi."
+      ],
+      "question": [
+        "Find a series solution to the heat equation.",
+        "u_t = k*u_xx, 0 < x < L, t>0; L=pi, k=1/3.",
+        "u_x(0,t)=u_x(L,t)=0.",
+        "u(x,0) = 10*x/pi."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-heat-boundary-series",
+      "verification": "Exact constant projection and all harmonic coefficients, heat residual and differentiated zero-flux boundary conditions."
+    },
+    {
+      "answer": [
+        "One separated solution: u=x*y"
+      ],
+      "branch": "engineering",
+      "fingerprint": "9dc76f036c42311578a408867b0a5d4de377e643ed5a0d25da14caa074f4b6df",
+      "id": "lebl-diffyqs-4-6-8",
+      "locator": "Exercise 4.6.8, author source ch-fourier-and-pde.tex lines 4041-4045",
+      "match_expressions": [
+        "Find a nontrivial solution by separation of variables.",
+        "u_xx+u_yy=0",
+        "u(x,0)=u(0,y)=0"
+      ],
+      "question": [
+        "Find a nontrivial solution by separation of variables.",
+        "u_xx+u_yy=0",
+        "u(x,0)=u(0,y)=0"
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-pde-separated-solutions",
+      "verification": "Product of independent linear factors, both exact second derivatives zero and specified axes vanish; added constant violates boundary."
+    },
+    {
+      "answer": [
+        "Frequencies: w_j=(j+1/2)*pi/L, j>=0",
+        "Coefficients: a_j=(2/L)*integral_0^L f(x)*cos(w_j*x) dx",
+        "Series: sum a_j*cos(w_j*x)*exp(-k*w_j^2*t)",
+        "The sum runs over j=0,1,2,... ."
+      ],
+      "branch": "engineering",
+      "fingerprint": "afc65ee5dfd847a55f8bb8c1e5f41ea66c2ce17ef936265318408599c9493440",
+      "id": "lebl-diffyqs-4-6-9",
+      "locator": "Exercise 4.6.9, author source ch-fourier-and-pde.tex lines 4047-4059",
+      "match_expressions": [
+        "Find a series solution to the heat equation.",
+        "u_t = k*u_xx, 0 < x < L, t>0; k>0 and L>0. u_x(0,t)=u(L,t)=0. u(x,0) = f(x). Give the series coefficients as integrals of f(x)."
+      ],
+      "question": [
+        "Find a series solution to the heat equation.",
+        "u_t = k*u_xx, 0 < x < L, t>0; k>0 and L>0.",
+        "u_x(0,t)=u(L,t)=0.",
+        "u(x,0) = f(x).",
+        "Give the series coefficients as integrals of f(x)."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "eng-heat-boundary-series",
+      "verification": "Exact separated eigenfrequency zeros, heat residual and orthogonal mode norm L/2. Ordinary integer frequency wrongly violates the Dirichlet end."
+    },
+    {
+      "answer": [
+        "a_n: (2/L)*integral_0^L f(x)*cos(2*pi*n*x/L) dx",
+        "b_n: (2/L)*integral_0^L f(x)*sin(2*pi*n*x/L) dx",
+        "Mean: (1/L)*integral_0^L f(x) dx",
+        "Series: mean + sum (a_n*cos(w_n*x)+b_n*sin(w_n*x))*exp(-k*w_n^2*t), w_n=2*pi*n/L",
+        "Every unmarked mode sum runs over n=1,2,3,... ."
+      ],
+      "branch": "engineering",
+      "fingerprint": "7134b78f2009762a505a6031f9b25035118a00214fb18e6fc8543bc5f5304b96",
+      "id": "lebl-diffyqs-4-6-10",
+      "locator": "Exercise 4.6.10, author source ch-fourier-and-pde.tex lines 4061-4075",
+      "match_expressions": [
+        "Find a series solution to the heat equation.",
+        "u_t = k*u_xx, 0 < x < L, t>0; k>0 and L>0. u(0,t)=u(L,t); u_x(0,t)=u_x(L,t). u(x,0) = f(x). Give the series coefficients as integrals of f(x)."
+      ],
+      "question": [
+        "Find a series solution to the heat equation.",
+        "u_t = k*u_xx, 0 < x < L, t>0; k>0 and L>0.",
+        "u(0,t)=u(L,t); u_x(0,t)=u_x(L,t).",
+        "u(x,0) = f(x).",
+        "Give the series coefficients as integrals of f(x)."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "eng-heat-boundary-series",
+      "verification": "Exact separated periodic heat modes, both boundary identities and L/2 norms. Wrong half-period frequency explicitly fails value matching."
+    },
+    {
+      "answer": [
+        "Mean: 1/2 for all t"
+      ],
+      "branch": "engineering",
+      "fingerprint": "d16aa9b2b2b5ffbb6a4a9151fbe744a8e85a2e9a5b14fd1ba4734283dd5b657b",
+      "id": "lebl-diffyqs-4-6-11-b",
+      "locator": "Exercise 4.6.11(b), author source ch-fourier-and-pde.tex lines 4077-4089",
+      "match_expressions": [
+        "A wire of length 1 is insulated at both ends, with diffusivity k=1 and initial temperature cos(pi*x)^2.",
+        "Find the average temperature."
+      ],
+      "question": [
+        "A wire of length 1 is insulated at both ends, with diffusivity k=1 and initial temperature cos(pi*x)^2.",
+        "Find the average temperature."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "eng-heat-temperature-analysis",
+      "verification": "Exact initial mode expansion, heat residual and interval integral; rejects a changed constant."
+    },
+    {
+      "answer": [
+        "Time: ln(2)/(4*pi^2)",
+        "Variation: exp(-4*pi^2*t)"
+      ],
+      "branch": "engineering",
+      "fingerprint": "207f63d4d3c2303736a8f4702bdc15ee8ecf4657d73f15149ce82b3889985423",
+      "id": "lebl-diffyqs-4-6-11-c",
+      "locator": "Exercise 4.6.11(c), author source ch-fourier-and-pde.tex lines 4077-4089",
+      "match_expressions": [
+        "A wire of length 1 is insulated at both ends, with diffusivity k=1 and initial temperature cos(pi*x)^2.",
+        "Initially max minus min is 1. Find the time at which this variation is 1/2."
+      ],
+      "question": [
+        "A wire of length 1 is insulated at both ends, with diffusivity k=1 and initial temperature cos(pi*x)^2.",
+        "Initially max minus min is 1. Find the time at which this variation is 1/2."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-heat-temperature-analysis",
+      "verification": "Original mode extreme values differ by full exponential amplitude; exact unique half-value and wrong-time control."
+    },
+    {
+      "answer": [
+        "One separated family: u=exp(lambda*x)*exp(lambda*t), lambda nonzero real"
+      ],
+      "branch": "engineering",
+      "fingerprint": "52de14d93be9f57e0ad5b41ce6895921adef8ac372b3ae77b861d3d2d8e3151c",
+      "id": "lebl-diffyqs-4-6-103",
+      "locator": "Exercise 4.6.103, author source ch-fourier-and-pde.tex lines 4154-4160",
+      "match_expressions": [
+        "Find a nontrivial solution by separation of variables.",
+        "u_xt=u_xx"
+      ],
+      "question": [
+        "Find a nontrivial solution by separation of variables.",
+        "u_xt=u_xx"
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-pde-separated-solutions",
+      "verification": "Exact mixed and second spatial derivatives coincide; changing temporal exponent to 2 lambda fails."
+    },
+    {
+      "answer": [
+        "One separated family: u=A*exp(x)+B*exp(t), not both A,B zero"
+      ],
+      "branch": "engineering",
+      "fingerprint": "83cb20ea09c38271e2b2376de77be94f2c5031b1e4643df7e4bb46df6d4a8267",
+      "id": "lebl-diffyqs-4-6-104",
+      "locator": "Exercise 4.6.104, author source ch-fourier-and-pde.tex lines 4162-4169",
+      "match_expressions": [
+        "Find a nontrivial solution by separation of variables.",
+        "u_x+u_t=u",
+        "Try u(x,t)=X(x)+T(t)."
+      ],
+      "question": [
+        "Find a nontrivial solution by separation of variables.",
+        "u_x+u_t=u",
+        "Try u(x,t)=X(x)+T(t)."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-pde-separated-solutions",
+      "verification": "Original additive separation identity; nonzero added constant fails differential equation."
+    },
+    {
+      "answer": [
+        "Temperature: 0 for all t>=0"
+      ],
+      "branch": "engineering",
+      "fingerprint": "e20500fa924fa954f454b3da75405936550b4733575be341d4e09d816bec922f",
+      "id": "lebl-diffyqs-4-6-105-a",
+      "locator": "Exercise 4.6.105(a), author source ch-fourier-and-pde.tex lines 4171-4189",
+      "match_expressions": [
+        "A wire of length L=1 has diffusivity k=1, both ends at 0, and initial temperature 100*sin(2*pi*x).",
+        "Find the temperature at x=1/2 at any time."
+      ],
+      "question": [
+        "A wire of length L=1 has diffusivity k=1, both ends at 0, and initial temperature 100*sin(2*pi*x).",
+        "Find the temperature at x=1/2 at any time."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "eng-heat-temperature-analysis",
+      "verification": "Exact heat eigenmode and node sin(pi)=0 for all times; wrong nonzero value rejected."
+    },
+    {
+      "answer": [
+        "Maximum: 100",
+        "Minimum: -100"
+      ],
+      "branch": "engineering",
+      "fingerprint": "9ffb358c92f7466172c09bd45f42e931cb418e89ca0b381b9240d7c1fd80ae7a",
+      "id": "lebl-diffyqs-4-6-105-b",
+      "locator": "Exercise 4.6.105(b), author source ch-fourier-and-pde.tex lines 4171-4189",
+      "match_expressions": [
+        "A wire of length L=1 has diffusivity k=1, both ends at 0, and initial temperature 100*sin(2*pi*x).",
+        "Find the maximum and minimum temperatures at t=0."
+      ],
+      "question": [
+        "A wire of length L=1 has diffusivity k=1, both ends at 0, and initial temperature 100*sin(2*pi*x).",
+        "Find the maximum and minimum temperatures at t=0."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "eng-heat-temperature-analysis",
+      "verification": "Exact sine range and attainment at x=3/4 and x=1/4; wrong maximum cannot match attained value."
+    },
+    {
+      "answer": [
+        "Time: ln(2)/(4*pi^2)"
+      ],
+      "branch": "engineering",
+      "fingerprint": "7240b8f91499843552b5b01e913816bf90d52b06434aae9629231573e4236724",
+      "id": "lebl-diffyqs-4-6-105-c",
+      "locator": "Exercise 4.6.105(c), author source ch-fourier-and-pde.tex lines 4171-4189",
+      "match_expressions": [
+        "A wire of length L=1 has diffusivity k=1, both ends at 0, and initial temperature 100*sin(2*pi*x).",
+        "Find the time at which the maximum equals one half of its initial maximum."
+      ],
+      "question": [
+        "A wire of length L=1 has diffusivity k=1, both ends at 0, and initial temperature 100*sin(2*pi*x).",
+        "Find the time at which the maximum equals one half of its initial maximum."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-heat-temperature-analysis",
+      "verification": "Exact heat eigenmode decaying positive amplitude, attained maximum and substitution of candidate time."
+    },
+    {
+      "answer": [
+        "Solution: pi/2 + sum_(n>=1) (2*((-1)^n - 1)/(pi*n^2))*r^n*cos(n*theta)",
+        "Every unmarked mode sum runs over n=1,2,3,... ."
+      ],
+      "branch": "engineering",
+      "fingerprint": "5d73163f3b6e10146677b881ff2ac288f82bc84e2885f602ada4f7326e8b2d4d",
+      "id": "lebl-diffyqs-4-10-2",
+      "locator": "Exercise 4.10.2, author source ch-fourier-and-pde.tex lines 6597-6601",
+      "match_expressions": [
+        "Solve Delta u=0 in the unit disk with the stated boundary data.",
+        "u(1,theta) = abs(theta) on -pi<theta<=pi.",
+        "Use the Fourier series solution."
+      ],
+      "question": [
+        "Solve Delta u=0 in the unit disk with the stated boundary data.",
+        "u(1,theta) = abs(theta) on -pi<theta<=pi.",
+        "Use the Fourier series solution."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "eng-disk-harmonic-dirichlet",
+      "verification": "Exact even Fourier coefficients, harmonic regular disk modes and absolute boundary convergence; wrong harmonic coefficient rejected."
+    },
+    {
+      "answer": [
+        "Polar form: r^3*cos(3*theta) + 3*r*sin(theta) + 1/2"
+      ],
+      "branch": "engineering",
+      "fingerprint": "06a2ad2868829c42b85c83e398f7c8993cc3c30a8cab4d508e1f29e1c2b8c3b7",
+      "id": "lebl-diffyqs-4-10-3-a",
+      "locator": "Exercise 4.10.3(a), author source ch-fourier-and-pde.tex lines 6603-6618",
+      "match_expressions": [
+        "Solve Delta u=0 in the unit disk with the stated boundary data.",
+        "u(1,theta) = 3*sin(theta) + cos(3*theta) + 1/2.",
+        "Use the Fourier series solution."
+      ],
+      "question": [
+        "Solve Delta u=0 in the unit disk with the stated boundary data.",
+        "u(1,theta) = 3*sin(theta) + cos(3*theta) + 1/2.",
+        "Use the Fourier series solution."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-disk-harmonic-dirichlet",
+      "verification": "Exact polar Laplacian and source boundary equality of regular harmonic modes; Cartesian check where requested, incorrect boundary perturbation rejected."
+    },
+    {
+      "answer": [
+        "Polar form: r^9*sin(9*theta) + r^3*(3*sin(3*theta) + 3*cos(3*theta))"
+      ],
+      "branch": "engineering",
+      "fingerprint": "c567fe988f6560af4b7a39caffc64b073cf9146359bcaf58cb48d07059dd7273",
+      "id": "lebl-diffyqs-4-10-3-b",
+      "locator": "Exercise 4.10.3(b), author source ch-fourier-and-pde.tex lines 6603-6618",
+      "match_expressions": [
+        "Solve Delta u=0 in the unit disk with the stated boundary data.",
+        "u(1,theta) = 3*sin(3*theta) + sin(9*theta) + 3*cos(3*theta).",
+        "Use the Fourier series solution."
+      ],
+      "question": [
+        "Solve Delta u=0 in the unit disk with the stated boundary data.",
+        "u(1,theta) = 3*sin(3*theta) + sin(9*theta) + 3*cos(3*theta).",
+        "Use the Fourier series solution."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-disk-harmonic-dirichlet",
+      "verification": "Exact polar Laplacian and source boundary equality of regular harmonic modes; Cartesian check where requested, incorrect boundary perturbation rejected."
+    },
+    {
+      "answer": [
+        "Polar form: 2*r*cos(theta + 1)"
+      ],
+      "branch": "engineering",
+      "fingerprint": "cf69ef70f74053897eb01e09f51e0264b0ec3f711315957a525296a1771778e0",
+      "id": "lebl-diffyqs-4-10-3-c",
+      "locator": "Exercise 4.10.3(c), author source ch-fourier-and-pde.tex lines 6603-6618",
+      "match_expressions": [
+        "Solve Delta u=0 in the unit disk with the stated boundary data.",
+        "u(1,theta) = 2*cos(theta + 1).",
+        "Use the Fourier series solution."
+      ],
+      "question": [
+        "Solve Delta u=0 in the unit disk with the stated boundary data.",
+        "u(1,theta) = 2*cos(theta + 1).",
+        "Use the Fourier series solution."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-disk-harmonic-dirichlet",
+      "verification": "Exact polar Laplacian and source boundary equality of regular harmonic modes; Cartesian check where requested, incorrect boundary perturbation rejected."
+    },
+    {
+      "answer": [
+        "Polar form: -r^2*cos(2*theta)/2 + 1/2"
+      ],
+      "branch": "engineering",
+      "fingerprint": "36346a609826fb81938d5ab7649549109875cdaa5b4a11bc3e5f1b917582d999",
+      "id": "lebl-diffyqs-4-10-3-d",
+      "locator": "Exercise 4.10.3(d), author source ch-fourier-and-pde.tex lines 6603-6618",
+      "match_expressions": [
+        "Solve Delta u=0 in the unit disk with the stated boundary data.",
+        "u(1,theta) = sin(theta)^2.",
+        "Use the Fourier series solution."
+      ],
+      "question": [
+        "Solve Delta u=0 in the unit disk with the stated boundary data.",
+        "u(1,theta) = sin(theta)^2.",
+        "Use the Fourier series solution."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-disk-harmonic-dirichlet",
+      "verification": "Exact polar Laplacian and source boundary equality of regular harmonic modes; Cartesian check where requested, incorrect boundary perturbation rejected."
+    },
+    {
+      "answer": [
+        "Solution: (1/(2*pi))*integral from -pi/4 to pi/4 of (1-r^2)/(1-2*r*cos(theta-alpha)+r^2) d alpha",
+        "Boundary limit at jumps: radial limit midpoint; other points original boundary"
+      ],
+      "branch": "engineering",
+      "fingerprint": "64acb2a66949dd2b4fea71b2161c40c184b7f72ec8aadc74a38159579cb996f7",
+      "id": "lebl-diffyqs-4-10-4",
+      "locator": "Exercise 4.10.4, author source ch-fourier-and-pde.tex lines 6620-6626",
+      "match_expressions": [
+        "Use the Poisson kernel to solve Delta u=0 in the unit disk.",
+        "Boundary data: u(1,theta) = 1 on [-pi/4,pi/4], otherwise 0."
+      ],
+      "question": [
+        "Use the Poisson kernel to solve Delta u=0 in the unit disk.",
+        "Boundary data: u(1,theta) = 1 on [-pi/4,pi/4], otherwise 0."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "eng-disk-poisson-kernel",
+      "verification": "Exact geometric harmonic kernel identity and polar Laplacian inside disk; angular integral normalized by zero nonconstant harmonics, incorrect constant violates normalization."
+    },
+    {
+      "answer": [
+        "Cartesian form: x*y",
+        "Polar form: r^2*sin(2*theta)/2",
+        "The boundary polynomial x*y is already harmonic, so this is expected."
+      ],
+      "branch": "engineering",
+      "fingerprint": "a1321c6148df74c4a0e3c8a98314a04aa8cc9d70ec8f34b63ef2ac98053f98de",
+      "id": "lebl-diffyqs-4-10-6",
+      "locator": "Exercise 4.10.6, author source ch-fourier-and-pde.tex lines 6642-6648",
+      "match_expressions": [
+        "Solve Delta u=0 in the unit disk with the stated boundary data.",
+        "u(1,theta) = sin(theta)*cos(theta).",
+        "Give the answer in Cartesian coordinates x and y.",
+        "Use the Fourier series solution."
+      ],
+      "question": [
+        "Solve Delta u=0 in the unit disk with the stated boundary data.",
+        "u(1,theta) = sin(theta)*cos(theta).",
+        "Give the answer in Cartesian coordinates x and y.",
+        "Use the Fourier series solution."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-disk-harmonic-dirichlet",
+      "verification": "Exact polar Laplacian and source boundary equality of regular harmonic modes; Cartesian check where requested, incorrect boundary perturbation rejected."
+    },
+    {
+      "answer": [
+        "For n >= 1: A*r^n + B*r^(-n)",
+        "For n=0: A + B*log(r)",
+        "Regular disk modes: discard singular branch at r=0 when imposing regularity"
+      ],
+      "branch": "engineering",
+      "fingerprint": "a303cb354ffd5a8a2e637d683c97d09c1a0d574bf644056345b6bf1ff9bc6c27",
+      "id": "lebl-diffyqs-4-10-7",
+      "locator": "Exercise 4.10.7, author source ch-fourier-and-pde.tex lines 6650-6653",
+      "match_expressions": [
+        "Solve the radial Euler equation for every nonnegative integer n.",
+        "r^2 R''+r R'-n^2 R=0; r>0."
+      ],
+      "question": [
+        "Solve the radial Euler equation for every nonnegative integer n.",
+        "r^2 R''+r R'-n^2 R=0; r>0."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-disk-poisson-kernel",
+      "verification": "Exact characteristic exponents, independent substitution of both solutions and nonzero Wronskians; incorrect exponent n+1 fails."
+    },
+    {
+      "answer": [
+        "Coefficients: a_n=(1/pi)*integral_-pi^pi g(alpha)*cos(n*alpha) d alpha; b_n analogous sine",
+        "Solution: a0/2 + sum_(n>=1) (r/rho)^n*(a_n*cos(n*theta)+b_n*sin(n*theta))"
+      ],
+      "branch": "engineering",
+      "fingerprint": "72695fb5cbe4e129467dd937413cc29b12851f8db74282ab82560eee5f15adec",
+      "id": "lebl-diffyqs-4-10-8",
+      "locator": "Exercise 4.10.8, author source ch-fourier-and-pde.tex lines 6655-6660",
+      "match_expressions": [
+        "Derive the solution to Delta u=0 in a disk of radius rho>0 by Fourier series.",
+        "Boundary condition: u(rho,theta)=g(theta)."
+      ],
+      "question": [
+        "Derive the solution to Delta u=0 in a disk of radius rho>0 by Fourier series.",
+        "Boundary condition: u(rho,theta)=g(theta)."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "eng-disk-harmonic-dirichlet",
+      "verification": "Harmonic regular rescaled modes, boundary factor exactly1 at r=rho; wrong amplitude fails boundary factor. Fourier convergence follows usual boundary regularity."
+    },
+    {
+      "answer": [
+        "Cartesian form: -5*x^4*y/16 + 5*x^2*y^3/8 + 3*x^2*y/16 + 5*x^2/2 - y^5/16 - y^3/16 - 5*y^2/2 + y/8 + 5/2"
+      ],
+      "branch": "engineering",
+      "fingerprint": "7b6ea7a3e59c43ad901dd054247bbfc6cd13885ce7d6d27354890beac72568c8",
+      "id": "lebl-diffyqs-4-10-9-a",
+      "locator": "Exercise 4.10.9(a), author source ch-fourier-and-pde.tex lines 6662-6698",
+      "match_expressions": [
+        "Solve Delta u=0 in the unit disk with the stated boundary data.",
+        "u(1,theta) = x^2*y^3 + 5*x^2.",
+        "Give the answer in Cartesian coordinates x and y."
+      ],
+      "question": [
+        "Solve Delta u=0 in the unit disk with the stated boundary data.",
+        "u(1,theta) = x^2*y^3 + 5*x^2.",
+        "Give the answer in Cartesian coordinates x and y."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "eng-disk-harmonic-dirichlet",
+      "verification": "Exact complex monomial-frequency expansion, independent Cartesian Laplacian identically zero and difference divisible by x^2+y^2-1; wrong constant fails boundary."
+    },
+    {
+      "answer": [
+        "Cartesian formula: (-i)^ell/2^(k+ell) * sum_{j=0}^{k+ell} d_{j,k,ell} H_{k+ell-2j}(x,y), where H_m=(x+i*y)^m if m>=0, and H_m=(x-i*y)^(-m) if m<0.",
+        "Coefficient: d_{j,k,ell} is coefficient of t^j in (1+t)^k*(1-t)^ell"
+      ],
+      "branch": "engineering",
+      "fingerprint": "407fbb50ac9754cd4bb9cf962f0c003dcd50a20a37445feb8bee26790177ded1",
+      "id": "lebl-diffyqs-4-10-9-b",
+      "locator": "Exercise 4.10.9(b), author source ch-fourier-and-pde.tex lines 6662-6698",
+      "match_expressions": [
+        "Solve Delta u=0 in the unit disk with the stated boundary data.",
+        "u(1,theta) = x^k*y^ell, k,ell nonnegative integers.",
+        "Give the answer in Cartesian coordinates x and y.",
+        "Hint: express z=x+i*y and its conjugate; expand by the binomial theorem."
+      ],
+      "question": [
+        "Solve Delta u=0 in the unit disk with the stated boundary data.",
+        "u(1,theta) = x^k*y^ell, k,ell nonnegative integers.",
+        "Give the answer in Cartesian coordinates x and y.",
+        "Hint: express z=x+i*y and its conjugate; expand by the binomial theorem."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "eng-disk-harmonic-dirichlet",
+      "verification": "Unit-circle z*zbar=1 reduces each original summand exactly; holomorphic/antiholomorphic powers are harmonic; real boundary symmetry and unique Dirichlet solution imply real polynomial. Independent 15 exact polynomial Laplacian and boundary-divisibility checks; altered constant fails all."
+    },
+    {
+      "answer": [
+        "Cartesian formula: sum c_(k,ell) times each harmonic monomial lift: (-i)^ell/2^(k+ell) * sum_{j=0}^{k+ell} d_{j,k,ell} H_{k+ell-2j}(x,y), where H_m=(x+i*y)^m if m>=0, and H_m=(x-i*y)^(-m) if m<0.",
+        "d_{j,k,ell} is the coefficient of t^j in (1+t)^k*(1-t)^ell."
+      ],
+      "branch": "engineering",
+      "fingerprint": "907c3b79f647c2b925c563e8854f68b3ca55fdcd8bbac1b390c230136936f68b",
+      "id": "lebl-diffyqs-4-10-9-c",
+      "locator": "Exercise 4.10.9(c), author source ch-fourier-and-pde.tex lines 6662-6698",
+      "match_expressions": [
+        "Solve Delta u=0 in the unit disk with the stated boundary data.",
+        "u(1,theta) = P(x,y)=sum c_(k,ell) x^k y^ell.",
+        "Give the answer in Cartesian coordinates x and y.",
+        "Give a general formula for a polynomial with finitely many terms."
+      ],
+      "question": [
+        "Solve Delta u=0 in the unit disk with the stated boundary data.",
+        "u(1,theta) = P(x,y)=sum c_(k,ell) x^k y^ell.",
+        "Give the answer in Cartesian coordinates x and y.",
+        "Give a general formula for a polynomial with finitely many terms."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "eng-disk-harmonic-dirichlet",
+      "verification": "Linearity of Cartesian Laplacian and boundary restriction, exact finite sum of individually verified monomial lifts; incorrect added constant fails boundary."
+    },
+    {
+      "answer": [
+        "Solution: 1+sum r^n*sin(n*theta)/n^2",
+        "Every unmarked mode sum runs over n=1,2,3,... ."
+      ],
+      "branch": "engineering",
+      "fingerprint": "dc47fa64d8031b5bafa772c7f9d87760f332964b11befe35233cc4e42359d60c",
+      "id": "lebl-diffyqs-4-10-101",
+      "locator": "Exercise 4.10.101, author source ch-fourier-and-pde.tex lines 6702-6708",
+      "match_expressions": [
+        "Solve Delta u=0 in the unit disk with the stated boundary data.",
+        "u(1,theta) = 1+sum_(n>=1) sin(n*theta)/n^2.",
+        "Use the Fourier series solution."
+      ],
+      "question": [
+        "Solve Delta u=0 in the unit disk with the stated boundary data.",
+        "u(1,theta) = 1+sum_(n>=1) sin(n*theta)/n^2.",
+        "Use the Fourier series solution."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "eng-disk-harmonic-dirichlet",
+      "verification": "Exact regular harmonic mode and boundary amplitude; absolute 1/n^2 convergence on closed disk and uniform derivatives on compact interior."
+    },
+    {
+      "answer": [
+        "Cartesian form: 1 - x",
+        "Polar form: -r*cos(theta) + 1"
+      ],
+      "branch": "engineering",
+      "fingerprint": "fc39a23c3b8222124cb8419bb2dc1890e2ef7edb86ca593a202dee3ff762990d",
+      "id": "lebl-diffyqs-4-10-102",
+      "locator": "Exercise 4.10.102, author source ch-fourier-and-pde.tex lines 6710-6717",
+      "match_expressions": [
+        "Solve Delta u=0 in the unit disk with the stated boundary data.",
+        "u(1,theta) = 1 - cos(theta).",
+        "Give the answer in Cartesian coordinates x and y.",
+        "Use the Fourier series solution."
+      ],
+      "question": [
+        "Solve Delta u=0 in the unit disk with the stated boundary data.",
+        "u(1,theta) = 1 - cos(theta).",
+        "Give the answer in Cartesian coordinates x and y.",
+        "Use the Fourier series solution."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-disk-harmonic-dirichlet",
+      "verification": "Exact polar Laplacian and source boundary equality of regular harmonic modes; Cartesian check where requested, incorrect boundary perturbation rejected."
+    },
+    {
+      "answer": [
+        "Solution: 1/4 - r^2/4"
+      ],
+      "branch": "engineering",
+      "fingerprint": "c123fc119c50f9993c506f995211d84bfa3c58bd0d2f712a61bddbfa217d9ef3",
+      "id": "lebl-diffyqs-4-10-103-a",
+      "locator": "Exercise 4.10.103(a), author source ch-fourier-and-pde.tex lines 6719-6734",
+      "match_expressions": [
+        "Solve Delta u=-1 in the unit disk.",
+        "Boundary condition: u(1,theta)=0.",
+        "Try a radial solution."
+      ],
+      "question": [
+        "Solve Delta u=-1 in the unit disk.",
+        "Boundary condition: u(1,theta)=0.",
+        "Try a radial solution."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-disk-poisson-kernel",
+      "verification": "Exact radial polar Laplacian -1 and zero boundary; added constant fails original boundary."
+    },
+    {
+      "answer": [
+        "Solution: r^2*sin(2*theta) - r^2/4 + 1/4"
+      ],
+      "branch": "engineering",
+      "fingerprint": "2c259e7203c86e8f0f8d6c77f4a5979ae0135e461528ae1589df5965c2dae8ee",
+      "id": "lebl-diffyqs-4-10-103-b",
+      "locator": "Exercise 4.10.103(b), author source ch-fourier-and-pde.tex lines 6719-6734",
+      "match_expressions": [
+        "Solve Delta u=-1 in the unit disk.",
+        "Boundary condition: u(1,theta)=sin(2*theta).",
+        "Use superposition."
+      ],
+      "question": [
+        "Solve Delta u=-1 in the unit disk.",
+        "Boundary condition: u(1,theta)=sin(2*theta).",
+        "Use superposition."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-disk-poisson-kernel",
+      "verification": "Exact superposition with regular harmonic degree-two mode; polar Laplacian and specified boundary match; wrong added constant rejected."
+    },
+    {
+      "answer": [
+        "Solution: (1/(2*pi))*integral_-pi^pi ((rho^2-r^2)/(rho^2-2*r*rho*cos(theta-alpha)+r^2))*g(alpha) d alpha"
+      ],
+      "branch": "engineering",
+      "fingerprint": "e143004ec34f06f8a24457efb31609a8a6eeb2a5525b5ef25488cd54bf1f3f65",
+      "id": "lebl-diffyqs-4-10-104",
+      "locator": "Exercise 4.10.104, author source ch-fourier-and-pde.tex lines 6736-6746",
+      "match_expressions": [
+        "Derive the solution to Delta u=0 in a disk of radius rho>0 by the Poisson kernel.",
+        "Boundary condition: u(rho,theta)=g(theta)."
+      ],
+      "question": [
+        "Derive the solution to Delta u=0 in a disk of radius rho>0 by the Poisson kernel.",
+        "Boundary condition: u(rho,theta)=g(theta)."
+      ],
+      "review_note": "Adapted exact author task; independent checked key. No generated variant.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "eng-disk-poisson-kernel",
+      "verification": "Exact rescaling of harmonic Poisson kernel, independent geometric harmonic expansion and constant-mode normalization; approximate-identity boundary limit at continuity points."
+    }
+  ],
+  "review_sha256": "63486317c2ef481cebbb18e6464696af75badf41d114517c84075b53437123f4",
+  "schema": 1,
+  "sources": [
+    {
+      "author": "Ji\u0159\u00ed Lebl",
+      "edition": "Edition 6, version 6.12 (December 11, 2026)",
+      "id": "lebl-diffyqs-2026",
+      "reviewed": "2026-12-29",
+      "rights": "CC BY-SA 4.0 International; adapted question and checked key licensed CC BY-SA 4.0; https://creativecommons.org/licenses/by-sa/4.0/",
+      "rights_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "source_url": "https://www.jirka.org/diffyqs/diffyqs.pdf",
+      "title": "Notes on Diffy Qs: Differential Equations for Engineers",
+      "year": 2026
+    }
+  ],
+  "topics": [
+    {
+      "branch": "engineering",
+      "description": "Fundamental matrices, exact IVPs and finite Taylor approximations.",
+      "id": "eng-matrix-exponentials",
+      "title": "Matrix exponentials and linear ODEs"
+    },
+    {
+      "branch": "linear-algebra",
+      "description": "Exact eigenvector reconstruction and positive integer matrix powers.",
+      "id": "linear-integer-matrix-powers",
+      "title": "Distinct eigenvectors and matrix powers"
+    },
+    {
+      "branch": "calculus",
+      "description": "Exact ratio limits and convergence radii around specified centers.",
+      "id": "calculus-power-series-radius",
+      "title": "Power series and convergence radius"
+    },
+    {
+      "branch": "calculus",
+      "description": "Taylor series, analytic values and exact coefficient reindexing.",
+      "id": "calculus-taylor-analytic-series",
+      "title": "Taylor expansions and analytic functions"
+    },
+    {
+      "branch": "engineering",
+      "description": "Convolution integrals, inverse transforms and integral equations.",
+      "id": "eng-causal-convolution",
+      "title": "Causal convolution and inverse Laplace"
+    },
+    {
+      "branch": "engineering",
+      "description": "Damped and forced differential equations, zero-state responses and convolution kernels.",
+      "id": "eng-ode-green-kernels",
+      "title": "Zero-state ODEs and Green kernels"
+    },
+    {
+      "branch": "engineering",
+      "description": "Delayed Dirac impulses, distributions and causal inverse Laplace transforms.",
+      "id": "eng-impulse-distributions",
+      "title": "Impulse responses and distributions"
+    },
+    {
+      "branch": "engineering",
+      "description": "Exact piecewise cubic solutions and point-load jump conditions.",
+      "id": "eng-beam-deflection",
+      "title": "Simply supported beam deflection"
+    },
+    {
+      "branch": "engineering",
+      "description": "Fourier coefficients, parity, extension values and continuity.",
+      "id": "eng-fourier-extensions",
+      "title": "Odd and even Fourier extensions"
+    },
+    {
+      "branch": "engineering",
+      "description": "Dirichlet and Neumann problems with constant, trigonometric or series forcing.",
+      "id": "eng-fourier-boundary-value",
+      "title": "Fourier boundary value problems"
+    },
+    {
+      "branch": "engineering",
+      "description": "Homogeneous, nonhomogeneous, insulated, mixed and periodic boundaries.",
+      "id": "eng-heat-boundary-series",
+      "title": "Heat equation with boundary data"
+    },
+    {
+      "branch": "engineering",
+      "description": "Mean, extrema, point temperature and time-dependent temperature variation.",
+      "id": "eng-heat-temperature-analysis",
+      "title": "Heat equation temperature analysis"
+    },
+    {
+      "branch": "engineering",
+      "description": "Nontrivial product or sum solutions to partial differential equations.",
+      "id": "eng-pde-separated-solutions",
+      "title": "Separation of variables examples"
+    },
+    {
+      "branch": "engineering",
+      "description": "Fourier modes, polar/Cartesian solutions and regular harmonic polynomial lifts.",
+      "id": "eng-disk-harmonic-dirichlet",
+      "title": "Harmonic functions and disk Dirichlet problems"
+    },
+    {
+      "branch": "engineering",
+      "description": "Disk Poisson formula, source forcing and radial Euler ODEs.",
+      "id": "eng-disk-poisson-kernel",
+      "title": "Poisson kernels and radial equations"
+    }
+  ]
+}

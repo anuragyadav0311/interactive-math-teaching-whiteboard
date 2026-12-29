@@ -1,0 +1,402 @@
+{
+  "activated": false,
+  "counts": {
+    "already_active_full_units_excluded": 4,
+    "already_active_part_excluded": 1,
+    "author_key_parts_confirmed": 5,
+    "reviewed_heat_pde_tasks": 14,
+    "source_units": 11,
+    "wrong_key_controls_refused": 14
+  },
+  "records": [
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Exact separation eigenmode heat residual, zero homogeneous boundaries, sine normalization and original symbolic projection integral; steady lift verified separately. Exponential time decay yields regular series for t>0. Incorrect coefficient rejected.",
+      "known_active_overlap": [],
+      "locator": "4.6.2",
+      "operation": "dirichlet-heat-series",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 3984,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-fourier-and-pde.tex",
+      "source_prompt": "Consider a wire of length 2, with $k=0.001$ and an initial\ntemperature distribution $u(x,0) = 50 x$.  Both ends\nare embedded in ice (temperature 0).  Find the solution as a series.",
+      "source_prompt_sha256": "4c454294cb07bf205b7b112360002f4c9d4ff13728f782a70a27811ce54549fa",
+      "source_start_line": 3980,
+      "task": {
+        "L": "2",
+        "boundary_at_0": "0",
+        "boundary_at_L": "0",
+        "diffusivity_k": "1/1000",
+        "initial": "50*x"
+      },
+      "verified_key": {
+        "b_n": "-200*(-1)**n/(pi*n)",
+        "scope": "t>0 and initial limit at interior continuity points",
+        "series": "0 + sum_(n>=1) b_n*sin(n*pi*x/L)*exp(-k*(n*pi/L)^2*t)",
+        "steady": "0"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Exact separation eigenmode heat residual, zero homogeneous boundaries, sine normalization and original symbolic projection integral; steady lift verified separately. Exponential time decay yields regular series for t>0. Incorrect coefficient rejected.",
+      "known_active_overlap": [],
+      "locator": "4.6.3",
+      "operation": "dirichlet-heat-series",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 3995,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-fourier-and-pde.tex",
+      "source_prompt": "Find a series solution of\n\\begin{equation*}\n\\begin{array}{ll}\nu_t =  u_{xx} & \\qquad \\text{for } \\; 0 < x < 1 \\text{ and } t > 0, \\\\\nu(0,t) = u(1,t) = 0 & \\qquad \\text{for } \\; t > 0, \\\\\nu(x,0) = 100 & \\qquad \\text{for } \\; 0 < x < 1 .\n\\end{array}\n\\end{equation*}",
+      "source_prompt_sha256": "7767d280a29be27dc93267424292d4a1f7cda4b9f47a7836d4af223f942898ef",
+      "source_start_line": 3986,
+      "task": {
+        "L": "1",
+        "boundary_at_0": "0",
+        "boundary_at_L": "0",
+        "diffusivity_k": "1",
+        "initial": "100"
+      },
+      "verified_key": {
+        "b_n": "(200 - 200*(-1)**n)/(pi*n)",
+        "scope": "t>0 and initial limit at interior continuity points",
+        "series": "0 + sum_(n>=1) b_n*sin(n*pi*x/L)*exp(-k*(n*pi/L)^2*t)",
+        "steady": "0"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Exact steady lift, symbolic projection checked for n=1 and all n>=2, heat and boundary eigenmode residual, incorrect first coefficient rejected.",
+      "known_active_overlap": [],
+      "locator": "4.6.6",
+      "operation": "nonhomogeneous-dirichlet-heat",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 4030,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-fourier-and-pde.tex",
+      "source_prompt": "\\label{heat:oneto100exr}\nFind a series solution of\n\\begin{equation*}\n\\begin{array}{ll}\nu_t =  u_{xx} & \\qquad \\text{for } \\; 0 < x < 1 \\text{ and } t > 0, \\\\\nu(0,t) = 0 , \\quad u(1,t) = 100 & \\qquad \\text{for } \\; t > 0, \\\\\nu(x,0) = \\sin (\\pi x) & \\qquad \\text{for } \\; 0 < x < 1 .\n\\end{array}\n\\end{equation*}\nHint: Use the fact that $u(x,t) = 100 x$ is a solution satisfying\n$u_t = u_{xx}$, $u(0,t) = 0$, $u(1,t) = 100$.  Then use superposition.",
+      "source_prompt_sha256": "0171a8e5fae36058f0d2b96ca4cef408745c461746f4f064c335db4be827ee20",
+      "source_start_line": 4019,
+      "task": {
+        "L": "1",
+        "boundary": "u(0,t)=0,u(1,t)=100",
+        "initial": "sin(pi*x)",
+        "k": "1"
+      },
+      "verified_key": {
+        "b_n": "200*(-1)**n/(pi*n) + KroneckerDelta(1, n)",
+        "scope": "interior initial Fourier limit; no assumption of compatible endpoint at t=0",
+        "series": "100*x + sum b_n*sin(n*pi*x)*exp(-n^2*pi^2*t)",
+        "steady": "100*x"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Exact constant projection and all harmonic coefficients, heat residual and differentiated zero-flux boundary conditions.",
+      "known_active_overlap": [],
+      "locator": "4.6.5",
+      "operation": "neumann-heat-series",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 4017,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-fourier-and-pde.tex",
+      "source_prompt": "\\label{heat:cosexr}\nFind a series solution of\n\\begin{equation*}\n\\begin{array}{ll}\nu_t = \\frac{1}{3} u_{xx} & \\qquad \\text{for } \\; 0 < x < \\pi \\text{ and } t > 0, \\\\\nu_x(0,t) = u_x(\\pi,t) = 0 & \\qquad \\text{for } \\; t > 0, \\\\\nu(x,0) = \\frac{10x}{\\pi} & \\qquad \\text{for } \\; 0 < x < \\pi .\n\\end{array}\n\\end{equation*}",
+      "source_prompt_sha256": "c21e7f455f7f605a0e1c07d2e3d6a94d8fd09bb6bf0d42d41c1123fbccd20fa0",
+      "source_start_line": 4008,
+      "task": {
+        "L": "pi",
+        "boundary": "insulated both ends",
+        "initial": "10*x/pi",
+        "k": "1/3"
+      },
+      "verified_key": {
+        "a_n": "20*((-1)**n - 1)/(pi**2*n**2)",
+        "series": "5 + sum a_n*cos(n*x)*exp(-n^2*t/3)",
+        "steady": "5"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Product of independent linear factors, both exact second derivatives zero and specified axes vanish; added constant violates boundary.",
+      "known_active_overlap": [],
+      "locator": "4.6.8",
+      "operation": "separated-laplace-example",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 4045,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-fourier-and-pde.tex",
+      "source_prompt": "Use separation of variables to find a nontrivial\nsolution to $u_{xx} + u_{yy} = 0$, where $u(x,0) = 0$ and $u(0,y) = 0$.\nHint: Try $u(x,y) = X(x)Y(y)$.",
+      "source_prompt_sha256": "5ff411a14390c2fefceec0b885072eacf9dd8ed1de8a72d98680ce202cf7bba3",
+      "source_start_line": 4041,
+      "task": {
+        "boundary": "u(x,0)=u(0,y)=0",
+        "equation": "u_xx+u_yy=0"
+      },
+      "verified_key": {
+        "one_nontrivial_separated_solution": "u=x*y"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Exact separated eigenfrequency zeros, heat residual and orthogonal mode norm L/2. Ordinary integer frequency wrongly violates the Dirichlet end.",
+      "known_active_overlap": [],
+      "locator": "4.6.9",
+      "operation": "mixed-boundary-heat-series",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 4059,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-fourier-and-pde.tex",
+      "source_prompt": "Suppose that one end of the wire is insulated (say at $x=0$) and\nthe other end is kept at zero temperature.  That is,\nfind a series solution of\n\\begin{equation*}\n\\begin{array}{ll}\nu_t = k u_{xx} & \\qquad \\text{for } \\; 0 < x < L \\text{ and } t > 0, \\\\\nu_x(0,t) = u(L,t) = 0  & \\qquad \\text{for } \\; t > 0, \\\\\nu(x,0) = f(x) & \\qquad \\text{for } \\; 0 < x < L .\n\\end{array}\n\\end{equation*}\nExpress any coefficients in the series by integrals of $f(x)$.",
+      "source_prompt_sha256": "36cbaf3c09807b25e171cd2f62c8c6fa5bdccab42d60f26a45125996bd79eab9",
+      "source_start_line": 4047,
+      "task": {
+        "L": "L>0",
+        "boundary": "u_x(0,t)=u(L,t)=0",
+        "initial": "f(x)",
+        "k": "k>0"
+      },
+      "verified_key": {
+        "coefficients": "a_j=(2/L)*integral_0^L f(x)*cos(w_j*x) dx",
+        "frequencies": "w_j=(j+1/2)*pi/L, j>=0",
+        "series": "sum a_j*cos(w_j*x)*exp(-k*w_j^2*t)"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Exact separated periodic heat modes, both boundary identities and L/2 norms. Wrong half-period frequency explicitly fails value matching.",
+      "known_active_overlap": [],
+      "locator": "4.6.10",
+      "operation": "periodic-heat-series",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 4075,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-fourier-and-pde.tex",
+      "source_prompt": "Suppose that the wire is circular and insulated, so there are no ends. \nYou can think of this as simply connecting the two ends and \nmaking sure the solution matches up at the ends.\nThat is, find a series solution of\n\\begin{equation*}\n\\begin{array}{ll}\nu_t = k u_{xx} & \\qquad \\text{for } \\; 0 < x < L \\text{ and } t > 0, \\\\\nu(0,t) = u(L,t) , \\quad\nu_x(0,t) = u_x(L,t)  & \\qquad \\text{for } \\; t > 0, \\\\\nu(x,0) = f(x) & \\qquad \\text{for } \\; 0 < x < L .\n\\end{array}\n\\end{equation*}\nExpress any coefficients in the series by integrals of $f(x)$.",
+      "source_prompt_sha256": "55ce0673d6799119d646d1988065faf08db1b3da9b9c5eefabe8934bc3b28a3b",
+      "source_start_line": 4061,
+      "task": {
+        "L": "L>0",
+        "boundary": "periodic value and first derivative",
+        "initial": "f(x)",
+        "k": "k>0"
+      },
+      "verified_key": {
+        "a_n": "(2/L)*integral_0^L f(x)*cos(2*pi*n*x/L) dx",
+        "b_n": "(2/L)*integral_0^L f(x)*sin(2*pi*n*x/L) dx",
+        "mean": "(1/L)*integral_0^L f(x) dx",
+        "series": "mean + sum (a_n*cos(w_n*x)+b_n*sin(w_n*x))*exp(-k*w_n^2*t), w_n=2*pi*n/L"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Exact initial mode expansion, heat residual and interval integral; rejects a changed constant.",
+      "known_active_overlap": [
+        "lebl-diffyqs-4-6-11-a"
+      ],
+      "locator": "4.6.11(b)",
+      "operation": "temperature-mean",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 4089,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-fourier-and-pde.tex",
+      "source_prompt": "Consider a wire insulated on both ends, $L=1$, $k=1$,\nand $u(x,0) = \\cos^2(\\pi x)$.\n\\begin{tasks}\n\\task\nFind the solution $u(x,t)$.  Hint: a trig identity.\n\\task\nFind the average temperature.\n\\task\nInitially the temperature variation is 1 (maximum minus the minimum).\nFind the time when the variation is $\\nicefrac{1}{2}$.\n\\end{tasks}",
+      "source_prompt_sha256": "91e166c0f79f10b074a7d0861951a6cba80887ec1e73bb0fad93e5a784528209",
+      "source_start_line": 4077,
+      "task": {
+        "L": "1",
+        "boundary": "insulated",
+        "initial": "cos^2(pi*x)",
+        "k": "1"
+      },
+      "verified_key": {
+        "mean": "1/2 for all t"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Original mode extreme values differ by full exponential amplitude; exact unique half-value and wrong-time control.",
+      "known_active_overlap": [
+        "lebl-diffyqs-4-6-11-a"
+      ],
+      "locator": "4.6.11(c)",
+      "operation": "temperature-variation-half-time",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 4089,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-fourier-and-pde.tex",
+      "source_prompt": "Consider a wire insulated on both ends, $L=1$, $k=1$,\nand $u(x,0) = \\cos^2(\\pi x)$.\n\\begin{tasks}\n\\task\nFind the solution $u(x,t)$.  Hint: a trig identity.\n\\task\nFind the average temperature.\n\\task\nInitially the temperature variation is 1 (maximum minus the minimum).\nFind the time when the variation is $\\nicefrac{1}{2}$.\n\\end{tasks}",
+      "source_prompt_sha256": "91e166c0f79f10b074a7d0861951a6cba80887ec1e73bb0fad93e5a784528209",
+      "source_start_line": 4077,
+      "task": {
+        "initial_variation": "1",
+        "same_insulated_wire": "u=1/2+(1/2)*cos(2*pi*x)*exp(-4*pi^2*t)"
+      },
+      "verified_key": {
+        "time": "ln(2)/(4*pi^2)",
+        "variation": "exp(-4*pi^2*t)"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "$u(x,t) = e^{\\lambda t} e^{\\lambda x}$ for some $\\lambda$",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact mixed and second spatial derivatives coincide; changing temporal exponent to 2 lambda fails.",
+      "known_active_overlap": [],
+      "locator": "4.6.103",
+      "operation": "separated-pde-example",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 4160,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-fourier-and-pde.tex",
+      "source_prompt": "Use separation of variables to find a nontrivial solution to\n$u_{xt} = u_{xx}$.",
+      "source_prompt_sha256": "91e461dc3275cb140909404dab8a5f65320a0c699a5d937c6652a76c8f153db0",
+      "source_start_line": 4154,
+      "task": {
+        "equation": "u_xt=u_xx"
+      },
+      "verified_key": {
+        "one_separated_family": "u=exp(lambda*x)*exp(lambda*t), lambda nonzero real"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "$u(x,t) = Ae^x + Be^t$",
+      "author_key_confirmed": true,
+      "independent_certificate": "Original additive separation identity; nonzero added constant fails differential equation.",
+      "known_active_overlap": [],
+      "locator": "4.6.104",
+      "operation": "sum-separated-pde-example",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 4169,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-fourier-and-pde.tex",
+      "source_prompt": "Use a variation on separation of variables \nto find a nontrivial solution to\n$u_{x} + u_{t} = u$.  Hint: Try $u(x,t) = X(x)+T(t)$.",
+      "source_prompt_sha256": "1d313a03ba0e2f07e25eac58b49350196d832f0803fd2df966eeeec6d4f009c0",
+      "source_start_line": 4162,
+      "task": {
+        "equation": "u_x+u_t=u"
+      },
+      "verified_key": {
+        "one_separated_family": "u=A*exp(x)+B*exp(t), not both A,B zero"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "a) $0$,\n\\quad b) minimum $-100$, maximum $100$,\n\\quad c) $t = \\frac{\\ln 2}{4 \\pi^2}$.",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact heat eigenmode and node sin(pi)=0 for all times; wrong nonzero value rejected.",
+      "known_active_overlap": [],
+      "locator": "4.6.105(a)",
+      "operation": "point-temperature",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 4189,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-fourier-and-pde.tex",
+      "source_prompt": "Suppose that the temperature on the wire is fixed at $0$\nat the ends, $L=1$, $k=1$, and $u(x,0) = 100\\sin(2 \\pi x)$.\n\\begin{tasks}\n\\task\nWhat is the temperature at $x = \\nicefrac{1}{2}$ at any time?\n\\task\nWhat is the maximum and the minimum temperature on the wire\nat $t=0$?\n\\task\nAt what time is the maximum temperature on the wire exactly\none half of the initial maximum at $t=0$?\n\\end{tasks}",
+      "source_prompt_sha256": "1d8611b35580ad19c15de6e53040f6e73120828d56f93d71efa2a02bfb770724",
+      "source_start_line": 4171,
+      "task": {
+        "L": "1",
+        "initial": "100*sin(2*pi*x)",
+        "k": "1",
+        "point": "x=1/2"
+      },
+      "verified_key": {
+        "temperature": "0 for all t>=0"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "a) $0$,\n\\quad b) minimum $-100$, maximum $100$,\n\\quad c) $t = \\frac{\\ln 2}{4 \\pi^2}$.",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact sine range and attainment at x=3/4 and x=1/4; wrong maximum cannot match attained value.",
+      "known_active_overlap": [],
+      "locator": "4.6.105(b)",
+      "operation": "initial-temperature-extrema",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 4189,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-fourier-and-pde.tex",
+      "source_prompt": "Suppose that the temperature on the wire is fixed at $0$\nat the ends, $L=1$, $k=1$, and $u(x,0) = 100\\sin(2 \\pi x)$.\n\\begin{tasks}\n\\task\nWhat is the temperature at $x = \\nicefrac{1}{2}$ at any time?\n\\task\nWhat is the maximum and the minimum temperature on the wire\nat $t=0$?\n\\task\nAt what time is the maximum temperature on the wire exactly\none half of the initial maximum at $t=0$?\n\\end{tasks}",
+      "source_prompt_sha256": "1d8611b35580ad19c15de6e53040f6e73120828d56f93d71efa2a02bfb770724",
+      "source_start_line": 4171,
+      "task": {
+        "same_wire_initial": "100*sin(2*pi*x), 0<=x<=1"
+      },
+      "verified_key": {
+        "max": "100",
+        "min": "-100"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "a) $0$,\n\\quad b) minimum $-100$, maximum $100$,\n\\quad c) $t = \\frac{\\ln 2}{4 \\pi^2}$.",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact heat eigenmode decaying positive amplitude, attained maximum and substitution of candidate time.",
+      "known_active_overlap": [],
+      "locator": "4.6.105(c)",
+      "operation": "maximum-temperature-half-time",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 4189,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-fourier-and-pde.tex",
+      "source_prompt": "Suppose that the temperature on the wire is fixed at $0$\nat the ends, $L=1$, $k=1$, and $u(x,0) = 100\\sin(2 \\pi x)$.\n\\begin{tasks}\n\\task\nWhat is the temperature at $x = \\nicefrac{1}{2}$ at any time?\n\\task\nWhat is the maximum and the minimum temperature on the wire\nat $t=0$?\n\\task\nAt what time is the maximum temperature on the wire exactly\none half of the initial maximum at $t=0$?\n\\end{tasks}",
+      "source_prompt_sha256": "1d8611b35580ad19c15de6e53040f6e73120828d56f93d71efa2a02bfb770724",
+      "source_start_line": 4171,
+      "task": {
+        "same_wire_maximum": "100*exp(-4*pi^2*t)"
+      },
+      "verified_key": {
+        "time": "ln(2)/(4*pi^2)"
+      },
+      "wrong_key_control_refused": true
+    }
+  ],
+  "review_only": true,
+  "schema": 1,
+  "source": "Lebl Notes on Diffy Qs 6.12 exact source, CC BY-SA4"
+}

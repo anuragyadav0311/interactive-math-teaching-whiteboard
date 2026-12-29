@@ -68,11 +68,11 @@ try{
   }else{
     const bank=dialog.getByRole('region',{name:'Source question bank'})
     await bank.getByLabel('Question bank topic').waitFor()
-    check('actual AI tools entry opens the source library first',await btn(dialog,'Question bank').getAttribute('aria-pressed')==='true'&&await bank.getByText(indexed?'608 stored':'544 stored',{exact:true}).count()===1)
+    check('actual AI tools entry opens the source library first',await btn(dialog,'Question bank').getAttribute('aria-pressed')==='true'&&await bank.getByText(indexed?'722 stored':'544 stored',{exact:true}).count()===1)
     if(indexed)check('indexed opening fetches compact metadata and topic pages only, not matching/source pages or legacy catalogue',teacher.requests.some(r=>r.path.endsWith('/question-bank/v2/topics'))&&teacher.requests.every(r=>!r.path.endsWith('/question-bank/v2/matching')&&!r.path.endsWith('/question-bank/v2/sources')&&!r.path.endsWith('/question-bank')))
     check('all six branches have actual authentic exercise coverage', (await bank.getByLabel('Question bank maths branch').locator('option').allTextContents()).filter(t=>/\([1-9][0-9]*\)$/.test(t)).length===6)
     const seeded=JSON.parse(readFileSync(new URL('../backend/app/assistance/question_bank_catalogue.json',import.meta.url),'utf8'))
-    if(indexed){const extra=JSON.parse(readFileSync(new URL('../backend/app/assistance/question_bank_packs/reviewed-author-64.json',import.meta.url),'utf8'));seeded.questions.push(...extra.questions);seeded.topics.push(...extra.topics)}
+    if(indexed){for(const name of ['reviewed-author-64.json','reviewed-engineering-114.json']){const extra=JSON.parse(readFileSync(new URL('../backend/app/assistance/question_bank_packs/'+name,import.meta.url),'utf8'));seeded.questions.push(...extra.questions);seeded.topics.push(...extra.topics)}}
     const tiers=['Easy','Standard','Challenge']
     const branchLabels={'calculus':'Calculus','algebra':'Algebra & functions','linear-algebra':'Linear algebra & geometry','statistics':'Probability & statistics','proofs':'Proofs & discrete maths','engineering':'Engineering mathematics'}
     const options=await bank.getByLabel('Question bank maths branch').locator('option').allTextContents()
@@ -122,7 +122,7 @@ try{
     const imported=bank.getByRole('region',{name:'Imported source books'})
     await imported.locator('article').first().waitFor()
     if(indexed)check('source library is loaded only on explicit expansion via bounded indexed source page',teacher.requests.some(r=>r.path.endsWith('/question-bank/v2/sources')&&r.method==='GET'&&!r.body))
-    const johnsonArticle=imported.locator('article').filter({hasText:'Fundamentals of Electrical Engineering I'});check('engineering source library exposes seven actual author titles and separate per-title counts',await imported.locator('article').count()===7&&await imported.getByText('19 stored',{exact:true}).count()===1&&await imported.getByText('16 stored',{exact:true}).count()===2&&await johnsonArticle.getByText('16 stored',{exact:true}).count()===1&&await johnsonArticle.getByText(/Don H. Johnson/).count()===1&&await imported.getByText('8 stored',{exact:true}).count()===2&&await imported.getByText('10 stored',{exact:true}).count()===1&&await imported.getByText('51 stored',{exact:true}).count()===1)
+    const johnsonArticle=imported.locator('article').filter({hasText:'Fundamentals of Electrical Engineering I'});check('engineering source library exposes seven actual author titles and separate per-title counts',await imported.locator('article').count()===7&&await imported.getByText('19 stored',{exact:true}).count()===1&&await imported.getByText('16 stored',{exact:true}).count()===2&&await johnsonArticle.getByText('16 stored',{exact:true}).count()===1&&await johnsonArticle.getByText(/Don H. Johnson/).count()===1&&await imported.getByText('8 stored',{exact:true}).count()===2&&await imported.getByText('10 stored',{exact:true}).count()===1&&await imported.getByText(indexed?'140 stored':'51 stored',{exact:true}).count()===1)
     await bank.getByText('Reference books (metadata only)',{exact:true}).click()
     const references=bank.getByRole('region',{name:'Engineering reference books'})
     check('metadata-only standard references are clearly excluded from imported count',await references.locator('article').count()===10&&await references.getByText('Reference only — permission required',{exact:true}).count()===10)
@@ -210,7 +210,7 @@ try{
     await btn(bank,'Preview student worksheet').click();const bsd=p.waitForEvent('download');await btn(p,'Download student worksheet PDF').click();const bsp=join(evidence,'bulk-lebl-student.pdf');await (await bsd).saveAs(bsp);const bst=execFileSync('pdftotext',[bsp,'-'],{encoding:'utf8'})
     check('actual bulk student export preserves source and omits private matrix result',bst.includes('Jiri Lebl')&&bst.includes('CC BY-SA 4.0')&&bst.includes('Exercise A.1.')&&!bst.includes('PRIVATE TEACHER KEY')&&!bst.includes('Result:'));await btn(p,'Back to teacher review').click();await btn(bank,'Allow previously retrieved exercises').click()
     if(indexed){
-      // This content belongs only to the separately reviewed 608 v2 corpus.
+      // This content belongs only to the separately reviewed indexed v2 corpus.
       await bank.getByLabel('Question bank maths branch').selectOption('linear-algebra')
       await bank.getByLabel('Question bank topic').selectOption('bulk-linear-system-solutions')
       await bank.getByLabel('Question bank difficulty').selectOption('Challenge')
@@ -243,6 +243,40 @@ try{
       await btn(bank,'Preview student worksheet').click();dl=p.waitForEvent('download');await btn(p,'Download student worksheet PDF').click();fp=join(evidence,'indexed-calculus-student.pdf');await (await dl).saveAs(fp);pdf=execFileSync('pdftotext',[fp,'-'],{encoding:'utf8'})
       check('Boelkins student PDF preserves real domain and author without revealing answer',pdf.includes('Exclude x =')&&pdf.includes('Matthew Boelkins')&&pdf.includes('CC BY-SA 4.0')&&!pdf.includes('PRIVATE TEACHER KEY')&&!pdf.includes('Antiderivative:'))
       await btn(p,'Back to teacher review').click();await btn(bank,'Allow previously retrieved exercises').click()
+      await bank.getByLabel('Question bank maths branch').selectOption('engineering')
+      await bank.getByLabel('Question bank topic').selectOption('eng-matrix-exponentials')
+      await bank.getByLabel('Question bank difficulty').selectOption('Challenge')
+      let i=teacher.receipts.length;await btn(bank,'Retrieve stored questions').click()
+      const matrix=await until(()=>teacher.receipts[i],'author matrix exponentials')
+      check('new authored 3 by 3 matrix exponentials and IVP all retrieve exact checked keys',matrix.questions.length===3&&matrix.questions.every(q=>q.source.author==='Jiří Lebl'&&q.answer[0]==='Result:'&&q.question.some(t=>t.includes('Matrix A:'))&&q.answer.length===4))
+      await bank.getByText(/3 of 10 stored exercises retrieved/).waitFor()
+      check('new matrix answers remain hidden before teacher reveal',await bank.getByLabel('Private checked answer').count()===0)
+      await btn(bank,'Show private answer key').click()
+      dl=p.waitForEvent('download');await btn(bank,'Export private teacher review PDF').click();fp=join(evidence,'indexed-114-matrix-teacher.pdf');await (await dl).saveAs(fp);pdf=execFileSync('pdftotext',[fp,'-'],{encoding:'utf8'})
+      check('new matrix teacher PDF preserves original source locators and checked expressions',pdf.includes('PRIVATE TEACHER KEY')&&pdf.includes('Jiri Lebl')&&pdf.includes('CC BY-SA 4.0')&&pdf.includes('Result:')&&pdf.includes('exp('))
+      await btn(bank,'Preview student worksheet').click();dl=p.waitForEvent('download');await btn(p,'Download student worksheet PDF').click();fp=join(evidence,'indexed-114-matrix-student.pdf');await (await dl).saveAs(fp);pdf=execFileSync('pdftotext',[fp,'-'],{encoding:'utf8'})
+      check('new matrix student PDF shows original problem matrices, not private exponentials',pdf.includes('Jiri Lebl')&&pdf.includes('Matrix A:')&&!pdf.includes('PRIVATE TEACHER KEY')&&!pdf.includes('Result:'))
+      await btn(p,'Back to teacher review').click();await btn(bank,'Allow previously retrieved exercises').click()
+      await bank.getByLabel('Question bank topic').selectOption('eng-heat-boundary-series')
+      await bank.getByLabel('Question bank difficulty').selectOption('Challenge')
+      i=teacher.receipts.length;await btn(bank,'Retrieve stored questions').click()
+      const pde=await until(()=>teacher.receipts[i],'new author heat equations')
+      check('three new challenge heat problems include distinct original boundary conditions and private verified series',pde.questions.length===3&&pde.questions.every(q=>q.source.author==='Jiří Lebl'&&q.question.some(t=>t.includes('u_t = k*u_xx'))&&q.answer.some(t=>t.startsWith('Series:'))))
+      await bank.getByText(/3 of 10 stored exercises retrieved/).waitFor()
+      await btn(bank,'Show private answer key').click()
+      dl=p.waitForEvent('download');await btn(bank,'Export private teacher review PDF').click();fp=join(evidence,'indexed-114-pde-teacher.pdf');await (await dl).saveAs(fp);pdf=execFileSync('pdftotext',[fp,'-'],{encoding:'utf8'})
+      check('new heat teacher PDF includes checked modal series and CC BY-SA attribution',pdf.includes('PRIVATE TEACHER KEY')&&pdf.includes('Jiri Lebl')&&pdf.includes('CC BY-SA 4.0')&&pdf.includes('Series:')&&pdf.includes('KroneckerDelta'))
+      await btn(bank,'Preview student worksheet').click();dl=p.waitForEvent('download');await btn(p,'Download student worksheet PDF').click();fp=join(evidence,'indexed-114-pde-student.pdf');await (await dl).saveAs(fp);pdf=execFileSync('pdftotext',[fp,'-'],{encoding:'utf8'})
+      check('new heat student PDF includes equation premise without private checked series',pdf.includes('Jiri Lebl')&&pdf.includes('u_t = k*u_xx')&&!pdf.includes('PRIVATE TEACHER KEY')&&!pdf.includes('Series:')&&!pdf.includes('KroneckerDelta'))
+      await btn(p,'Back to teacher review').click();await btn(bank,'Allow previously retrieved exercises').click()
+      await bank.getByLabel('Question bank maths branch').selectOption('calculus')
+      await bank.getByLabel('Question bank topic').selectOption('calculus-power-series-radius')
+      await bank.getByLabel('Question bank difficulty').selectOption('Easy')
+      i=teacher.receipts.length;await btn(bank,'Retrieve stored questions').click()
+      const series=await until(()=>teacher.receipts[i],'new power series radius problems')
+      check('three source-grounded calculus radius questions retrieve without AI or templates',series.questions.length===3&&series.questions.every(q=>q.source.author==='Jiří Lebl'&&q.answer.some(t=>t.startsWith('Radius of convergence:'))))
+      await bank.getByText(/3 of 10 stored exercises retrieved/).waitFor()
+      await btn(bank,'Allow previously retrieved exercises').click()
     }
     const baselinePosts=teacher.requests.filter(r=>r.method==='POST'&&bankRequest(r.path)).length
     const baselineReceipts=teacher.receipts.length
@@ -268,7 +302,7 @@ try{
     check('reader presents editable excerpt first and does not silently exclude',await bank.getByText(/exact exercise match excluded locally/).count()===0)
     await btn(bank,'Review and exclude literal matches').click()
     await bank.getByText(/1 exact exercise match excluded locally/).waitFor()
-    if(indexed)check('actual local PPT matching streams all five bounded answer-free pages with no excerpt query or body',teacher.requests.filter(r=>r.path.endsWith('/question-bank/v2/matching')).length===Math.ceil(seeded.questions.length/128)&&teacher.requests.filter(r=>r.path.endsWith('/question-bank/v2/matching')).every(r=>r.method==='GET'&&!r.body&&!r.search.includes('PRIVATE')))
+    if(indexed)check('actual local PPT matching streams all bounded answer-free pages with no excerpt query or body',teacher.requests.filter(r=>r.path.endsWith('/question-bank/v2/matching')).length===Math.ceil(seeded.questions.length/128)&&teacher.requests.filter(r=>r.path.endsWith('/question-bank/v2/matching')).every(r=>r.method==='GET'&&!r.body&&!r.search.includes('PRIVATE')))
     check('local PowerPoint exact exercise matching excludes one reviewed source ID',await bank.getByText(/1 exact exercise match excluded locally/).count()===1)
     check('local topic suggestions can be reviewed without any request',await btn(bank,'Use Quadratic equations').count()===1)
     await btn(bank,'Use Quadratic equations').click()

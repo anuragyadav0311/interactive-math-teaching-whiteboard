@@ -1,7 +1,7 @@
 # License and attribution — Jiří Lebl engineering-maths source subset
 
 This is a separately licensed **question-and-checked-key data subset**, not a
-license change for the software or independent source records. The 59 adapted
+license change for the software or independent source records. The initial 59 adapted
 question records whose source IDs are `lebl-diffyqs-2026` or `lebl-ca-2026`,
 including their exercise instructions, checked keys, printed locators and
 compiled representations, are offered under **Creative Commons Attribution-
@@ -18,7 +18,8 @@ primary links are retained:
   Original: https://www.jirka.org/diffyqs/diffyqs.pdf ; rights/version page:
   https://www.jirka.org/diffyqs/ . 466 pp, exact reviewed PDF SHA-256
   `1641e6219105402578b688d92a93cf202354c49f11135bc9a5180382fa2add7e`.
-  51 individually reviewed exercise records imported.
+  51 initially imported; the subsequent digest-pinned reviewed corpus retains 169 v1
+  records, plus 43 and 114 optional indexed v2 parts (326 total).
 - *Guide to Cultivating Complex Analysis: Working the Complex Field*, version
   1.10, November 5, 2026, © 2019–2026 Jiří Lebl.
   Original: https://www.jirka.org/ca/ca.pdf ; rights/version page:
@@ -39,3 +40,27 @@ Lebl`. Keys are private teacher projections. The license does not imply author
 endorsement; retain attribution and ShareAlike terms when redistributing or
 further adapting those records. This notice does not alter licensing of data
 from other sources or the separate software in this collection.
+
+
+### Subsequent separately licensed author packs
+
+All adapted question and checked-key records derived from the exact
+*Notes on Diffy Qs* author work in the legacy and optional indexed corpus
+remain CC BY-SA 4.0 International (326 distinct full exercise-part records
+in the current optional index, including 169 in legacy v1). Together with
+the eight *Guide to Cultivating Complex Analysis* records, 334 indexed
+Lebl-derived adaptations carry the separate rights above. See
+[INDEXED-V2.md](INDEXED-V2.md) for exact pack pins and counts.
+
+The folder `engineering-author-114/` additionally redistributes the
+bounded 99-unit exact licensed raw author exercise excerpt fixture,
+the already reviewed raw prompt/author-answer extracts and independently
+checked receipts. Original author source commit
+`27b9e725d757eb61dccb38dcb7e1a3cbe7250799`; original work and edition
+above. Excerpt fixture source rights, original author, path and line
+ranges are retained. The fixture includes held source units solely for
+reproducible review; only 87 distinct source units contribute 114
+reviewed exercise parts. Extracted source text and mathematical keys in
+that folder and its compiled pack are CC BY-SA 4.0; software proof
+scripts remain independent software. No rights are claimed in
+separately copyrighted third-party materials.

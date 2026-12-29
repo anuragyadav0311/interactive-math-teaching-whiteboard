@@ -1,0 +1,459 @@
+{
+  "activated": false,
+  "counts": {
+    "author_key_parts_confirmed": 7,
+    "proof_units_pending": 2,
+    "reviewed_formula_tasks": 17,
+    "source_units": 15,
+    "wrong_key_controls_refused": 17
+  },
+  "records": [
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Exact eventual coefficient ratio and reciprocal-limit radius; independent exact symbolic limit and wrong radius control.",
+      "locator": "7.1.1",
+      "operation": "power-series-radius",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 582,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-power-ser.tex",
+      "source_prompt": "Is $\\displaystyle \\sum_{k=0}^\\infty e^k x^k$ a convergent power series?\nIf so, find the radius of convergence.",
+      "source_prompt_sha256": "47c142a6b47bc542fcf8e13cb950473815f89eec5781bc33df349122658e667b",
+      "source_start_line": 579,
+      "task": {
+        "center": "0",
+        "coefficient": "exp(k)"
+      },
+      "verified_key": {
+        "boundary": "not asserted except radius-zero center",
+        "converges_for": "|x-center| < exp(-1)",
+        "radius": "exp(-1)",
+        "ratio_limit": "E"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Exact eventual coefficient ratio and reciprocal-limit radius; independent exact symbolic limit and wrong radius control.",
+      "locator": "7.1.2",
+      "operation": "power-series-radius",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 587,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-power-ser.tex",
+      "source_prompt": "Is $\\displaystyle \\sum_{k=0}^\\infty k x^k$ a convergent power series?\nIf so, find the radius of convergence.",
+      "source_prompt_sha256": "407d89ddfb4654cf7ee0fb026852b6e6c02d3e90d7eea24f3e441bf584e63f33",
+      "source_start_line": 584,
+      "task": {
+        "center": "0",
+        "coefficient": "k"
+      },
+      "verified_key": {
+        "boundary": "not asserted except radius-zero center",
+        "converges_for": "|x-center| < 1",
+        "radius": "1",
+        "ratio_limit": "1"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Exact eventual coefficient ratio and reciprocal-limit radius; independent exact symbolic limit and wrong radius control.",
+      "locator": "7.1.3",
+      "operation": "power-series-radius",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 592,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-power-ser.tex",
+      "source_prompt": "Is $\\displaystyle \\sum_{k=0}^\\infty k! x^k$ a convergent power series?\nIf so, find the radius of convergence.",
+      "source_prompt_sha256": "14a85231f7f0981997a6cc8f20b49fe1db121f6718ba1a0aa728f79cd0a9c012",
+      "source_start_line": 589,
+      "task": {
+        "center": "0",
+        "coefficient": "factorial(k)"
+      },
+      "verified_key": {
+        "boundary": "not asserted except radius-zero center",
+        "converges_for": "only center",
+        "radius": "0",
+        "ratio_limit": "oo"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Exact eventual coefficient ratio and reciprocal-limit radius; independent exact symbolic limit and wrong radius control.",
+      "locator": "7.1.4",
+      "operation": "power-series-radius",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 597,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-power-ser.tex",
+      "source_prompt": "Is $\\displaystyle \\sum_{k=0}^\\infty \\frac{1}{(2k)!} {(x-10)}^k$\na convergent power series?  If so, find the radius of convergence.",
+      "source_prompt_sha256": "462cd0640c4ce4d1c714b1e8ef34b2c027f8e9ab8f7af905c9e219d0dd302091",
+      "source_start_line": 594,
+      "task": {
+        "center": "10",
+        "coefficient": "1/factorial(2*k)"
+      },
+      "verified_key": {
+        "boundary": "not asserted except radius-zero center",
+        "converges_for": "all real x",
+        "radius": "oo",
+        "ratio_limit": "0"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "Yes.  Radius of convergence is $10$.",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact eventual coefficient ratio and reciprocal-limit radius; independent exact symbolic limit and wrong radius control.",
+      "locator": "7.1.101",
+      "operation": "power-series-radius",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 649,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-power-ser.tex",
+      "source_prompt": "Is\n$\\displaystyle \\sum_{n=1}^\\infty {(0.1)}^n x^n$\na convergent power series?\nIf so, find the radius of convergence.",
+      "source_prompt_sha256": "fbd7e2090693a8f925408fc7d81b2b640c222a5e3917d300ebfc24ab74fffce5",
+      "source_start_line": 641,
+      "task": {
+        "center": "0",
+        "coefficient": "(1/10)**k"
+      },
+      "verified_key": {
+        "boundary": "not asserted except radius-zero center",
+        "converges_for": "|x-center| < 10",
+        "radius": "10",
+        "ratio_limit": "1/10"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "Yes.  Radius of convergence is $e$.",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact eventual coefficient ratio and reciprocal-limit radius; independent exact symbolic limit and wrong radius control.",
+      "locator": "7.1.102",
+      "operation": "power-series-radius",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 659,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-power-ser.tex",
+      "source_prompt": "Is\n$\\displaystyle \\sum_{n=1}^\\infty \\frac{n!}{n^n} x^n$\na convergent power series?\nIf so, find the radius of convergence.",
+      "source_prompt_sha256": "316600222c016b4baaec70617864354e63296ad6329ea41b4bf366ca176c92ed",
+      "source_start_line": 651,
+      "task": {
+        "center": "0",
+        "coefficient": "factorial(k)/k**k"
+      },
+      "verified_key": {
+        "boundary": "not asserted except radius-zero center",
+        "converges_for": "|x-center| < E",
+        "radius": "E",
+        "ratio_limit": "exp(-1)"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Full analytic identity/standard convergent power-series construction and independent exact original derivatives through order12; incorrect constant rejected.",
+      "locator": "7.1.5",
+      "operation": "taylor-series",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 601,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-power-ser.tex",
+      "source_prompt": "Determine the Taylor series for $\\sin x$ around the point $x_0 = \\pi$.",
+      "source_prompt_sha256": "05be2e852b3d281edbd537e2c28566b46db35232b445ac1ff32e500b9bfe8fbd",
+      "source_start_line": 599,
+      "task": {
+        "center": "pi",
+        "function": "sin(x)"
+      },
+      "verified_key": {
+        "radius": "oo",
+        "series": "sum_{k>=0} (-1)^(k+1)*(x-pi)^(2*k+1)/(2*k+1)!"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Full analytic identity/standard convergent power-series construction and independent exact original derivatives through order12; incorrect constant rejected.",
+      "locator": "7.1.6",
+      "operation": "taylor-series",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 606,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-power-ser.tex",
+      "source_prompt": "Find the Taylor series for $\\ln x$ around the point $x_0 = 1$,\nand the radius of convergence.",
+      "source_prompt_sha256": "b63f4718354a3343fc256024e148fd60e78bdb489fe0cf3118de7966ecfbe231",
+      "source_start_line": 603,
+      "task": {
+        "center": "1",
+        "function": "log(x)"
+      },
+      "verified_key": {
+        "radius": "1",
+        "series": "sum_{k>=1} (-1)^(k+1)*(x-1)^k/k"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Full analytic identity/standard convergent power-series construction and independent exact original derivatives through order12; incorrect constant rejected.",
+      "locator": "7.1.7",
+      "operation": "taylor-series",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 613,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-power-ser.tex",
+      "source_prompt": "Find the Taylor series\nof $\\dfrac{1}{1+x}$\naround $x_0 = 0$\nand its radius of convergence.",
+      "source_prompt_sha256": "a405cd685658fbf07831bf32e9c8147d8f2a6aff8d6f345da8d0e9e64a4d249f",
+      "source_start_line": 608,
+      "task": {
+        "center": "0",
+        "function": "1/(x + 1)"
+      },
+      "verified_key": {
+        "radius": "1",
+        "series": "sum_{k>=0} (-1)^k*x^k"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Full analytic identity/standard convergent power-series construction and independent exact original derivatives through order12; incorrect constant rejected.",
+      "locator": "7.1.8",
+      "operation": "taylor-series",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 621,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-power-ser.tex",
+      "source_prompt": "Find the Taylor series of\n$\\dfrac{x}{4-x^2}$ around $x_0 = 0$\nand its radius of convergence.\nHint: You need to use the\ngeneral ratio test directly on the series itself.",
+      "source_prompt_sha256": "4807ab49cc9c232894f4a171a03ea50897f80f4c28ed4aaeb473b6d8ca4878c7",
+      "source_start_line": 615,
+      "task": {
+        "center": "0",
+        "function": "x/(4 - x**2)"
+      },
+      "verified_key": {
+        "radius": "2",
+        "series": "sum_{k>=0} x^(2*k+1)/4^(k+1)"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Full analytic identity/standard convergent power-series construction and independent exact original derivatives through order12; incorrect constant rejected.",
+      "locator": "7.1.9",
+      "operation": "taylor-series",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 625,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-power-ser.tex",
+      "source_prompt": "Expand $x^5+5x+1$ as a power series around $x_0 = 5$.",
+      "source_prompt_sha256": "f104bba6a0357d140a54f577e3b5e25d89c883ba64a4b2010d8d4ba2ae02c968",
+      "source_start_line": 623,
+      "task": {
+        "center": "5",
+        "function": "x**5 + 5*x + 1"
+      },
+      "verified_key": {
+        "radius": "oo",
+        "series": "(x-5)**5 + 25*(x-5)**4 + 250*(x-5)**3 + 1250*(x-5)**2 + 3130*(x-5) + 3151"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Full coefficient identity n/n! = 1/(n-1)! and entire exponential series; independent derivative checks at origin.",
+      "locator": "7.1.11",
+      "operation": "analytic-value",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 637,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-power-ser.tex",
+      "source_prompt": "Suppose that $f$ is an analytic function such that\n$f^{(n)}(0) = n$ for all $n$.  Find $f(1)$.",
+      "source_prompt_sha256": "1f0bdc2e1a84fec4fb55d4fcfc7dd68ee4ecbc022c65ac7a6e4efc4887eeb924",
+      "source_start_line": 634,
+      "task": {
+        "derivative_sequence": "f^(n)(0)=n"
+      },
+      "verified_key": {
+        "taylor_function": "x*exp(x)",
+        "value_at_1": "e"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "$\\frac{1}{1-x} = -\\frac{1}{1-(2-x)}$ so\n$\\frac{1}{1-x} =\n\\sum\\limits_{n=0}^\\infty {(-1)}^{n+1} {(x-2)}^n$,\nwhich converges for $1 < x < 3$.",
+      "author_key_confirmed": true,
+      "independent_certificate": "Full analytic identity/standard convergent power-series construction and independent exact original derivatives through order12; incorrect constant rejected.",
+      "locator": "7.1.103",
+      "operation": "taylor-series",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 670,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-power-ser.tex",
+      "source_prompt": "Using the geometric series, expand $\\frac{1}{1-x}$ around $x_0=2$.\nFor what $x$ does the series converge?",
+      "source_prompt_sha256": "016bf395cba3c7e9f40df48d37785f6e0d830796107416c691f2e18fda161402",
+      "source_start_line": 661,
+      "task": {
+        "center": "2",
+        "function": "1/(1 - x)"
+      },
+      "verified_key": {
+        "endpoint_test": "nonzero term magnitude at each endpoint",
+        "radius": "1",
+        "real_interval": "1 < x < 3",
+        "series": "sum_{k>=0} (-1)^(k+1)*(x-2)^k"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "$\\sum\\limits_{n=7}^\\infty\n\\frac{1}{(n-7)!} x^n$",
+      "author_key_confirmed": true,
+      "independent_certificate": "Full analytic identity/standard convergent power-series construction and independent exact original derivatives through order12; incorrect constant rejected.",
+      "locator": "7.1.104",
+      "operation": "taylor-series",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 678,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-power-ser.tex",
+      "source_prompt": "Find the Taylor series for $x^7 e^x$ around $x_0 = 0$.",
+      "source_prompt_sha256": "5cef36563d5d5c3b2616c8fb1707861bc66eabb906f3d100116f2d0194da28ed",
+      "source_start_line": 672,
+      "task": {
+        "center": "0",
+        "function": "x**7*exp(x)"
+      },
+      "verified_key": {
+        "radius": "oo",
+        "series": "sum_{n>=7} x^n/(n-7)!"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "a) $\\displaystyle \\sum_{k=6}^\\infty (k-3)(k-4)x^{k}$\n\\quad\nb) $\\displaystyle \\sum_{k=0}^\\infty (k+2)x^{k}$\n\\quad\nc) $\\displaystyle \\sum_{k=3}^\\infty 2(k+2)x^{k}$",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact index bijection and symbolic coefficient substitution; independent first six term comparison and incorrect coefficient rejected.",
+      "locator": "7.1.106(a)",
+      "operation": "power-series-reindex",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 703,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-power-ser.tex",
+      "source_prompt": "Reindex the following series to have the powers be $x^k$.\n\\begin{tasks}(3)\n\\task $\\displaystyle \\sum_{k=3}^\\infty k(k-1)x^{k+3}$\n\\task $\\displaystyle \\sum_{k=1}^\\infty (k+1)x^{k-1}$\n\\task $\\displaystyle \\sum_{k=5}^\\infty 2kx^{k-2}$\n\\end{tasks}",
+      "source_prompt_sha256": "94ea099e5a6dc542d8901c6e930a5f1964c6b61aaa4bac251d264f1562503f13",
+      "source_start_line": 689,
+      "task": {
+        "coefficient": "k*(k - 1)",
+        "initial_index": 3,
+        "original_power": "k+3"
+      },
+      "verified_key": {
+        "coefficient": "(k - 4)*(k - 3)",
+        "new_start": 6,
+        "power": "k"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "a) $\\displaystyle \\sum_{k=6}^\\infty (k-3)(k-4)x^{k}$\n\\quad\nb) $\\displaystyle \\sum_{k=0}^\\infty (k+2)x^{k}$\n\\quad\nc) $\\displaystyle \\sum_{k=3}^\\infty 2(k+2)x^{k}$",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact index bijection and symbolic coefficient substitution; independent first six term comparison and incorrect coefficient rejected.",
+      "locator": "7.1.106(b)",
+      "operation": "power-series-reindex",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 703,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-power-ser.tex",
+      "source_prompt": "Reindex the following series to have the powers be $x^k$.\n\\begin{tasks}(3)\n\\task $\\displaystyle \\sum_{k=3}^\\infty k(k-1)x^{k+3}$\n\\task $\\displaystyle \\sum_{k=1}^\\infty (k+1)x^{k-1}$\n\\task $\\displaystyle \\sum_{k=5}^\\infty 2kx^{k-2}$\n\\end{tasks}",
+      "source_prompt_sha256": "94ea099e5a6dc542d8901c6e930a5f1964c6b61aaa4bac251d264f1562503f13",
+      "source_start_line": 689,
+      "task": {
+        "coefficient": "k + 1",
+        "initial_index": 1,
+        "original_power": "k-1"
+      },
+      "verified_key": {
+        "coefficient": "k + 2",
+        "new_start": 0,
+        "power": "k"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "a) $\\displaystyle \\sum_{k=6}^\\infty (k-3)(k-4)x^{k}$\n\\quad\nb) $\\displaystyle \\sum_{k=0}^\\infty (k+2)x^{k}$\n\\quad\nc) $\\displaystyle \\sum_{k=3}^\\infty 2(k+2)x^{k}$",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact index bijection and symbolic coefficient substitution; independent first six term comparison and incorrect coefficient rejected.",
+      "locator": "7.1.106(c)",
+      "operation": "power-series-reindex",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 703,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-power-ser.tex",
+      "source_prompt": "Reindex the following series to have the powers be $x^k$.\n\\begin{tasks}(3)\n\\task $\\displaystyle \\sum_{k=3}^\\infty k(k-1)x^{k+3}$\n\\task $\\displaystyle \\sum_{k=1}^\\infty (k+1)x^{k-1}$\n\\task $\\displaystyle \\sum_{k=5}^\\infty 2kx^{k-2}$\n\\end{tasks}",
+      "source_prompt_sha256": "94ea099e5a6dc542d8901c6e930a5f1964c6b61aaa4bac251d264f1562503f13",
+      "source_start_line": 689,
+      "task": {
+        "coefficient": "2*k",
+        "initial_index": 5,
+        "original_power": "k-2"
+      },
+      "verified_key": {
+        "coefficient": "2*k + 4",
+        "new_start": 3,
+        "power": "k"
+      },
+      "wrong_key_control_refused": true
+    }
+  ],
+  "review_only": true,
+  "schema": 1,
+  "source": "Lebl Notes on Diffy Qs 6.12 exact source, CC BY-SA4"
+}

@@ -1,0 +1,391 @@
+{
+  "activated": false,
+  "counts": {
+    "author_key_parts_confirmed": 5,
+    "proof_units_pending": 1,
+    "referenced_example_context_checked": 1,
+    "reviewed_impulse_and_beam_tasks": 12,
+    "source_units": 12,
+    "wrong_key_controls_refused": 12
+  },
+  "records": [
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Exact homogeneous residual for positive time, lower derivative continuity and normalized highest derivative jump (distributional delta); independent unilateral transform. Incorrect doubled jump rejected.",
+      "locator": "6.4.1",
+      "operands": {
+        "amplitude": "1",
+        "delay": "0",
+        "initial_convention": "zero pre-impulse left limits, not impossible post-impulse derivative zero",
+        "operator_coefficients_ascending": [
+          "1",
+          "1",
+          "1"
+        ]
+      },
+      "operation": "causal-impulse-response",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_context_receipt": null,
+      "source_end_line": 2094,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-laplace.tex",
+      "source_prompt": "Solve (find the impulse response)\n$x'' + x' + x = \\delta(t)$, $x(0) = 0$, $x'(0)=0$.",
+      "source_prompt_sha256": "5752a6cb5c586f4356ee94df9901eab5b57d10b81c4232e43f487e48928c339a",
+      "source_start_line": 2091,
+      "verified_key": {
+        "causal_solution": "0 before t=0; 2*sqrt(3)*exp(-t/2)*sin(sqrt(3)*t/2)/3 after impulse",
+        "jump_in_order_1": "1"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Exact homogeneous residual for positive time, lower derivative continuity and normalized highest derivative jump (distributional delta); independent unilateral transform. Incorrect doubled jump rejected.",
+      "locator": "6.4.2",
+      "operands": {
+        "amplitude": "1",
+        "delay": "0",
+        "initial_convention": "zero pre-impulse left limits, not impossible post-impulse derivative zero",
+        "operator_coefficients_ascending": [
+          "1",
+          "2",
+          "1"
+        ]
+      },
+      "operation": "causal-impulse-response",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_context_receipt": null,
+      "source_end_line": 2099,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-laplace.tex",
+      "source_prompt": "Solve (find the impulse response)\n$x'' + 2 x' + x = \\delta(t)$, $x(0) = 0$, $x'(0)=0$.",
+      "source_prompt_sha256": "cd610f6885f1c390c59c7da9602f3e3702b290ec46b88ba0b80ff263a1848bd4",
+      "source_start_line": 2096,
+      "verified_key": {
+        "causal_solution": "0 before t=0; t*exp(-t) after impulse",
+        "jump_in_order_1": "1"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Exact homogeneous residual for positive time, lower derivative continuity and normalized highest derivative jump (distributional delta); independent unilateral transform. Incorrect doubled jump rejected.",
+      "locator": "6.4.3",
+      "operands": {
+        "amplitude": "4",
+        "delay": "1",
+        "initial_convention": "zero pre-impulse left limits, not impossible post-impulse derivative zero",
+        "operator_coefficients_ascending": [
+          "4",
+          "0",
+          "1"
+        ]
+      },
+      "operation": "causal-impulse-response",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_context_receipt": null,
+      "source_end_line": 2105,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-laplace.tex",
+      "source_prompt": "A pulse can come later and can be bigger.\nSolve \n$x'' + 4 x = 4\\delta(t-1)$, $x(0) = 0$, $x'(0)=0$.",
+      "source_prompt_sha256": "70f71dd531041d3afa0585a0acdc352a726e21b03aed9ac1dc73fe81db431e2c",
+      "source_start_line": 2101,
+      "verified_key": {
+        "causal_solution": "0 before t=1; 2*sin(2*t - 2) after impulse",
+        "jump_in_order_1": "4"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Exact convolution with given causal impulse response, independent original transfer product and zero-state ODE residual; wrong initial value rejected.",
+      "locator": "6.4.5",
+      "operands": {
+        "forcing": "t^2",
+        "impulse": "t*exp(-t)",
+        "initial": "zero pre-response"
+      },
+      "operation": "given-impulse-forced-response",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_context_receipt": null,
+      "source_end_line": 2120,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-laplace.tex",
+      "source_prompt": "Suppose that $L x = \\delta(t)$, $x(0) = 0$, $x'(0) = 0$, has the solution\n$x(t) = t e^{-t}$ for $t > 0$.  Find the solution to\n$Lx = t^2$, $x(0) = 0$, $x'(0) = 0$ for $t > 0$.",
+      "source_prompt_sha256": "6c152820018b920654ed05ece2de266f5148e472d3e5fe0ef7533b81e50343ed",
+      "source_start_line": 2116,
+      "verified_key": {
+        "solution": "(-2*t + (t**2 - 4*t + 6)*exp(t) - 6)*exp(-t)"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Exact algebraic distribution transform of each impulse including shift, independent Laplace of ordinary causal part; altered regular constant rejected.",
+      "locator": "6.4.6",
+      "operands": {
+        "convention": "causal/unit delta at t=0 has unilateral transform1",
+        "transform": "(s**2 + s + 1)/s**2"
+      },
+      "operation": "inverse-distribution-laplace",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_context_receipt": null,
+      "source_end_line": 2125,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-laplace.tex",
+      "source_prompt": "Compute\n${\\mathcal{L}}^{-1} \\left\\{ \\frac{s^2+s+1}{s^2} \\right\\}$.",
+      "source_prompt_sha256": "87dae608fe60b291bd90d268097f34b8f88cb3bc438cb356089ff9dca66b262f",
+      "source_start_line": 2122,
+      "verified_key": {
+        "causal_regular_part": "t + 1",
+        "delta_terms": [
+          {
+            "amplitude": "1",
+            "location": "0"
+          }
+        ]
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Independent piecewise cubic linear system and fourfold truncated-power integration; four support conditions, first three continuity constraints and exact third-derivative jump -1; wrong support control rejected.",
+      "locator": "6.4.7",
+      "operands": {
+        "EI": "1",
+        "boundaries": "y(0)=y''(0)=y(L)=y''(L)=0",
+        "length": "2",
+        "load_position": "1",
+        "point_load_downward": "1",
+        "sign": "vertical upward positive; y'''' = -delta(x-a)"
+      },
+      "operation": "simply-supported-beam-point-load",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_context_receipt": {
+        "file_sha256": "4b36a67aa9cf4f1b4a4cbd830521269b200818efb56afdba4574e648e372b3ac",
+        "model_and_reference_lines": "2020-2091",
+        "path": "ch-laplace.tex",
+        "reference_example_key_matched": true
+      },
+      "source_end_line": 2129,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-laplace.tex",
+      "source_prompt": "Solve \\exampleref{lt:examplebeam} via integrating 4 times in the $x$ variable.",
+      "source_prompt_sha256": "d7f455df723453e64274b8d83bf8ebeb3ef22a528c503e68c7d20708a49990a3",
+      "source_start_line": 2127,
+      "verified_key": {
+        "domain": "0<=x<=L",
+        "left_polynomial": "x**3/12 - x/4",
+        "right_polynomial": "-x**3/12 + x**2/2 - 3*x/4 + 1/6"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Independent piecewise cubic linear system and fourfold truncated-power integration; four support conditions, first three continuity constraints and exact third-derivative jump -1; wrong support control rejected.",
+      "locator": "6.4.8",
+      "operands": {
+        "EI": "1",
+        "boundaries": "y(0)=y''(0)=y(L)=y''(L)=0",
+        "length": "1",
+        "load_position": "3/4",
+        "point_load_downward": "1",
+        "sign": "vertical upward positive; y'''' = -delta(x-a)"
+      },
+      "operation": "simply-supported-beam-point-load",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_context_receipt": {
+        "file_sha256": "4b36a67aa9cf4f1b4a4cbd830521269b200818efb56afdba4574e648e372b3ac",
+        "model_and_reference_lines": "2020-2091",
+        "path": "ch-laplace.tex",
+        "reference_example_key_matched": false
+      },
+      "source_end_line": 2136,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-laplace.tex",
+      "source_prompt": "Suppose we have a beam of length $1$ simply supported at the ends and\nsuppose that a force $F=1$ is applied at $x=\\nicefrac{3}{4}$ in the downward\ndirection.  Suppose that $EI=1$ for simplicity.  Find the beam deflection\n$y(x)$.",
+      "source_prompt_sha256": "8757ae08c289c1f6577bc7868fbc198a3e185720ace8805cb84129a41a1d6eb9",
+      "source_start_line": 2131,
+      "verified_key": {
+        "domain": "0<=x<=L",
+        "left_polynomial": "x**3/24 - 5*x/128",
+        "right_polynomial": "-x**3/8 + 3*x**2/8 - 41*x/128 + 9/128"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "$x(t) = t$ for $t > 0$",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact homogeneous residual for positive time, lower derivative continuity and normalized highest derivative jump (distributional delta); independent unilateral transform. Incorrect doubled jump rejected.",
+      "locator": "6.4.101",
+      "operands": {
+        "amplitude": "1",
+        "delay": "0",
+        "initial_convention": "zero pre-impulse left limits, not impossible post-impulse derivative zero",
+        "operator_coefficients_ascending": [
+          "0",
+          "0",
+          "1"
+        ]
+      },
+      "operation": "causal-impulse-response",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_context_receipt": null,
+      "source_end_line": 2146,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-laplace.tex",
+      "source_prompt": "Solve (find the impulse response)\n$x'' = \\delta(t)$, $x(0) = 0$, $x'(0)=0$.",
+      "source_prompt_sha256": "d5fd690684c24125ca0bff05f79e9e9317f3108deda0a31e15cd83f10b34554d",
+      "source_start_line": 2140,
+      "verified_key": {
+        "causal_solution": "0 before t=0; t after impulse",
+        "jump_in_order_1": "1"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "$x(t) = e^{-at}$ for $t > 0$",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact homogeneous residual for positive time, lower derivative continuity and normalized highest derivative jump (distributional delta); independent unilateral transform. Incorrect doubled jump rejected.",
+      "locator": "6.4.102",
+      "operands": {
+        "amplitude": "1",
+        "delay": "0",
+        "initial_convention": "zero pre-impulse left limits, not impossible post-impulse derivative zero",
+        "operator_coefficients_ascending": [
+          "a",
+          "1"
+        ]
+      },
+      "operation": "causal-impulse-response",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_context_receipt": null,
+      "source_end_line": 2154,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-laplace.tex",
+      "source_prompt": "Solve (find the impulse response)\n$x' + a x = \\delta(t)$, $x(0) = 0$.",
+      "source_prompt_sha256": "575ba07af6cd3bf44a7454f6e439590624313e9a224a9e5d0089d9fbd92a77c4",
+      "source_start_line": 2148,
+      "verified_key": {
+        "causal_solution": "0 before t=0; exp(-a*t) after impulse",
+        "jump_in_order_0": "1"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "$x(t) = (e^t) * (e^t \\sin(t) ) = e^t (1-\\cos(t))$",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact direct convolution, independent transfer product, corresponding original homogeneous kernel operator and zero-state verification.",
+      "locator": "6.4.103",
+      "operands": {
+        "forcing": "exp(t)",
+        "impulse": "exp(t)*sin(t)"
+      },
+      "operation": "given-impulse-forced-response",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_context_receipt": null,
+      "source_end_line": 2165,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-laplace.tex",
+      "source_prompt": "Suppose that $L x = \\delta(t)$, $x(0) = 0$, $x'(0) = 0$, has the solution\n$x(t) = e^t \\sin(t)$ for $t > 0$.  Find (in closed form) the solution to\n$Lx = e^t$, $x(0) = 0$, $x'(0) = 0$ for $t > 0$.",
+      "source_prompt_sha256": "5ca2156eb7be77f48324792beb5cb9e9daa5ea45e8bcc2b02dd431d82fd04374",
+      "source_start_line": 2158,
+      "verified_key": {
+        "solution": "(1 - cos(t))*exp(t)"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "$\\delta(t) - \\sin(t)$",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact algebraic distribution transform of each impulse including shift, independent Laplace of ordinary causal part; altered regular constant rejected.",
+      "locator": "6.4.104",
+      "operands": {
+        "convention": "causal/unit delta at t=0 has unilateral transform1",
+        "transform": "s**2/(s**2 + 1)"
+      },
+      "operation": "inverse-distribution-laplace",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_context_receipt": null,
+      "source_end_line": 2173,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-laplace.tex",
+      "source_prompt": "Compute\n${\\mathcal{L}}^{-1} \\left\\{ \\frac{s^2}{s^2+1} \\right\\}$.",
+      "source_prompt_sha256": "c1870cb6d192a3cd5d23e5046d062c81b9c3a6962a31bb2a92e68a8e93a04f7f",
+      "source_start_line": 2167,
+      "verified_key": {
+        "causal_regular_part": "-sin(t)",
+        "delta_terms": [
+          {
+            "amplitude": "1",
+            "location": "0"
+          }
+        ]
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "$3 \\delta(t-1) + 2 t$",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact algebraic distribution transform of each impulse including shift, independent Laplace of ordinary causal part; altered regular constant rejected.",
+      "locator": "6.4.105",
+      "operands": {
+        "convention": "causal/unit delta at t=0 has unilateral transform1",
+        "transform": "(3*s**2*exp(-s) + 2)/s**2"
+      },
+      "operation": "inverse-distribution-laplace",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_context_receipt": null,
+      "source_end_line": 2182,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-laplace.tex",
+      "source_prompt": "Compute\n${\\mathcal{L}}^{-1} \\left\\{ \\frac{3 s^2 e^{-s} + 2}{s^2} \\right\\}$.",
+      "source_prompt_sha256": "4b43fdfa051f2466f08d9ab355fc708275d53d546320e6fba08b8664cbd84070",
+      "source_start_line": 2176,
+      "verified_key": {
+        "causal_regular_part": "2*t",
+        "delta_terms": [
+          {
+            "amplitude": "3",
+            "location": "1"
+          }
+        ]
+      },
+      "wrong_key_control_refused": true
+    }
+  ],
+  "review_only": true,
+  "schema": 1,
+  "source": "Lebl Notes on Diffy Qs 6.12 exact source, CC BY-SA4"
+}

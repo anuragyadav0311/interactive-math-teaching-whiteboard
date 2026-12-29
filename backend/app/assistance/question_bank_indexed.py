@@ -23,7 +23,7 @@ from app.assistance.reviewed_pack_store import (
 )
 from app.assistance.state import AssistanceError
 
-REVISION = 'e5fa89d1cf90f86a76bc77a1ee6de674288fb4c19f416063cb732e389b2da932'
+REVISION = '6bc768e3bf9d37033a5b5c88fab6dfaa8a99b7b6c242464a095b30592631c189'
 MANIFEST = Path(__file__).with_name('question_bank_index_manifest.json')
 PACKS = Path(__file__).with_name('question_bank_packs')
 BASE = 'base-544.json'

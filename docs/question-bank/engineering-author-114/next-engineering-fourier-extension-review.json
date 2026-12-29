@@ -1,0 +1,486 @@
+{
+  "activated": false,
+  "counts": {
+    "author_key_parts_confirmed": 8,
+    "reviewed_fourier_and_bvp_tasks": 17,
+    "sketch_only_units_pending": 1,
+    "source_units": 12,
+    "wrong_key_controls_refused": 17
+  },
+  "records": [
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Exact sine/cosine integration, parity and direct extension endpoint limits; even coefficients absolutely summable, odd jump verified directly.",
+      "locator": "4.4.5",
+      "operation": "paired-fourier-with-continuity",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 2750,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-fourier-and-pde.tex",
+      "source_prompt": "Find the Fourier series of both the odd and even\nperiodic extension of \nthe function $f(t) = {(t-1)}^2$ for $0 \\leq t \\leq 1$.\nCan you tell which extension is continuous from the Fourier-series\ncoefficients?",
+      "source_prompt_sha256": "29a0be4987a76577483abebe0e5363a8d4898f67ab3ec8e091cecda0cc6068c1",
+      "source_start_line": 2744,
+      "task": {
+        "L": "1",
+        "f": "(t - 1)**2"
+      },
+      "verified_key": {
+        "continuity": "even extension continuous (matches at 0 and endpoints; absolute 1/n^2 convergence); odd jumps at 0 (one-sided -1 and +1); at jumps Fourier sum midpoint",
+        "even": {
+          "a0": "2/3",
+          "a_n": "4/(pi**2*n**2)",
+          "b_n": "0",
+          "series": "a0/2 + sum_(n>=1) a_n*cos(n*pi*t/L)"
+        },
+        "odd": {
+          "a0": "0",
+          "a_n": "0",
+          "b_n": "(4*(-1)**n + 2*pi**2*n**2 - 4)/(pi**3*n**3)",
+          "series": "sum_(n>=1) b_n*sin(n*pi*t/L)"
+        }
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Exact independent harmonic integrals and parity; wrong coefficients refused.",
+      "locator": "4.4.6",
+      "operation": "paired-fourier",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 2755,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-fourier-and-pde.tex",
+      "source_prompt": "Find the Fourier series of both the odd and even periodic extension of \nthe function $f(t) = t$ for $0 \\leq t \\leq \\pi$.",
+      "source_prompt_sha256": "26b62952b3885bc67e2850dee4e1b8d57d4eef53f2f3aa1a4f108eb21d5b4900",
+      "source_start_line": 2752,
+      "task": {
+        "L": "pi",
+        "f": "t"
+      },
+      "verified_key": {
+        "even": {
+          "a0": "pi",
+          "a_n": "(2*(-1)**n - 2)/(pi*n**2)",
+          "b_n": "0",
+          "series": "a0/2 + sum_(n>=1) a_n*cos(n*pi*t/L)"
+        },
+        "odd": {
+          "a0": "0",
+          "a_n": "0",
+          "b_n": "2*(-1)**(n + 1)/n",
+          "series": "sum_(n>=1) b_n*sin(n*pi*t/L)"
+        }
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Exact symbolically integrated general harmonic coefficients on source half interval; parity fixes other coefficients, independent first eight exact harmonic integrals and wrong coefficient control.",
+      "locator": "4.4.7",
+      "operation": "fourier-even-extension",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 2760,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-fourier-and-pde.tex",
+      "source_prompt": "Find the Fourier series of the even periodic extension of \nthe function $f(t) = \\sin t$ for $0 \\leq t \\leq \\pi$.",
+      "source_prompt_sha256": "5b9ff5a075d72f1dc5572a9f40aec946056f43f0f48a679b6bcc25fa4eb960d3",
+      "source_start_line": 2757,
+      "task": {
+        "f": "sin(t)",
+        "half_interval": "0 <= t <= pi"
+      },
+      "verified_key": {
+        "a0": "4/pi",
+        "a_n": "Piecewise((4/(pi*(1 - n**2)), Eq(Mod(n, 2), 0)), (0, True))",
+        "b_n": "0",
+        "series": "a0/2 + sum_(n>=1) a_n*cos(n*pi*t/L)"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Exact particular plus independent two-constant boundary solution, original residual and both endpoint constraints; nonzero sin(sqrt(c)) proves uniqueness.",
+      "locator": "4.4.8(a)",
+      "operation": "second-order-boundary-value",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 2773,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-fourier-and-pde.tex",
+      "source_prompt": "\\pagebreak[2]\nConsider\n\\begin{equation*}\nx''(t) + 4 x(t) = f(t) ,\n\\end{equation*}\nwhere $f(t) = 1$ on $0 < t < 1$.\n\\begin{tasks}\n\\task Solve for the Dirichlet conditions $x(0)=0, x(1) = 0$.\n\\task Solve for the Neumann conditions $x'(0)=0, x'(1) = 0$.\n\\end{tasks}",
+      "source_prompt_sha256": "6b68af430ef9dd581169eaeab8be8ef0c4861039989ee6daeb0bbf4c5a1220bd",
+      "source_start_line": 2762,
+      "task": {
+        "boundary": "Dirichlet homogeneous on [0,1]",
+        "forcing": "1",
+        "operator_coefficient": "4"
+      },
+      "verified_key": {
+        "solution": "(-cos(t) + cos(t - 2))*sin(t)/(2*sin(2))"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Exact particular plus independent two-constant boundary solution, original residual and both endpoint constraints; nonzero sin(sqrt(c)) proves uniqueness.",
+      "locator": "4.4.8(b)",
+      "operation": "second-order-boundary-value",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 2773,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-fourier-and-pde.tex",
+      "source_prompt": "\\pagebreak[2]\nConsider\n\\begin{equation*}\nx''(t) + 4 x(t) = f(t) ,\n\\end{equation*}\nwhere $f(t) = 1$ on $0 < t < 1$.\n\\begin{tasks}\n\\task Solve for the Dirichlet conditions $x(0)=0, x(1) = 0$.\n\\task Solve for the Neumann conditions $x'(0)=0, x'(1) = 0$.\n\\end{tasks}",
+      "source_prompt_sha256": "6b68af430ef9dd581169eaeab8be8ef0c4861039989ee6daeb0bbf4c5a1220bd",
+      "source_start_line": 2762,
+      "task": {
+        "boundary": "Neumann homogeneous on [0,1]",
+        "forcing": "1",
+        "operator_coefficient": "4"
+      },
+      "verified_key": {
+        "solution": "1/4"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Exact particular plus independent two-constant boundary solution, original residual and both endpoint constraints; nonzero sin(sqrt(c)) proves uniqueness.",
+      "locator": "4.4.9(a)",
+      "operation": "second-order-boundary-value",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 2785,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-fourier-and-pde.tex",
+      "source_prompt": "Consider\n\\begin{equation*}\nx''(t) + 9 x(t) = f(t) ,\n\\end{equation*}\nfor $f(t) = \\sin (2\\pi t)$ on $0 < t < 1$.\n\\begin{tasks}\n\\task Solve for the Dirichlet conditions $x(0)=0, x(1) = 0$.\n\\task Solve for the Neumann conditions $x'(0)=0, x'(1) = 0$.\n\\end{tasks}",
+      "source_prompt_sha256": "a39e9396a5adbe41c9ef50915e997415bb2e4df2a15bd98020d66bd8b7b65df0",
+      "source_start_line": 2775,
+      "task": {
+        "boundary": "Dirichlet homogeneous on [0,1]",
+        "forcing": "sin(2*pi*t)",
+        "operator_coefficient": "9"
+      },
+      "verified_key": {
+        "solution": "sin(2*pi*t)/(9 - 4*pi**2)"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Exact particular plus independent two-constant boundary solution, original residual and both endpoint constraints; nonzero sin(sqrt(c)) proves uniqueness.",
+      "locator": "4.4.9(b)",
+      "operation": "second-order-boundary-value",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 2785,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-fourier-and-pde.tex",
+      "source_prompt": "Consider\n\\begin{equation*}\nx''(t) + 9 x(t) = f(t) ,\n\\end{equation*}\nfor $f(t) = \\sin (2\\pi t)$ on $0 < t < 1$.\n\\begin{tasks}\n\\task Solve for the Dirichlet conditions $x(0)=0, x(1) = 0$.\n\\task Solve for the Neumann conditions $x'(0)=0, x'(1) = 0$.\n\\end{tasks}",
+      "source_prompt_sha256": "a39e9396a5adbe41c9ef50915e997415bb2e4df2a15bd98020d66bd8b7b65df0",
+      "source_start_line": 2775,
+      "task": {
+        "boundary": "Neumann homogeneous on [0,1]",
+        "forcing": "sin(2*pi*t)",
+        "operator_coefficient": "9"
+      },
+      "verified_key": {
+        "solution": "(-4*pi*cos(3*t) + 4*pi*cos(3*t - 3) - 3*cos(2*pi*t - 3) + 3*cos(2*pi*t + 3))/(6*(-9 + 4*pi**2)*sin(3))"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Exact individual mode operator and Dirichlet residual; n>=1 and pi^2>3 rule out resonance.",
+      "locator": "4.4.10",
+      "operation": "forced-sine-series-bvp",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 2794,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-fourier-and-pde.tex",
+      "source_prompt": "Consider\n\\begin{equation*}\nx''(t) + 3 x(t) = f(t) , \\quad x(0) = 0, \\quad x(1) = 0,\n\\end{equation*}\nwhere $f(t) = \\sum_{n=1}^\\infty b_n \\sin (n \\pi t)$.  Write the solution $x(t)$\nas a Fourier series, where the coefficients are given in terms of $b_n$.",
+      "source_prompt_sha256": "7cb633b0be211d7da45b87ca32b5359f146ff48155200cb287e19533f826657f",
+      "source_start_line": 2787,
+      "task": {
+        "boundary": "x(0)=x(1)=0",
+        "forcing": "sum b_n*sin(n*pi*t)",
+        "operator": "x''+3x"
+      },
+      "verified_key": {
+        "scope": "Fourier solution under usual regularity or weak-series interpretation",
+        "solution": "sum b_n*sin(n*pi*t)/(3-n^2*pi^2)"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Exact period-4 reduction into source half interval, odd sign and zero endpoints; independently shift every argument by one period.",
+      "locator": "4.4.11",
+      "operation": "odd-periodic-values",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 2800,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-fourier-and-pde.tex",
+      "source_prompt": "Let $f(t) = t^2(2-t)$ for $0 \\leq t \\leq 2$.  Let $F(t)$ be the odd periodic\nextension.  Compute $F(1)$, $F(2)$, $F(3)$, $F(-1)$, $F(\\nicefrac{9}{2})$,\n$F(101)$, $F(103)$.  Note: Do \\textbf{not} compute the sine series.",
+      "source_prompt_sha256": "584b60931682919b6463d765e6f2979753115507981397ed49b0ea5641114345",
+      "source_start_line": 2796,
+      "task": {
+        "L": "2",
+        "f": "t^2*(2-t)",
+        "points": [
+          "1",
+          "2",
+          "3",
+          "-1",
+          "9/2",
+          "101",
+          "103"
+        ]
+      },
+      "verified_key": {
+        "values": [
+          "1",
+          "0",
+          "-1",
+          "-1",
+          "3/8",
+          "1",
+          "-1"
+        ]
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "a)\n$\\nicefrac{1}{2}\n+\n\\sum\\limits_{\\substack{n=1\\\\n\\text{ odd}}}^\\infty\n\\frac{-4}{\\pi^2 n^2}\n\\cos\\bigl(\\frac{n\\pi}{3} t \\bigr)$\n\\qquad\nb) \n$\\sum\\limits_{n=1}^\\infty\n\\frac{2{(-1)}^{n+1}}{\\pi n}\n\\sin\\bigl(\\frac{n\\pi}{3} t \\bigr)$",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact symbolically integrated general harmonic coefficients on source half interval; parity fixes other coefficients, independent first eight exact harmonic integrals and wrong coefficient control.",
+      "locator": "4.4.101(a)",
+      "operation": "fourier-even-extension",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 2823,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-fourier-and-pde.tex",
+      "source_prompt": "Let $f(t) = \\nicefrac{t}{3}$ on $0 \\leq t < 3$.\n\\begin{tasks}\n\\task Find the Fourier series of the even periodic extension.\n\\task Find the Fourier series of the odd periodic extension.\n\\end{tasks}",
+      "source_prompt_sha256": "161d6a2ab651d3e079b0d06593a0c436fc05c041661f615a785dc852e27cafd2",
+      "source_start_line": 2804,
+      "task": {
+        "f": "t/3",
+        "half_interval": "0 <= t <= 3"
+      },
+      "verified_key": {
+        "a0": "1",
+        "a_n": "(2*(-1)**n - 2)/(pi**2*n**2)",
+        "b_n": "0",
+        "series": "a0/2 + sum_(n>=1) a_n*cos(n*pi*t/L)"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "a)\n$\\nicefrac{1}{2}\n+\n\\sum\\limits_{\\substack{n=1\\\\n\\text{ odd}}}^\\infty\n\\frac{-4}{\\pi^2 n^2}\n\\cos\\bigl(\\frac{n\\pi}{3} t \\bigr)$\n\\qquad\nb) \n$\\sum\\limits_{n=1}^\\infty\n\\frac{2{(-1)}^{n+1}}{\\pi n}\n\\sin\\bigl(\\frac{n\\pi}{3} t \\bigr)$",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact symbolically integrated general harmonic coefficients on source half interval; parity fixes other coefficients, independent first eight exact harmonic integrals and wrong coefficient control.",
+      "locator": "4.4.101(b)",
+      "operation": "fourier-odd-extension",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 2823,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-fourier-and-pde.tex",
+      "source_prompt": "Let $f(t) = \\nicefrac{t}{3}$ on $0 \\leq t < 3$.\n\\begin{tasks}\n\\task Find the Fourier series of the even periodic extension.\n\\task Find the Fourier series of the odd periodic extension.\n\\end{tasks}",
+      "source_prompt_sha256": "161d6a2ab651d3e079b0d06593a0c436fc05c041661f615a785dc852e27cafd2",
+      "source_start_line": 2804,
+      "task": {
+        "f": "t/3",
+        "half_interval": "0 <= t <= 3"
+      },
+      "verified_key": {
+        "a0": "0",
+        "a_n": "0",
+        "b_n": "2*(-1)**(n + 1)/(pi*n)",
+        "series": "sum_(n>=1) b_n*sin(n*pi*t/L)"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "a)\n$\\cos(2t)$\n\\qquad\nb) \n$\\sum\\limits_{\\substack{n=1 \\\\n \\text{ odd}}}^\\infty\n\\frac{4n}{\\pi n^2 - 4 \\pi}\n\\sin(n t)$",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact symbolically integrated general harmonic coefficients on source half interval; parity fixes other coefficients, independent first eight exact harmonic integrals and wrong coefficient control.",
+      "locator": "4.4.102(a)",
+      "operation": "fourier-even-extension",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 2840,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-fourier-and-pde.tex",
+      "source_prompt": "Let $f(t) = \\cos(2t)$ on $0 \\leq t < \\pi$.\n\\begin{tasks}\n\\task Find the Fourier series of the even periodic extension.\n\\task Find the Fourier series of the odd periodic extension.\n\\end{tasks}",
+      "source_prompt_sha256": "31be5da5e5a63c1c142daff17be384fc8d0373b6396f9788aa734dc29b84309d",
+      "source_start_line": 2825,
+      "task": {
+        "f": "cos(2*t)",
+        "half_interval": "0 <= t <= pi"
+      },
+      "verified_key": {
+        "a0": "0",
+        "a_n": "Piecewise((1, Eq(n, 2)), (0, True))",
+        "b_n": "0",
+        "series": "a0/2 + sum_(n>=1) a_n*cos(n*pi*t/L)"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "a)\n$\\cos(2t)$\n\\qquad\nb) \n$\\sum\\limits_{\\substack{n=1 \\\\n \\text{ odd}}}^\\infty\n\\frac{4n}{\\pi n^2 - 4 \\pi}\n\\sin(n t)$",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact symbolically integrated general harmonic coefficients on source half interval; parity fixes other coefficients, independent first eight exact harmonic integrals and wrong coefficient control.",
+      "locator": "4.4.102(b)",
+      "operation": "fourier-odd-extension",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 2840,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-fourier-and-pde.tex",
+      "source_prompt": "Let $f(t) = \\cos(2t)$ on $0 \\leq t < \\pi$.\n\\begin{tasks}\n\\task Find the Fourier series of the even periodic extension.\n\\task Find the Fourier series of the odd periodic extension.\n\\end{tasks}",
+      "source_prompt_sha256": "31be5da5e5a63c1c142daff17be384fc8d0373b6396f9788aa734dc29b84309d",
+      "source_start_line": 2825,
+      "task": {
+        "f": "cos(2*t)",
+        "half_interval": "0 <= t <= pi"
+      },
+      "verified_key": {
+        "a0": "0",
+        "a_n": "0",
+        "b_n": "Piecewise((4*n/(pi*(n**2 - 4)), Eq(Mod(n, 2), 1)), (0, True))",
+        "series": "sum_(n>=1) b_n*sin(n*pi*t/L)"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "a) $f(t)$\n\\qquad\nb) $0$",
+      "author_key_confirmed": true,
+      "independent_certificate": "Direct exact average of two equal source values; wrong added constant control.",
+      "locator": "4.4.103(a)",
+      "operation": "average-of-extensions",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 2855,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-fourier-and-pde.tex",
+      "source_prompt": "Let $f(t)$ be defined on $0 \\leq t < 1$.  Consider\nthe average of the two extensions\n$g(t) = \\frac{F_{\\text{odd}}(t)+ F_{\\text{even}}(t)}{2}$.\n\\begin{tasks}(2)\n\\task What is $g(t)$ if $0 \\leq t < 1$? (Justify!)\n\\task What is $g(t)$ if $-1 < t < 0$? (Justify!)\n\\end{tasks}",
+      "source_prompt_sha256": "ba190f24d4019bc9b6340da64b0603b8f0dad121a7fe6b4b7e94b51fdd6df016",
+      "source_start_line": 2842,
+      "task": {
+        "identity": "both extensions equal f(t)",
+        "interval": "0<=t<1"
+      },
+      "verified_key": {
+        "result": "f(t)"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "a) $f(t)$\n\\qquad\nb) $0$",
+      "author_key_confirmed": true,
+      "independent_certificate": "Direct exact cancellation of opposite source values; wrong nonzero average control.",
+      "locator": "4.4.103(b)",
+      "operation": "average-of-extensions",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 2855,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-fourier-and-pde.tex",
+      "source_prompt": "Let $f(t)$ be defined on $0 \\leq t < 1$.  Consider\nthe average of the two extensions\n$g(t) = \\frac{F_{\\text{odd}}(t)+ F_{\\text{even}}(t)}{2}$.\n\\begin{tasks}(2)\n\\task What is $g(t)$ if $0 \\leq t < 1$? (Justify!)\n\\task What is $g(t)$ if $-1 < t < 0$? (Justify!)\n\\end{tasks}",
+      "source_prompt_sha256": "ba190f24d4019bc9b6340da64b0603b8f0dad121a7fe6b4b7e94b51fdd6df016",
+      "source_start_line": 2842,
+      "task": {
+        "identity": "odd = -f(-t); even = f(-t)",
+        "interval": "-1<t<0"
+      },
+      "verified_key": {
+        "result": "0"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "$\\sum\\limits_{n=1}^\\infty \\frac{-1}{n^2(1+n^2)} \\sin(nt)$",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact per-mode differential/Dirichlet residual; second derivative series bounded by summable 1/(1+n^2), justifies termwise differentiation.",
+      "locator": "4.4.104",
+      "operation": "forced-sine-series-bvp",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 2864,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-fourier-and-pde.tex",
+      "source_prompt": "Let $f(t) = \\sum_{n=1}^\\infty \\frac{1}{n^2} \\sin(nt)$.  Solve\n$x''- x = f(t)$ for the Dirichlet conditions $x(0) = 0$\nand $x(\\pi) = 0$.",
+      "source_prompt_sha256": "1d8b3d15d46e47d8d6dc946354f09e12e5ece7a2d8e5e9bbfc2fba56733d280c",
+      "source_start_line": 2857,
+      "task": {
+        "boundary": "x(0)=x(pi)=0",
+        "forcing": "sum sin(nt)/n^2",
+        "operator": "x''-x"
+      },
+      "verified_key": {
+        "solution": "-sum sin(nt)/(n^2*(1+n^2))"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "$\\frac{t}{\\pi} + \\sum\\limits_{n=1}^\\infty \\frac{1}{2^n(\\pi-n^2)} \\sin(nt)$",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact particular linear function and independent modal residual, pi noninteger eliminates resonance; geometric coefficient decay justifies termwise derivative; original boundary values.",
+      "locator": "4.4.105",
+      "operation": "forced-sine-series-bvp",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 2874,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-fourier-and-pde.tex",
+      "source_prompt": "Let $f(t) = t + \\sum_{n=1}^\\infty \\frac{1}{2^n} \\sin(nt)$.  Solve\n$x'' + \\pi x = f(t)$ for the Dirichlet conditions $x(0) = 0$\nand $x(\\pi) = 1$.  Hint:  Note that $\\frac{t}{\\pi}$ satisfies the\ngiven Dirichlet conditions.",
+      "source_prompt_sha256": "8643cddc761e7b2ef2eabad9551ea4ccccc38da3da9ab0c38a0a45d67d613be9",
+      "source_start_line": 2866,
+      "task": {
+        "boundary": "x(0)=0, x(pi)=1",
+        "forcing": "t+sum sin(nt)/2^n",
+        "operator": "x''+pi*x"
+      },
+      "verified_key": {
+        "solution": "t/pi+sum sin(nt)/(2^n*(pi-n^2))"
+      },
+      "wrong_key_control_refused": true
+    }
+  ],
+  "review_only": true,
+  "schema": 1,
+  "source": "Lebl Notes on Diffy Qs 6.12 exact source, CC BY-SA4"
+}

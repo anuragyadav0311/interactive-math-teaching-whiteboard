@@ -1,0 +1,1017 @@
+{
+  "activated": false,
+  "counts": {
+    "author_key_subparts_confirmed": 9,
+    "other_symbolic_proof_source_units_pending": 3,
+    "reviewed_numeric_tasks": 24,
+    "source_units": 13,
+    "wrong_key_controls_refused": 24
+  },
+  "records": [
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Independent Jordan exponential and exact original derivative, initial identity and wrong derivative control.",
+      "locator": "3.8.2",
+      "operands": {
+        "A": [
+          [
+            "3",
+            "1"
+          ],
+          [
+            "1",
+            "3"
+          ]
+        ]
+      },
+      "operation": "matrix-exp",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 5716,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-systems.tex",
+      "source_prompt": "Using the matrix exponential,\nfind a fundamental matrix solution for the system\n$x' = 3x+y$, $y' = x+3y$.",
+      "source_prompt_sha256": "2909052f96ec60b477bef2f09824d3a4b1360b48a4a620e41abf610f0812a2db",
+      "source_start_line": 5712,
+      "verified_key": [
+        [
+          "(exp(2*t) + 1)*exp(2*t)/2",
+          "(exp(2*t) - 1)*exp(2*t)/2"
+        ],
+        [
+          "(exp(2*t) - 1)*exp(2*t)/2",
+          "(exp(2*t) + 1)*exp(2*t)/2"
+        ]
+      ]
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Independent Jordan exponential and exact original derivative, initial identity and wrong derivative control.",
+      "locator": "3.8.3",
+      "operands": {
+        "A": [
+          [
+            "2",
+            "3"
+          ],
+          [
+            "0",
+            "2"
+          ]
+        ]
+      },
+      "operation": "matrix-exp",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 5724,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-systems.tex",
+      "source_prompt": "Find $e^{tA}$ for the matrix $A =\n\\left[ \\begin{smallmatrix}\n2 & 3 \\\\\n0 & 2\n\\end{smallmatrix} \\right]$.",
+      "source_prompt_sha256": "082559e67b3ca1022e100b876585b2b91ccc24cb96e98085da3f9012612be99a",
+      "source_start_line": 5718,
+      "verified_key": [
+        [
+          "exp(2*t)",
+          "3*t*exp(2*t)"
+        ],
+        [
+          "0",
+          "exp(2*t)"
+        ]
+      ]
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Independent Jordan exponential and exact original derivative, initial identity and wrong derivative control.",
+      "locator": "3.8.4(a)",
+      "operands": {
+        "A": [
+          [
+            "7",
+            "4",
+            "12"
+          ],
+          [
+            "1",
+            "2",
+            "1"
+          ],
+          [
+            "-3",
+            "-2",
+            "-5"
+          ]
+        ]
+      },
+      "operation": "matrix-exp",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 5733,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-systems.tex",
+      "source_prompt": "Find a fundamental matrix solution for the system\n$x_1' = 7x_1+4x_2+ 12x_3$,\n$x_2' = x_1+2x_2+x_3$,\n$x_3' = -3x_1-2x_2- 5x_3$.  Then find the solution that\nsatisfies $\\vec{x}(0) = \n\\left[ \\begin{smallmatrix} 0 \\\\ 1 \\\\ -2 \\end{smallmatrix} \\right]$.",
+      "source_prompt_sha256": "7f0d9169cc1174b484494ac3d6031b9193ebd176678a90441fd142d264832596",
+      "source_start_line": 5726,
+      "verified_key": [
+        [
+          "5*exp(3*t)/3 + 2*exp(t) - 8/3",
+          "4*exp(3*t)/3 - 4/3",
+          "8*exp(3*t)/3 + 4*exp(t) - 20/3"
+        ],
+        [
+          "5*exp(3*t)/6 - 3*exp(t)/2 + 2/3",
+          "2*exp(3*t)/3 + 1/3",
+          "4*exp(3*t)/3 - 3*exp(t) + 5/3"
+        ],
+        [
+          "-5*exp(3*t)/6 - exp(t)/2 + 4/3",
+          "2/3 - 2*exp(3*t)/3",
+          "-4*exp(3*t)/3 - exp(t) + 10/3"
+        ]
+      ]
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Independent certified fundamental matrix, exact ODE derivative and initial vector; rejects altered initial solution.",
+      "locator": "3.8.4(b)",
+      "operands": {
+        "A": [
+          [
+            "7",
+            "4",
+            "12"
+          ],
+          [
+            "1",
+            "2",
+            "1"
+          ],
+          [
+            "-3",
+            "-2",
+            "-5"
+          ]
+        ],
+        "initial": [
+          [
+            "0"
+          ],
+          [
+            "1"
+          ],
+          [
+            "-2"
+          ]
+        ]
+      },
+      "operation": "linear-ode-ivp",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 5733,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-systems.tex",
+      "source_prompt": "Find a fundamental matrix solution for the system\n$x_1' = 7x_1+4x_2+ 12x_3$,\n$x_2' = x_1+2x_2+x_3$,\n$x_3' = -3x_1-2x_2- 5x_3$.  Then find the solution that\nsatisfies $\\vec{x}(0) = \n\\left[ \\begin{smallmatrix} 0 \\\\ 1 \\\\ -2 \\end{smallmatrix} \\right]$.",
+      "source_prompt_sha256": "7f0d9169cc1174b484494ac3d6031b9193ebd176678a90441fd142d264832596",
+      "source_start_line": 5726,
+      "verified_key": [
+        [
+          "-4*exp(3*t) - 8*exp(t) + 12"
+        ],
+        [
+          "-2*exp(3*t) + 6*exp(t) - 3"
+        ],
+        [
+          "2*exp(3*t) + 2*exp(t) - 6"
+        ]
+      ]
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Independent Jordan exponential and exact original derivative, initial identity and wrong derivative control.",
+      "locator": "3.8.5",
+      "operands": {
+        "A": [
+          [
+            "1",
+            "2"
+          ],
+          [
+            "0",
+            "1"
+          ]
+        ]
+      },
+      "operation": "matrix-exp-at-one",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 5738,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-systems.tex",
+      "source_prompt": "Compute the matrix exponential $e^A$ for\n$A = \\left[ \\begin{smallmatrix} 1 & 2 \\\\ 0 & 1 \\end{smallmatrix} \\right]$.",
+      "source_prompt_sha256": "187957362806ce90bda8b0f6fd08b531b4e589c228911f6a829b7baccac3b9aa",
+      "source_start_line": 5735,
+      "verified_key": [
+        [
+          "E",
+          "2*E"
+        ],
+        [
+          "0",
+          "E"
+        ]
+      ]
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Exact reconstruction and original eigenvector identities; altered matrix rejected.",
+      "locator": "3.8.8(a)",
+      "operands": {
+        "eigenvalues": [
+          "-1",
+          "1"
+        ],
+        "vectors": [
+          [
+            [
+              "1"
+            ],
+            [
+              "1"
+            ]
+          ],
+          [
+            [
+              "0"
+            ],
+            [
+              "1"
+            ]
+          ]
+        ]
+      },
+      "operation": "matrix-from-eigenvectors",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 5770,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-systems.tex",
+      "source_prompt": "Let $A$ be a $2 \\times 2$ matrix with eigenvalues $-1$, $1$, and\ncorresponding eigenvectors\n$\\left[ \\begin{smallmatrix}\n1 \\\\\n1\n\\end{smallmatrix} \\right]$,\n$\\left[ \\begin{smallmatrix}\n0 \\\\\n1\n\\end{smallmatrix} \\right]$.\n\\begin{tasks}\n\\task Find matrix $A$ with these properties.\n\\task Find a fundamental matrix solution to ${\\vec{x}}' = A \\vec{x}$.\n\\task Solve the system with initial conditions $\\vec{x}(0) =\n\\left[ \\begin{smallmatrix}\n2 \\\\\n3\n\\end{smallmatrix} \\right]$.\n\\end{tasks}",
+      "source_prompt_sha256": "46c26d0b91a33e359c90f8cdf854ba78c00e3da2c91e1d03b893d7b41ec25b2f",
+      "source_start_line": 5750,
+      "verified_key": [
+        [
+          "-1",
+          "0"
+        ],
+        [
+          "-2",
+          "1"
+        ]
+      ]
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Independent Jordan exponential and exact original derivative, initial identity and wrong derivative control.",
+      "locator": "3.8.8(b)",
+      "operands": {
+        "A": [
+          [
+            "-1",
+            "0"
+          ],
+          [
+            "-2",
+            "1"
+          ]
+        ]
+      },
+      "operation": "matrix-exp",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 5770,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-systems.tex",
+      "source_prompt": "Let $A$ be a $2 \\times 2$ matrix with eigenvalues $-1$, $1$, and\ncorresponding eigenvectors\n$\\left[ \\begin{smallmatrix}\n1 \\\\\n1\n\\end{smallmatrix} \\right]$,\n$\\left[ \\begin{smallmatrix}\n0 \\\\\n1\n\\end{smallmatrix} \\right]$.\n\\begin{tasks}\n\\task Find matrix $A$ with these properties.\n\\task Find a fundamental matrix solution to ${\\vec{x}}' = A \\vec{x}$.\n\\task Solve the system with initial conditions $\\vec{x}(0) =\n\\left[ \\begin{smallmatrix}\n2 \\\\\n3\n\\end{smallmatrix} \\right]$.\n\\end{tasks}",
+      "source_prompt_sha256": "46c26d0b91a33e359c90f8cdf854ba78c00e3da2c91e1d03b893d7b41ec25b2f",
+      "source_start_line": 5750,
+      "verified_key": [
+        [
+          "exp(-t)",
+          "0"
+        ],
+        [
+          "-2*sinh(t)",
+          "exp(t)"
+        ]
+      ]
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Independent certified fundamental matrix, exact ODE derivative and initial vector; rejects altered initial solution.",
+      "locator": "3.8.8(c)",
+      "operands": {
+        "A": [
+          [
+            "-1",
+            "0"
+          ],
+          [
+            "-2",
+            "1"
+          ]
+        ],
+        "initial": [
+          [
+            "2"
+          ],
+          [
+            "3"
+          ]
+        ]
+      },
+      "operation": "linear-ode-ivp",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 5770,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-systems.tex",
+      "source_prompt": "Let $A$ be a $2 \\times 2$ matrix with eigenvalues $-1$, $1$, and\ncorresponding eigenvectors\n$\\left[ \\begin{smallmatrix}\n1 \\\\\n1\n\\end{smallmatrix} \\right]$,\n$\\left[ \\begin{smallmatrix}\n0 \\\\\n1\n\\end{smallmatrix} \\right]$.\n\\begin{tasks}\n\\task Find matrix $A$ with these properties.\n\\task Find a fundamental matrix solution to ${\\vec{x}}' = A \\vec{x}$.\n\\task Solve the system with initial conditions $\\vec{x}(0) =\n\\left[ \\begin{smallmatrix}\n2 \\\\\n3\n\\end{smallmatrix} \\right]$.\n\\end{tasks}",
+      "source_prompt_sha256": "46c26d0b91a33e359c90f8cdf854ba78c00e3da2c91e1d03b893d7b41ec25b2f",
+      "source_start_line": 5750,
+      "verified_key": [
+        [
+          "2*exp(-t)"
+        ],
+        [
+          "exp(t) + 2*exp(-t)"
+        ]
+      ]
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Independent Jordan exponential and exact original derivative, initial identity and wrong derivative control.",
+      "locator": "3.8.10(a)",
+      "operands": {
+        "A": [
+          [
+            "-1",
+            "-1"
+          ],
+          [
+            "1",
+            "-3"
+          ]
+        ]
+      },
+      "operation": "matrix-exp",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 5795,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-systems.tex",
+      "source_prompt": "Let $A = \\left[ \\begin{smallmatrix}\n-1 & -1 \\\\\n1 & -3\n\\end{smallmatrix} \\right]$.\n\\begin{tasks}(2)\n\\task Find $e^{tA}$.\n\\task Solve\n${\\vec{x}}' = A \\vec{x}$, $\\vec{x}(0) =\n\\left[ \\begin{smallmatrix}\n1 \\\\\n-2\n\\end{smallmatrix} \\right]$.\n\\end{tasks}",
+      "source_prompt_sha256": "97c6b5dacd5f8ed09031e7022a364d2f695a4c90128f70fdfa44bb9f30a462ce",
+      "source_start_line": 5781,
+      "verified_key": [
+        [
+          "(t + 1)*exp(-2*t)",
+          "-t*exp(-2*t)"
+        ],
+        [
+          "t*exp(-2*t)",
+          "(1 - t)*exp(-2*t)"
+        ]
+      ]
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Independent certified fundamental matrix, exact ODE derivative and initial vector; rejects altered initial solution.",
+      "locator": "3.8.10(b)",
+      "operands": {
+        "A": [
+          [
+            "-1",
+            "-1"
+          ],
+          [
+            "1",
+            "-3"
+          ]
+        ],
+        "initial": [
+          [
+            "1"
+          ],
+          [
+            "-2"
+          ]
+        ]
+      },
+      "operation": "linear-ode-ivp",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 5795,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-systems.tex",
+      "source_prompt": "Let $A = \\left[ \\begin{smallmatrix}\n-1 & -1 \\\\\n1 & -3\n\\end{smallmatrix} \\right]$.\n\\begin{tasks}(2)\n\\task Find $e^{tA}$.\n\\task Solve\n${\\vec{x}}' = A \\vec{x}$, $\\vec{x}(0) =\n\\left[ \\begin{smallmatrix}\n1 \\\\\n-2\n\\end{smallmatrix} \\right]$.\n\\end{tasks}",
+      "source_prompt_sha256": "97c6b5dacd5f8ed09031e7022a364d2f695a4c90128f70fdfa44bb9f30a462ce",
+      "source_start_line": 5781,
+      "verified_key": [
+        [
+          "(3*t + 1)*exp(-2*t)"
+        ],
+        [
+          "(3*t - 2)*exp(-2*t)"
+        ]
+      ]
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Exact finite Taylor coefficients independently checked against all derivatives at zero.",
+      "locator": "3.8.11",
+      "operands": {
+        "A": [
+          [
+            "1",
+            "2"
+          ],
+          [
+            "3",
+            "4"
+          ]
+        ],
+        "degree": 3,
+        "t": null
+      },
+      "operation": "matrix-exp-taylor",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 5804,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-systems.tex",
+      "source_prompt": "Let $A = \\left[ \\begin{smallmatrix}\n1 & 2 \\\\\n3 & 4 \n\\end{smallmatrix} \\right]$.\nApproximate $e^{tA}$ by expanding the power series\nup to the third order.",
+      "source_prompt_sha256": "c9c68ea7f39538fc3d4d8d6b92bad68d7dcebb95ee845f0a8b56920d39aed256",
+      "source_start_line": 5797,
+      "verified_key": [
+        [
+          "37*t**3/6 + 7*t**2/2 + t + 1",
+          "9*t**3 + 5*t**2 + 2*t"
+        ],
+        [
+          "27*t**3/2 + 15*t**2/2 + 3*t",
+          "59*t**3/3 + 11*t**2 + 4*t + 1"
+        ]
+      ]
+    },
+    {
+      "active": false,
+      "author_answer_raw": "$e^{tA}=\\left[ \\begin{smallmatrix}\n\\frac{{e}^{3t}+{e}^{-t}}{2} & \\quad\n\\frac{{e}^{-t}-{e}^{3t}}{2}\\\\\n\\frac{{e}^{-t}-{e}^{3t}}{2} & \\quad\n\\frac{{e}^{3t}+{e}^{-t}}{2}\n\\end{smallmatrix}\\right]$",
+      "author_key_confirmed": true,
+      "independent_certificate": "Independent Jordan exponential and exact original derivative, initial identity and wrong derivative control.",
+      "locator": "3.8.101",
+      "operands": {
+        "A": [
+          [
+            "1",
+            "-2"
+          ],
+          [
+            "-2",
+            "1"
+          ]
+        ]
+      },
+      "operation": "matrix-exp",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 5854,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-systems.tex",
+      "source_prompt": "Compute\n$e^{tA}$ where\n$A=\\left[ \\begin{smallmatrix}\n1 & -2 \\\\\n-2 & 1 \n\\end{smallmatrix}\\right]$.",
+      "source_prompt_sha256": "aead99a9e85f935f330a27a65114c2d34bfeb59ab6bff1528c71208fdd18d912",
+      "source_start_line": 5839,
+      "verified_key": [
+        [
+          "(exp(4*t) + 1)*exp(-t)/2",
+          "(1 - exp(4*t))*exp(-t)/2"
+        ],
+        [
+          "(1 - exp(4*t))*exp(-t)/2",
+          "(exp(4*t) + 1)*exp(-t)/2"
+        ]
+      ]
+    },
+    {
+      "active": false,
+      "author_answer_raw": "$e^{tA}=\\left[ \\begin{smallmatrix}\n2{e}^{3t}-4{e}^{2t}+3{e}^{t} & \\quad\n\\frac{3{e}^{t}}{2}-\\frac{3{e}^{3t}}{2} & \\quad\n-{e}^{3t}+4{e}^{2t}-3{e}^{t} \\\\\n2{e}^{t}-2{e}^{2t} & \\quad\n{e}^{t} & \\quad\n2{e}^{2t}-2{e}^{t} \\\\\n2{e}^{3t}-5{e}^{2t}+3{e}^{t} & \\quad\n\\frac{3{e}^{t}}{2}-\\frac{3{e}^{3t}}{2} & \\quad\n-{e}^{3t}+5{e}^{2t}-3{e}^{t}\n\\end{smallmatrix}\\right]$",
+      "author_key_confirmed": true,
+      "independent_certificate": "Independent Jordan exponential and exact original derivative, initial identity and wrong derivative control.",
+      "locator": "3.8.102",
+      "operands": {
+        "A": [
+          [
+            "1",
+            "-3",
+            "2"
+          ],
+          [
+            "-2",
+            "1",
+            "2"
+          ],
+          [
+            "-1",
+            "-3",
+            "4"
+          ]
+        ]
+      },
+      "operation": "matrix-exp",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 5877,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-systems.tex",
+      "source_prompt": "Compute\n$e^{tA}$ where\n$A=\\left[ \\begin{smallmatrix}\n1 & -3 & 2 \\\\\n-2 & 1 & 2 \\\\\n-1 & -3 & 4\n\\end{smallmatrix}\\right]$.",
+      "source_prompt_sha256": "58c25e5d9df2b86dc714248305ab69e6dc19f6944dd8db5c95172d61cff934d5",
+      "source_start_line": 5856,
+      "verified_key": [
+        [
+          "(2*exp(2*t) - 4*exp(t) + 3)*exp(t)",
+          "3*(1 - exp(2*t))*exp(t)/2",
+          "(-exp(2*t) + 4*exp(t) - 3)*exp(t)"
+        ],
+        [
+          "2*(1 - exp(t))*exp(t)",
+          "exp(t)",
+          "2*(exp(t) - 1)*exp(t)"
+        ],
+        [
+          "(2*exp(2*t) - 5*exp(t) + 3)*exp(t)",
+          "3*(1 - exp(2*t))*exp(t)/2",
+          "(-exp(2*t) + 5*exp(t) - 3)*exp(t)"
+        ]
+      ]
+    },
+    {
+      "active": false,
+      "author_answer_raw": "a) $e^{tA}=\\left[ \\begin{smallmatrix}\n( t+1) \\,{e}^{2t} & -t{e}^{2t} \\\\\nt{e}^{2t} & ( 1-t) \\,{e}^{2t}\n\\end{smallmatrix}\\right]$\n\\quad\nb) $\\vec{x}=\\left[ \\begin{smallmatrix}\n(1-t) \\,{e}^{2t} \\\\\n(2-t) \\,{e}^{2t}\n\\end{smallmatrix}\\right]$",
+      "author_key_confirmed": true,
+      "independent_certificate": "Independent Jordan exponential and exact original derivative, initial identity and wrong derivative control.",
+      "locator": "3.8.103(a)",
+      "operands": {
+        "A": [
+          [
+            "3",
+            "-1"
+          ],
+          [
+            "1",
+            "1"
+          ]
+        ]
+      },
+      "operation": "matrix-exp",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 5909,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-systems.tex",
+      "source_prompt": "\\pagebreak[2]\n\\leavevmode\n\\begin{tasks}(2)\n\\task\nCompute\n$e^{tA}$ where\n$A=\\left[ \\begin{smallmatrix}\n3 & -1 \\\\\n1 & 1 \n\\end{smallmatrix}\\right]$.\n\\task\nSolve $\\vec{x}\\,' = A \\vec{x}$\nfor $\\vec{x}(0) =\n\\left[ \\begin{smallmatrix}\n1 \\\\ 2\n\\end{smallmatrix}\\right]$.\n\\end{tasks}",
+      "source_prompt_sha256": "42cb29b8130b82c8610c31013d2e8561b24d8e75cce4c5f2ba60e4bc0c978f57",
+      "source_start_line": 5880,
+      "verified_key": [
+        [
+          "(t + 1)*exp(2*t)",
+          "-t*exp(2*t)"
+        ],
+        [
+          "t*exp(2*t)",
+          "(1 - t)*exp(2*t)"
+        ]
+      ]
+    },
+    {
+      "active": false,
+      "author_answer_raw": "a) $e^{tA}=\\left[ \\begin{smallmatrix}\n( t+1) \\,{e}^{2t} & -t{e}^{2t} \\\\\nt{e}^{2t} & ( 1-t) \\,{e}^{2t}\n\\end{smallmatrix}\\right]$\n\\quad\nb) $\\vec{x}=\\left[ \\begin{smallmatrix}\n(1-t) \\,{e}^{2t} \\\\\n(2-t) \\,{e}^{2t}\n\\end{smallmatrix}\\right]$",
+      "author_key_confirmed": true,
+      "independent_certificate": "Independent certified fundamental matrix, exact ODE derivative and initial vector; rejects altered initial solution.",
+      "locator": "3.8.103(b)",
+      "operands": {
+        "A": [
+          [
+            "3",
+            "-1"
+          ],
+          [
+            "1",
+            "1"
+          ]
+        ],
+        "initial": [
+          [
+            "1"
+          ],
+          [
+            "2"
+          ]
+        ]
+      },
+      "operation": "linear-ode-ivp",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 5909,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-systems.tex",
+      "source_prompt": "\\pagebreak[2]\n\\leavevmode\n\\begin{tasks}(2)\n\\task\nCompute\n$e^{tA}$ where\n$A=\\left[ \\begin{smallmatrix}\n3 & -1 \\\\\n1 & 1 \n\\end{smallmatrix}\\right]$.\n\\task\nSolve $\\vec{x}\\,' = A \\vec{x}$\nfor $\\vec{x}(0) =\n\\left[ \\begin{smallmatrix}\n1 \\\\ 2\n\\end{smallmatrix}\\right]$.\n\\end{tasks}",
+      "source_prompt_sha256": "42cb29b8130b82c8610c31013d2e8561b24d8e75cce4c5f2ba60e4bc0c978f57",
+      "source_start_line": 5880,
+      "verified_key": [
+        [
+          "(1 - t)*exp(2*t)"
+        ],
+        [
+          "(2 - t)*exp(2*t)"
+        ]
+      ]
+    },
+    {
+      "active": false,
+      "author_answer_raw": "$\\left[ \\begin{smallmatrix}\n1+2t+5t^2 & 3t+6t^2 \\\\\n2t+4t^2 & 1+2t+5t^2\n\\end{smallmatrix}\\right]$\n\\quad\n$e^{0.1A} \\approx\n\\left[ \\begin{smallmatrix}\n1.25 & 0.36 \\\\\n0.24 & 1.25\n\\end{smallmatrix}\\right]$",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact finite Taylor coefficients independently checked against all derivatives at zero.",
+      "locator": "3.8.104(a)",
+      "operands": {
+        "A": [
+          [
+            "2",
+            "3"
+          ],
+          [
+            "2",
+            "2"
+          ]
+        ],
+        "degree": 2,
+        "t": null
+      },
+      "operation": "matrix-exp-taylor",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 5931,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-systems.tex",
+      "source_prompt": "Compute the first 3 terms (up to the second degree) of the Taylor expansion of\n$e^{tA}$ where\n$A=\\left[ \\begin{smallmatrix}\n2 & 3 \\\\\n2 & 2 \n\\end{smallmatrix}\\right]$.  Write it as a single matrix.\nThen use it to approximate $e^{0.1A}$.",
+      "source_prompt_sha256": "49782499443cbe89c1ce1e3ce549e3f911d3489c38ffa3dd718619896545df2a",
+      "source_start_line": 5911,
+      "verified_key": [
+        [
+          "5*t**2 + 2*t + 1",
+          "6*t**2 + 3*t"
+        ],
+        [
+          "4*t**2 + 2*t",
+          "5*t**2 + 2*t + 1"
+        ]
+      ]
+    },
+    {
+      "active": false,
+      "author_answer_raw": "$\\left[ \\begin{smallmatrix}\n1+2t+5t^2 & 3t+6t^2 \\\\\n2t+4t^2 & 1+2t+5t^2\n\\end{smallmatrix}\\right]$\n\\quad\n$e^{0.1A} \\approx\n\\left[ \\begin{smallmatrix}\n1.25 & 0.36 \\\\\n0.24 & 1.25\n\\end{smallmatrix}\\right]$",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact finite Taylor coefficients independently checked against all derivatives at zero; rounded approximation explicit.",
+      "locator": "3.8.104(b)",
+      "operands": {
+        "A": [
+          [
+            "2",
+            "3"
+          ],
+          [
+            "2",
+            "2"
+          ]
+        ],
+        "degree": 2,
+        "t": "1/10"
+      },
+      "operation": "matrix-exp-taylor-eval",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 5931,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-systems.tex",
+      "source_prompt": "Compute the first 3 terms (up to the second degree) of the Taylor expansion of\n$e^{tA}$ where\n$A=\\left[ \\begin{smallmatrix}\n2 & 3 \\\\\n2 & 2 \n\\end{smallmatrix}\\right]$.  Write it as a single matrix.\nThen use it to approximate $e^{0.1A}$.",
+      "source_prompt_sha256": "49782499443cbe89c1ce1e3ce549e3f911d3489c38ffa3dd718619896545df2a",
+      "source_start_line": 5911,
+      "verified_key": [
+        [
+          "5/4",
+          "9/25"
+        ],
+        [
+          "6/25",
+          "5/4"
+        ]
+      ]
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Exact base n=1 and symbolic multiplication recurrence, or direct nilpotent/parity cases; wrong base rejected.",
+      "locator": "3.8.12(a)",
+      "operands": {
+        "A": [
+          [
+            "3",
+            "0"
+          ],
+          [
+            "0",
+            "9"
+          ]
+        ],
+        "n": "positive integer"
+      },
+      "operation": "positive-integer-matrix-power",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 5835,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-systems.tex",
+      "source_prompt": "For any positive integer $n$,\nfind a formula (or a recipe) for $A^n$ for the following matrices:\n\\begin{tasks}(4)\n\\task\n$\n\\begin{bmatrix}\n3 & 0 \\\\ 0 & 9\n\\end{bmatrix}\n$\n\\task\n$\n\\begin{bmatrix}\n5 & 2 \\\\ 4 & 7\n\\end{bmatrix}\n$\n\\task\n$\n\\begin{bmatrix}\n0 & 1 \\\\ 0 & 0\n\\end{bmatrix}\n$\n\\task\n$\n\\begin{bmatrix}\n2 & 1 \\\\ 0 & 2\n\\end{bmatrix}\n$\n\\end{tasks}",
+      "source_prompt_sha256": "aaf9180e990091ef86965c499a589e73084a9b66afb1cf1abc6f576ae96cfa25",
+      "source_start_line": 5806,
+      "verified_key": [
+        [
+          "3**n",
+          "0"
+        ],
+        [
+          "0",
+          "9**n"
+        ]
+      ]
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Exact base n=1 and symbolic multiplication recurrence, or direct nilpotent/parity cases; wrong base rejected.",
+      "locator": "3.8.12(b)",
+      "operands": {
+        "A": [
+          [
+            "5",
+            "2"
+          ],
+          [
+            "4",
+            "7"
+          ]
+        ],
+        "n": "positive integer"
+      },
+      "operation": "positive-integer-matrix-power",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 5835,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-systems.tex",
+      "source_prompt": "For any positive integer $n$,\nfind a formula (or a recipe) for $A^n$ for the following matrices:\n\\begin{tasks}(4)\n\\task\n$\n\\begin{bmatrix}\n3 & 0 \\\\ 0 & 9\n\\end{bmatrix}\n$\n\\task\n$\n\\begin{bmatrix}\n5 & 2 \\\\ 4 & 7\n\\end{bmatrix}\n$\n\\task\n$\n\\begin{bmatrix}\n0 & 1 \\\\ 0 & 0\n\\end{bmatrix}\n$\n\\task\n$\n\\begin{bmatrix}\n2 & 1 \\\\ 0 & 2\n\\end{bmatrix}\n$\n\\end{tasks}",
+      "source_prompt_sha256": "aaf9180e990091ef86965c499a589e73084a9b66afb1cf1abc6f576ae96cfa25",
+      "source_start_line": 5806,
+      "verified_key": [
+        [
+          "2*3**n/3 + 9**n/3",
+          "-3**n/3 + 9**n/3"
+        ],
+        [
+          "-2*3**n/3 + 2*9**n/3",
+          "3**n/3 + 2*9**n/3"
+        ]
+      ]
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Exact base n=1 and symbolic multiplication recurrence, or direct nilpotent/parity cases; wrong base rejected.",
+      "locator": "3.8.12(c)",
+      "operands": {
+        "A": [
+          [
+            "0",
+            "1"
+          ],
+          [
+            "0",
+            "0"
+          ]
+        ],
+        "n": "positive integer"
+      },
+      "operation": "positive-integer-matrix-power",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 5835,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-systems.tex",
+      "source_prompt": "For any positive integer $n$,\nfind a formula (or a recipe) for $A^n$ for the following matrices:\n\\begin{tasks}(4)\n\\task\n$\n\\begin{bmatrix}\n3 & 0 \\\\ 0 & 9\n\\end{bmatrix}\n$\n\\task\n$\n\\begin{bmatrix}\n5 & 2 \\\\ 4 & 7\n\\end{bmatrix}\n$\n\\task\n$\n\\begin{bmatrix}\n0 & 1 \\\\ 0 & 0\n\\end{bmatrix}\n$\n\\task\n$\n\\begin{bmatrix}\n2 & 1 \\\\ 0 & 2\n\\end{bmatrix}\n$\n\\end{tasks}",
+      "source_prompt_sha256": "aaf9180e990091ef86965c499a589e73084a9b66afb1cf1abc6f576ae96cfa25",
+      "source_start_line": 5806,
+      "verified_key": [
+        [
+          "0",
+          "Piecewise((1, Eq(n, 1)), (0, True))"
+        ],
+        [
+          "0",
+          "0"
+        ]
+      ]
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Exact base n=1 and symbolic multiplication recurrence, or direct nilpotent/parity cases; wrong base rejected.",
+      "locator": "3.8.12(d)",
+      "operands": {
+        "A": [
+          [
+            "2",
+            "1"
+          ],
+          [
+            "0",
+            "2"
+          ]
+        ],
+        "n": "positive integer"
+      },
+      "operation": "positive-integer-matrix-power",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 5835,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-systems.tex",
+      "source_prompt": "For any positive integer $n$,\nfind a formula (or a recipe) for $A^n$ for the following matrices:\n\\begin{tasks}(4)\n\\task\n$\n\\begin{bmatrix}\n3 & 0 \\\\ 0 & 9\n\\end{bmatrix}\n$\n\\task\n$\n\\begin{bmatrix}\n5 & 2 \\\\ 4 & 7\n\\end{bmatrix}\n$\n\\task\n$\n\\begin{bmatrix}\n0 & 1 \\\\ 0 & 0\n\\end{bmatrix}\n$\n\\task\n$\n\\begin{bmatrix}\n2 & 1 \\\\ 0 & 2\n\\end{bmatrix}\n$\n\\end{tasks}",
+      "source_prompt_sha256": "aaf9180e990091ef86965c499a589e73084a9b66afb1cf1abc6f576ae96cfa25",
+      "source_start_line": 5806,
+      "verified_key": [
+        [
+          "2**n",
+          "2**(n - 1)*n"
+        ],
+        [
+          "0",
+          "2**n"
+        ]
+      ]
+    },
+    {
+      "active": false,
+      "author_answer_raw": "a)\n$\\begin{bmatrix}\n5 (3^n)-2^{n+2} & 4 (3^n)-2^{n+2}\\\\\n5 (2^n)-5 (3^n) & 5 (2^n)-4 (3^n)\n\\end{bmatrix}$\n\\qquad\nb)\n$\\begin{bmatrix}3-2 (3^n) & 2 (3^n)-2\\\\\n3-3^{n+1} & 3^{n+1}-2\\end{bmatrix}$\n\\\\\nc) \n$\\begin{bmatrix}1 & 0 \\\\ 0 & 1\\end{bmatrix}$\nif $n$ is even,  and\n$\\begin{bmatrix}0 & 1 \\\\ 1 & 0\\end{bmatrix}$\nif $n$ is odd.",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact base n=1 and symbolic multiplication recurrence, or direct nilpotent/parity cases; wrong base rejected.",
+      "locator": "3.8.105(a)",
+      "operands": {
+        "A": [
+          [
+            "7",
+            "4"
+          ],
+          [
+            "-5",
+            "-2"
+          ]
+        ],
+        "n": "positive integer"
+      },
+      "operation": "positive-integer-matrix-power",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 5967,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-systems.tex",
+      "source_prompt": "For any positive integer $n$,\nfind a formula (or a recipe) for $A^n$ for the following matrices:\n\\begin{tasks}(3)\n\\task\n$\\begin{bmatrix}\n7 & 4 \\\\ -5 & -2\n\\end{bmatrix}$\n\\task\n$\\begin{bmatrix}\n-3 & 4 \\\\ -6 & 7\n\\end{bmatrix}$\n\\task\n$\\begin{bmatrix}\n0 & 1 \\\\ 1 & 0\n\\end{bmatrix}$\n\\end{tasks}",
+      "source_prompt_sha256": "5dc055d9cf372667861c4ba54276a5b14ae9f6e80a1b6e8470ca6f33b156a7d8",
+      "source_start_line": 5933,
+      "verified_key": [
+        [
+          "-2**(n + 2) + 5*3**n",
+          "-4*2**n + 4*3**n"
+        ],
+        [
+          "5*2**n - 5*3**n",
+          "5*2**n - 4*3**n"
+        ]
+      ]
+    },
+    {
+      "active": false,
+      "author_answer_raw": "a)\n$\\begin{bmatrix}\n5 (3^n)-2^{n+2} & 4 (3^n)-2^{n+2}\\\\\n5 (2^n)-5 (3^n) & 5 (2^n)-4 (3^n)\n\\end{bmatrix}$\n\\qquad\nb)\n$\\begin{bmatrix}3-2 (3^n) & 2 (3^n)-2\\\\\n3-3^{n+1} & 3^{n+1}-2\\end{bmatrix}$\n\\\\\nc) \n$\\begin{bmatrix}1 & 0 \\\\ 0 & 1\\end{bmatrix}$\nif $n$ is even,  and\n$\\begin{bmatrix}0 & 1 \\\\ 1 & 0\\end{bmatrix}$\nif $n$ is odd.",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact base n=1 and symbolic multiplication recurrence, or direct nilpotent/parity cases; wrong base rejected.",
+      "locator": "3.8.105(b)",
+      "operands": {
+        "A": [
+          [
+            "-3",
+            "4"
+          ],
+          [
+            "-6",
+            "7"
+          ]
+        ],
+        "n": "positive integer"
+      },
+      "operation": "positive-integer-matrix-power",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 5967,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-systems.tex",
+      "source_prompt": "For any positive integer $n$,\nfind a formula (or a recipe) for $A^n$ for the following matrices:\n\\begin{tasks}(3)\n\\task\n$\\begin{bmatrix}\n7 & 4 \\\\ -5 & -2\n\\end{bmatrix}$\n\\task\n$\\begin{bmatrix}\n-3 & 4 \\\\ -6 & 7\n\\end{bmatrix}$\n\\task\n$\\begin{bmatrix}\n0 & 1 \\\\ 1 & 0\n\\end{bmatrix}$\n\\end{tasks}",
+      "source_prompt_sha256": "5dc055d9cf372667861c4ba54276a5b14ae9f6e80a1b6e8470ca6f33b156a7d8",
+      "source_start_line": 5933,
+      "verified_key": [
+        [
+          "3 - 2*3**n",
+          "2*3**n - 2"
+        ],
+        [
+          "3 - 3*3**n",
+          "3**(n + 1) - 2"
+        ]
+      ]
+    },
+    {
+      "active": false,
+      "author_answer_raw": "a)\n$\\begin{bmatrix}\n5 (3^n)-2^{n+2} & 4 (3^n)-2^{n+2}\\\\\n5 (2^n)-5 (3^n) & 5 (2^n)-4 (3^n)\n\\end{bmatrix}$\n\\qquad\nb)\n$\\begin{bmatrix}3-2 (3^n) & 2 (3^n)-2\\\\\n3-3^{n+1} & 3^{n+1}-2\\end{bmatrix}$\n\\\\\nc) \n$\\begin{bmatrix}1 & 0 \\\\ 0 & 1\\end{bmatrix}$\nif $n$ is even,  and\n$\\begin{bmatrix}0 & 1 \\\\ 1 & 0\\end{bmatrix}$\nif $n$ is odd.",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact base n=1 and symbolic multiplication recurrence, or direct nilpotent/parity cases; wrong base rejected.",
+      "locator": "3.8.105(c)",
+      "operands": {
+        "A": [
+          [
+            "0",
+            "1"
+          ],
+          [
+            "1",
+            "0"
+          ]
+        ],
+        "n": "positive integer"
+      },
+      "operation": "positive-integer-matrix-power",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 5967,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-systems.tex",
+      "source_prompt": "For any positive integer $n$,\nfind a formula (or a recipe) for $A^n$ for the following matrices:\n\\begin{tasks}(3)\n\\task\n$\\begin{bmatrix}\n7 & 4 \\\\ -5 & -2\n\\end{bmatrix}$\n\\task\n$\\begin{bmatrix}\n-3 & 4 \\\\ -6 & 7\n\\end{bmatrix}$\n\\task\n$\\begin{bmatrix}\n0 & 1 \\\\ 1 & 0\n\\end{bmatrix}$\n\\end{tasks}",
+      "source_prompt_sha256": "5dc055d9cf372667861c4ba54276a5b14ae9f6e80a1b6e8470ca6f33b156a7d8",
+      "source_start_line": 5933,
+      "verified_key": [
+        [
+          "(-1)**n/2 + 1/2",
+          "1/2 - (-1)**n/2"
+        ],
+        [
+          "1/2 - (-1)**n/2",
+          "(-1)**n/2 + 1/2"
+        ]
+      ]
+    }
+  ],
+  "review_only": true,
+  "schema": 1,
+  "source": "Lebl Notes on Diffy Qs 6.12 exact official source, CC BY-SA4"
+}

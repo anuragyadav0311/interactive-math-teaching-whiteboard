@@ -2,9 +2,10 @@
 
 The existing v1 catalogue, compiler input and SHA pin remain exactly 544
 questions / 73 topics / 15 source works. This separate candidate contains
-608 verified records / 82 topics / 16 actual source works in v2:
-544 unchanged record objects plus 64 independently reviewed authored
-exercise parts (43 Jiří Lebl, 21 Matthew Boelkins). This is not the entire
+722 verified records / 97 topics / 16 actual source works in v2:
+544 unchanged record objects plus the previous 64 independently reviewed
+exercise parts (43 Jiří Lebl, 21 Matthew Boelkins) and 114 additional
+independently reviewed Jiří Lebl exercise parts. This is not the entire
 853-unit pending source inventory, a claim all textbooks were ingested, or
 a generated-question count. Raw pending material is never served.
 
@@ -17,10 +18,10 @@ a generated-question count. Raw pending material is never served.
   `547332180f570208eb4a392e0ee69b3e84ab3a62d3685f9a4688391b0508f65f`.
 - Exact compiled extension `reviewed-author-64.json`, SHA
   `8ad8c96c6b50db01c00580722f37bb4f7c5e0ef160d0e8e17ba464819d23d590`.
-- Two-pack manifest revision
+- Previous two-pack manifest revision
   `e5fa89d1cf90f86a76bc77a1ee6de674288fb4c19f416063cb732e389b2da932`.
 - All previous 544 record objects, 73 topics and 15 source metadata rows
-  individually unchanged. Full merged review 608 records, zero equivalent
+  individually unchanged. Previous full merged review 608 records, zero equivalent
   duplicates, exact merged review SHA
   `08b6bdb18af778c9b75d4cf658e0034d1ed3e38ed43f3b8bc45ecf2a3fc90dbe`.
 - Independent second compiler: 64 incorrect answer mutations plus three
@@ -40,6 +41,50 @@ candidate files with exclusive creation. The exact author source review
 receipts are pinned in the compiler. For review, `stage_pack.py` verifies
 combined source and excludes any equivalent duplicate. The runtime manifest
 is updated deliberately and separately, never automatically by the curator.
+
+## Third independently certified source pack (114 parts)
+
+- Exact new compiled `reviewed-engineering-114.json`:
+  132,487 bytes, SHA-256
+  `cf174a96c86795e694b5cb756ab98c18b033167bbcb2b8827100f73c3666a736`.
+- Current three-pack manifest revision
+  `6bc768e3bf9d37033a5b5c88fab6dfaa8a99b7b6c242464a095b30592631c189`.
+  Both previous pack bytes are unmodified. 722 unique complete exercise
+  fingerprints, IDs and exact source-part locators across the sealed index.
+- 114 new original author parts from 87 distinct printed exercise units,
+  including 43 supplied author key parts independently checked. 15 Easy,
+  69 Standard, 30 Challenge; structural, not empirical student calibration.
+  Total 165 Easy, 346 Standard, 211 Challenge, across 97 topics and 16 works.
+- Added 89 engineering, 17 calculus and 8 linear-algebra parts. Current branch
+  counts: calculus148, algebra61, linear algebra219, statistics53,
+  proofs/discrete24, engineering217. Fifteen coherent new topics span matrix
+  exponential/IVP, matrix powers, Taylor/radius/reindex, convolution,
+  Volterra/Green kernels, impulses and beam deflection, Fourier parity and
+  boundary values, heat/separation, harmonic disk and Poisson problems.
+- Seven independent original proof scripts and exact pinned source excerpts
+  are reproducible offline in `engineering-author-114/`. Certificates
+  verify Jordan expansions, derivatives/initial values, recurrence, analytic
+  series and ratio limits, Laplace products/residuals, impulse jumps, beam
+  support/continuity, exact Fourier projection, separation and disk harmonic
+  and boundary identities. All 114 wrong-answer controls were refused.
+  Replay the exact seven prior receipts (byte-identical) with
+  `python docs/question-bank/build_engineering_author_pack.py --replay --out /new/regular/path.json`.
+  The original independent receipt is not mutated when display notation is
+  normalized. The compiler pins every proof receipt and original source
+  excerpt; unknown candidates/keys are refused, not blindly trusted.
+- All source parts originate from official *Notes on Diffy Qs* 6.12,
+  author source commit27b9e725d757eb61dccb38dcb7e1a3cbe7250799, CC BY-SA4.0.
+  The bounded fixture includes 99 exercise units with exact original raw
+  prompts and supplied keys when present; only independently checked 87
+  source units supply this pack. Held sketches/proofs and already active
+  exact source parts are not promoted. The combined odd/even Exercise 4.4.6
+  is a distinct complete authored task from prior even-only Exercise 4.2.4;
+  its partial even-half overlap is explicitly disclosed in teacher review.
+  Heat Exercise 4.6.11(a) remains unchanged while distinct b,c are new.
+- There are still no directly licensed Z-transform problem sets in this
+  corpus, nor comprehensive engineering statistics, PDE, optimization or
+  numerical-methods coverage. This is a bounded, genuinely retrievable
+  source corpus, not all of mathematics or all 16 books.
 
 ## Index and deployment boundaries
 
@@ -123,8 +168,8 @@ can clear prior history or use a narrower selection. No silent truncation.
 ## Verification requirements
 
 Focused role/API, read-only seal tamper, stale/cross-topic cursor, full exact
-608 retrieval and second-set exclusions, source/answer-free page equivalence
-including all 82 topic x 3 tiers, wrong-source/wrong-key controls; client
+722 retrieval and second-set exclusions, source/answer-free page equivalence
+including all 97 topic x 3 tiers, wrong-source/wrong-key controls; client
 strict decoding, session revocation and cancellation; real compiled browser
 both v2 and v1/off modes, actual teacher/student and narrow UI, actual student
 and private review PDF content and rights. Full SQLite/PostgreSQL, frontend

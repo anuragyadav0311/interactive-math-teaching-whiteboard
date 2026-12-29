@@ -1,0 +1,1022 @@
+{
+  "beam_context": {
+    "end_line": 2091,
+    "excerpt": "\\begin{equation*}\nEI \\frac{d^4 y}{dx^4} = -F \\delta(x-a) ,\n\\end{equation*}\nwhere $x=a$ is the point where the mass is applied.  The constant $F$ is the force\napplied and the minus sign indicates that the force is downward, that is, in the\nnegative $y$ direction.  The end points of the\nbeam satisfy the conditions,\n\\begin{align*}\n& y(0) = 0, \\qquad y''(0) = 0, \\\\\n& y(L) = 0, \\qquad y''(L) = 0.\n\\end{align*}\nSee \\sectionref{sec:appeig} for further information about endpoint\nconditions applied to beams.\n\n\n\\begin{example} \\label{lt:examplebeam}\nSuppose that the length of the beam is 2, and $EI=1$ for\nsimplicity.  Further suppose that a force $F=1$ is applied at $x=1$.\nThat is, we have the equation\n\\begin{equation*}\n\\frac{d^4 y}{dx^4} = -\\delta(x-1) ,\n\\end{equation*}\nand the endpoint conditions are\n\\begin{equation*}\ny(0) = 0, \\qquad y''(0) = 0, \\qquad\ny(2) = 0, \\qquad y''(2) = 0.\n\\end{equation*}\n\nWe could integrate, but using the Laplace transform\nis even easier.\nWe apply the transform\nin the $x$ variable rather than the $t$ variable.  We again denote the\ntransform of $y(x)$ by $Y(s)$.\n\\begin{equation*}\ns^4Y(s)-s^3y(0)-s^2y'(0)-sy''(0)-y'''(0)\n= -e^{-s}.\n\\end{equation*}\nWe notice that $y(0) = 0$ and $y''(0) = 0$.  Let us\ncall $C_1 = y'(0)$ and $C_2=y'''(0)$.\nWe solve for $Y(s)$,\n\\begin{equation*}\nY(s) = \\frac{-e^{-s}}{s^4} + \\frac{C_1}{s^2}+ \\frac{C_2}{s^4} .\n\\end{equation*}\nWe take the inverse Laplace transform utilizing the \nsecond shifting property \\eqref{ltd:sseq} for the first\nterm:\n\\begin{equation*}\ny(x) = \\frac{-{(x-1)}^3}{6} u(x-1) + C_1 x + \\frac{C_2}{6} x^3 .\n\\end{equation*}\nWe still need to apply two of the endpoint conditions.  As the conditions\nare at $x=2$ we can simply replace $u(x-1) = 1$ when taking\nthe derivatives.  Therefore,\n\\begin{equation*}\n0 = y(2) = \\frac{-{(2-1)}^3}{6} + C_1 (2) + \\frac{C_2}{6} 2^3 =\n\\frac{-1}{6} + 2 C_1 + \\frac{4}{3} C_2 ,\n\\end{equation*}\nand\n\\begin{equation*}\n0 = y''(2) = \\frac{-3\\cdot 2 \\cdot (2-1)}{6} + \\frac{C_2}{6} 3\\cdot 2 \\cdot 2\n = -1 + 2 C_2 .\n\\end{equation*}\nHence, $C_2 = \\frac{1}{2}$.\nSolving for $C_1$ using the first equation, we obtain\n$C_1 = \\frac{-1}{4}$.  Our solution for the beam deflection is\n\\begin{equation*}\ny(x) = \\frac{-{(x-1)}^3}{6} u(x-1) - \\frac{x}{4} + \\frac{x^3}{12} .\n\\end{equation*}\n\\end{example}\n\n\\subsection{Exercises}\n\n\\begin{exercise}",
+    "path": "ch-laplace.tex",
+    "source_file_sha256": "4b36a67aa9cf4f1b4a4cbd830521269b200818efb56afdba4574e648e372b3ac",
+    "start_line": 2020
+  },
+  "copyright": "\u00a9 2008\u20132026 Ji\u0159\u00ed Lebl; Notes on Diffy Qs 6.12",
+  "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+  "original_url": "https://www.jirka.org/diffyqs/diffyqs.pdf",
+  "schema": 1,
+  "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+  "source_id": "lebl-diffyqs-2026",
+  "source_rows_by_topic": {
+    "Convolution": [
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "6.3.1",
+        "overlaps_active_json": "[]",
+        "path": "ch-laplace.tex",
+        "raw_prompt": "Let $f(t) = t^2$ for $t \\geq 0$, and $g(t) = u(t-1)$.  Compute\n$f * g$.",
+        "source_end_line": 1539,
+        "source_start_line": 1536
+      },
+      {
+        "active": 0,
+        "author_answer": "$\\frac{1}{2}(\\cos t + \\sin t - e^{-t})$",
+        "locator": "6.3.101",
+        "overlaps_active_json": "[]",
+        "path": "ch-laplace.tex",
+        "raw_prompt": "Let $f(t) = \\cos t$ and $g(t) = e^{-t}$ for $t \\geq 0$.  Compute\n$f * g$.",
+        "source_end_line": 1610,
+        "source_start_line": 1604
+      },
+      {
+        "active": 0,
+        "author_answer": "$5t-5\\sin t$",
+        "locator": "6.3.102",
+        "overlaps_active_json": "[]",
+        "path": "ch-laplace.tex",
+        "raw_prompt": "Compute ${\\mathcal{L}}^{-1} \\left\\{ \\frac{5}{s^4+s^2} \\right\\}$ using\nconvolution.",
+        "source_end_line": 1618,
+        "source_start_line": 1612
+      },
+      {
+        "active": 0,
+        "author_answer": "$\\frac{1}{2}(\\sin t - t \\cos t)$",
+        "locator": "6.3.103",
+        "overlaps_active_json": "[]",
+        "path": "ch-laplace.tex",
+        "raw_prompt": "Solve $x''+x = \\sin t$, $x(0) = 0$, $x'(0)=0$ using convolution.",
+        "source_end_line": 1625,
+        "source_start_line": 1620
+      },
+      {
+        "active": 0,
+        "author_answer": "$\\int_0^t f(\\tau) \\bigl( 1 - \\cos (t-\\tau)\\bigr)\\, d\\tau$",
+        "locator": "6.3.104",
+        "overlaps_active_json": "[]",
+        "path": "ch-laplace.tex",
+        "raw_prompt": "Solve $x'''+x' = f(t)$, $x(0) = 0$, $x'(0)=0$, $x''(0)=0$ using convolution.\nWrite the result as a definite integral.",
+        "source_end_line": 1633,
+        "source_start_line": 1627
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "6.3.2",
+        "overlaps_active_json": "[]",
+        "path": "ch-laplace.tex",
+        "raw_prompt": "Let $f(t) = t$ for $t \\geq 0$, and $g(t) = \\sin t $ for $t \\geq 0$.  Compute\n$f * g$.",
+        "source_end_line": 1544,
+        "source_start_line": 1541
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "6.3.3",
+        "overlaps_active_json": "[]",
+        "path": "ch-laplace.tex",
+        "raw_prompt": "Find the solution to\n\\begin{equation*}\nm x'' + c x' + k x = f(t) , \\quad x(0) = 0, \\quad x'(0) = 0 ,\n\\end{equation*}\nfor an arbitrary function $f(t)$, where $m > 0$, $c > 0$, $k > 0$,\nand $c^2 - 4km > 0$ (the system is overdamped).\nWrite the solution as a definite integral.",
+        "source_end_line": 1554,
+        "source_start_line": 1546
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "6.3.4",
+        "overlaps_active_json": "[]",
+        "path": "ch-laplace.tex",
+        "raw_prompt": "Find the solution to\n\\begin{equation*}\nm x'' + c x' + k x = f(t) , \\quad x(0) = 0, \\quad x'(0) = 0 ,\n\\end{equation*}\nfor an arbitrary function $f(t)$, where $m > 0$, $c > 0$, $k > 0$,\nand $c^2 - 4km < 0$ (the system is underdamped).\nWrite the solution as a definite integral.",
+        "source_end_line": 1564,
+        "source_start_line": 1556
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "6.3.5",
+        "overlaps_active_json": "[]",
+        "path": "ch-laplace.tex",
+        "raw_prompt": "Find the solution to\n\\begin{equation*}\nm x'' + c x' + k x = f(t) , \\quad x(0) = 0, \\quad x'(0) = 0 ,\n\\end{equation*}\nfor an arbitrary function $f(t)$, where $m > 0$, $c > 0$, $k > 0$,\nand $c^2 = 4km$ (the system is critically damped).\nWrite the solution as a definite integral.",
+        "source_end_line": 1574,
+        "source_start_line": 1566
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "6.3.6",
+        "overlaps_active_json": "[]",
+        "path": "ch-laplace.tex",
+        "raw_prompt": "Solve\n\\begin{equation*}\nx(t) =  e^{-t} + \\int_0^t \\cos(t-\\tau) x(\\tau) \\, d\\tau .\n\\end{equation*}",
+        "source_end_line": 1581,
+        "source_start_line": 1576
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "6.3.7",
+        "overlaps_active_json": "[]",
+        "path": "ch-laplace.tex",
+        "raw_prompt": "Solve\n\\begin{equation*}\nx(t) =  \\cos t + \\int_0^t \\cos(t-\\tau) x(\\tau) \\, d\\tau .\n\\end{equation*}",
+        "source_end_line": 1588,
+        "source_start_line": 1583
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "6.3.8",
+        "overlaps_active_json": "[]",
+        "path": "ch-laplace.tex",
+        "raw_prompt": "Compute ${\\mathcal{L}}^{-1} \\left\\{ \\frac{s}{{(s^2+4)}^2} \\right\\}$ using\nconvolution.",
+        "source_end_line": 1593,
+        "source_start_line": 1590
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "6.3.9",
+        "overlaps_active_json": "[]",
+        "path": "ch-laplace.tex",
+        "raw_prompt": "Write down the solution to\n$x''-2x=e^{-t^2}$, $x(0)=0$, $x'(0)=0$ as a\ndefinite integral.  Hint: Do not try to compute the\nLaplace transform of $e^{-t^2}$.",
+        "source_end_line": 1600,
+        "source_start_line": 1595
+      }
+    ],
+    "Dirac delta and impulse response": [
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "6.4.1",
+        "overlaps_active_json": "[]",
+        "path": "ch-laplace.tex",
+        "raw_prompt": "Solve (find the impulse response)\n$x'' + x' + x = \\delta(t)$, $x(0) = 0$, $x'(0)=0$.",
+        "source_end_line": 2094,
+        "source_start_line": 2091
+      },
+      {
+        "active": 0,
+        "author_answer": "$x(t) = t$ for $t > 0$",
+        "locator": "6.4.101",
+        "overlaps_active_json": "[]",
+        "path": "ch-laplace.tex",
+        "raw_prompt": "Solve (find the impulse response)\n$x'' = \\delta(t)$, $x(0) = 0$, $x'(0)=0$.",
+        "source_end_line": 2146,
+        "source_start_line": 2140
+      },
+      {
+        "active": 0,
+        "author_answer": "$x(t) = e^{-at}$ for $t > 0$",
+        "locator": "6.4.102",
+        "overlaps_active_json": "[]",
+        "path": "ch-laplace.tex",
+        "raw_prompt": "Solve (find the impulse response)\n$x' + a x = \\delta(t)$, $x(0) = 0$.",
+        "source_end_line": 2154,
+        "source_start_line": 2148
+      },
+      {
+        "active": 0,
+        "author_answer": "$x(t) = (e^t) * (e^t \\sin(t) ) = e^t (1-\\cos(t))$",
+        "locator": "6.4.103",
+        "overlaps_active_json": "[]",
+        "path": "ch-laplace.tex",
+        "raw_prompt": "Suppose that $L x = \\delta(t)$, $x(0) = 0$, $x'(0) = 0$, has the solution\n$x(t) = e^t \\sin(t)$ for $t > 0$.  Find (in closed form) the solution to\n$Lx = e^t$, $x(0) = 0$, $x'(0) = 0$ for $t > 0$.",
+        "source_end_line": 2165,
+        "source_start_line": 2158
+      },
+      {
+        "active": 0,
+        "author_answer": "$\\delta(t) - \\sin(t)$",
+        "locator": "6.4.104",
+        "overlaps_active_json": "[]",
+        "path": "ch-laplace.tex",
+        "raw_prompt": "Compute\n${\\mathcal{L}}^{-1} \\left\\{ \\frac{s^2}{s^2+1} \\right\\}$.",
+        "source_end_line": 2173,
+        "source_start_line": 2167
+      },
+      {
+        "active": 0,
+        "author_answer": "$3 \\delta(t-1) + 2 t$",
+        "locator": "6.4.105",
+        "overlaps_active_json": "[]",
+        "path": "ch-laplace.tex",
+        "raw_prompt": "Compute\n${\\mathcal{L}}^{-1} \\left\\{ \\frac{3 s^2 e^{-s} + 2}{s^2} \\right\\}$.",
+        "source_end_line": 2182,
+        "source_start_line": 2176
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "6.4.2",
+        "overlaps_active_json": "[]",
+        "path": "ch-laplace.tex",
+        "raw_prompt": "Solve (find the impulse response)\n$x'' + 2 x' + x = \\delta(t)$, $x(0) = 0$, $x'(0)=0$.",
+        "source_end_line": 2099,
+        "source_start_line": 2096
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "6.4.3",
+        "overlaps_active_json": "[]",
+        "path": "ch-laplace.tex",
+        "raw_prompt": "A pulse can come later and can be bigger.\nSolve \n$x'' + 4 x = 4\\delta(t-1)$, $x(0) = 0$, $x'(0)=0$.",
+        "source_end_line": 2105,
+        "source_start_line": 2101
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "6.4.4",
+        "overlaps_active_json": "[]",
+        "path": "ch-laplace.tex",
+        "raw_prompt": "Suppose that $f(t)$ and $g(t)$ are differentiable functions\n(and the derivatives are continuous)\nand suppose that $f(t) = g(t) = 0$ for all $t \\leq 0$.  Show that\n\\begin{equation*}\n(f * g)'(t) = (f' * g)(t) = (f * g')(t) .\n\\end{equation*}",
+        "source_end_line": 2114,
+        "source_start_line": 2107
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "6.4.5",
+        "overlaps_active_json": "[]",
+        "path": "ch-laplace.tex",
+        "raw_prompt": "Suppose that $L x = \\delta(t)$, $x(0) = 0$, $x'(0) = 0$, has the solution\n$x(t) = t e^{-t}$ for $t > 0$.  Find the solution to\n$Lx = t^2$, $x(0) = 0$, $x'(0) = 0$ for $t > 0$.",
+        "source_end_line": 2120,
+        "source_start_line": 2116
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "6.4.6",
+        "overlaps_active_json": "[]",
+        "path": "ch-laplace.tex",
+        "raw_prompt": "Compute\n${\\mathcal{L}}^{-1} \\left\\{ \\frac{s^2+s+1}{s^2} \\right\\}$.",
+        "source_end_line": 2125,
+        "source_start_line": 2122
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "6.4.7",
+        "overlaps_active_json": "[]",
+        "path": "ch-laplace.tex",
+        "raw_prompt": "Solve \\exampleref{lt:examplebeam} via integrating 4 times in the $x$ variable.",
+        "source_end_line": 2129,
+        "source_start_line": 2127
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "6.4.8",
+        "overlaps_active_json": "[]",
+        "path": "ch-laplace.tex",
+        "raw_prompt": "Suppose we have a beam of length $1$ simply supported at the ends and\nsuppose that a force $F=1$ is applied at $x=\\nicefrac{3}{4}$ in the downward\ndirection.  Suppose that $EI=1$ for simplicity.  Find the beam deflection\n$y(x)$.",
+        "source_end_line": 2136,
+        "source_start_line": 2131
+      }
+    ],
+    "Dirichlet problem in the circle and the Poisson kernel": [
+      {
+        "active": 0,
+        "author_answer": "$u = 1+ \\sum\\limits_{n=1}^\\infty \\frac{1}{n^2}r^n\\sin(n\\theta)$",
+        "locator": "4.10.101",
+        "overlaps_active_json": "[]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "Using series solve\n$\\Delta u = 0$, $u(1,\\theta) = 1+ \\sum\\limits_{n=1}^\\infty \\frac{1}{n^2}\\sin(n\\theta)$.",
+        "source_end_line": 6708,
+        "source_start_line": 6702
+      },
+      {
+        "active": 0,
+        "author_answer": "$u = 1-x$",
+        "locator": "4.10.102",
+        "overlaps_active_json": "[]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "Using the series solution find the solution to\n$\\Delta u = 0$, $u(1,\\theta) = 1- \\cos(\\theta)$.  Express the solution\nin Cartesian coordinates (that is, using $x$ and $y$).",
+        "source_end_line": 6717,
+        "source_start_line": 6710
+      },
+      {
+        "active": 0,
+        "author_answer": "a) $u = \\frac{-1}{4} r^2 + \\frac{1}{4}$\nb) $u = \\frac{-1}{4} r^2 + \\frac{1}{4} + r^2 \\sin(2\\theta)$",
+        "locator": "4.10.103",
+        "overlaps_active_json": "[]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "\\leavevmode\n\\begin{tasks}\n\\task\nTry and guess a solution to $\\Delta u = -1$, $u(1,\\theta) = 0$.\nHint: Try a solution that only depends on~$r$.  Also, don't worry\nabout the boundary condition at first.\n\\task\nNow solve $\\Delta u = -1$, $u(1,\\theta) = \\sin(2\\theta)$ using\nsuperposition.\n\\end{tasks}",
+        "source_end_line": 6734,
+        "source_start_line": 6719
+      },
+      {
+        "active": 0,
+        "author_answer": "$\\displaystyle\nu(r,\\theta) = \n\\frac{1}{2\\pi} \\int_{-\\pi}^{\\pi}\n\\frac{\\rho^2 -r^2}{\\rho^2 - 2r\\rho\\cos(\\theta-\\alpha) +r^2} g(\\alpha) \\, d\\alpha$",
+        "locator": "4.10.104",
+        "overlaps_active_json": "[]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "Derive the Poisson kernel solution\nif the region is a circle of radius $\\rho$ rather\nthan 1.  That is, solve $\\Delta u = 0$, $u(\\rho,\\theta) = g(\\theta)$.",
+        "source_end_line": 6746,
+        "source_start_line": 6736
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "4.10.2",
+        "overlaps_active_json": "[]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "Using series, solve\n$\\Delta u = 0$, $u(1,\\theta) = \\lvert \\theta \\rvert$, for $-\\pi < \\theta\n\\leq \\pi$.",
+        "source_end_line": 6601,
+        "source_start_line": 6597
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "4.10.3",
+        "overlaps_active_json": "[]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "Using series solve $\\Delta u = 0$, $u(1,\\theta) = g(\\theta)$ for the\nfollowing data.  Hint: trig identities.\n\\begin{tasks}(2)\n\\task\n$g(\\theta) = \n\\nicefrac{1}{2} + 3\\sin(\\theta) + \\cos(3\\theta)$\n\\task\n$g(\\theta) = \n3\\cos(3\\theta) + 3\\sin(3\\theta) + \\sin(9\\theta)$\n\\task\n$g(\\theta) = 2 \\cos(\\theta+1)$\n\\task\n$g(\\theta) = \\sin^2(\\theta)$\n\\end{tasks}",
+        "source_end_line": 6618,
+        "source_start_line": 6603
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "4.10.4",
+        "overlaps_active_json": "[]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "Using the Poisson kernel, give the solution to\n$\\Delta u = 0$, where $u(1,\\theta)$ is zero for $\\theta$ outside\nthe interval $[-\\nicefrac{\\pi}{4},\\nicefrac{\\pi}{4}]$ and \n$u(1,\\theta)$ is 1 for $\\theta$ on the interval\n$[-\\nicefrac{\\pi}{4},\\nicefrac{\\pi}{4}]$.",
+        "source_end_line": 6626,
+        "source_start_line": 6620
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "4.10.5",
+        "overlaps_active_json": "[]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "\\pagebreak[2]\n\\leavevmode\n\\begin{tasks}\n\\task Draw a graph for the Poisson kernel as a function of $\\alpha$\nwhen $r=\\nicefrac{1}{2}$ and $\\theta = 0$.\n\\task Describe what happens to the graph when you make $r$ bigger (as it\napproaches 1).\n\\task Knowing that the solution $u(r,\\theta)$ is the weighted average\nof $g(\\theta)$ with the Poisson kernel as the weight, explain what your answer\nto part b) means.\n\\end{tasks}",
+        "source_end_line": 6640,
+        "source_start_line": 6628
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "4.10.6",
+        "overlaps_active_json": "[]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "\\label{exercise:dirichproblemxy}\nLet $g(\\theta)$ be the function $xy = \\cos \\theta \\sin\n\\theta$ on the boundary.  Use the series solution to find a solution\nto the Dirichlet problem $\\Delta u = 0$, $u(1,\\theta) = g(\\theta)$.  Now\nconvert the solution to Cartesian coordinates $x$ and $y$.  Is this\nsolution surprising?  Hint: Use your trig identities.",
+        "source_end_line": 6648,
+        "source_start_line": 6642
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "4.10.7",
+        "overlaps_active_json": "[]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "Carry out the computation we needed in the separation of variables and solve\n$r^2 R'' + r R' - n^2 R = 0$, for $n=0,1,2,3,\\ldots$.",
+        "source_end_line": 6653,
+        "source_start_line": 6650
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "4.10.8",
+        "overlaps_active_json": "[]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "Derive the series solution to the Dirichlet problem if the region is a\ncircle of radius $\\rho$ rather\nthan 1.\nThat is, solve $\\Delta u = 0$, $u(\\rho,\\theta) = g(\\theta)$.",
+        "source_end_line": 6660,
+        "source_start_line": 6655
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "4.10.9",
+        "overlaps_active_json": "[]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "\\leavevmode\n\\begin{tasks}\n\\task\nFind the solution for\n$\\Delta u = 0$, $u(1,\\theta) = x^2y^3 + 5 x^2$.  Write the answer in Cartesian coordinates.\n\\task\nNow solve\n$\\Delta u = 0$, $u(1,\\theta) = x^k y^\\ell$.\nWrite the solution in Cartesian coordinates.\nHint: First write $z=x+iy$ (so $\\bar{z}=x-iy$), that is,\n$x = \\frac{z+\\bar{z}}{2}$ and \n$y = \\frac{z-\\bar{z}}{2i}$.\nThen expand as\n$x^k y^\\ell =\n\\frac{{(-i)}^\\ell}{2^{k+\\ell}} \\sum_{j=0}^{k+\\ell} d_{j,k,\\ell}\nz^{k+\\ell-j}\\bar{z}^j$,\nwhere\n$d_{j,k,\\ell}$ is the coefficient of $t^j$ in the expansion of\n${(1+t)}^k{(1-t)}^\\ell$,\nthat is,\n$d_{j,k,\\ell} = \\sum_{p=\\max(0,j-k)}^{\\min(j,\\ell)} {(-1)}^p \\binom{\\ell}{p}\n\\binom{k}{j-p}$\n(those $\\binom{a}{b}$ are binomial coefficients).\nFeel free to use the notation $d_{j,k,\\ell}$ in your answer.\nWrite $z$ using the complex exponential and think about\nhow to write the solution.  Then change back to $x$\nand $y$.\n\\task\nGiven a polynomial $P(x,y) = \\sum_{k=0}^m \\sum_{\\ell=0}^n c_{k,\\ell}\nx^k y^\\ell$, solve $\\Delta u = 0$, $u(1,\\theta) = P(x,y)$ (that is, write down\na formula for the answer).  Write the answer\nin Cartesian coordinates.\n\\end{tasks}\nNotice the answer is again a polynomial in $x$ and $y$.\nSee also \\exerciseref{exercise:dirichproblemxy}.",
+        "source_end_line": 6698,
+        "source_start_line": 6662
+      }
+    ],
+    "Matrix exponentials": [
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "3.8.10",
+        "overlaps_active_json": "[]",
+        "path": "ch-systems.tex",
+        "raw_prompt": "Let $A = \\left[ \\begin{smallmatrix}\n-1 & -1 \\\\\n1 & -3\n\\end{smallmatrix} \\right]$.\n\\begin{tasks}(2)\n\\task Find $e^{tA}$.\n\\task Solve\n${\\vec{x}}' = A \\vec{x}$, $\\vec{x}(0) =\n\\left[ \\begin{smallmatrix}\n1 \\\\\n-2\n\\end{smallmatrix} \\right]$.\n\\end{tasks}",
+        "source_end_line": 5795,
+        "source_start_line": 5781
+      },
+      {
+        "active": 0,
+        "author_answer": "$e^{tA}=\\left[ \\begin{smallmatrix}\n\\frac{{e}^{3t}+{e}^{-t}}{2} & \\quad\n\\frac{{e}^{-t}-{e}^{3t}}{2}\\\\\n\\frac{{e}^{-t}-{e}^{3t}}{2} & \\quad\n\\frac{{e}^{3t}+{e}^{-t}}{2}\n\\end{smallmatrix}\\right]$",
+        "locator": "3.8.101",
+        "overlaps_active_json": "[]",
+        "path": "ch-systems.tex",
+        "raw_prompt": "Compute\n$e^{tA}$ where\n$A=\\left[ \\begin{smallmatrix}\n1 & -2 \\\\\n-2 & 1 \n\\end{smallmatrix}\\right]$.",
+        "source_end_line": 5854,
+        "source_start_line": 5839
+      },
+      {
+        "active": 0,
+        "author_answer": "$e^{tA}=\\left[ \\begin{smallmatrix}\n2{e}^{3t}-4{e}^{2t}+3{e}^{t} & \\quad\n\\frac{3{e}^{t}}{2}-\\frac{3{e}^{3t}}{2} & \\quad\n-{e}^{3t}+4{e}^{2t}-3{e}^{t} \\\\\n2{e}^{t}-2{e}^{2t} & \\quad\n{e}^{t} & \\quad\n2{e}^{2t}-2{e}^{t} \\\\\n2{e}^{3t}-5{e}^{2t}+3{e}^{t} & \\quad\n\\frac{3{e}^{t}}{2}-\\frac{3{e}^{3t}}{2} & \\quad\n-{e}^{3t}+5{e}^{2t}-3{e}^{t}\n\\end{smallmatrix}\\right]$",
+        "locator": "3.8.102",
+        "overlaps_active_json": "[]",
+        "path": "ch-systems.tex",
+        "raw_prompt": "Compute\n$e^{tA}$ where\n$A=\\left[ \\begin{smallmatrix}\n1 & -3 & 2 \\\\\n-2 & 1 & 2 \\\\\n-1 & -3 & 4\n\\end{smallmatrix}\\right]$.",
+        "source_end_line": 5877,
+        "source_start_line": 5856
+      },
+      {
+        "active": 0,
+        "author_answer": "a) $e^{tA}=\\left[ \\begin{smallmatrix}\n( t+1) \\,{e}^{2t} & -t{e}^{2t} \\\\\nt{e}^{2t} & ( 1-t) \\,{e}^{2t}\n\\end{smallmatrix}\\right]$\n\\quad\nb) $\\vec{x}=\\left[ \\begin{smallmatrix}\n(1-t) \\,{e}^{2t} \\\\\n(2-t) \\,{e}^{2t}\n\\end{smallmatrix}\\right]$",
+        "locator": "3.8.103",
+        "overlaps_active_json": "[]",
+        "path": "ch-systems.tex",
+        "raw_prompt": "\\pagebreak[2]\n\\leavevmode\n\\begin{tasks}(2)\n\\task\nCompute\n$e^{tA}$ where\n$A=\\left[ \\begin{smallmatrix}\n3 & -1 \\\\\n1 & 1 \n\\end{smallmatrix}\\right]$.\n\\task\nSolve $\\vec{x}\\,' = A \\vec{x}$\nfor $\\vec{x}(0) =\n\\left[ \\begin{smallmatrix}\n1 \\\\ 2\n\\end{smallmatrix}\\right]$.\n\\end{tasks}",
+        "source_end_line": 5909,
+        "source_start_line": 5880
+      },
+      {
+        "active": 0,
+        "author_answer": "$\\left[ \\begin{smallmatrix}\n1+2t+5t^2 & 3t+6t^2 \\\\\n2t+4t^2 & 1+2t+5t^2\n\\end{smallmatrix}\\right]$\n\\quad\n$e^{0.1A} \\approx\n\\left[ \\begin{smallmatrix}\n1.25 & 0.36 \\\\\n0.24 & 1.25\n\\end{smallmatrix}\\right]$",
+        "locator": "3.8.104",
+        "overlaps_active_json": "[]",
+        "path": "ch-systems.tex",
+        "raw_prompt": "Compute the first 3 terms (up to the second degree) of the Taylor expansion of\n$e^{tA}$ where\n$A=\\left[ \\begin{smallmatrix}\n2 & 3 \\\\\n2 & 2 \n\\end{smallmatrix}\\right]$.  Write it as a single matrix.\nThen use it to approximate $e^{0.1A}$.",
+        "source_end_line": 5931,
+        "source_start_line": 5911
+      },
+      {
+        "active": 0,
+        "author_answer": "a)\n$\\begin{bmatrix}\n5 (3^n)-2^{n+2} & 4 (3^n)-2^{n+2}\\\\\n5 (2^n)-5 (3^n) & 5 (2^n)-4 (3^n)\n\\end{bmatrix}$\n\\qquad\nb)\n$\\begin{bmatrix}3-2 (3^n) & 2 (3^n)-2\\\\\n3-3^{n+1} & 3^{n+1}-2\\end{bmatrix}$\n\\\\\nc) \n$\\begin{bmatrix}1 & 0 \\\\ 0 & 1\\end{bmatrix}$\nif $n$ is even,  and\n$\\begin{bmatrix}0 & 1 \\\\ 1 & 0\\end{bmatrix}$\nif $n$ is odd.",
+        "locator": "3.8.105",
+        "overlaps_active_json": "[]",
+        "path": "ch-systems.tex",
+        "raw_prompt": "For any positive integer $n$,\nfind a formula (or a recipe) for $A^n$ for the following matrices:\n\\begin{tasks}(3)\n\\task\n$\\begin{bmatrix}\n7 & 4 \\\\ -5 & -2\n\\end{bmatrix}$\n\\task\n$\\begin{bmatrix}\n-3 & 4 \\\\ -6 & 7\n\\end{bmatrix}$\n\\task\n$\\begin{bmatrix}\n0 & 1 \\\\ 1 & 0\n\\end{bmatrix}$\n\\end{tasks}",
+        "source_end_line": 5967,
+        "source_start_line": 5933
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "3.8.11",
+        "overlaps_active_json": "[]",
+        "path": "ch-systems.tex",
+        "raw_prompt": "Let $A = \\left[ \\begin{smallmatrix}\n1 & 2 \\\\\n3 & 4 \n\\end{smallmatrix} \\right]$.\nApproximate $e^{tA}$ by expanding the power series\nup to the third order.",
+        "source_end_line": 5804,
+        "source_start_line": 5797
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "3.8.12",
+        "overlaps_active_json": "[]",
+        "path": "ch-systems.tex",
+        "raw_prompt": "For any positive integer $n$,\nfind a formula (or a recipe) for $A^n$ for the following matrices:\n\\begin{tasks}(4)\n\\task\n$\n\\begin{bmatrix}\n3 & 0 \\\\ 0 & 9\n\\end{bmatrix}\n$\n\\task\n$\n\\begin{bmatrix}\n5 & 2 \\\\ 4 & 7\n\\end{bmatrix}\n$\n\\task\n$\n\\begin{bmatrix}\n0 & 1 \\\\ 0 & 0\n\\end{bmatrix}\n$\n\\task\n$\n\\begin{bmatrix}\n2 & 1 \\\\ 0 & 2\n\\end{bmatrix}\n$\n\\end{tasks}",
+        "source_end_line": 5835,
+        "source_start_line": 5806
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "3.8.2",
+        "overlaps_active_json": "[]",
+        "path": "ch-systems.tex",
+        "raw_prompt": "Using the matrix exponential,\nfind a fundamental matrix solution for the system\n$x' = 3x+y$, $y' = x+3y$.",
+        "source_end_line": 5716,
+        "source_start_line": 5712
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "3.8.3",
+        "overlaps_active_json": "[]",
+        "path": "ch-systems.tex",
+        "raw_prompt": "Find $e^{tA}$ for the matrix $A =\n\\left[ \\begin{smallmatrix}\n2 & 3 \\\\\n0 & 2\n\\end{smallmatrix} \\right]$.",
+        "source_end_line": 5724,
+        "source_start_line": 5718
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "3.8.4",
+        "overlaps_active_json": "[]",
+        "path": "ch-systems.tex",
+        "raw_prompt": "Find a fundamental matrix solution for the system\n$x_1' = 7x_1+4x_2+ 12x_3$,\n$x_2' = x_1+2x_2+x_3$,\n$x_3' = -3x_1-2x_2- 5x_3$.  Then find the solution that\nsatisfies $\\vec{x}(0) = \n\\left[ \\begin{smallmatrix} 0 \\\\ 1 \\\\ -2 \\end{smallmatrix} \\right]$.",
+        "source_end_line": 5733,
+        "source_start_line": 5726
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "3.8.5",
+        "overlaps_active_json": "[]",
+        "path": "ch-systems.tex",
+        "raw_prompt": "Compute the matrix exponential $e^A$ for\n$A = \\left[ \\begin{smallmatrix} 1 & 2 \\\\ 0 & 1 \\end{smallmatrix} \\right]$.",
+        "source_end_line": 5738,
+        "source_start_line": 5735
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "3.8.6",
+        "overlaps_active_json": "[]",
+        "path": "ch-systems.tex",
+        "raw_prompt": "\\label{matexp:explawex}\nSuppose $AB = BA$.  Show that under this assumption, $e^{A+B} = e^A e^B$.",
+        "source_end_line": 5742,
+        "source_start_line": 5740
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "3.8.7",
+        "overlaps_active_json": "[]",
+        "path": "ch-systems.tex",
+        "raw_prompt": "\\label{matexp:expinvex}\nUse \\exerciseref{matexp:explawex}\nto show that ${(e^{A})}^{-1} = e^{-A}$.  In particular,\n$e^A$ is invertible even if $A$ is not.",
+        "source_end_line": 5748,
+        "source_start_line": 5744
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "3.8.8",
+        "overlaps_active_json": "[]",
+        "path": "ch-systems.tex",
+        "raw_prompt": "Let $A$ be a $2 \\times 2$ matrix with eigenvalues $-1$, $1$, and\ncorresponding eigenvectors\n$\\left[ \\begin{smallmatrix}\n1 \\\\\n1\n\\end{smallmatrix} \\right]$,\n$\\left[ \\begin{smallmatrix}\n0 \\\\\n1\n\\end{smallmatrix} \\right]$.\n\\begin{tasks}\n\\task Find matrix $A$ with these properties.\n\\task Find a fundamental matrix solution to ${\\vec{x}}' = A \\vec{x}$.\n\\task Solve the system with initial conditions $\\vec{x}(0) =\n\\left[ \\begin{smallmatrix}\n2 \\\\\n3\n\\end{smallmatrix} \\right]$.\n\\end{tasks}",
+        "source_end_line": 5770,
+        "source_start_line": 5750
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "3.8.9",
+        "overlaps_active_json": "[]",
+        "path": "ch-systems.tex",
+        "raw_prompt": "Suppose that $A$ is an $n \\times n$ matrix with a repeated eigenvalue\n$\\lambda$ of multiplicity $n$ with\n$n$ linearly independent eigenvectors.  Show that\nthe matrix is diagonal, in fact, $A = \\lambda I$.  Hint: Use\ndiagonalization and the fact that the identity matrix commutes with every\nother matrix.",
+        "source_end_line": 5779,
+        "source_start_line": 5772
+      }
+    ],
+    "PDEs, separation of variables, and the heat equation": [
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "4.6.10",
+        "overlaps_active_json": "[]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "Suppose that the wire is circular and insulated, so there are no ends. \nYou can think of this as simply connecting the two ends and \nmaking sure the solution matches up at the ends.\nThat is, find a series solution of\n\\begin{equation*}\n\\begin{array}{ll}\nu_t = k u_{xx} & \\qquad \\text{for } \\; 0 < x < L \\text{ and } t > 0, \\\\\nu(0,t) = u(L,t) , \\quad\nu_x(0,t) = u_x(L,t)  & \\qquad \\text{for } \\; t > 0, \\\\\nu(x,0) = f(x) & \\qquad \\text{for } \\; 0 < x < L .\n\\end{array}\n\\end{equation*}\nExpress any coefficients in the series by integrals of $f(x)$.",
+        "source_end_line": 4075,
+        "source_start_line": 4061
+      },
+      {
+        "active": 0,
+        "author_answer": "$u(x,t) = \n5\n\\sin (x)\n\\, e^{- 3 t}\n+\n2\n\\sin (5x)\n\\, e^{-75 t}$",
+        "locator": "4.6.101",
+        "overlaps_active_json": "[\"lebl-diffyqs-4-6-101\"]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "Find a series solution of\n\\begin{equation*}\n\\begin{array}{ll}\nu_t =  3 u_{xx} & \\qquad \\text{for } \\; 0 < x < \\pi \\text{ and } t > 0, \\\\\nu(0,t) = u(\\pi,t) = 0 & \\qquad \\text{for } \\; t > 0, \\\\\nu(x,0) = 5\\sin (x) + 2\\sin (5x) & \\qquad \\text{for } \\; 0 < x < \\pi .\n\\end{array}\n\\end{equation*}",
+        "source_end_line": 4122,
+        "source_start_line": 4103
+      },
+      {
+        "active": 0,
+        "author_answer": "$u(x,t) = \n1 + \n2\n\\cos (x)\n\\, e^{-0.1 t}$",
+        "locator": "4.6.102",
+        "overlaps_active_json": "[\"lebl-diffyqs-4-6-102\"]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "Find a series solution of\n\\begin{equation*}\n\\begin{array}{ll}\nu_t =  0.1 u_{xx} & \\qquad \\text{for } \\; 0 < x < \\pi \\text{ and } t > 0, \\\\\nu_x(0,t) = u_x(\\pi,t) = 0 &  \\qquad \\text{for } \\; t > 0, \\\\\nu(x,0) = 1 + 2\\cos (x) & \\qquad \\text{for } \\; 0 < x < \\pi .\n\\end{array}\n\\end{equation*}",
+        "source_end_line": 4152,
+        "source_start_line": 4136
+      },
+      {
+        "active": 0,
+        "author_answer": "$u(x,t) = e^{\\lambda t} e^{\\lambda x}$ for some $\\lambda$",
+        "locator": "4.6.103",
+        "overlaps_active_json": "[]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "Use separation of variables to find a nontrivial solution to\n$u_{xt} = u_{xx}$.",
+        "source_end_line": 4160,
+        "source_start_line": 4154
+      },
+      {
+        "active": 0,
+        "author_answer": "$u(x,t) = Ae^x + Be^t$",
+        "locator": "4.6.104",
+        "overlaps_active_json": "[]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "Use a variation on separation of variables \nto find a nontrivial solution to\n$u_{x} + u_{t} = u$.  Hint: Try $u(x,t) = X(x)+T(t)$.",
+        "source_end_line": 4169,
+        "source_start_line": 4162
+      },
+      {
+        "active": 0,
+        "author_answer": "a) $0$,\n\\quad b) minimum $-100$, maximum $100$,\n\\quad c) $t = \\frac{\\ln 2}{4 \\pi^2}$.",
+        "locator": "4.6.105",
+        "overlaps_active_json": "[]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "Suppose that the temperature on the wire is fixed at $0$\nat the ends, $L=1$, $k=1$, and $u(x,0) = 100\\sin(2 \\pi x)$.\n\\begin{tasks}\n\\task\nWhat is the temperature at $x = \\nicefrac{1}{2}$ at any time?\n\\task\nWhat is the maximum and the minimum temperature on the wire\nat $t=0$?\n\\task\nAt what time is the maximum temperature on the wire exactly\none half of the initial maximum at $t=0$?\n\\end{tasks}",
+        "source_end_line": 4189,
+        "source_start_line": 4171
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "4.6.11",
+        "overlaps_active_json": "[\"lebl-diffyqs-4-6-11-a\"]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "Consider a wire insulated on both ends, $L=1$, $k=1$,\nand $u(x,0) = \\cos^2(\\pi x)$.\n\\begin{tasks}\n\\task\nFind the solution $u(x,t)$.  Hint: a trig identity.\n\\task\nFind the average temperature.\n\\task\nInitially the temperature variation is 1 (maximum minus the minimum).\nFind the time when the variation is $\\nicefrac{1}{2}$.\n\\end{tasks}",
+        "source_end_line": 4089,
+        "source_start_line": 4077
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "4.6.2",
+        "overlaps_active_json": "[]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "Consider a wire of length 2, with $k=0.001$ and an initial\ntemperature distribution $u(x,0) = 50 x$.  Both ends\nare embedded in ice (temperature 0).  Find the solution as a series.",
+        "source_end_line": 3984,
+        "source_start_line": 3980
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "4.6.3",
+        "overlaps_active_json": "[]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "Find a series solution of\n\\begin{equation*}\n\\begin{array}{ll}\nu_t =  u_{xx} & \\qquad \\text{for } \\; 0 < x < 1 \\text{ and } t > 0, \\\\\nu(0,t) = u(1,t) = 0 & \\qquad \\text{for } \\; t > 0, \\\\\nu(x,0) = 100 & \\qquad \\text{for } \\; 0 < x < 1 .\n\\end{array}\n\\end{equation*}",
+        "source_end_line": 3995,
+        "source_start_line": 3986
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "4.6.4",
+        "overlaps_active_json": "[\"lebl-diffyqs-4-6-4\"]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "Find a series solution of\n\\begin{equation*}\n\\begin{array}{ll}\nu_t =  u_{xx} & \\qquad \\text{for } \\; 0 < x < \\pi \\text{ and } t > 0, \\\\\nu_x(0,t) = u_x(\\pi,t) = 0 & \\qquad \\text{for } \\; t > 0, \\\\\nu(x,0) = 3\\cos (x) + \\cos (3x) & \\qquad \\text{for } \\; 0 < x < \\pi .\n\\end{array}\n\\end{equation*}",
+        "source_end_line": 4006,
+        "source_start_line": 3997
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "4.6.5",
+        "overlaps_active_json": "[]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "\\label{heat:cosexr}\nFind a series solution of\n\\begin{equation*}\n\\begin{array}{ll}\nu_t = \\frac{1}{3} u_{xx} & \\qquad \\text{for } \\; 0 < x < \\pi \\text{ and } t > 0, \\\\\nu_x(0,t) = u_x(\\pi,t) = 0 & \\qquad \\text{for } \\; t > 0, \\\\\nu(x,0) = \\frac{10x}{\\pi} & \\qquad \\text{for } \\; 0 < x < \\pi .\n\\end{array}\n\\end{equation*}",
+        "source_end_line": 4017,
+        "source_start_line": 4008
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "4.6.6",
+        "overlaps_active_json": "[]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "\\label{heat:oneto100exr}\nFind a series solution of\n\\begin{equation*}\n\\begin{array}{ll}\nu_t =  u_{xx} & \\qquad \\text{for } \\; 0 < x < 1 \\text{ and } t > 0, \\\\\nu(0,t) = 0 , \\quad u(1,t) = 100 & \\qquad \\text{for } \\; t > 0, \\\\\nu(x,0) = \\sin (\\pi x) & \\qquad \\text{for } \\; 0 < x < 1 .\n\\end{array}\n\\end{equation*}\nHint: Use the fact that $u(x,t) = 100 x$ is a solution satisfying\n$u_t = u_{xx}$, $u(0,t) = 0$, $u(1,t) = 100$.  Then use superposition.",
+        "source_end_line": 4030,
+        "source_start_line": 4019
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "4.6.7",
+        "overlaps_active_json": "[\"lebl-diffyqs-4-6-7-neumann\", \"lebl-diffyqs-4-6-7-dirichlet\"]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "Find the \\emph{\\myindex{steady-state temperature}} solution as a function\nof $x$ alone,\nby letting $t \\to\n\\infty$ in the solution from\nexercises \\ref{heat:cosexr} and \\ref{heat:oneto100exr}.\nVerify that it satisfies the equation $u_{xx} = 0$.",
+        "source_end_line": 4039,
+        "source_start_line": 4032
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "4.6.8",
+        "overlaps_active_json": "[]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "Use separation of variables to find a nontrivial\nsolution to $u_{xx} + u_{yy} = 0$, where $u(x,0) = 0$ and $u(0,y) = 0$.\nHint: Try $u(x,y) = X(x)Y(y)$.",
+        "source_end_line": 4045,
+        "source_start_line": 4041
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "4.6.9",
+        "overlaps_active_json": "[]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "Suppose that one end of the wire is insulated (say at $x=0$) and\nthe other end is kept at zero temperature.  That is,\nfind a series solution of\n\\begin{equation*}\n\\begin{array}{ll}\nu_t = k u_{xx} & \\qquad \\text{for } \\; 0 < x < L \\text{ and } t > 0, \\\\\nu_x(0,t) = u(L,t) = 0  & \\qquad \\text{for } \\; t > 0, \\\\\nu(x,0) = f(x) & \\qquad \\text{for } \\; 0 < x < L .\n\\end{array}\n\\end{equation*}\nExpress any coefficients in the series by integrals of $f(x)$.",
+        "source_end_line": 4059,
+        "source_start_line": 4047
+      }
+    ],
+    "Power series": [
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "7.1.1",
+        "overlaps_active_json": "[]",
+        "path": "ch-power-ser.tex",
+        "raw_prompt": "Is $\\displaystyle \\sum_{k=0}^\\infty e^k x^k$ a convergent power series?\nIf so, find the radius of convergence.",
+        "source_end_line": 582,
+        "source_start_line": 579
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "7.1.10",
+        "overlaps_active_json": "[]",
+        "path": "ch-power-ser.tex",
+        "raw_prompt": "Suppose that the ratio test applies to a series\n$\\displaystyle \\sum_{k=0}^\\infty a_k x^k$.  Show, using the ratio\ntest, that the radius of convergence of the differentiated\nseries is the same as that of the original series.",
+        "source_end_line": 632,
+        "source_start_line": 627
+      },
+      {
+        "active": 0,
+        "author_answer": "Yes.  Radius of convergence is $10$.",
+        "locator": "7.1.101",
+        "overlaps_active_json": "[]",
+        "path": "ch-power-ser.tex",
+        "raw_prompt": "Is\n$\\displaystyle \\sum_{n=1}^\\infty {(0.1)}^n x^n$\na convergent power series?\nIf so, find the radius of convergence.",
+        "source_end_line": 649,
+        "source_start_line": 641
+      },
+      {
+        "active": 0,
+        "author_answer": "Yes.  Radius of convergence is $e$.",
+        "locator": "7.1.102",
+        "overlaps_active_json": "[]",
+        "path": "ch-power-ser.tex",
+        "raw_prompt": "Is\n$\\displaystyle \\sum_{n=1}^\\infty \\frac{n!}{n^n} x^n$\na convergent power series?\nIf so, find the radius of convergence.",
+        "source_end_line": 659,
+        "source_start_line": 651
+      },
+      {
+        "active": 0,
+        "author_answer": "$\\frac{1}{1-x} = -\\frac{1}{1-(2-x)}$ so\n$\\frac{1}{1-x} =\n\\sum\\limits_{n=0}^\\infty {(-1)}^{n+1} {(x-2)}^n$,\nwhich converges for $1 < x < 3$.",
+        "locator": "7.1.103",
+        "overlaps_active_json": "[]",
+        "path": "ch-power-ser.tex",
+        "raw_prompt": "Using the geometric series, expand $\\frac{1}{1-x}$ around $x_0=2$.\nFor what $x$ does the series converge?",
+        "source_end_line": 670,
+        "source_start_line": 661
+      },
+      {
+        "active": 0,
+        "author_answer": "$\\sum\\limits_{n=7}^\\infty\n\\frac{1}{(n-7)!} x^n$",
+        "locator": "7.1.104",
+        "overlaps_active_json": "[]",
+        "path": "ch-power-ser.tex",
+        "raw_prompt": "Find the Taylor series for $x^7 e^x$ around $x_0 = 0$.",
+        "source_end_line": 678,
+        "source_start_line": 672
+      },
+      {
+        "active": 0,
+        "author_answer": "$f(x)-g(x)$ is a polynomial.  Hint: Use Taylor series.",
+        "locator": "7.1.105",
+        "overlaps_active_json": "[]",
+        "path": "ch-power-ser.tex",
+        "raw_prompt": "Imagine $f$ and $g$ are analytic functions such that\n$f^{(k)}(0) = g^{(k)}(0)$ for all large enough $k$.  What can you\nsay about $f(x)-g(x)$?",
+        "source_end_line": 687,
+        "source_start_line": 680
+      },
+      {
+        "active": 0,
+        "author_answer": "a) $\\displaystyle \\sum_{k=6}^\\infty (k-3)(k-4)x^{k}$\n\\quad\nb) $\\displaystyle \\sum_{k=0}^\\infty (k+2)x^{k}$\n\\quad\nc) $\\displaystyle \\sum_{k=3}^\\infty 2(k+2)x^{k}$",
+        "locator": "7.1.106",
+        "overlaps_active_json": "[]",
+        "path": "ch-power-ser.tex",
+        "raw_prompt": "Reindex the following series to have the powers be $x^k$.\n\\begin{tasks}(3)\n\\task $\\displaystyle \\sum_{k=3}^\\infty k(k-1)x^{k+3}$\n\\task $\\displaystyle \\sum_{k=1}^\\infty (k+1)x^{k-1}$\n\\task $\\displaystyle \\sum_{k=5}^\\infty 2kx^{k-2}$\n\\end{tasks}",
+        "source_end_line": 703,
+        "source_start_line": 689
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "7.1.11",
+        "overlaps_active_json": "[]",
+        "path": "ch-power-ser.tex",
+        "raw_prompt": "Suppose that $f$ is an analytic function such that\n$f^{(n)}(0) = n$ for all $n$.  Find $f(1)$.",
+        "source_end_line": 637,
+        "source_start_line": 634
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "7.1.2",
+        "overlaps_active_json": "[]",
+        "path": "ch-power-ser.tex",
+        "raw_prompt": "Is $\\displaystyle \\sum_{k=0}^\\infty k x^k$ a convergent power series?\nIf so, find the radius of convergence.",
+        "source_end_line": 587,
+        "source_start_line": 584
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "7.1.3",
+        "overlaps_active_json": "[]",
+        "path": "ch-power-ser.tex",
+        "raw_prompt": "Is $\\displaystyle \\sum_{k=0}^\\infty k! x^k$ a convergent power series?\nIf so, find the radius of convergence.",
+        "source_end_line": 592,
+        "source_start_line": 589
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "7.1.4",
+        "overlaps_active_json": "[]",
+        "path": "ch-power-ser.tex",
+        "raw_prompt": "Is $\\displaystyle \\sum_{k=0}^\\infty \\frac{1}{(2k)!} {(x-10)}^k$\na convergent power series?  If so, find the radius of convergence.",
+        "source_end_line": 597,
+        "source_start_line": 594
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "7.1.5",
+        "overlaps_active_json": "[]",
+        "path": "ch-power-ser.tex",
+        "raw_prompt": "Determine the Taylor series for $\\sin x$ around the point $x_0 = \\pi$.",
+        "source_end_line": 601,
+        "source_start_line": 599
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "7.1.6",
+        "overlaps_active_json": "[]",
+        "path": "ch-power-ser.tex",
+        "raw_prompt": "Find the Taylor series for $\\ln x$ around the point $x_0 = 1$,\nand the radius of convergence.",
+        "source_end_line": 606,
+        "source_start_line": 603
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "7.1.7",
+        "overlaps_active_json": "[]",
+        "path": "ch-power-ser.tex",
+        "raw_prompt": "Find the Taylor series\nof $\\dfrac{1}{1+x}$\naround $x_0 = 0$\nand its radius of convergence.",
+        "source_end_line": 613,
+        "source_start_line": 608
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "7.1.8",
+        "overlaps_active_json": "[]",
+        "path": "ch-power-ser.tex",
+        "raw_prompt": "Find the Taylor series of\n$\\dfrac{x}{4-x^2}$ around $x_0 = 0$\nand its radius of convergence.\nHint: You need to use the\ngeneral ratio test directly on the series itself.",
+        "source_end_line": 621,
+        "source_start_line": 615
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "7.1.9",
+        "overlaps_active_json": "[]",
+        "path": "ch-power-ser.tex",
+        "raw_prompt": "Expand $x^5+5x+1$ as a power series around $x_0 = 5$.",
+        "source_end_line": 625,
+        "source_start_line": 623
+      }
+    ],
+    "Sine and cosine series": [
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "4.4.10",
+        "overlaps_active_json": "[]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "Consider\n\\begin{equation*}\nx''(t) + 3 x(t) = f(t) , \\quad x(0) = 0, \\quad x(1) = 0,\n\\end{equation*}\nwhere $f(t) = \\sum_{n=1}^\\infty b_n \\sin (n \\pi t)$.  Write the solution $x(t)$\nas a Fourier series, where the coefficients are given in terms of $b_n$.",
+        "source_end_line": 2794,
+        "source_start_line": 2787
+      },
+      {
+        "active": 0,
+        "author_answer": "a)\n$\\nicefrac{1}{2}\n+\n\\sum\\limits_{\\substack{n=1\\\\n\\text{ odd}}}^\\infty\n\\frac{-4}{\\pi^2 n^2}\n\\cos\\bigl(\\frac{n\\pi}{3} t \\bigr)$\n\\qquad\nb) \n$\\sum\\limits_{n=1}^\\infty\n\\frac{2{(-1)}^{n+1}}{\\pi n}\n\\sin\\bigl(\\frac{n\\pi}{3} t \\bigr)$",
+        "locator": "4.4.101",
+        "overlaps_active_json": "[]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "Let $f(t) = \\nicefrac{t}{3}$ on $0 \\leq t < 3$.\n\\begin{tasks}\n\\task Find the Fourier series of the even periodic extension.\n\\task Find the Fourier series of the odd periodic extension.\n\\end{tasks}",
+        "source_end_line": 2823,
+        "source_start_line": 2804
+      },
+      {
+        "active": 0,
+        "author_answer": "a)\n$\\cos(2t)$\n\\qquad\nb) \n$\\sum\\limits_{\\substack{n=1 \\\\n \\text{ odd}}}^\\infty\n\\frac{4n}{\\pi n^2 - 4 \\pi}\n\\sin(n t)$",
+        "locator": "4.4.102",
+        "overlaps_active_json": "[]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "Let $f(t) = \\cos(2t)$ on $0 \\leq t < \\pi$.\n\\begin{tasks}\n\\task Find the Fourier series of the even periodic extension.\n\\task Find the Fourier series of the odd periodic extension.\n\\end{tasks}",
+        "source_end_line": 2840,
+        "source_start_line": 2825
+      },
+      {
+        "active": 0,
+        "author_answer": "a) $f(t)$\n\\qquad\nb) $0$",
+        "locator": "4.4.103",
+        "overlaps_active_json": "[]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "Let $f(t)$ be defined on $0 \\leq t < 1$.  Consider\nthe average of the two extensions\n$g(t) = \\frac{F_{\\text{odd}}(t)+ F_{\\text{even}}(t)}{2}$.\n\\begin{tasks}(2)\n\\task What is $g(t)$ if $0 \\leq t < 1$? (Justify!)\n\\task What is $g(t)$ if $-1 < t < 0$? (Justify!)\n\\end{tasks}",
+        "source_end_line": 2855,
+        "source_start_line": 2842
+      },
+      {
+        "active": 0,
+        "author_answer": "$\\sum\\limits_{n=1}^\\infty \\frac{-1}{n^2(1+n^2)} \\sin(nt)$",
+        "locator": "4.4.104",
+        "overlaps_active_json": "[]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "Let $f(t) = \\sum_{n=1}^\\infty \\frac{1}{n^2} \\sin(nt)$.  Solve\n$x''- x = f(t)$ for the Dirichlet conditions $x(0) = 0$\nand $x(\\pi) = 0$.",
+        "source_end_line": 2864,
+        "source_start_line": 2857
+      },
+      {
+        "active": 0,
+        "author_answer": "$\\frac{t}{\\pi} + \\sum\\limits_{n=1}^\\infty \\frac{1}{2^n(\\pi-n^2)} \\sin(nt)$",
+        "locator": "4.4.105",
+        "overlaps_active_json": "[]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "Let $f(t) = t + \\sum_{n=1}^\\infty \\frac{1}{2^n} \\sin(nt)$.  Solve\n$x'' + \\pi x = f(t)$ for the Dirichlet conditions $x(0) = 0$\nand $x(\\pi) = 1$.  Hint:  Note that $\\frac{t}{\\pi}$ satisfies the\ngiven Dirichlet conditions.",
+        "source_end_line": 2874,
+        "source_start_line": 2866
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "4.4.11",
+        "overlaps_active_json": "[]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "Let $f(t) = t^2(2-t)$ for $0 \\leq t \\leq 2$.  Let $F(t)$ be the odd periodic\nextension.  Compute $F(1)$, $F(2)$, $F(3)$, $F(-1)$, $F(\\nicefrac{9}{2})$,\n$F(101)$, $F(103)$.  Note: Do \\textbf{not} compute the sine series.",
+        "source_end_line": 2800,
+        "source_start_line": 2796
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "4.4.4",
+        "overlaps_active_json": "[]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "Take $f(t) = {(t-1)}^2$ defined on $0 \\leq t \\leq 1$.\n\\begin{tasks}\n\\task Sketch the plot of the even periodic extension of $f$.\n\\task Sketch the plot of the odd periodic extension of $f$.\n\\end{tasks}",
+        "source_end_line": 2742,
+        "source_start_line": 2736
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "4.4.5",
+        "overlaps_active_json": "[]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "Find the Fourier series of both the odd and even\nperiodic extension of \nthe function $f(t) = {(t-1)}^2$ for $0 \\leq t \\leq 1$.\nCan you tell which extension is continuous from the Fourier-series\ncoefficients?",
+        "source_end_line": 2750,
+        "source_start_line": 2744
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "4.4.6",
+        "overlaps_active_json": "[]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "Find the Fourier series of both the odd and even periodic extension of \nthe function $f(t) = t$ for $0 \\leq t \\leq \\pi$.",
+        "source_end_line": 2755,
+        "source_start_line": 2752
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "4.4.7",
+        "overlaps_active_json": "[]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "Find the Fourier series of the even periodic extension of \nthe function $f(t) = \\sin t$ for $0 \\leq t \\leq \\pi$.",
+        "source_end_line": 2760,
+        "source_start_line": 2757
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "4.4.8",
+        "overlaps_active_json": "[]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "\\pagebreak[2]\nConsider\n\\begin{equation*}\nx''(t) + 4 x(t) = f(t) ,\n\\end{equation*}\nwhere $f(t) = 1$ on $0 < t < 1$.\n\\begin{tasks}\n\\task Solve for the Dirichlet conditions $x(0)=0, x(1) = 0$.\n\\task Solve for the Neumann conditions $x'(0)=0, x'(1) = 0$.\n\\end{tasks}",
+        "source_end_line": 2773,
+        "source_start_line": 2762
+      },
+      {
+        "active": 0,
+        "author_answer": "",
+        "locator": "4.4.9",
+        "overlaps_active_json": "[]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "Consider\n\\begin{equation*}\nx''(t) + 9 x(t) = f(t) ,\n\\end{equation*}\nfor $f(t) = \\sin (2\\pi t)$ on $0 < t < 1$.\n\\begin{tasks}\n\\task Solve for the Dirichlet conditions $x(0)=0, x(1) = 0$.\n\\task Solve for the Neumann conditions $x'(0)=0, x'(1) = 0$.\n\\end{tasks}",
+        "source_end_line": 2785,
+        "source_start_line": 2775
+      }
+    ]
+  },
+  "staging_database_sha256": "4d37075e54f19edfbc023d1010b995b70f23750dff5d8fc8a03e40193ec9090c"
+}

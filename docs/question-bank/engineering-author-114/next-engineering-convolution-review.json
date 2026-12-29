@@ -1,0 +1,374 @@
+{
+  "activated": false,
+  "counts": {
+    "author_key_subparts_confirmed": 4,
+    "reviewed_convolution_tasks": 13,
+    "source_units": 13,
+    "wrong_key_controls_refused": 13
+  },
+  "records": [
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Direct causal integration with delayed support, independent exact Laplace shift product, continuity/zero onset rejects wrong constant.",
+      "locator": "6.3.1",
+      "operands": {
+        "f": "t^2",
+        "g": "unit step u(t-1)",
+        "t_domain": "t>=0"
+      },
+      "operation": "causal-convolution",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 1539,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-laplace.tex",
+      "source_prompt": "Let $f(t) = t^2$ for $t \\geq 0$, and $g(t) = u(t-1)$.  Compute\n$f * g$.",
+      "source_prompt_sha256": "ece6bc5cda74ecc04fdf03f9f8f63d5b2699f0b967b83db52a906c6604004bee",
+      "source_start_line": 1536,
+      "verified_key": {
+        "result": "0 for 0<=t<1; (t-1)^3/3 for t>=1"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Independent definite convolution integral and exact product of unilateral Laplace transforms; altered result rejected.",
+      "locator": "6.3.2",
+      "operands": {
+        "f": "t",
+        "g": "sin(t)",
+        "t_domain": "t>=0"
+      },
+      "operation": "causal-convolution",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 1544,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-laplace.tex",
+      "source_prompt": "Let $f(t) = t$ for $t \\geq 0$, and $g(t) = \\sin t $ for $t \\geq 0$.  Compute\n$f * g$.",
+      "source_prompt_sha256": "44eb94af82411d519de26ffe6c764e1b0bb725cb9baa97b2c359c7433e7ab3e6",
+      "source_start_line": 1541,
+      "verified_key": {
+        "result": "t - sin(t)"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Exact homogeneous kernel differential residual, zero lower initial derivatives, normalized highest boundary derivative; Leibniz differentiation of causal convolution yields forcing. Incorrect doubled impulse normalization rejected.",
+      "locator": "6.3.3",
+      "operands": {
+        "conditions": "m,c,k>0 and c^2>4km",
+        "differential_operator_coefficients_ascending": [
+          "m*r1*r2",
+          "-m*(r1 + r2)",
+          "m"
+        ],
+        "forcing": "f(t) (as given)",
+        "mapping": {
+          "r1,r2": "(-c +/- sqrt(c^2-4km))/(2m), distinct real negative"
+        }
+      },
+      "operation": "zero-state-ode-convolution",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 1554,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-laplace.tex",
+      "source_prompt": "Find the solution to\n\\begin{equation*}\nm x'' + c x' + k x = f(t) , \\quad x(0) = 0, \\quad x'(0) = 0 ,\n\\end{equation*}\nfor an arbitrary function $f(t)$, where $m > 0$, $c > 0$, $k > 0$,\nand $c^2 - 4km > 0$ (the system is overdamped).\nWrite the solution as a definite integral.",
+      "source_prompt_sha256": "9e874229248bb5e18d9bf9bca318cc236788d97eae168886c5a86d314fd87f2c",
+      "source_start_line": 1546,
+      "verified_key": {
+        "kernel": "(exp(r1*t) - exp(r2*t))/(m*(r1 - r2))",
+        "solution": "integral from 0 to t of f(tau)*g(t-tau) d tau"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Exact homogeneous kernel differential residual, zero lower initial derivatives, normalized highest boundary derivative; Leibniz differentiation of causal convolution yields forcing. Incorrect doubled impulse normalization rejected.",
+      "locator": "6.3.4",
+      "operands": {
+        "conditions": "m,c,k>0 and c^2<4km",
+        "differential_operator_coefficients_ascending": [
+          "m*(alpha**2 + beta**2)",
+          "-2*alpha*m",
+          "m"
+        ],
+        "forcing": "f(t) (as given)",
+        "mapping": {
+          "alpha": "-c/(2m)",
+          "beta": "sqrt(4km-c^2)/(2m)"
+        }
+      },
+      "operation": "zero-state-ode-convolution",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 1564,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-laplace.tex",
+      "source_prompt": "Find the solution to\n\\begin{equation*}\nm x'' + c x' + k x = f(t) , \\quad x(0) = 0, \\quad x'(0) = 0 ,\n\\end{equation*}\nfor an arbitrary function $f(t)$, where $m > 0$, $c > 0$, $k > 0$,\nand $c^2 - 4km < 0$ (the system is underdamped).\nWrite the solution as a definite integral.",
+      "source_prompt_sha256": "5578ab931b5d2302090bde762024fa28190619a83b2105c3ad39ca5f245edd67",
+      "source_start_line": 1556,
+      "verified_key": {
+        "kernel": "exp(alpha*t)*sin(beta*t)/(beta*m)",
+        "solution": "integral from 0 to t of f(tau)*g(t-tau) d tau"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Exact homogeneous kernel differential residual, zero lower initial derivatives, normalized highest boundary derivative; Leibniz differentiation of causal convolution yields forcing. Incorrect doubled impulse normalization rejected.",
+      "locator": "6.3.5",
+      "operands": {
+        "conditions": "m,c,k>0 and c^2=4km",
+        "differential_operator_coefficients_ascending": [
+          "m*r**2",
+          "-2*m*r",
+          "m"
+        ],
+        "forcing": "f(t) (as given)",
+        "mapping": {
+          "r": "-c/(2m)"
+        }
+      },
+      "operation": "zero-state-ode-convolution",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 1574,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-laplace.tex",
+      "source_prompt": "Find the solution to\n\\begin{equation*}\nm x'' + c x' + k x = f(t) , \\quad x(0) = 0, \\quad x'(0) = 0 ,\n\\end{equation*}\nfor an arbitrary function $f(t)$, where $m > 0$, $c > 0$, $k > 0$,\nand $c^2 = 4km$ (the system is critically damped).\nWrite the solution as a definite integral.",
+      "source_prompt_sha256": "594194489daf2dda7728270b11dedaa0bf09ddc17f1980cc9d08ed4c1c9a6d7e",
+      "source_start_line": 1566,
+      "verified_key": {
+        "kernel": "t*exp(r*t)/m",
+        "solution": "integral from 0 to t of f(tau)*g(t-tau) d tau"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Exact rational Laplace equation and independent transformed homogeneous differential identity with original causal initial conditions; wrong starting value rejected.",
+      "locator": "6.3.6",
+      "operands": {
+        "equation": "x(t)=g(t)+(cos*x)(t)",
+        "g": "exp(-t)",
+        "kernel": "cos(t)"
+      },
+      "operation": "volterra-convolution-equation",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 1581,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-laplace.tex",
+      "source_prompt": "Solve\n\\begin{equation*}\nx(t) =  e^{-t} + \\int_0^t \\cos(t-\\tau) x(\\tau) \\, d\\tau .\n\\end{equation*}",
+      "source_prompt_sha256": "5e31f1e0b4cfdd5ed8c756ac8d67de0e675ac556028e649229f6a8723a1ea9fb",
+      "source_start_line": 1576,
+      "verified_key": {
+        "laplace_X": "(s**2 + 1)/(s**3 + 1)",
+        "solution": "(2*exp(3*t/2)*sin(sqrt(3)*t/2 + pi/6) + 2)*exp(-t)/3"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Exact rational Laplace equation and independent transformed homogeneous differential identity with original causal initial conditions; wrong starting value rejected.",
+      "locator": "6.3.7",
+      "operands": {
+        "equation": "x(t)=g(t)+(cos*x)(t)",
+        "g": "cos(t)",
+        "kernel": "cos(t)"
+      },
+      "operation": "volterra-convolution-equation",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 1588,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-laplace.tex",
+      "source_prompt": "Solve\n\\begin{equation*}\nx(t) =  \\cos t + \\int_0^t \\cos(t-\\tau) x(\\tau) \\, d\\tau .\n\\end{equation*}",
+      "source_prompt_sha256": "713576d578a87ba19bf046b8ca3d0e9cf29824cf8a0ac76fb504d621bd8628c3",
+      "source_start_line": 1583,
+      "verified_key": {
+        "laplace_X": "s/(s**2 - s + 1)",
+        "solution": "2*sqrt(3)*exp(t/2)*sin(sqrt(3)*t/2 + pi/3)/3"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Exact partial product, direct convolution of inverse factors, independent Laplace of candidate; altered constant rejected.",
+      "locator": "6.3.8",
+      "operands": {
+        "f": "cos(2*t)",
+        "g": "sin(2*t)/2",
+        "transform": "s/(s**2 + 4)**2"
+      },
+      "operation": "inverse-laplace-by-convolution",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 1593,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-laplace.tex",
+      "source_prompt": "Compute ${\\mathcal{L}}^{-1} \\left\\{ \\frac{s}{{(s^2+4)}^2} \\right\\}$ using\nconvolution.",
+      "source_prompt_sha256": "a93f5972efffad16f9d50dc2ca3dc5b2420f9620bd72ed29f3fece9566669f0e",
+      "source_start_line": 1590,
+      "verified_key": {
+        "inverse": "t*sin(2*t)/4"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Exact Green-kernel homogeneous derivative and normalized initial derivative; convolution derivative theorem gives source forcing without attempting Gaussian Laplace.",
+      "locator": "6.3.9",
+      "operands": {
+        "forcing": "exp(-t^2)",
+        "initial": "x(0)=0, x'(0)=0",
+        "operator": "x''-2x"
+      },
+      "operation": "zero-state-ode-convolution",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 1600,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-laplace.tex",
+      "source_prompt": "Write down the solution to\n$x''-2x=e^{-t^2}$, $x(0)=0$, $x'(0)=0$ as a\ndefinite integral.  Hint: Do not try to compute the\nLaplace transform of $e^{-t^2}$.",
+      "source_prompt_sha256": "d698e2353bb4e64e382a6a3ab21dbbc098baf925e4498b95a6f760ba8ba62c09",
+      "source_start_line": 1595,
+      "verified_key": {
+        "kernel": "sqrt(2)*sinh(sqrt(2)*t)/2",
+        "solution": "integral from 0 to t of exp(-tau^2)*sinh(sqrt(2)*(t-tau))/sqrt(2) d tau"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "$\\frac{1}{2}(\\cos t + \\sin t - e^{-t})$",
+      "author_key_confirmed": true,
+      "independent_certificate": "Independent definite convolution integral and exact product of unilateral Laplace transforms; altered result rejected.",
+      "locator": "6.3.101",
+      "operands": {
+        "f": "cos(t)",
+        "g": "exp(-t)",
+        "t_domain": "t>=0"
+      },
+      "operation": "causal-convolution",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 1610,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-laplace.tex",
+      "source_prompt": "Let $f(t) = \\cos t$ and $g(t) = e^{-t}$ for $t \\geq 0$.  Compute\n$f * g$.",
+      "source_prompt_sha256": "48d2a1ce97cac0ecfdb242cd9877c3c9ba2e85d55fea701250accf13ae9a6cac",
+      "source_start_line": 1604,
+      "verified_key": {
+        "result": "sin(t)/2 + cos(t)/2 - exp(-t)/2"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "$5t-5\\sin t$",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact partial product, direct convolution of inverse factors, independent Laplace of candidate; altered constant rejected.",
+      "locator": "6.3.102",
+      "operands": {
+        "f": "5*t",
+        "g": "sin(t)",
+        "transform": "5/(s**4 + s**2)"
+      },
+      "operation": "inverse-laplace-by-convolution",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 1618,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-laplace.tex",
+      "source_prompt": "Compute ${\\mathcal{L}}^{-1} \\left\\{ \\frac{5}{s^4+s^2} \\right\\}$ using\nconvolution.",
+      "source_prompt_sha256": "8125f0f1dcdae98c941f1f47b27282a297d8a1fc0d617979affbdae8afe7763b",
+      "source_start_line": 1612,
+      "verified_key": {
+        "inverse": "5*t - 5*sin(t)"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "$\\frac{1}{2}(\\sin t - t \\cos t)$",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact sine convolution, independent original ODE residual and both zero initial values; altered initial value rejected.",
+      "locator": "6.3.103",
+      "operands": {
+        "forcing": "sin(t)",
+        "initial": "zero value and first derivative",
+        "operator": "x''+x"
+      },
+      "operation": "zero-state-ode-convolution",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 1625,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-laplace.tex",
+      "source_prompt": "Solve $x''+x = \\sin t$, $x(0) = 0$, $x'(0)=0$ using convolution.",
+      "source_prompt_sha256": "3b6e755af2f728fbcaf8546105b40489da705606c98c8e1429c9289348b93771",
+      "source_start_line": 1620,
+      "verified_key": {
+        "solution": "-t*cos(t)/2 + sin(t)/2"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "$\\int_0^t f(\\tau) \\bigl( 1 - \\cos (t-\\tau)\\bigr)\\, d\\tau$",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact homogeneous kernel differential residual, zero lower initial derivatives, normalized highest boundary derivative; Leibniz differentiation of causal convolution yields forcing. Incorrect doubled impulse normalization rejected.",
+      "locator": "6.3.104",
+      "operands": {
+        "conditions": "third order x'''+x'=f(t), zero initial value/first/second derivative",
+        "differential_operator_coefficients_ascending": [
+          "0",
+          "1",
+          "0",
+          "1"
+        ],
+        "forcing": "f(t) (as given)",
+        "mapping": {}
+      },
+      "operation": "zero-state-ode-convolution",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 1633,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-laplace.tex",
+      "source_prompt": "Solve $x'''+x' = f(t)$, $x(0) = 0$, $x'(0)=0$, $x''(0)=0$ using convolution.\nWrite the result as a definite integral.",
+      "source_prompt_sha256": "cdc8ce6d48535d341a55b381bb14434fa38c86f4c4a68beec44de8eb8972a8c5",
+      "source_start_line": 1627,
+      "verified_key": {
+        "kernel": "1 - cos(t)",
+        "solution": "integral from 0 to t of f(tau)*g(t-tau) d tau"
+      },
+      "wrong_key_control_refused": true
+    }
+  ],
+  "review_only": true,
+  "schema": 1,
+  "source": "Lebl Notes on Diffy Qs 6.12 exact source, CC BY-SA4"
+}
