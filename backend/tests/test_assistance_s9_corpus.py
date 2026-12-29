@@ -47,6 +47,11 @@ def test_reference_corpus_separates_scripted_proposal_from_semantic_labels():
 def test_teacher_corrected_label_reaches_existing_checked_math(client,classroom,monkeypatch,row):
     _enable_s3(monkeypatch)
     owner,room,*_=classroom
+    from app.websocket.manager import room_manager
+    def ordinary():
+        return (room_manager.get_snapshot(room["id"]),room_manager.get_graphs(room["id"]),
+                room_manager.get_graph_revision(room["id"]),room_manager.get_equations(room["id"]))
+    before=ordinary()
     base=payload(text=row['expected_notation'],scope=uuid4().hex+uuid4().hex)
     base['operation']=row['operation'];base['variables']=row['variables']
     ready,_=_api_ready(client,room,owner,base)
@@ -56,12 +61,25 @@ def test_teacher_corrected_label_reaches_existing_checked_math(client,classroom,
     assert ready['outcome']['reading']['expressions']==[row['expected_notation']]
     checked,_=_api_ready(client,room,owner,_api_verify(base,ready),'verify')
     if row['checker_expectation']=='unsupported_family':
-        # The true radical value is still labeled 3. S0/S3 deliberately cover
-        # rational/polynomial evaluation; a new unchecked radical claim would
-        # be worse than a truthful refusal. Do not count this as accuracy.
-        assert row['id']=='root' and row['expected_result']=='3'
-        assert checked['outcome']['status']=='unsupported' and checked['outcome']['reason']=='unsupported_family'
-        assert 'claims' not in checked['outcome']
+        # Preserve the original frozen S9 label: this was a truthful refusal
+        # at the historical baseline, independently corrected to exact 3 by
+        # narrow constant perfect-rational radical support. Require BOTH
+        # original-tree Fraction and independent SymPy receipts, not simply
+        # an exact-looking output. This remains a manually reviewed reading,
+        # never an OCR accuracy sample or a publication instruction.
+        assert row['id']=='root' and row['expected_result']=='3' and row['expected_notation']=='sqrt(9)'
+        out=checked['outcome']
+        assert out['status']=='exact_checked'
+        assert len(out['claims'])==1
+        claim=out['claims'][0]
+        assert claim['kind']=='exact_value' and claim['value']=='3'
+        receipts=out['receipts']
+        assert all(r['claim_id']==claim['claim_id'] for r in receipts)
+        assert {('substitution','inkplot-fraction-polynomial-v1/original-tree-perfect-rational-sqrt'),
+                ('substitution','sympy-1.14.0/exact-substitution'),
+                ('domain','inkplot-fraction-polynomial-v1/exact-nonnegative-square-and-zero-guards')} <= {
+                    (r['check_type'],r['engine_version']) for r in receipts}
+        assert out['plot'] is None and ordinary()==before
         return
     assert row['checker_expectation']=='exact_checked'
     assert checked['outcome']['status']=='exact_checked',checked['outcome']
@@ -71,3 +89,4 @@ def test_teacher_corrected_label_reaches_existing_checked_math(client,classroom,
         assert [r['value'] for r in claims[0]['roots']]==row['expected_result']
     else:
         assert claims[0]['kind']=='exact_value' and claims[0]['value']==row['expected_result']
+    assert ordinary()==before

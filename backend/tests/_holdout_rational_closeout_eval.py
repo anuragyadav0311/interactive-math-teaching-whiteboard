@@ -1,9 +1,10 @@
-"""Opt-in fresh post-fix exact challenge; not previously used for tuning."""
+"""Opt-in fresh post-fix exact challenge; not previously used for tuning.
+Explicit run: pytest tests/_holdout_rational_closeout_eval.py --db-engine=sqlite"""
 from uuid import uuid4
 
 import pytest
 from conftest import client  # noqa: F401
-from holdout_s13_eval import ask,checked,verify_request,DECLINES
+from _holdout_s13_eval import ask,checked,verify_request,DECLINES
 from test_assistance_s1 import classroom,payload
 
 # Expectations fixed as exact independent hand/Fraction/quotient-rule

@@ -8,7 +8,7 @@ import sympy as sp
 from app.assistance.exact import ExactInputError
 from test_assistance_s3 import run, _api_ready, _api_verify, _enable_s3, interval
 from test_assistance_s1 import classroom, payload, call
-from holdout_s13_eval import equal
+from _holdout_s13_eval import equal
 
 @pytest.mark.parametrize("source,expected",[
     ("sqrt(144)/5+sqrt(9/16)","63/20"),

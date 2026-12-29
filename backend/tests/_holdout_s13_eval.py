@@ -1,6 +1,6 @@
 """Opt-in independent S13 developer holdout; not part of ordinary CI.
 
-Run: pytest tests/holdout_s13_eval.py --db-engine=sqlite
+Run: pytest tests/_holdout_s13_eval.py --db-engine=sqlite
 Actual private API + native supervised worker, disjoint synthetic inputs.
 Sealed expected answers are never passed into the API/worker. This is not
 faculty or real handwriting/provider acceptance.
