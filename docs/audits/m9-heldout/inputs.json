@@ -1,0 +1,1425 @@
+[
+  {
+    "id": "typed-01",
+    "group": "typed",
+    "operation": "solve",
+    "text": "11*x+7=40",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "typed-02",
+    "group": "typed",
+    "operation": "solve",
+    "text": "9*x-5=2*x+23",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "typed-03",
+    "group": "typed",
+    "operation": "solve",
+    "text": "(x+7)*(x-4)=0",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "typed-04",
+    "group": "typed",
+    "operation": "solve",
+    "text": "(3*x+2)^2=0",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "typed-05",
+    "group": "typed",
+    "operation": "solve",
+    "text": "4*x^2+12*x+13=0",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "typed-06",
+    "group": "typed",
+    "operation": "solve",
+    "text": "5*(x+2)=5*x+10",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "typed-07",
+    "group": "typed",
+    "operation": "solve",
+    "text": "(x^2-25)/(x-5)=12",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "typed-08",
+    "group": "typed",
+    "operation": "solve",
+    "text": "x^2=11",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "typed-09",
+    "group": "typed",
+    "operation": "solve",
+    "text": "0.125*x=0.375",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "typed-10",
+    "group": "typed",
+    "operation": "solve",
+    "text": "(x+6)*(x-8)=0",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "interval",
+      "variable": "x",
+      "lower": "-6",
+      "upper": "8",
+      "lower_closed": false,
+      "upper_closed": true
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "typed-11",
+    "group": "typed",
+    "operation": "evaluate",
+    "text": "7/12+5/18",
+    "variables": [],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "typed-12",
+    "group": "typed",
+    "operation": "evaluate",
+    "text": "2^5-3^3",
+    "variables": [],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "typed-13",
+    "group": "typed",
+    "operation": "evaluate",
+    "text": "(-5)^2/10",
+    "variables": [],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "typed-14",
+    "group": "typed",
+    "operation": "evaluate",
+    "text": "sqrt(81)+7/9",
+    "variables": [],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "typed-15",
+    "group": "typed",
+    "operation": "evaluate",
+    "text": "0.0075+0.225",
+    "variables": [],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "typed-16",
+    "group": "typed",
+    "operation": "evaluate",
+    "text": "(-3)^3+2^4",
+    "variables": [],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "typed-17",
+    "group": "typed",
+    "operation": "evaluate",
+    "text": "4/9*27/8",
+    "variables": [],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "typed-18",
+    "group": "typed",
+    "operation": "evaluate",
+    "text": "11/15-7/30",
+    "variables": [],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "typed-19",
+    "group": "typed",
+    "operation": "evaluate",
+    "text": "3^2^2",
+    "variables": [],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "typed-20",
+    "group": "typed",
+    "operation": "evaluate",
+    "text": "7*x^2-2*x+1",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": {
+      "variable": "x",
+      "value": "-1"
+    },
+    "units": []
+  },
+  {
+    "id": "typed-21",
+    "group": "typed",
+    "operation": "simplify",
+    "text": "(x+7)*(x-2)",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "typed-22",
+    "group": "typed",
+    "operation": "simplify",
+    "text": "4*(x-3)+2*(x+9)",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "typed-23",
+    "group": "typed",
+    "operation": "simplify",
+    "text": "(2*x-5)^2",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "typed-24",
+    "group": "typed",
+    "operation": "simplify",
+    "text": "(x^2-49)/(x-7)",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "typed-25",
+    "group": "typed",
+    "operation": "simplify",
+    "text": "(x^2+5*x)/x",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "typed-26",
+    "group": "typed",
+    "operation": "simplify",
+    "text": "(x+4)^2-(x-4)^2",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "typed-27",
+    "group": "typed",
+    "operation": "simplify",
+    "text": "7*x/14+3*x/6",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "typed-28",
+    "group": "typed",
+    "operation": "simplify",
+    "text": "(3*x-2)*(3*x+2)",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "typed-29",
+    "group": "typed",
+    "operation": "simplify",
+    "text": "(x-2)^3",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "typed-30",
+    "group": "typed",
+    "operation": "simplify",
+    "text": "(x^2+3*x+2)/(x+2)",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "typed-31",
+    "group": "typed",
+    "operation": "differentiate",
+    "text": "7*x^4-3*x^2+9",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "typed-32",
+    "group": "typed",
+    "operation": "differentiate",
+    "text": "sin(7*x)",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": [
+      {
+        "variable": "x",
+        "unit": "radians"
+      }
+    ]
+  },
+  {
+    "id": "typed-33",
+    "group": "typed",
+    "operation": "differentiate",
+    "text": "cos(3*x-5)",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": [
+      {
+        "variable": "x",
+        "unit": "radians"
+      }
+    ]
+  },
+  {
+    "id": "typed-34",
+    "group": "typed",
+    "operation": "differentiate",
+    "text": "exp(4*x^2)",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "typed-35",
+    "group": "typed",
+    "operation": "differentiate",
+    "text": "ln(3+x^2)",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "typed-36",
+    "group": "typed",
+    "operation": "differentiate",
+    "text": "(5*x+1)^3",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "typed-37",
+    "group": "typed",
+    "operation": "differentiate",
+    "text": "(x+3)/(x-4)",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "typed-38",
+    "group": "typed",
+    "operation": "differentiate",
+    "text": "sqrt(5*x+9)",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "typed-39",
+    "group": "typed",
+    "operation": "differentiate",
+    "text": "x^2*sin(x)",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": [
+      {
+        "variable": "x",
+        "unit": "radians"
+      }
+    ]
+  },
+  {
+    "id": "typed-40",
+    "group": "typed",
+    "operation": "differentiate",
+    "text": "2*exp(5*x)+3*cos(x)",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": [
+      {
+        "variable": "x",
+        "unit": "radians"
+      }
+    ]
+  },
+  {
+    "id": "typed-41",
+    "group": "typed",
+    "operation": "critical_points",
+    "text": "(x-6)^2+4",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "typed-42",
+    "group": "typed",
+    "operation": "critical_points",
+    "text": "-2*(x+5)^2+7",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "typed-43",
+    "group": "typed",
+    "operation": "critical_points",
+    "text": "x^3-12*x",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "typed-44",
+    "group": "typed",
+    "operation": "critical_points",
+    "text": "(x-4)^3+2",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "typed-45",
+    "group": "typed",
+    "operation": "critical_points",
+    "text": "5*x^3+9*x-2",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "typed-46",
+    "group": "typed",
+    "operation": "critical_points",
+    "text": "17-9*x",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "typed-47",
+    "group": "typed",
+    "operation": "critical_points",
+    "text": "13",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "typed-48",
+    "group": "typed",
+    "operation": "critical_points",
+    "text": "(x+3)^2-5",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "typed-49",
+    "group": "typed",
+    "operation": "critical_points",
+    "text": "-3*x^2+12*x+8",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "typed-50",
+    "group": "typed",
+    "operation": "critical_points",
+    "text": "(x-4)^2+1",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "interval",
+      "variable": "x",
+      "lower": "1",
+      "upper": "6",
+      "lower_closed": true,
+      "upper_closed": true
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "control-01",
+    "group": "control",
+    "operation": "solve",
+    "text": "x^3+2*x=19",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "control-02",
+    "group": "control",
+    "operation": "solve",
+    "text": "x^4-16=0",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "control-03",
+    "group": "control",
+    "operation": "solve",
+    "text": "sqrt(x+8)=x-2",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "control-04",
+    "group": "control",
+    "operation": "solve",
+    "text": "sin(x)=1/3",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "control-05",
+    "group": "control",
+    "operation": "solve",
+    "text": "2*x+b=17",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "control-06",
+    "group": "control",
+    "operation": "solve",
+    "text": "x+(3=8",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "control-07",
+    "group": "control",
+    "operation": "solve",
+    "text": "x=1,5",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "control-08",
+    "group": "control",
+    "operation": "evaluate",
+    "text": "1/(4-4)",
+    "variables": [],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "control-09",
+    "group": "control",
+    "operation": "evaluate",
+    "text": "(-2)^(1/2)",
+    "variables": [],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "control-10",
+    "group": "control",
+    "operation": "evaluate",
+    "text": "0^0+7",
+    "variables": [],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "control-11",
+    "group": "control",
+    "operation": "evaluate",
+    "text": "ln(-7)",
+    "variables": [],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "control-12",
+    "group": "control",
+    "operation": "evaluate",
+    "text": "1/(x-3)",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": {
+      "variable": "x",
+      "value": "3"
+    },
+    "units": []
+  },
+  {
+    "id": "control-13",
+    "group": "control",
+    "operation": "evaluate",
+    "text": "4*x+1",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "interval",
+      "variable": "x",
+      "lower": "-1",
+      "upper": "2",
+      "lower_closed": true,
+      "upper_closed": true
+    },
+    "point": {
+      "variable": "x",
+      "value": "3"
+    },
+    "units": []
+  },
+  {
+    "id": "control-14",
+    "group": "control",
+    "operation": "evaluate",
+    "text": "2*x+9",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "interval",
+      "variable": "x",
+      "lower": "0",
+      "upper": "4",
+      "lower_closed": false,
+      "upper_closed": true
+    },
+    "point": {
+      "variable": "x",
+      "value": "0"
+    },
+    "units": []
+  },
+  {
+    "id": "control-15",
+    "group": "control",
+    "operation": "differentiate",
+    "text": "abs(x-8)",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "control-16",
+    "group": "control",
+    "operation": "differentiate",
+    "text": "sin(8*x)",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": [
+      {
+        "variable": "x",
+        "unit": "degrees"
+      }
+    ]
+  },
+  {
+    "id": "control-17",
+    "group": "control",
+    "operation": "differentiate",
+    "text": "ln(x-2)+ln(2-x)",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "control-18",
+    "group": "control",
+    "operation": "simplify",
+    "text": "sqrt((x-3)^2)",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "control-19",
+    "group": "control",
+    "operation": "critical_points",
+    "text": "(x+2)^4",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "control-20",
+    "group": "control",
+    "operation": "solve",
+    "text": "Determine the number whose triple plus eight equals twenty-nine.",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "graph-01",
+    "group": "graph",
+    "operation": "create_graph",
+    "text": "y=3*x-11",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "interval",
+      "variable": "x",
+      "lower": "-4",
+      "upper": "6",
+      "lower_closed": true,
+      "upper_closed": true
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "graph-02",
+    "group": "graph",
+    "operation": "create_graph",
+    "text": "y=(x+2)^2-4",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "interval",
+      "variable": "x",
+      "lower": "-6",
+      "upper": "3",
+      "lower_closed": true,
+      "upper_closed": true
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "graph-03",
+    "group": "graph",
+    "operation": "create_graph",
+    "text": "y=(x-5)^3",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "interval",
+      "variable": "x",
+      "lower": "2",
+      "upper": "8",
+      "lower_closed": true,
+      "upper_closed": true
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "graph-04",
+    "group": "graph",
+    "operation": "create_graph",
+    "text": "y=(x^2-16)/(x-4)",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "interval",
+      "variable": "x",
+      "lower": "-3",
+      "upper": "7",
+      "lower_closed": true,
+      "upper_closed": true
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "graph-05",
+    "group": "graph",
+    "operation": "create_graph",
+    "text": "y=2/(x+3)",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "interval",
+      "variable": "x",
+      "lower": "-6",
+      "upper": "4",
+      "lower_closed": true,
+      "upper_closed": true
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "graph-06",
+    "group": "graph",
+    "operation": "create_graph",
+    "text": "y=sqrt(x+7)",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "interval",
+      "variable": "x",
+      "lower": "-9",
+      "upper": "2",
+      "lower_closed": true,
+      "upper_closed": true
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "graph-07",
+    "group": "graph",
+    "operation": "create_graph",
+    "text": "y=ln(x+2)",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "interval",
+      "variable": "x",
+      "lower": "-4",
+      "upper": "4",
+      "lower_closed": true,
+      "upper_closed": true
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "graph-08",
+    "group": "graph",
+    "operation": "create_graph",
+    "text": "y=sin(2*x)",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "interval",
+      "variable": "x",
+      "lower": "-pi/2",
+      "upper": "pi/2",
+      "lower_closed": true,
+      "upper_closed": true
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "graph-09",
+    "group": "graph",
+    "operation": "create_graph",
+    "text": "y=cos(x-1)",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "interval",
+      "variable": "x",
+      "lower": "-1",
+      "upper": "3",
+      "lower_closed": true,
+      "upper_closed": true
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "graph-10",
+    "group": "graph",
+    "operation": "create_graph",
+    "text": "x=(y+1)^2+2",
+    "variables": [
+      "y"
+    ],
+    "domain": {
+      "kind": "interval",
+      "variable": "y",
+      "lower": "-4",
+      "upper": "3",
+      "lower_closed": true,
+      "upper_closed": true
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "graph-11",
+    "group": "graph",
+    "operation": "create_graph",
+    "text": "y=8",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "interval",
+      "variable": "x",
+      "lower": "-4",
+      "upper": "5",
+      "lower_closed": true,
+      "upper_closed": true
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "graph-12",
+    "group": "graph",
+    "operation": "create_graph",
+    "text": "y=abs(x+1)",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "interval",
+      "variable": "x",
+      "lower": "-5",
+      "upper": "3",
+      "lower_closed": true,
+      "upper_closed": true
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "graph-13",
+    "group": "graph",
+    "operation": "create_graph",
+    "text": "y=floor(x+1/4)",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "interval",
+      "variable": "x",
+      "lower": "-5/4",
+      "upper": "5/4",
+      "lower_closed": true,
+      "upper_closed": true
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "graph-14",
+    "group": "graph",
+    "operation": "create_graph",
+    "text": "z=(x+3)^2+2*(y-2)^2-1",
+    "variables": [
+      "x",
+      "y"
+    ],
+    "domain": {
+      "kind": "rectangle",
+      "first": {
+        "kind": "interval",
+        "variable": "x",
+        "lower": "-5",
+        "upper": "0",
+        "lower_closed": true,
+        "upper_closed": true
+      },
+      "second": {
+        "kind": "interval",
+        "variable": "y",
+        "lower": "0",
+        "upper": "4",
+        "lower_closed": true,
+        "upper_closed": true
+      }
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "graph-15",
+    "group": "graph",
+    "operation": "create_graph",
+    "text": "z=3*x-2*y+4",
+    "variables": [
+      "x",
+      "y"
+    ],
+    "domain": {
+      "kind": "rectangle",
+      "first": {
+        "kind": "interval",
+        "variable": "x",
+        "lower": "-2",
+        "upper": "2",
+        "lower_closed": true,
+        "upper_closed": true
+      },
+      "second": {
+        "kind": "interval",
+        "variable": "y",
+        "lower": "-3",
+        "upper": "1",
+        "lower_closed": true,
+        "upper_closed": true
+      }
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "graph-16",
+    "group": "graph",
+    "operation": "solve_and_graph",
+    "text": "(x-9)*(x+4)=0",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "interval",
+      "variable": "x",
+      "lower": "-5",
+      "upper": "10",
+      "lower_closed": true,
+      "upper_closed": true
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "graph-17",
+    "group": "graph",
+    "operation": "create_graph",
+    "text": "y=1/sin(2*x)",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "interval",
+      "variable": "x",
+      "lower": "-2",
+      "upper": "2",
+      "lower_closed": true,
+      "upper_closed": true
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "graph-18",
+    "group": "graph",
+    "operation": "create_graph",
+    "text": "x^2+4*y^2=19",
+    "variables": [
+      "x",
+      "y"
+    ],
+    "domain": {
+      "kind": "reals"
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "graph-19",
+    "group": "graph",
+    "operation": "create_graph",
+    "text": "z=1/(x+2)",
+    "variables": [
+      "x",
+      "y"
+    ],
+    "domain": {
+      "kind": "rectangle",
+      "first": {
+        "kind": "interval",
+        "variable": "x",
+        "lower": "-4",
+        "upper": "1",
+        "lower_closed": true,
+        "upper_closed": true
+      },
+      "second": {
+        "kind": "interval",
+        "variable": "y",
+        "lower": "-1",
+        "upper": "3",
+        "lower_closed": true,
+        "upper_closed": true
+      }
+    },
+    "point": null,
+    "units": []
+  },
+  {
+    "id": "graph-20",
+    "group": "graph",
+    "operation": "create_graph",
+    "text": "y=floor(2*x)",
+    "variables": [
+      "x"
+    ],
+    "domain": {
+      "kind": "interval",
+      "variable": "x",
+      "lower": "-12",
+      "upper": "12",
+      "lower_closed": true,
+      "upper_closed": true
+    },
+    "point": null,
+    "units": []
+  }
+]

@@ -1,0 +1,1108 @@
+[
+  {
+    "id": "typed-01",
+    "expected": {
+      "kind": "roots",
+      "set_kind": "finite",
+      "roots": [
+        [
+          "3",
+          1
+        ]
+      ],
+      "exclusions": []
+    },
+    "note": ""
+  },
+  {
+    "id": "typed-02",
+    "expected": {
+      "kind": "roots",
+      "set_kind": "finite",
+      "roots": [
+        [
+          "4",
+          1
+        ]
+      ],
+      "exclusions": []
+    },
+    "note": ""
+  },
+  {
+    "id": "typed-03",
+    "expected": {
+      "kind": "roots",
+      "set_kind": "finite",
+      "roots": [
+        [
+          "-7",
+          1
+        ],
+        [
+          "4",
+          1
+        ]
+      ],
+      "exclusions": []
+    },
+    "note": ""
+  },
+  {
+    "id": "typed-04",
+    "expected": {
+      "kind": "roots",
+      "set_kind": "finite",
+      "roots": [
+        [
+          "-2/3",
+          2
+        ]
+      ],
+      "exclusions": []
+    },
+    "note": ""
+  },
+  {
+    "id": "typed-05",
+    "expected": {
+      "kind": "roots",
+      "set_kind": "empty",
+      "roots": [],
+      "exclusions": []
+    },
+    "note": ""
+  },
+  {
+    "id": "typed-06",
+    "expected": {
+      "kind": "roots",
+      "set_kind": "all_allowed_reals",
+      "roots": [],
+      "exclusions": []
+    },
+    "note": ""
+  },
+  {
+    "id": "typed-07",
+    "expected": {
+      "kind": "roots",
+      "set_kind": "finite",
+      "roots": [
+        [
+          "7",
+          1
+        ]
+      ],
+      "exclusions": [
+        "x != 5"
+      ]
+    },
+    "note": ""
+  },
+  {
+    "id": "typed-08",
+    "expected": {
+      "kind": "roots",
+      "set_kind": "finite",
+      "roots": [
+        [
+          "-sqrt(11)",
+          1
+        ],
+        [
+          "sqrt(11)",
+          1
+        ]
+      ],
+      "exclusions": []
+    },
+    "note": ""
+  },
+  {
+    "id": "typed-09",
+    "expected": {
+      "kind": "roots",
+      "set_kind": "finite",
+      "roots": [
+        [
+          "3",
+          1
+        ]
+      ],
+      "exclusions": []
+    },
+    "note": ""
+  },
+  {
+    "id": "typed-10",
+    "expected": {
+      "kind": "roots",
+      "set_kind": "finite",
+      "roots": [
+        [
+          "8",
+          1
+        ]
+      ],
+      "exclusions": []
+    },
+    "note": ""
+  },
+  {
+    "id": "typed-11",
+    "expected": {
+      "kind": "value",
+      "value": "31/36"
+    },
+    "note": ""
+  },
+  {
+    "id": "typed-12",
+    "expected": {
+      "kind": "value",
+      "value": "5"
+    },
+    "note": ""
+  },
+  {
+    "id": "typed-13",
+    "expected": {
+      "kind": "value",
+      "value": "5/2"
+    },
+    "note": ""
+  },
+  {
+    "id": "typed-14",
+    "expected": {
+      "kind": "value",
+      "value": "88/9"
+    },
+    "note": ""
+  },
+  {
+    "id": "typed-15",
+    "expected": {
+      "kind": "value",
+      "value": "93/400"
+    },
+    "note": ""
+  },
+  {
+    "id": "typed-16",
+    "expected": {
+      "kind": "value",
+      "value": "-11"
+    },
+    "note": ""
+  },
+  {
+    "id": "typed-17",
+    "expected": {
+      "kind": "value",
+      "value": "3/2"
+    },
+    "note": ""
+  },
+  {
+    "id": "typed-18",
+    "expected": {
+      "kind": "value",
+      "value": "1/2"
+    },
+    "note": ""
+  },
+  {
+    "id": "typed-19",
+    "expected": {
+      "kind": "value",
+      "value": "81"
+    },
+    "note": ""
+  },
+  {
+    "id": "typed-20",
+    "expected": {
+      "kind": "value",
+      "value": "10"
+    },
+    "note": ""
+  },
+  {
+    "id": "typed-21",
+    "expected": {
+      "kind": "relation",
+      "value": "x^2+5*x-14",
+      "exclusions": [],
+      "conditions": []
+    },
+    "note": ""
+  },
+  {
+    "id": "typed-22",
+    "expected": {
+      "kind": "relation",
+      "value": "6*x+6",
+      "exclusions": [],
+      "conditions": []
+    },
+    "note": ""
+  },
+  {
+    "id": "typed-23",
+    "expected": {
+      "kind": "relation",
+      "value": "4*x^2-20*x+25",
+      "exclusions": [],
+      "conditions": []
+    },
+    "note": ""
+  },
+  {
+    "id": "typed-24",
+    "expected": {
+      "kind": "relation",
+      "value": "x+7",
+      "exclusions": [
+        "x != 7"
+      ],
+      "conditions": []
+    },
+    "note": ""
+  },
+  {
+    "id": "typed-25",
+    "expected": {
+      "kind": "relation",
+      "value": "x+5",
+      "exclusions": [
+        "x != 0"
+      ],
+      "conditions": []
+    },
+    "note": ""
+  },
+  {
+    "id": "typed-26",
+    "expected": {
+      "kind": "relation",
+      "value": "16*x",
+      "exclusions": [],
+      "conditions": []
+    },
+    "note": ""
+  },
+  {
+    "id": "typed-27",
+    "expected": {
+      "kind": "relation",
+      "value": "x",
+      "exclusions": [],
+      "conditions": []
+    },
+    "note": ""
+  },
+  {
+    "id": "typed-28",
+    "expected": {
+      "kind": "relation",
+      "value": "9*x^2-4",
+      "exclusions": [],
+      "conditions": []
+    },
+    "note": ""
+  },
+  {
+    "id": "typed-29",
+    "expected": {
+      "kind": "relation",
+      "value": "x^3-6*x^2+12*x-8",
+      "exclusions": [],
+      "conditions": []
+    },
+    "note": ""
+  },
+  {
+    "id": "typed-30",
+    "expected": {
+      "kind": "relation",
+      "value": "x+1",
+      "exclusions": [
+        "x != -2"
+      ],
+      "conditions": []
+    },
+    "note": ""
+  },
+  {
+    "id": "typed-31",
+    "expected": {
+      "kind": "relation",
+      "value": "28*x^3-6*x",
+      "exclusions": [],
+      "conditions": []
+    },
+    "note": ""
+  },
+  {
+    "id": "typed-32",
+    "expected": {
+      "kind": "relation",
+      "value": "7*cos(7*x)",
+      "exclusions": [],
+      "conditions": []
+    },
+    "note": ""
+  },
+  {
+    "id": "typed-33",
+    "expected": {
+      "kind": "relation",
+      "value": "-3*sin(3*x-5)",
+      "exclusions": [],
+      "conditions": []
+    },
+    "note": ""
+  },
+  {
+    "id": "typed-34",
+    "expected": {
+      "kind": "relation",
+      "value": "8*x*exp(4*x^2)",
+      "exclusions": [],
+      "conditions": []
+    },
+    "note": ""
+  },
+  {
+    "id": "typed-35",
+    "expected": {
+      "kind": "relation",
+      "value": "2*x/(x^2+3)",
+      "exclusions": [],
+      "conditions": []
+    },
+    "note": ""
+  },
+  {
+    "id": "typed-36",
+    "expected": {
+      "kind": "relation",
+      "value": "15*(5*x+1)^2",
+      "exclusions": [],
+      "conditions": []
+    },
+    "note": ""
+  },
+  {
+    "id": "typed-37",
+    "expected": {
+      "kind": "relation",
+      "value": "-7/(x-4)^2",
+      "exclusions": [],
+      "conditions": [
+        "x != 4"
+      ]
+    },
+    "note": ""
+  },
+  {
+    "id": "typed-38",
+    "expected": {
+      "kind": "relation",
+      "value": "5/(2*sqrt(5*x+9))",
+      "exclusions": [],
+      "conditions": [
+        "x > -9/5"
+      ]
+    },
+    "note": ""
+  },
+  {
+    "id": "typed-39",
+    "expected": {
+      "kind": "relation",
+      "value": "2*x*sin(x)+x^2*cos(x)",
+      "exclusions": [],
+      "conditions": []
+    },
+    "note": ""
+  },
+  {
+    "id": "typed-40",
+    "expected": {
+      "kind": "relation",
+      "value": "10*exp(5*x)-3*sin(x)",
+      "exclusions": [],
+      "conditions": []
+    },
+    "note": ""
+  },
+  {
+    "id": "typed-41",
+    "expected": {
+      "kind": "critical",
+      "set_kind": "finite",
+      "points": [
+        [
+          "6",
+          "4",
+          "minimum",
+          null
+        ]
+      ]
+    },
+    "note": ""
+  },
+  {
+    "id": "typed-42",
+    "expected": {
+      "kind": "critical",
+      "set_kind": "finite",
+      "points": [
+        [
+          "-5",
+          "7",
+          "maximum",
+          null
+        ]
+      ]
+    },
+    "note": ""
+  },
+  {
+    "id": "typed-43",
+    "expected": {
+      "kind": "critical",
+      "set_kind": "finite",
+      "points": [
+        [
+          "-2",
+          "16",
+          "maximum",
+          null
+        ],
+        [
+          "2",
+          "-16",
+          "minimum",
+          null
+        ]
+      ]
+    },
+    "note": ""
+  },
+  {
+    "id": "typed-44",
+    "expected": {
+      "kind": "critical",
+      "set_kind": "finite",
+      "points": [
+        [
+          "4",
+          "2",
+          "stationary_inflection",
+          null
+        ]
+      ]
+    },
+    "note": ""
+  },
+  {
+    "id": "typed-45",
+    "expected": {
+      "kind": "critical",
+      "set_kind": "empty",
+      "points": []
+    },
+    "note": ""
+  },
+  {
+    "id": "typed-46",
+    "expected": {
+      "kind": "critical",
+      "set_kind": "empty",
+      "points": []
+    },
+    "note": ""
+  },
+  {
+    "id": "typed-47",
+    "expected": {
+      "kind": "critical",
+      "set_kind": "all_allowed_reals",
+      "points": []
+    },
+    "note": ""
+  },
+  {
+    "id": "typed-48",
+    "expected": {
+      "kind": "critical",
+      "set_kind": "finite",
+      "points": [
+        [
+          "-3",
+          "-5",
+          "minimum",
+          null
+        ]
+      ]
+    },
+    "note": ""
+  },
+  {
+    "id": "typed-49",
+    "expected": {
+      "kind": "critical",
+      "set_kind": "finite",
+      "points": [
+        [
+          "2",
+          "20",
+          "maximum",
+          null
+        ]
+      ]
+    },
+    "note": ""
+  },
+  {
+    "id": "typed-50",
+    "expected": {
+      "kind": "critical",
+      "set_kind": "finite",
+      "points": [
+        [
+          "1",
+          "10",
+          "endpoint",
+          "maximum"
+        ],
+        [
+          "4",
+          "1",
+          "minimum",
+          "minimum"
+        ],
+        [
+          "6",
+          "5",
+          "endpoint",
+          "neither"
+        ]
+      ]
+    },
+    "note": ""
+  },
+  {
+    "id": "control-01",
+    "expected": {
+      "kind": "decline"
+    },
+    "note": "outside exact solve family"
+  },
+  {
+    "id": "control-02",
+    "expected": {
+      "kind": "decline"
+    },
+    "note": "outside exact solve family"
+  },
+  {
+    "id": "control-03",
+    "expected": {
+      "kind": "decline"
+    },
+    "note": "unsupported radical equation"
+  },
+  {
+    "id": "control-04",
+    "expected": {
+      "kind": "decline"
+    },
+    "note": "unsupported trig solve"
+  },
+  {
+    "id": "control-05",
+    "expected": {
+      "kind": "decline"
+    },
+    "note": "unbound parameter"
+  },
+  {
+    "id": "control-06",
+    "expected": {
+      "kind": "decline"
+    },
+    "note": "malformed parentheses"
+  },
+  {
+    "id": "control-07",
+    "expected": {
+      "kind": "decline"
+    },
+    "note": "ambiguous punctuation"
+  },
+  {
+    "id": "control-08",
+    "expected": {
+      "kind": "decline"
+    },
+    "note": "division zero"
+  },
+  {
+    "id": "control-09",
+    "expected": {
+      "kind": "decline"
+    },
+    "note": "nonreal square root"
+  },
+  {
+    "id": "control-10",
+    "expected": {
+      "kind": "decline"
+    },
+    "note": "undefined zero power"
+  },
+  {
+    "id": "control-11",
+    "expected": {
+      "kind": "decline"
+    },
+    "note": "undefined real logarithm"
+  },
+  {
+    "id": "control-12",
+    "expected": {
+      "kind": "decline"
+    },
+    "note": "pole point"
+  },
+  {
+    "id": "control-13",
+    "expected": {
+      "kind": "decline"
+    },
+    "note": "outside exact domain"
+  },
+  {
+    "id": "control-14",
+    "expected": {
+      "kind": "decline"
+    },
+    "note": "open endpoint"
+  },
+  {
+    "id": "control-15",
+    "expected": {
+      "kind": "decline"
+    },
+    "note": "unsupported cusp derivative"
+  },
+  {
+    "id": "control-16",
+    "expected": {
+      "kind": "decline"
+    },
+    "note": "degree/radian ambiguity"
+  },
+  {
+    "id": "control-17",
+    "expected": {
+      "kind": "decline"
+    },
+    "note": "empty domain"
+  },
+  {
+    "id": "control-18",
+    "expected": {
+      "kind": "decline"
+    },
+    "note": "unsupported branch assumption"
+  },
+  {
+    "id": "control-19",
+    "expected": {
+      "kind": "decline"
+    },
+    "note": "unsupported quartic critical family"
+  },
+  {
+    "id": "control-20",
+    "expected": {
+      "kind": "decline"
+    },
+    "note": "natural language outside deterministic exact grammar"
+  },
+  {
+    "id": "graph-01",
+    "expected": {
+      "kind": "graph",
+      "mode": "plotted",
+      "orientation": "y=f(x)",
+      "formula": "3*x-11",
+      "segments": 1,
+      "avoid": [],
+      "markers": [],
+      "lower": null,
+      "upper": null,
+      "choice": "residual"
+    },
+    "note": ""
+  },
+  {
+    "id": "graph-02",
+    "expected": {
+      "kind": "graph",
+      "mode": "plotted",
+      "orientation": "y=f(x)",
+      "formula": "(x+2)^2-4",
+      "segments": 1,
+      "avoid": [],
+      "markers": [
+        [
+          -2,
+          -4,
+          "minimum"
+        ]
+      ],
+      "lower": null,
+      "upper": null,
+      "choice": "residual"
+    },
+    "note": ""
+  },
+  {
+    "id": "graph-03",
+    "expected": {
+      "kind": "graph",
+      "mode": "plotted",
+      "orientation": "y=f(x)",
+      "formula": "(x-5)^3",
+      "segments": 1,
+      "avoid": [],
+      "markers": [],
+      "lower": null,
+      "upper": null,
+      "choice": "residual"
+    },
+    "note": ""
+  },
+  {
+    "id": "graph-04",
+    "expected": {
+      "kind": "graph",
+      "mode": "plotted",
+      "orientation": "y=f(x)",
+      "formula": "x+4",
+      "segments": 2,
+      "avoid": [
+        4
+      ],
+      "markers": [
+        [
+          4,
+          8,
+          "hole"
+        ]
+      ],
+      "lower": null,
+      "upper": null,
+      "choice": "residual"
+    },
+    "note": ""
+  },
+  {
+    "id": "graph-05",
+    "expected": {
+      "kind": "graph",
+      "mode": "plotted",
+      "orientation": "y=f(x)",
+      "formula": "2/(x+3)",
+      "segments": 2,
+      "avoid": [
+        -3
+      ],
+      "markers": [],
+      "lower": null,
+      "upper": null,
+      "choice": "residual"
+    },
+    "note": ""
+  },
+  {
+    "id": "graph-06",
+    "expected": {
+      "kind": "graph",
+      "mode": "plotted",
+      "orientation": "y=f(x)",
+      "formula": "sqrt(x+7)",
+      "segments": 1,
+      "avoid": [],
+      "markers": [],
+      "lower": -7,
+      "upper": null,
+      "choice": "residual"
+    },
+    "note": ""
+  },
+  {
+    "id": "graph-07",
+    "expected": {
+      "kind": "graph",
+      "mode": "plotted",
+      "orientation": "y=f(x)",
+      "formula": "log(x+2)",
+      "segments": 1,
+      "avoid": [],
+      "markers": [],
+      "lower": -2,
+      "upper": null,
+      "choice": "residual"
+    },
+    "note": ""
+  },
+  {
+    "id": "graph-08",
+    "expected": {
+      "kind": "graph",
+      "mode": "plotted",
+      "orientation": "y=f(x)",
+      "formula": "sin(2*x)",
+      "segments": 1,
+      "avoid": [],
+      "markers": [
+        [
+          0,
+          0,
+          "root"
+        ]
+      ],
+      "lower": null,
+      "upper": null,
+      "choice": "residual"
+    },
+    "note": ""
+  },
+  {
+    "id": "graph-09",
+    "expected": {
+      "kind": "graph",
+      "mode": "plotted",
+      "orientation": "y=f(x)",
+      "formula": "cos(x-1)",
+      "segments": 1,
+      "avoid": [],
+      "markers": [
+        [
+          1,
+          1,
+          "maximum"
+        ]
+      ],
+      "lower": null,
+      "upper": null,
+      "choice": "residual"
+    },
+    "note": ""
+  },
+  {
+    "id": "graph-10",
+    "expected": {
+      "kind": "graph",
+      "mode": "plotted",
+      "orientation": "x=f(y)",
+      "formula": "(y+1)^2+2",
+      "segments": 1,
+      "avoid": [],
+      "markers": [],
+      "lower": null,
+      "upper": null,
+      "choice": "residual"
+    },
+    "note": ""
+  },
+  {
+    "id": "graph-11",
+    "expected": {
+      "kind": "graph",
+      "mode": "plotted",
+      "orientation": "y=f(x)",
+      "formula": "8",
+      "segments": 1,
+      "avoid": [],
+      "markers": [],
+      "lower": null,
+      "upper": null,
+      "choice": "residual"
+    },
+    "note": ""
+  },
+  {
+    "id": "graph-12",
+    "expected": {
+      "kind": "graph",
+      "mode": "plotted",
+      "orientation": "y=f(x)",
+      "formula": "abs(x+1)",
+      "segments": 1,
+      "avoid": [],
+      "markers": [],
+      "lower": null,
+      "upper": null,
+      "choice": "residual"
+    },
+    "note": ""
+  },
+  {
+    "id": "graph-13",
+    "expected": {
+      "kind": "graph",
+      "mode": "plotted",
+      "orientation": "y=f(x)",
+      "formula": "floor(x+1/4)",
+      "segments": 3,
+      "avoid": [
+        -0.25,
+        0.75
+      ],
+      "markers": [],
+      "lower": null,
+      "upper": null,
+      "choice": "residual"
+    },
+    "note": ""
+  },
+  {
+    "id": "graph-14",
+    "expected": {
+      "kind": "graph",
+      "mode": "plotted",
+      "orientation": "z=f(x,y)",
+      "formula": "(x+3)^2+2*(y-2)^2-1",
+      "segments": null,
+      "avoid": [],
+      "markers": [
+        [
+          -3,
+          2,
+          -1,
+          "minimum"
+        ]
+      ],
+      "lower": null,
+      "upper": null,
+      "choice": "residual"
+    },
+    "note": ""
+  },
+  {
+    "id": "graph-15",
+    "expected": {
+      "kind": "graph",
+      "mode": "plotted",
+      "orientation": "z=f(x,y)",
+      "formula": "3*x-2*y+4",
+      "segments": null,
+      "avoid": [],
+      "markers": [],
+      "lower": null,
+      "upper": null,
+      "choice": "residual"
+    },
+    "note": ""
+  },
+  {
+    "id": "graph-16",
+    "expected": {
+      "kind": "graph",
+      "mode": "plotted",
+      "orientation": "y=f(x)",
+      "formula": "(x-9)*(x+4)",
+      "segments": 1,
+      "avoid": [],
+      "markers": [
+        [
+          -4,
+          0,
+          "root"
+        ],
+        [
+          9,
+          0,
+          "root"
+        ]
+      ],
+      "lower": null,
+      "upper": null,
+      "choice": "residual"
+    },
+    "note": ""
+  },
+  {
+    "id": "graph-17",
+    "expected": {
+      "kind": "graph",
+      "mode": "decline",
+      "orientation": "y=f(x)",
+      "formula": null,
+      "segments": null,
+      "avoid": [],
+      "markers": [],
+      "lower": null,
+      "upper": null,
+      "choice": "residual"
+    },
+    "note": ""
+  },
+  {
+    "id": "graph-18",
+    "expected": {
+      "kind": "graph",
+      "mode": "decline",
+      "orientation": "y=f(x)",
+      "formula": null,
+      "segments": null,
+      "avoid": [],
+      "markers": [],
+      "lower": null,
+      "upper": null,
+      "choice": "residual"
+    },
+    "note": ""
+  },
+  {
+    "id": "graph-19",
+    "expected": {
+      "kind": "graph",
+      "mode": "decline",
+      "orientation": "y=f(x)",
+      "formula": null,
+      "segments": null,
+      "avoid": [],
+      "markers": [],
+      "lower": null,
+      "upper": null,
+      "choice": "residual"
+    },
+    "note": ""
+  },
+  {
+    "id": "graph-20",
+    "expected": {
+      "kind": "graph",
+      "mode": "decline",
+      "orientation": "y=f(x)",
+      "formula": null,
+      "segments": null,
+      "avoid": [],
+      "markers": [],
+      "lower": null,
+      "upper": null,
+      "choice": "residual"
+    },
+    "note": ""
+  }
+]

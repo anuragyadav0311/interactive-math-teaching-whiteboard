@@ -1,0 +1,14 @@
+{
+  "baseline": "5d035e217fa5285c2371d66cb82e39bab9913e9a",
+  "description": "New original synthetic disjoint developer holdout. Freeze before running any case; no real student data or model. Not faculty review. No adjustment of expected result after seeing solver output except a separately documented mathematical oracle error.",
+  "counts": {
+    "typed": 50,
+    "control": 20,
+    "graph": 20
+  },
+  "sha256": {
+    "inputs.json": "fd7d3906dda4631a927a994e7b99c2fd1fbb4e118a95f684410f4893f029cd9b",
+    "sealed-answers.json": "02d7ebe89f00ea2d9a3e03b9e01020028aafe194f177a61d8232999b343e4110"
+  },
+  "pre_run_oracle_review": "Before any product execution, corrected bounded endpoint label to neither; x=6 has y=5, while y(4)=1 and y(1)=10. Compared normalized formula strings against prior 200 S13, S0 synthetic plan and S9 corpus: zero overlap; 90 unique inputs."
+}
