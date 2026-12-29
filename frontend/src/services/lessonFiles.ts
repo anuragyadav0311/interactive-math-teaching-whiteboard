@@ -17,6 +17,44 @@ import { getSessionAbortSignal, getSessionSnapshot, isSessionCurrent } from './s
 
 /** Mirrors the server's per-file ceiling so the client fails fast. */
 export const LESSON_FILE_MAX_BYTES = 2 * 1024 * 1024
+const LESSON_IMAGE_MIMES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp'])
+export const LESSON_IMAGE_ADMISSION_MESSAGE =
+  'Use a PNG, JPEG, GIF or WebP image no larger than 2 MiB after resizing. This image was not shared or saved.'
+
+/** Native Excalidraw accepts SVG too, whereas our authenticated file store
+ * deliberately refuses active/document formats. Check before initialization,
+ * preserving its normal content-addressed id and raster resize behavior.
+ */
+export async function generateLessonImageId(file: File): Promise<string> {
+  if (!LESSON_IMAGE_MIMES.has(file.type.toLowerCase())) {
+    throw new Error(LESSON_IMAGE_ADMISSION_MESSAGE)
+  }
+  let bytes: Uint8Array
+  try {
+    bytes = new Uint8Array(await crypto.subtle.digest('SHA-1', await file.arrayBuffer()))
+  } catch {
+    // Match the vendor's secure random fallback while retaining the file-id
+    // grammar and never use a name/path as a storage key.
+    bytes = crypto.getRandomValues(new Uint8Array(20))
+  }
+  return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')
+}
+
+/** A bounded local admission check of the actual post-resize binary. The
+ * server still independently checks base64, signatures, dimensions and quota.
+ * No repeated full base64 decode on every ordinary board frame.
+ */
+export function hasBoundedLessonImageData(dataURL: string): boolean {
+  const comma = dataURL.indexOf(',')
+  if (comma < 0 || comma > 64) return false
+  const match = /^data:([^;,]+);base64$/i.exec(dataURL.slice(0, comma))
+  if (!match || !LESSON_IMAGE_MIMES.has(match[1].toLowerCase())) return false
+  const length = dataURL.length - comma - 1
+  const padding = dataURL.endsWith('==') ? 2 : dataURL.endsWith('=') ? 1 : 0
+  const bytes = length / 4 * 3 - padding
+  return length > 0 && length % 4 === 0 && bytes > 0 && bytes <= LESSON_FILE_MAX_BYTES
+}
+
 export type LessonFileFailure = 'missing' | 'denied' | 'unavailable' | 'cancelled'
 
 export async function uploadLessonFile(

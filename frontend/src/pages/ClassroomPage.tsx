@@ -73,6 +73,8 @@ import {
 } from '../services/websocket.ts'
 import {
   fetchLessonFile,
+  hasBoundedLessonImageData,
+  LESSON_IMAGE_ADMISSION_MESSAGE,
   imageFileIds,
   uploadLessonFile,
 } from '../services/lessonFiles.ts'
@@ -998,7 +1000,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     uploadPromisesRef.current = new Map()
     uploadFailuresRef.current = new Map()
     cancelImageUploadRetries()
-  }, [cancelImageUploadRetries])
+    setNotices(prev => clearNotices(prev, n => n.dedupeKey.startsWith('lesson-image-admission:')))
+  }, [cancelImageUploadRetries, setNotices])
 
   // Admitted participants can read the room's lesson images (B-08): delivery is
   // room-scoped, not owner-only, so a viewer's restored board renders instead of
@@ -1087,6 +1090,12 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     }
   }, [roomIdentity])
 
+  const hasReadyNativeImage = useCallback((element: SceneElements[number]) => {
+    if (element.type !== 'image' || typeof element.fileId !== 'string') return false
+    const file = excalidrawApiRef.current?.getFiles()?.[element.fileId]
+    return Boolean(file?.dataURL && hasBoundedLessonImageData(file.dataURL))
+  }, [])
+
   // Staged image bytes (B-07/B-10): bytes are uploaded before/independently of
   // the manifest save, keyed by the immutable Excalidraw file id. In-flight
   // uploads are shared so a retry never duplicates a request, and a failed
@@ -1106,6 +1115,19 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       const url =
         dataURL ?? excalidrawApiRef.current?.getFiles()?.[fileId]?.dataURL
       if (!url) return Promise.resolve(false)
+      if (!hasBoundedLessonImageData(url)) {
+        // The pinned native renderer can produce an image beyond our 2 MiB
+        // server limit. Do not advertise it or upload doomed bytes; keep the
+        // actual local image visible so the owner can remove/replace it.
+        if (!previous || explicitRetry) {
+          setNotices(prev => addNotice(prev, {
+            message: LESSON_IMAGE_ADMISSION_MESSAGE + ' Remove it or choose a smaller supported image.',
+            kind: 'data-loss', dedupeKey: 'lesson-image-admission:' + fileId, dismissible: false,
+          }, Date.now()))
+        }
+        failures.set(fileId, { attempts: 1, retryAt: 0, permanent: true })
+        return Promise.resolve(false)
+      }
       const identity = roomIdentityRef.current
       const stored = storedLessonFilesRef.current
       const uploads = uploadPromisesRef.current
@@ -1157,7 +1179,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       uploads.set(fileId, task)
       return task
     },
-    [activeRoomCode, imageUploadAuthority, roomIdentity, ensureRoomFileLedger, notify],
+    [activeRoomCode, imageUploadAuthority, roomIdentity, ensureRoomFileLedger, notify, setNotices],
   )
 
   const uploadSceneImages = useCallback((): Promise<boolean> => {
@@ -1345,7 +1367,10 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   // are two different things. The REST writer must not publish a speculative
   // full graph before the WebSocket revision check. The private draft may.
   const readSharedScene = (): LessonScene => {
-    const scene = readBoardScene()
+    const raw = readBoardScene()
+    const scene = excalidrawApiRef.current && !pendingSnapshotRef.current
+      ? { ...raw, elements: syncController.projectShareableElements(raw.elements as SceneElements, hasReadyNativeImage) }
+      : raw
     if (!pendingWritesRef.current.size) return scene
     return { ...scene, graphs: scene.graphs.map(graph => {
       const write = pendingWritesRef.current.get(graph.id)
@@ -1447,7 +1472,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       lastServerGraphRef.current.clear()
       setRejectedDrafts({})
       setGraphConflicts({})
-      setNotices((prev) => clearNotices(prev, (notice) => notice.dedupeKey.startsWith('scene-ack:')))
+      setNotices((prev) => clearNotices(prev, (notice) => notice.dedupeKey.startsWith('scene-ack:') || notice.dedupeKey.startsWith('lesson-image-admission:')))
       graphHistoryRef.current = clearHistory()
       lastCommittedGraphRef.current.clear()
       syncGraphHistoryView()
@@ -1516,8 +1541,17 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       baseRevision,
     })
 
+  const hasUnpublishedNativeImages = useCallback(() => {
+    const elements = excalidrawApiRef.current?.getSceneElementsIncludingDeleted() ?? []
+    const sharedIds = new Set(syncController.projectShareableElements(elements, hasReadyNativeImage).map(e => e.id))
+    return elements.some(e => e.type === 'image' && !e.isDeleted && !sharedIds.has(e.id))
+  }, [syncController, hasReadyNativeImage])
+
   const handleConfirmEndSession = useCallback(async () => {
     if (!room) return
+    if (hasUnpublishedNativeImages()) {
+      throw endSessionFailure('An image is not ready to share or save. Wait for it to load, or remove it and try again.', false)
+    }
     if (lessonSyncRef.current.hasUnconfirmedChanges()) {
       throw endSessionFailure('A graph edit still needs confirmation. Keep the room open and resolve it before ending.', false)
     }
@@ -1550,6 +1584,9 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       if (lessonSyncRef.current.hasUnconfirmedChanges()) {
         throw endSessionFailure('A graph edit is still unconfirmed. Keep the room open and retry.', false)
       }
+      if (hasUnpublishedNativeImages()) {
+        throw endSessionFailure('An image is still not ready to share or save. Keep the room open and retry.', false)
+      }
       const payload = currentLessonPayload(outcome.revision)
       try {
         await confirmEndBackendRoom(room.id, {
@@ -1579,7 +1616,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           : outcome.message || 'The final save did not complete.'
     throw endSessionFailure(reason, true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [room, flushLesson, markRoomEnded, navigateTo])
+  }, [room, flushLesson, markRoomEnded, navigateTo, hasUnpublishedNativeImages])
 
   const handleKeepSessionOpen = useCallback(async () => {
     if (!room) return
@@ -2921,6 +2958,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         const liveFiles = new Set(imageFileIds(elements.filter(element => !element.isDeleted)))
         for (const id of uploadFailuresRef.current.keys()) if (!liveFiles.has(id)) {
           uploadFailuresRef.current.delete(id)
+          setNotices(prev => clearNotices(prev, n => n.dedupeKey === 'lesson-image-admission:' + id))
           const timer = uploadRetryTimersRef.current.get(id)
           if (timer !== undefined) window.clearTimeout(timer)
           uploadRetryTimersRef.current.delete(id)
@@ -2937,6 +2975,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         (latestElements, meta) => {
           wsClientRef.current?.sendBoardUpdate([...latestElements], meta)
         },
+        undefined,
+        hasReadyNativeImage,
       )
     },
     [
@@ -2948,6 +2988,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       notifyLessonChange,
       uploadSceneImages,
       syncController,
+      hasReadyNativeImage,
+      setNotices,
     ],
   )
 
@@ -4273,6 +4315,11 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       return
     }
 
+    if (hasUnpublishedNativeImages()) {
+      notify('An image is not ready to share or save. Wait for it to load, or remove it and retry.', 'rejected')
+      return
+    }
+
     const identity = roomIdentityRef.current
     const generation = nativeJoinGenerationRef.current
     const current = () => roomIdentityRef.current === identity && wsClientRef.current === client &&
@@ -4371,7 +4418,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       recoveryUploadRunningRef.current = false
       if (!confirmed && current()) syncController.pauseTransport()
     }
-  }, [connectionStatus, currentUser.id, desync, isHostView, notify, syncController, uploadSceneImages])
+  }, [connectionStatus, currentUser.id, desync, isHostView, notify, syncController, uploadSceneImages, hasUnpublishedNativeImages, setDesync])
 
   const handleReconnect = useCallback(() => {
     const client = wsClientRef.current
@@ -4418,8 +4465,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       settled?.status === 'idle' && !pendingLocal && !desync && excalidrawApiRef.current &&
       !(pendingSnapshotRef.current?.length || excalidrawApiRef.current.getSceneElementsIncludingDeleted().length ||
         equationsRef.current.length || graphsRef.current.length || graphAnnotationsRef.current.length)
-    if (lessonSyncRef.current.hasUnconfirmedChanges() || (!reviewingOnly && !cleanEmpty && (!settled || !lessonMatchesSavedCopy(settled)))) {
-      setLeaveError('');setDraftUnavailable(false)
+    if (hasUnpublishedNativeImages() || lessonSyncRef.current.hasUnconfirmedChanges() || (!reviewingOnly && !cleanEmpty && (!settled || !lessonMatchesSavedCopy(settled)))) {
+      setLeaveError(hasUnpublishedNativeImages() ? 'An image is still local only. Wait, remove it, or download a private copy before leaving.' : '');setDraftUnavailable(false)
       setLeaveDialogOpen(true)
       return
     }
@@ -4430,11 +4477,15 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     setLeaveBusy(true)
     setLeaveError('')
     try {
+      if (hasUnpublishedNativeImages()) {
+        setLeaveError('An image is still local only. Wait for it to load or remove/replace it before saving and leaving.')
+        return
+      }
       const confirmed = await Promise.race([
         lessonSync.saveNow(),
         new Promise<false>((resolve) => setTimeout(() => resolve(false), 8000)),
       ])
-      if (!confirmed) {
+      if (!confirmed || hasUnpublishedNativeImages()) {
         setLeaveError(
           'The save did not complete. Your changes are still on this board; retry, stay, or leave without saving to keep a recovery draft.',
         )
@@ -4449,7 +4500,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     } finally {
       setLeaveBusy(false)
     }
-  }, [lessonSync])
+  }, [lessonSync, hasUnpublishedNativeImages, setLeaveBusy, setLeaveError, setLeaveDialogOpen])
 
   const privateExportMounted = useRef(false)
   useEffect(() => {
@@ -4464,6 +4515,11 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       () => privateExportMounted.current && roomIdentityRef.current === identity && isSessionCurrent(generation))
   }
   const handleLeaveWithoutSaving = () => {
+    if (hasUnpublishedNativeImages()) {
+      setDraftUnavailable(true)
+      setLeaveError('The unshared image cannot be kept in a recovery draft. Stay, download a private copy, or explicitly leave without a draft.')
+      return
+    }
     if(!lessonSync.persistDraftNow()){
       setDraftUnavailable(true)
       setLeaveError('This browser could not keep a recovery draft. Your board is still open. Retry, download a private copy, or explicitly leave without a draft.')
@@ -4475,8 +4531,10 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   // Read at render time and carried into the export callback as a dependency:
   // reading `lessonSync.state` inside the callback without listing it would
   // capture the status of the first render (idle) for the life of the page.
-  const displaySaveState = lessonSync.hasUnconfirmedChanges() && ['idle','loaded','saved'].includes(lessonSync.state.status)
-    ? { ...lessonSync.state, status: 'pending' as const } : lessonSync.state
+  const displaySaveState = lessonSync.state.status !== 'conflict' && notices.items.some(n => n.dedupeKey.startsWith('lesson-image-admission:'))
+    ? { ...lessonSync.state, status: 'incomplete' as const, message: 'An image is still local only and is not shared or saved.' }
+    : lessonSync.hasUnconfirmedChanges() && ['idle','loaded','saved'].includes(lessonSync.state.status)
+      ? { ...lessonSync.state, status: 'pending' as const } : lessonSync.state
   const boardMatchesSavedCopy = lessonMatchesSavedCopy(displaySaveState)
 
   /**

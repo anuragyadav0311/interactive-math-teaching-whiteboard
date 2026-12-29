@@ -230,6 +230,12 @@ jobs:
           CHROME_PATH: /usr/bin/google-chrome
         run: node e2e/r1-mounted-save.mjs
 
+      - name: Verify initialized ordinary images during concurrent native edits
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+          INKPLOT_F1_IMPORT: clipboard-jpeg-concurrent
+        run: node e2e/r9-f1-ordinary-image-import.mjs
+
       - name: Verify two-person teaching, transient geometry and rendered PDF layers
         env:
           CHROME_PATH: /usr/bin/google-chrome

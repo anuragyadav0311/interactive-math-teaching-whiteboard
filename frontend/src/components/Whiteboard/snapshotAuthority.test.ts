@@ -313,6 +313,72 @@ describe('WhiteboardSyncController acknowledgement contract', () => {
     vi.unstubAllGlobals()
   })
 
+  it('keeps a freshly pasted image private through unrelated operation ACK and remote edit, then sends its initialized identity', () => {
+    vi.useFakeTimers()
+    const controller = new WhiteboardSyncController()
+    const emit = vi.fn<(elements: SceneElements, meta: BoardMutationMeta) => void>()
+    const image = {...boardElement('paste',1), type:'image', fileId:null, status:'pending'}
+    const other = boardElement('other',1,30)
+    const {api,scene} = fakeApi([image,other])
+    controller.scheduleLocalBroadcast([image,other], true, emit)
+    vi.advanceTimersByTime(60)
+    expect(emit.mock.calls[0][0]).toEqual([other])
+    controller.handleBoardAck(api,{operationId:emit.mock.calls[0][1].operationId,boardRevision:1,elements:[other]})
+    expect(scene().find((x:any)=>x.id==='paste')).toBe(image)
+    const remote = boardElement('peer',1,60)
+    controller.applyRemoteElements(api,[other,remote],{live:true,serverVersion:2})
+    expect(scene().find((x:any)=>x.id==='paste')).toBe(image)
+    Object.assign(image,{fileId:'real-image-id',version:2,versionNonce:20,width:448,height:402})
+    controller.scheduleLocalBroadcast(scene() as SceneElements,true,emit)
+    vi.advanceTimersByTime(60)
+    expect(emit.mock.calls[1][0]).toContainEqual(image)
+    expect(emit.mock.calls[1][0]).toContainEqual(remote)
+  })
+
+  it('never advertises a new incomplete or rejected image, but keeps known unloaded image and acknowledged/in-flight deletions', () => {
+    vi.useFakeTimers()
+    const controller = new WhiteboardSyncController()
+    const emit = vi.fn<(elements: SceneElements, meta: BoardMutationMeta) => void>()
+    const historical = {...boardElement('old',1),type:'image',fileId:'previous'}
+    const fresh = {...boardElement('new',1),type:'image',fileId:'ready'}
+    const invalid = {...boardElement('blocked',1),type:'image',fileId:'oversize'}
+    const privateTombstone = {...boardElement('cancelled',1),type:'image',fileId:null,isDeleted:true}
+    const noGeometry = {...fresh,id:'pending-place',width:0}
+    const ready = (e:SceneElements[number]) => e.id==='new'
+    controller.applyRemoteElements(null,[historical],{live:true,serverVersion:1})
+    const {api} = fakeApi([historical])
+    controller.forceApply(api,[historical],1)
+    expect(controller.projectShareableElements([historical,fresh,invalid,privateTombstone,noGeometry],ready)).toEqual([historical,fresh])
+    controller.scheduleLocalBroadcast([historical,fresh,invalid],true,emit,60,ready)
+    vi.advanceTimersByTime(60)
+    const deleted = {...fresh,isDeleted:true,version:2}
+    expect(controller.projectShareableElements([historical,deleted,invalid],()=>false)).toEqual([historical,deleted])
+    controller.scheduleLocalBroadcast([historical,deleted,invalid],true,emit,60,()=>false)
+    api.updateScene({elements:[historical,deleted,invalid] as SceneElements})
+    controller.handleBoardAck(api,{operationId:emit.mock.calls[0][1].operationId,boardRevision:2,elements:[historical,fresh]})
+    vi.advanceTimersByTime(60)
+    expect(emit.mock.calls[1][0]).toContainEqual(deleted)
+    expect(emit.mock.calls[1][0]).not.toContainEqual(invalid)
+  })
+
+  it('never sends a private native object on an ordinary no-op or read-only frame', () => {
+    vi.useFakeTimers()
+    const controller = new WhiteboardSyncController()
+    const emit = vi.fn<(elements: SceneElements, meta: BoardMutationMeta) => void>()
+    const base = boardElement('other',1)
+    const image = {...boardElement('paste',1),type:'image',fileId:null}
+    const {api,scene} = fakeApi([base,image])
+    controller.forceApply(api,[base],1)
+    api.updateScene({elements:[base,image] as SceneElements})
+    controller.scheduleLocalBroadcast([base,image],true,emit)
+    vi.advanceTimersByTime(60)
+    expect(emit).not.toHaveBeenCalled()
+    expect(scene().find((x:any)=>x.id==='paste')).toBe(image)
+    controller.scheduleLocalBroadcast([base,{...image,isDeleted:true}],false,emit)
+    vi.advanceTimersByTime(60)
+    expect(emit).not.toHaveBeenCalled()
+  })
+
   it('captures only the exact origin-only native accepted additions, never co-delivered edits', () => {
     const controller = new WhiteboardSyncController()
     const initial=boardElement('peer-old',1,20),added=boardElement('public-step',1,40)

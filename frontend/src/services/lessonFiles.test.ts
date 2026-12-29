@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fetchLessonFile, imageFileIds, LESSON_FILE_MAX_BYTES } from './lessonFiles.ts'
+import { fetchLessonFile, generateLessonImageId, hasBoundedLessonImageData, imageFileIds, LESSON_FILE_MAX_BYTES } from './lessonFiles.ts'
 import { clearStoredAuthToken, setStoredAuthToken } from './session.ts'
 
 const SRC = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -127,5 +127,25 @@ describe('actual stored image request lifecycle', () => {
     caller.abort()
     expect(await pending).toBeNull()
     expect(aborted).toBe(true)
+  })
+})
+
+describe('ordinary native image admission', () => {
+  it('accepts exactly the existing supported raster data URL MIME and byte ceilings without decoding', () => {
+    for (const mime of ['image/png','image/jpeg','image/gif','image/webp']) {
+      expect(hasBoundedLessonImageData('data:'+mime+';base64,AA==')).toBe(true)
+    }
+    const prefix='data:image/png;base64,'
+    expect(hasBoundedLessonImageData(prefix+'A'.repeat(Math.ceil(LESSON_FILE_MAX_BYTES/3)*4-1)+'=')).toBe(true)
+    expect(hasBoundedLessonImageData(prefix+'A'.repeat(Math.ceil((LESSON_FILE_MAX_BYTES+1)/3)*4))).toBe(false)
+    for(const value of ['data:image/svg+xml;base64,AAAA',prefix,prefix+'A',prefix+'==','https://example.invalid/asset.png']) {
+      expect(hasBoundedLessonImageData(value)).toBe(false)
+    }
+  })
+  it('refuses SVG before native file initialization, retains deterministic existing digest for raster', async () => {
+    await expect(generateLessonImageId(new File(['<svg/>'],'unsafe.svg',{type:'image/svg+xml'}))).rejects.toThrow(/PNG, JPEG/)
+    const file = new File(['InkPlot'],'fixture.png',{type:'image/png'})
+    const expected = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-1',await file.arrayBuffer())), b=>b.toString(16).padStart(2,'0')).join('')
+    expect(await generateLessonImageId(file)).toBe(expected)
   })
 })

@@ -194,11 +194,21 @@ socket notice, including on an idempotent retry.
 | Per file | 2 MB |
 | Per lesson | 10 MB total |
 | File id | `[A-Za-z0-9_-]{1,64}` — never used as a path, so traversal is impossible |
-| Access | Owner only, exactly like the lesson (student 403, stranger 404) |
+| Access | Current room writer stages, admitted readers fetch; durable lesson manifest remains owner-only. Outsiders are denied. |
 
-Uploads happen after a successful save (a file needs a lesson to belong to), and
-are skipped for files the server already returned. Unreferenced files are pruned
-on the next save, and deleting a lesson deletes its files.
+The current editor stages valid referenced raster bytes independently of the
+owner's manifest save and deduplicates immutable file IDs. Ordinary image
+placement, paste and drop may initially create an incomplete native object:
+that local object must not enter a server board mutation or shared durable
+manifest before its file identity, placement geometry and bounded raster bytes
+are ready. Known authoritative image objects (including deleted elements) keep
+their normal reconciliation and hydration path. The native renderer's broader
+SVG/file-size support must not override this room store's raster-only 2 MiB
+contract. SVG is refused before native initialization; an oversized post-resize
+raster stays local with an explicit unresolved warning and incomplete save
+status until removed or replaced. Saving or leaving cannot claim that local-only
+image was saved. Unreferenced stored files are pruned on the next save, and
+deleting a lesson deletes its files.
 
 A restored image the server no longer has stays a placeholder, and the PDF export
 counts it and says so rather than pretending the page is complete.

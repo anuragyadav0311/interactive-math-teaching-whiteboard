@@ -1,3 +1,4 @@
+import { generateLessonImageId } from '../../services/lessonFiles.ts'
 import type { ScenePointer } from '../../graph3d/annotations3d.ts'
 import { boardStrokeFromElement, graphPlacements, type BoardStroke } from '../../graph/boardStrokes.ts'
 import { BoardHighlightDraftContext, createBoardHighlightDraft } from '../../graph/boardHighlightDraft.ts'
@@ -704,6 +705,7 @@ export default function ExcalidrawWrapper({
             viewModeEnabled={viewModeEnabled}
             isCollaborating={isCollaborating}
             excalidrawAPI={onExcalidrawAPI}
+            generateIdForFile={generateLessonImageId}
             UIOptions={{
               canvasActions: {
                 changeViewBackgroundColor: false,

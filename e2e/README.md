@@ -236,3 +236,20 @@ INKPLOT_IMAGE_WEBKIT=1 node e2e/r8-image-hydration-lifecycle.mjs
 The complete unsharded development and compiled gates are still required.
 This follow-up does not change backend, migrations, CI definitions, release
 criteria, or any hosted job setting.
+
+
+### M9 F1: ordinary native image import (no private classroom data)
+
+Run from the repository root against the disposable production bundle.
+`INKPLOT_F1_IMPORT=clipboard-jpeg-concurrent node e2e/r9-f1-ordinary-image-import.mjs`
+holds the **real first file read** while a second same-account editor publishes
+an actual rectangle, then confirms the read resumed, the real image reaches
+owner/peer/second tab, storage bytes match the upload digest, and cold reload
+and Light/Dark archived PDF pixels survive. The fixture does not inject scene
+data or alter the user's system clipboard. Other separately executable modes
+are `picker-click`, `clipboard-jpeg`, `drop-png`, `clipboard-jpeg-revoked`,
+`picker-svg` and `picker-oversize`. Prefix `F1_ENGINE=webkit` for managed WebKit.
+`INKPLOT_F1_EVIDENCE` selects a local evidence folder. The negative cases
+observe actual permission revocation while the read is held and explicit
+unsupported/oversized rejection, with no new peer image. This is not physical
+Safari acceptance.

@@ -329,6 +329,7 @@ export class WhiteboardSyncController {
   private pendingIntervalMs = BOARD_EDIT_INTERVAL_MS
   private pendingElements: SceneElements | null = null
   private pendingEmit: EmitMutation | null = null
+  private readyImageForFrame: ((element: SceneElement) => boolean) | undefined
   private inflight: BoardMutation | null = null
   private ackRetryTimer: number | null = null
   private transportPaused = false
@@ -671,6 +672,7 @@ export class WhiteboardSyncController {
     }
     this.pendingElements = null
     this.pendingEmit = null
+    this.readyImageForFrame = undefined
     this.clearAckRetry()
     this.inflight = null
     this.conflict = null
@@ -692,6 +694,24 @@ export class WhiteboardSyncController {
   }
 
   /**
+   * A native paste/drop creates an image object before its asynchronous file
+   * id is assigned. A server echo of that incomplete object replaces the
+   * live object Excalidraw is still initializing. Keep new incomplete images
+   * private until their native identity and geometry are ready. Known
+   * server/in-flight ids must remain eligible for ordinary edits/deletions.
+   */
+  projectShareableElements(
+    elements: SceneElements,
+    readyImage?: (element: SceneElement) => boolean,
+  ): SceneElements {
+    if (!elements.some(e => e.type === 'image')) return elements
+    const known = new Set([...this.acceptedElements, ...(this.inflight?.elements ?? [])].map(e => e.id))
+    return elements.filter(element => element.type !== 'image' || known.has(element.id) ||
+      (!element.isDeleted && typeof element.fileId === 'string' && element.fileId.length > 0 &&
+       element.width > 0 && element.height > 0 && (!readyImage || readyImage(element))))
+  }
+
+  /**
    * Queue a local scene for broadcast. The mutation is only marked accepted
    * when its BOARD_ACK arrives; a local timer firing proves nothing.
    */
@@ -700,6 +720,7 @@ export class WhiteboardSyncController {
     canWrite: boolean,
     onEmit: (elementsToSend: SceneElements, meta: BoardMutationMeta) => void,
     throttleMs = BOARD_EDIT_INTERVAL_MS,
+    readyImage?: (element: SceneElement) => boolean,
   ): void {
     if (!canWrite) return
     // Ignore the echo of writeScene's own updateScene, but not a genuine local
@@ -714,7 +735,9 @@ export class WhiteboardSyncController {
     }
     // Record which elements this frame changed locally before any early return.
     this.noteLocalFrame(elements)
-    const fingerprint = sceneFingerprint(elements)
+    this.readyImageForFrame = readyImage
+    const shareable = this.projectShareableElements(elements, readyImage)
+    const fingerprint = sceneFingerprint(shareable)
     if (fingerprint === this.getAcceptedFingerprint() && !this.hasPendingLocalWork()) {
       return
     }
@@ -726,7 +749,7 @@ export class WhiteboardSyncController {
     }
     if (this.inflight !== null && this.inflight.fingerprint === fingerprint) return
 
-    this.pendingElements = cloneElements(elements)
+    this.pendingElements = cloneElements(shareable)
     this.pendingEmit = onEmit
     this.pendingIntervalMs = throttleMs
     this.lastEmit = onEmit
@@ -751,9 +774,18 @@ export class WhiteboardSyncController {
     this.pendingElements = null
     const latest = this.rebaseLocalOverAccepted(rawLatest)
     if (sceneFingerprint(latest) === this.getAcceptedFingerprint()) {
-      if (api && sceneFingerprint(api.getSceneElementsIncludingDeleted()) !== this.getAcceptedFingerprint()) {
-        this.writeScene(api, cloneElements(this.acceptedElements))
-        this.pruneLocallyMutated(this.acceptedElements)
+      if (api) {
+        const current = api.getSceneElementsIncludingDeleted()
+        const shareable = this.projectShareableElements(current, this.readyImageForFrame)
+        if (sceneFingerprint(shareable) !== this.getAcceptedFingerprint()) {
+          // Reconcile only locally private image objects here, retaining the
+          // live references used by the vendor asynchronous initializer.
+          const shareableIds = new Set(shareable.map(e => e.id))
+          const privateImages = current.filter(e => !shareableIds.has(e.id))
+          const reconciled = reconcileWithLibrary(api, privateImages, cloneElements(this.acceptedElements))
+          this.writeScene(api, reconciled)
+          this.pruneLocallyMutated(reconciled)
+        }
       }
       return
     }
