@@ -13,6 +13,7 @@ import {
   buildLessonPayload,
   canPersistLesson,
   canSendKeepalive,
+  classifyConflictReadback,
   classifySaveAnswer,
   decideLessonRestore,
   describeLessonSave,
@@ -600,5 +601,38 @@ describe('saves whose referenced images are not stored yet (B-07)', () => {
     expect(complete.missingFileIds).toEqual([])
     expect(describeLessonSave(complete).label).toBe('Saved')
     expect(lessonMatchesSavedCopy(complete)).toBe(true)
+  })
+})
+
+
+describe('a rejected revision can prove only an already-durable exact scene', () => {
+  const receipt = { roomCode: 'MATH-1234', archived: false, schemaVersion: 3, revision: 2, signature: 'complete-ink' }
+  const input = { currentScope: true, expectedRoom: receipt.roomCode, reportedRevision: 2,
+    attemptedSignature: receipt.signature, currentSignature: receipt.signature, record: receipt }
+  it('accepts a fresh exact receipt without retrying the rejected write', () => {
+    expect(classifyConflictReadback(input)).toBe('confirmed')
+    expect(classifyConflictReadback({ ...input, record: { ...receipt, revision: 3 } })).toBe('confirmed')
+  })
+  it('ignores old room, owner, permission or save-epoch scope after a delayed response', () => {
+    expect(classifyConflictReadback({ ...input, currentScope: false })).toBe('ignore')
+  })
+  it('does not settle missing, denied, stale or wrong-room receipt data', () => {
+    for (const record of [null, { ...receipt, revision: 1 }, { ...receipt, revision: 0 },
+      { ...receipt, revision: NaN }, { ...receipt, archived: true }, { ...receipt, schemaVersion: 2 },
+      { ...receipt, roomCode: 'MATH-9999' }]) {
+      expect(classifyConflictReadback({ ...input, record })).toBe('conflict')
+    }
+    expect(classifyConflictReadback({ ...input, reportedRevision: -1 })).toBe('conflict')
+    expect(classifyConflictReadback({ ...input, reportedRevision: Infinity })).toBe('conflict')
+  })
+  it('keeps divergence or a later differing draft as an explicit conflict', () => {
+    expect(classifyConflictReadback({ ...input, record: { ...receipt, signature: 'other-writer' } })).toBe('conflict')
+    expect(classifyConflictReadback({ ...input, currentSignature: 'new-local-ink' })).toBe('conflict')
+    expect(classifyConflictReadback({ ...input, currentSignature: 'other-writer',
+      record: { ...receipt, signature: 'other-writer' } })).toBe('conflict')
+  })
+  it('an exact incomplete-manifest readback is still not saved', () => {
+    expect(classifyConflictReadback(input)).toBe('confirmed')
+    expect(markLessonSaved(initialLessonSaveState(), receipt.revision, null, ['asset-missing']).status).toBe('incomplete')
   })
 })

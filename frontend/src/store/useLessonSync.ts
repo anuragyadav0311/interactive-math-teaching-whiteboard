@@ -17,6 +17,7 @@ import {
 import {
   buildLessonPayload,
   canSendKeepalive,
+  classifyConflictReadback,
   classifySaveAnswer,
   initialLessonSaveState,
   markLessonConflict,
@@ -406,9 +407,55 @@ export function useLessonSync({
       }
       persistDraftFor(draftOwnerIdRef.current, code)
       if (isLessonConflict(error)) {
-        // Retrying the same payload can only produce another 409. Stop the
-        // timer and let the user choose reload or overwrite.
+        // Never retry a rejected CAS. An older save may already have committed
+        // this exact scene during reconnect; one authorized read can prove it.
+        // Any different/missing/stale copy or changed local intent stays a
+        // genuine conflict, with the retained recovery draft and explicit UI.
         autosave.cancel()
+        scheduledSignatureRef.current = null
+        queuedForceRef.current = false
+        try {
+          const record = await fetchRoomLesson(code)
+          if (!currentScope()) return
+          const verified = record ? signatureOfRef.current(record) : null
+          const outcome = classifyConflictReadback({
+            currentScope: currentScope(),
+            expectedRoom: code,
+            reportedRevision: error.currentRevision,
+            attemptedSignature: snapshot.signature,
+            currentSignature: signatureOfRef.current(getSceneRef.current()),
+            record: record && verified !== null ? {
+              roomCode: record.roomCode, archived: record.archived,
+              schemaVersion: record.schemaVersion, revision: record.revision, signature: verified,
+            } : null,
+          })
+          if (outcome === 'ignore') return
+          if (outcome === 'confirmed' && record && verified !== null) {
+            autosave.cancel()
+            scheduledSignatureRef.current = null
+            queuedForceRef.current = false
+            failedSignatureRef.current = null
+            baseRevisionRef.current = record.revision
+            lastSignatureRef.current = verified
+            comparisonScene.current = record
+            updateState(previous => markLessonSaved(previous, record.revision, record.updatedAt, record.missingFileIds))
+            // A confirmed manifest with missing bytes is not a complete save.
+            if (record.missingFileIds.length === 0) clearConfirmedDraft(code, verified)
+            return
+          }
+        } catch {
+          if (!currentScope()) return
+          // Lost/denied readback cannot prove the rejected write is durable.
+        }
+        // A new local edit may have been queued while the read was pending.
+        // Never let it use a competing revision without teacher confirmation,
+        // and keep that newer local intent rather than only the old attempt.
+        if (signatureOfRef.current(getSceneRef.current()) !== snapshot.signature) {
+          persistDraftFor(draftOwnerIdRef.current, code)
+        }
+        autosave.cancel()
+        scheduledSignatureRef.current = null
+        queuedForceRef.current = false
         updateState((previous) =>
           markLessonConflict(previous, error.currentRevision, error.message),
         )

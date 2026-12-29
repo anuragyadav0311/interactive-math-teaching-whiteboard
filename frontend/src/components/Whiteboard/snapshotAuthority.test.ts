@@ -455,6 +455,55 @@ describe('WhiteboardSyncController acknowledgement contract', () => {
     expect(scene()[0]).toMatchObject({ id: 'a', x: 20 })
   })
 
+  it('fences old acknowledgement and debounce clocks until the matching new transport is ready', () => {
+    vi.useFakeTimers()
+    const controller = new WhiteboardSyncController()
+    const emit = vi.fn<(elements: SceneElements, meta: BoardMutationMeta) => void>()
+    controller.scheduleLocalBroadcast([boardElement('stroke', 1, 20)], true, emit, 10)
+    vi.advanceTimersByTime(20)
+    expect(emit).toHaveBeenCalledTimes(1)
+    const original = emit.mock.calls[0]
+    controller.pauseTransport()
+    controller.scheduleLocalBroadcast([boardElement('stroke', 2, 40)], true, emit, 10)
+    vi.advanceTimersByTime(6000)
+    expect(controller.retransmitPending()).toBe(false)
+    expect(emit).toHaveBeenCalledTimes(1)
+    controller.pauseTransport() // another connection ended before its joining snapshot/receipt settled
+    vi.advanceTimersByTime(6000)
+    expect(emit).toHaveBeenCalledTimes(1)
+    expect(controller.resumeTransport()).toBe(true)
+    expect(emit.mock.calls[1]).toEqual(original)
+    // The normal same-socket retry is still armed on the ready generation.
+    vi.advanceTimersByTime(2000)
+    expect(emit.mock.calls[2]).toEqual(original)
+    const { api } = fakeApi([boardElement('stroke', 2, 40)])
+    controller.handleBoardAck(api,{operationId:original[1].operationId, boardRevision:1,
+      elements:[boardElement('stroke',1,20)], applied:true, duplicate:true})
+    vi.advanceTimersByTime(60)
+    expect(emit).toHaveBeenCalledTimes(4)
+    expect(emit.mock.calls[3][1].operationId).not.toEqual(original[1].operationId)
+  })
+
+  it('never sends queued edits before an initial snapshot is ready, nor resurrects discarded or closed scope', () => {
+    vi.useFakeTimers()
+    const controller = new WhiteboardSyncController()
+    const emit = vi.fn<(elements: SceneElements, meta: BoardMutationMeta) => void>()
+    controller.pauseTransport()
+    controller.scheduleLocalBroadcast([boardElement('stroke', 1)], true, emit, 10)
+    vi.advanceTimersByTime(6000)
+    expect(emit).not.toHaveBeenCalled()
+    controller.discardLocalChanges()
+    controller.resumeTransport(undefined,false)
+    vi.advanceTimersByTime(6000)
+    expect(emit).not.toHaveBeenCalled()
+    controller.pauseTransport()
+    controller.scheduleLocalBroadcast([boardElement('different',1)], true, emit, 10)
+    controller.dispose()
+    vi.advanceTimersByTime(6000)
+    expect(emit).not.toHaveBeenCalled()
+    expect(controller.retransmitPending()).toBe(false)
+  })
+
   it('retains an explicit conflict when the server rejects a same-element edit', () => {
     const controller = new WhiteboardSyncController()
     const { api } = fakeApi()

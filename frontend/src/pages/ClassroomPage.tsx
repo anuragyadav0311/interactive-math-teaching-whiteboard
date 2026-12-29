@@ -864,6 +864,11 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const [syncController] = useState(() => new WhiteboardSyncController())
   const wsClientRef = useRef<ClassroomWebSocketClient | null>(null)
   const recoveryEvidenceRef=useRef<RecoveryEvidence|undefined>(undefined)
+  const nativeJoinGenerationRef = useRef(0)
+  const nativeJoinReadyRef = useRef(false)
+  const nativeSnapshotAppliedRef = useRef(false)
+  const nativeWriterAllowedRef = useRef(false)
+  const resumeNativeJoinRef = useRef<() => void>(() => {})
   const pendingSnapshotRef = useRef<unknown[] | null>(null)
   const pendingSnapshotMetaRef = useRef<{
     stateLost: boolean
@@ -1673,6 +1678,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
 
   // Keep the existing socket across React renders while its asynchronous
   // handlers read this card's latest accepted revision and pending draft.
+  const getCurrentViewerWrite = useEffectEvent(() => canViewerWrite)
   const onCartesianAck = useEffectEvent(acceptCartesianReceipt)
   const onCartesianStale = useEffectEvent((intent: CartesianIntent, room: GraphSpec) =>
     reconcileCartesian(intent, room))
@@ -1694,10 +1700,31 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     const localAssistanceIntents=import.meta.env.VITE_INKPLOT_ASSISTANCE_UI === '1'?assistanceIntents.current:null
     const scope = JSON.stringify([currentUser.id, roomCode])
     const joinGate = createJoinRecoveryGate()
+    const retireNativeJoin = () => {
+      joinGate.reset()
+      nativeJoinGenerationRef.current++
+      nativeJoinReadyRef.current = false
+      nativeSnapshotAppliedRef.current = false
+      nativeWriterAllowedRef.current = false
+      syncController.pauseTransport()
+      pendingSnapshotRef.current = null
+      pendingSnapshotMetaRef.current = null
+    }
+    const resumeNativeJoin = () => {
+      if (wsClientRef.current !== client || !nativeJoinReadyRef.current || !nativeSnapshotAppliedRef.current) return
+      // This is the matching generation's applied snapshot + receipt, not
+      // merely the first frame (which also marks the TCP socket connected).
+      setSettledScope(scope)
+      syncController.resumeTransport((pendingElements, meta) => {
+        client.sendBoardUpdate([...pendingElements], meta)
+      }, nativeWriterAllowedRef.current)
+    }
     const applyEvidence = (result: {settled: boolean; proof?: RecoveryEvidence} | undefined) => {
       if (!result) return
       recoveryEvidenceRef.current = result.proof
-      setSettledScope(result.settled ? scope : null)
+      nativeJoinReadyRef.current = result.settled
+      if (result.settled && nativeSnapshotAppliedRef.current) resumeNativeJoin()
+      else setSettledScope(null)
     }
 
     // A checkpoint modifies only its own presentation fields. Preserve concurrent
@@ -1716,6 +1743,11 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       onStatusChange: (nextStatus) => {
         if (wsClientRef.current !== client) return
         if (nextStatus !== 'connected') {
+          // Native network sends wait for the new join, but an independently
+          // authorized HTTP save may still complete while only the WS is lost.
+          // The next joining snapshot (not the connection status) invalidates
+          // the prior durable-lesson comparison, as before.
+          retireNativeJoin()
           clearClassPresentation()
           setInspectionEpoch(epoch=>epoch+1)
           teachingViews.clear()
@@ -1783,7 +1815,9 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           // change that arrived while this client had no socket.
           if (event.payload.viewer) {
             applyViewerSnapshot(roomCode, event.payload.viewer)
-          }
+            nativeWriterAllowedRef.current = event.payload.viewer.isHost || event.payload.viewer.canWrite
+            if (!nativeWriterAllowedRef.current) syncController.discardLocalChanges()
+          } else nativeWriterAllowedRef.current = getCurrentViewerWrite()
           // The live board is now known, so the saved-copy decision is safe.
           // Adopt evidence only after the complete snapshot has passed validation.
           if (event.payload.highlights) {
@@ -1825,11 +1859,16 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           if (decision === 'state-lost' || decision === 'conflict-local-content') {
             // Don't adopt an empty math layer before the user chooses which
             // copy to keep. Remember the room's whole competing snapshot.
+            nativeSnapshotAppliedRef.current = false
             setDesync({
               kind: decision === 'state-lost' ? 'lost' : 'conflict',
               serverElements: event.payload.elements, serverVersion: event.payload.version,
               math,
             })
+            // Record the handshake for the explicit recovery choice, but
+            // neither autosave nor automatic replay may use an unresolved scene.
+            const unresolvedJoin = joinGate.snapshot(event.payload)
+            applyEvidence(unresolvedJoin)
             return
           }
           if (decision === 'stale') return
@@ -1904,11 +1943,10 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               void hydrateLessonFiles(
                 api, event.payload.elements as readonly { type?: string; fileId?: unknown }[], undefined, true,
               )
-              syncController.retransmitPending((pendingElements, meta) => {
-                wsClientRef.current?.sendBoardUpdate([...pendingElements], meta)
-              })
+              nativeSnapshotAppliedRef.current = true
             }
           } else {
+            nativeSnapshotAppliedRef.current = false
             pendingSnapshotRef.current = event.payload.elements
             pendingSnapshotMetaRef.current = {
               stateLost: Boolean(event.payload.stateLost),
@@ -2545,6 +2583,16 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             setScenePointers((current) => Object.fromEntries(Object.entries(current).filter(([key]) => !key.startsWith(prefix))))
             setRemoteLaserTrails((current) => current.filter((trail) => !trail.key.startsWith(prefix)))
           }
+          if ((event.payload.revokeAll && !isHostView) ||
+              (event.payload.userId === currentUser.id && event.payload.canWrite === false)) {
+            nativeWriterAllowedRef.current = false
+            syncController.discardLocalChanges()
+          } else if (event.payload.userId === currentUser.id && event.payload.canWrite === true) {
+            nativeWriterAllowedRef.current = true
+            if (nativeJoinReadyRef.current && nativeSnapshotAppliedRef.current) {
+              syncController.resumeTransport(undefined, false)
+            }
+          }
           applyPermissionEvent(roomCode, event.payload)
           if (event.payload.revokeAll && !isHostView) {
             notify('The host turned off board editing for everyone else.')
@@ -2754,6 +2802,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
 
     const pendingGraphAcks = pendingGraphAcksRef.current
     wsClientRef.current = client
+    resumeNativeJoinRef.current = resumeNativeJoin
+    syncController.pauseTransport()
     client.connect()
 
     return () => {
@@ -2763,6 +2813,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       clearTimeout(cursorTimer.current)
       client.disconnect()
       wsClientRef.current = null
+      resumeNativeJoinRef.current = () => {}
+      retireNativeJoin()
       syncController.dispose()
       // The socket is gone, so no ack can arrive for anything still waiting.
       for (const entry of pendingGraphAcks.values()) {
@@ -2833,6 +2885,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         // later unrelated BOARD_ACK or an unequal durable lesson to fetch bytes.
         if (decision === 'apply' || decision === 'apply-empty') {
           void hydrateLessonFiles(api, api.getSceneElementsIncludingDeleted(), undefined, true)
+          nativeSnapshotAppliedRef.current = true
+          resumeNativeJoinRef.current()
         }
       }
       // The saved copy is applied after any live snapshot, because it was
@@ -4204,6 +4258,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       desync.serverElements,
       desync.serverVersion >= 0 ? desync.serverVersion : undefined,
     )
+    nativeSnapshotAppliedRef.current = true
+    resumeNativeJoinRef.current()
     setDesync(null)
     notify('Reloaded the board from the server.', 'recovered')
   }
@@ -4212,13 +4268,15 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     const api = excalidrawApiRef.current
     const client = wsClientRef.current
     if (!api || !client || !isHostView || !desync || recoveryUploadRunningRef.current) return
-    if (connectionStatus !== 'connected') {
-      notify('Reconnect to the room before uploading this board.', 'rejected')
+    if (connectionStatus !== 'connected' || !nativeJoinReadyRef.current) {
+      notify('Wait for the room to finish reconnecting before uploading this board.', 'rejected')
       return
     }
 
     const identity = roomIdentityRef.current
-    const current = () => roomIdentityRef.current === identity && wsClientRef.current === client
+    const generation = nativeJoinGenerationRef.current
+    const current = () => roomIdentityRef.current === identity && wsClientRef.current === client &&
+      nativeJoinGenerationRef.current === generation
     const captured = structuredClone({
       elements: api.getSceneElementsIncludingDeleted(),
       equations: equationsRef.current,
@@ -4226,13 +4284,17 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       graphAnnotations: graphAnnotationsRef.current,
     })
     recoveryUploadRunningRef.current = true
+    let confirmed = false
     try {
       if (!await uploadSceneImages()) {
         if (current()) notify('Some board images could not be uploaded. Your local copy is unchanged.', 'rejected')
         return
       }
-      if (!current()) return
+      if (!current() || !nativeJoinReadyRef.current) return
 
+      // Explicit teacher-approved conflict replacement is allowed only after
+      // the join receipt, without replaying the superseded automatic mutation.
+      syncController.resumeTransport(undefined, false)
       let sent = false
       const mutation = syncController.requestReplacement(
         captured.elements,
@@ -4298,12 +4360,16 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       }
       roomEpochRef.current = snapshot.epoch ?? roomEpochRef.current
       syncController.adoptRecoveredSnapshot(snapshot.elements, snapshot.version, snapshot.epoch)
+      confirmed = true
+      nativeSnapshotAppliedRef.current = true
+      resumeNativeJoinRef.current()
       setDesync(null)
       notify('Uploaded and confirmed this board in the room. Save to keep a durable copy.', 'recovered')
     } catch (cause) {
       if (current()) notify(cause instanceof Error ? cause.message : 'The room did not confirm the board upload.', 'rejected')
     } finally {
       recoveryUploadRunningRef.current = false
+      if (!confirmed && current()) syncController.pauseTransport()
     }
   }, [connectionStatus, currentUser.id, desync, isHostView, notify, syncController, uploadSceneImages])
 

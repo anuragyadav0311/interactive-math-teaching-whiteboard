@@ -331,6 +331,8 @@ export class WhiteboardSyncController {
   private pendingEmit: EmitMutation | null = null
   private inflight: BoardMutation | null = null
   private ackRetryTimer: number | null = null
+  private transportPaused = false
+  private transportEpoch = 0
   private conflict: BoardSyncConflict | null = null
   private lastEmit: EmitMutation | null = null
   /**
@@ -732,15 +734,17 @@ export class WhiteboardSyncController {
   }
 
   private schedulePendingFlush(api?: ExcalidrawImperativeAPI | null): void {
-    if (this.pendingTimer !== null || this.inflight !== null || this.conflict !== null) return
+    if (this.transportPaused || this.pendingTimer !== null || this.inflight !== null || this.conflict !== null) return
+    const epoch = this.transportEpoch
     this.pendingTimer = window.setTimeout(() => {
+      if (epoch !== this.transportEpoch || this.transportPaused) return
       this.pendingTimer = null
       this.flushPending(api)
     }, this.pendingIntervalMs)
   }
 
   private flushPending(api?: ExcalidrawImperativeAPI | null): void {
-    if (this.inflight !== null || this.conflict !== null) return
+    if (this.transportPaused || this.inflight !== null || this.conflict !== null) return
     const rawLatest = this.pendingElements
     const emit = this.pendingEmit ?? this.lastEmit
     if (!rawLatest || !emit) return
@@ -820,6 +824,7 @@ export class WhiteboardSyncController {
   }
 
   private sendMutation(mutation: BoardMutation, emit: EmitMutation): void {
+    if (this.transportPaused) return
     emit(mutation.elements, {
       operationId: mutation.operationId,
       baseRevision: mutation.baseRevision,
@@ -837,13 +842,35 @@ export class WhiteboardSyncController {
 
   private armAckRetry(mutation: BoardMutation, emit: EmitMutation): void {
     this.clearAckRetry()
-    if (mutation.mode !== 'merge') return
+    if (this.transportPaused || mutation.mode !== 'merge') return
+    const epoch = this.transportEpoch
     // A frame discarded before the server reads its operation id has no
     // matching response. Retry once with the same id so queued edits can drain.
     this.ackRetryTimer = window.setTimeout(() => {
+      if (epoch !== this.transportEpoch || this.transportPaused) return
       this.ackRetryTimer = null
       if (this.inflight === mutation) this.sendMutation(mutation, emit)
     }, BOARD_ACK_RETRY_MS)
+  }
+
+  /** A socket generation ended. Preserve the original immutable in-flight
+   * envelope and queued local edits but fence all automatic sends until the
+   * next authority snapshot has been applied and its receipt confirmed. */
+  pauseTransport(): void {
+    this.transportPaused = true
+    this.transportEpoch++
+    this.clearAckRetry()
+    if (this.pendingTimer !== null) {
+      window.clearTimeout(this.pendingTimer)
+      this.pendingTimer = null
+    }
+  }
+
+  /** The matching socket is ready. Explicit conflict recovery may allow its
+   * reviewed replacement without first replaying competing automatic ink. */
+  resumeTransport(emit?: EmitMutation, replay = true): boolean {
+    this.transportPaused = false
+    return replay && this.retransmitPending(emit)
   }
 
   /**
@@ -851,7 +878,7 @@ export class WhiteboardSyncController {
    * idempotency ledger seals a lost ack). Called after reconnect/snapshot.
    */
   retransmitPending(emit?: EmitMutation): boolean {
-    if (this.conflict !== null) return false
+    if (this.transportPaused || this.conflict !== null) return false
     const send = emit ?? this.lastEmit
     if (!send) return false
     if (this.inflight) {
@@ -1092,6 +1119,8 @@ export class WhiteboardSyncController {
   }
 
   dispose(): void {
+    this.transportEpoch++
+    this.transportPaused = false
     if (this.pendingTimer !== null) {
       window.clearTimeout(this.pendingTimer)
       this.pendingTimer = null

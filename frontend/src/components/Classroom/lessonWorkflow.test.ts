@@ -61,6 +61,19 @@ describe('durable lessons are owner-only in the UI', () => {
     expect(gate.snapshot({joining:true, annotationLease:'third', recovery:fresh})).toEqual({settled:false, proof:fresh})
   })
 
+  it('retiring a socket clears old early or completed receipts before another join', () => {
+    const gate = createJoinRecoveryGate()
+    gate.snapshot({joining:true,annotationLease:'old',recovery:fresh})
+    gate.reset()
+    expect(gate.receipt({lease:'old',recovery:fresh})).toBeUndefined()
+    expect(gate.snapshot({joining:true,annotationLease:'new',recovery:fresh})).toEqual({settled:false,proof:fresh})
+    expect(gate.receipt({lease:'old',recovery:fresh})).toBeUndefined()
+    expect(gate.receipt({lease:'new',recovery:fresh})).toEqual({settled:true,proof:fresh})
+    gate.reset()
+    expect(gate.snapshot({joining:true,annotationLease:'third',recovery:fresh})).toEqual({settled:false,proof:fresh})
+    expect(gate.receipt({lease:'new',recovery:fresh})).toBeUndefined()
+  })
+
   it('offers the own-board list only to signed-in accounts', () => {
     expect(dashboard).toMatch(/!isAuthenticated[\s\S]*Sign in to see your work[\s\S]*<SavedLessonsPanel/)
     expect(lessonsPanel).toContain('fetchMyLessons()')

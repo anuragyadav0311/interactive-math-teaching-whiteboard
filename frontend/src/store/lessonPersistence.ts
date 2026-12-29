@@ -373,6 +373,29 @@ export function classifySaveAnswer(input: {
   return 'saved'
 }
 
+/** A rejected CAS is not proof of a failed durable edit: another exact
+ * request may already have committed it during reconnect. Never authorize a
+ * retry here. Accept only a fresh, same-room, current-scope exact receipt. */
+export function classifyConflictReadback(input: {
+  currentScope: boolean
+  expectedRoom: string
+  reportedRevision: number
+  attemptedSignature: string
+  currentSignature: string
+  record: { roomCode: string; archived: boolean; schemaVersion: number; revision: number; signature: string } | null
+}): 'ignore' | 'conflict' | 'confirmed' {
+  if (!input.currentScope) return 'ignore'
+  const record = input.record
+  if (!record || record.roomCode !== input.expectedRoom || record.archived ||
+      record.schemaVersion !== 3 || !Number.isSafeInteger(input.reportedRevision) ||
+      input.reportedRevision < 0 || !Number.isSafeInteger(record.revision) ||
+      record.revision < 1 || record.revision < input.reportedRevision ||
+      record.signature !== input.attemptedSignature || record.signature !== input.currentSignature) {
+    return 'conflict'
+  }
+  return 'confirmed'
+}
+
 /**
  * Whether a reported scene should enter the save queue.
  *

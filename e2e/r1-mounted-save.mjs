@@ -39,7 +39,7 @@ async function reconcileVisibleComparison(c,reply){
 try {
  await server.listen()
  const {port}=server.httpServer.address()
- browser=await chromium.launch({channel:'chrome',headless:true,args:['--disable-breakpad','--disable-crash-reporter']})
+ browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,channel:process.env.CHROME_PATH?undefined:'chrome',headless:true,args:['--disable-breakpad','--disable-crash-reporter']})
  for(const [name,run] of Object.entries({
    newLiveBoard:async(c)=>{await c.cmd('newLive');await c.tick();assert.deepEqual(await c.rows(),[['N','live',0]]);await c.answer();assert.equal(await c.flush(),'saved')},
    debounceUndo:async(c)=>{await c.edit('B');await c.edit('A');await page.clock.runFor(1500);assert.equal(await c.count(),0);assert.equal(await c.flush(),'loaded')},
@@ -56,6 +56,27 @@ try {
    protectNewerDraft:async(c)=>{await c.edit('B');await c.tick();await c.edit('C');await c.cmd('exit');assert.equal(await c.cmd('draft'),'C');await c.answer();await c.start('flush');await c.countIs(2);assert.equal(await c.cmd('draft'),'C');await c.answer();await c.result('saved');assert.equal(await c.cmd('draft'),null)},
    rejectNewer:async(c)=>{await c.edit('B');await c.start('force1');await c.countIs(1);await c.answer('reject');await c.result(false,'force1');await page.clock.runFor(1600);assert.equal(await c.count(),1);assert.equal(await c.flush(),'failed')},
    conflict:async(c)=>{await c.edit('B');await c.start('force1');await c.countIs(1);await c.answer('conflict');await c.result(false,'force1');assert.equal(await c.flush(),'conflict');await page.clock.runFor(1600);assert.equal(await c.count(),1)},
+   conflictExactReadback:c=>reconcileVisibleComparison(c,'conflictSame'),
+   conflictRejectedReadback:async(c)=>{await c.edit('B');await c.start('force1');await c.countIs(1);await c.cmd('failReads');
+    await c.answer('conflictSame');await c.result(false,'force1');assert.equal(await c.flush(),'conflict');assert.equal(await c.cmd('draft'),'B');assert.equal(await c.count(),1)},
+   conflictExternalReadback:async(c)=>{await c.edit('B');await c.start('force1');await c.countIs(1);await c.answer('conflictElsewhere');
+    await c.result(false,'force1');assert.equal(await c.flush(),'conflict');assert.equal(await c.cmd('draft'),'B');assert.equal(await c.count(),1)},
+   conflictWrongRoomReadback:async(c)=>{await c.edit('B');await c.start('force1');await c.countIs(1);await c.answer('conflictWrongRoom');
+    await c.result(false,'force1');assert.equal(await c.flush(),'conflict');assert.equal(await c.cmd('draft'),'B');assert.equal(await c.count(),1)},
+   conflictIncompleteReadback:async(c)=>{await c.edit('B');await c.start('force1');await c.countIs(1);await c.answer('conflictMissing');
+    await c.result(false,'force1');assert.equal(await c.cmd('status'),'incomplete');assert.equal(await c.cmd('draft'),'B');assert.equal(await c.count(),1)},
+   conflictNewerLocalReadback:async(c)=>{await c.edit('B');await c.start('force1');await c.countIs(1);await c.cmd('holdRead');await c.answer('conflictSame');
+    await c.wait(async()=>await c.cmd('pendingReadCount')===1);await c.edit('C');await c.cmd('releaseRead');await c.result(false,'force1');
+    assert.equal(await c.flush(),'conflict');assert.equal(await c.cmd('draft'),'C');assert.equal(await c.count(),1)},
+   conflictOwnerChangedReadback:async(c)=>{await c.edit('B');await c.start('force1');await c.countIs(1);await c.cmd('holdRead');await c.answer('conflictSame');
+    await c.wait(async()=>await c.cmd('pendingReadCount')===1);await c.cmd('account');await c.ready('R');await c.cmd('releaseRead');await c.result(false,'force1');
+    assert.equal(await c.cmd('scopedDraft','u'),'B');assert.equal(await c.cmd('scopedDraft','v'),null);assert.equal(await c.flush(),'loaded');assert.equal(await c.count(),1)},
+   conflictRoomChangedReadback:async(c)=>{await c.edit('B');await c.start('force1');await c.countIs(1);await c.cmd('holdRead');await c.answer('conflictSame');
+    await c.wait(async()=>await c.cmd('pendingReadCount')===1);await c.cmd('switch');await c.ready('S');await c.cmd('releaseRead');await c.result(false,'force1');
+    assert.equal(await c.cmd('scopedDraft','u'),'B');assert.equal(await c.flush(),'loaded');assert.equal(await c.count(),1)},
+   conflictPermissionLostReadback:async(c)=>{await c.edit('B');await c.start('force1');await c.countIs(1);await c.cmd('holdRead');await c.answer('conflictSame');
+    await c.wait(async()=>await c.cmd('pendingReadCount')===1);await c.cmd('revoke');await c.cmd('releaseRead');await c.result(false,'force1');
+    assert.equal(await c.cmd('scopedDraft','u'),'B');assert.equal(await c.count(),1);assert.notEqual(await c.cmd('status'),'saved')},
    image:async(c)=>{await c.edit('B');await c.start('force1');await c.countIs(1);await c.answer('missing');await c.countIs(2);await c.answer();await c.result(true,'force1');assert.deepEqual(await c.rows(),[['R','B',1],['R','B',2]])},
    missingAgain:async(c)=>{await c.edit('B');await c.start('force1');await c.countIs(1);await c.answer('missing');await c.countIs(2);await c.answer('missing');await c.result(false,'force1');assert.equal(await c.flush(),'incomplete');assert.equal(await c.count(),2)},
    clear:async(c)=>{await c.edit('B');await c.tick();await c.edit('C');await c.cmd('clear');await c.answer();assert.equal(await c.flush(),'saved');assert.equal(await c.count(),1)},
@@ -80,4 +101,4 @@ try {
   }catch(e){console.log('FAIL mounted '+name+': '+e.message);results.push(false)}finally{await ctx.close()}
  }
 }finally {await browser?.close();await server.close()}
-assert.ok(results.length===22&&results.every(Boolean),'mounted lesson-save invariants')
+assert.ok(results.length===31&&results.every(Boolean),'mounted lesson-save invariants')

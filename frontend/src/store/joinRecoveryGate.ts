@@ -33,5 +33,10 @@ export function createJoinRecoveryGate() {
     if (buffered && buffered.lease === waiting) return receipt(buffered)!
     return {settled: false, proof: value.recovery}
   }
-  return {snapshot, receipt}
+  function reset(): void {
+    waiting = undefined
+    early = undefined
+    completed = undefined
+  }
+  return {snapshot, receipt, reset}
 }

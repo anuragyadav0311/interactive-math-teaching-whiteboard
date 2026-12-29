@@ -225,6 +225,11 @@ jobs:
           CHROME_PATH: /usr/bin/google-chrome
         run: node e2e/s8-production.mjs
 
+      - name: Verify mounted lesson save receipts and conflict isolation
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: node e2e/r1-mounted-save.mjs
+
       - name: Verify two-person teaching, transient geometry and rendered PDF layers
         env:
           CHROME_PATH: /usr/bin/google-chrome

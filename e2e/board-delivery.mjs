@@ -1,5 +1,6 @@
 /** Board reliability on a disposable FastAPI classroom with actual socket loss. */
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -68,47 +69,105 @@ async function pen(page) {
 async function observeDelivery(page, stack, mode) {
   const transmitted = []
   const replies = []
-  const observed = { sent: transmitted, replies, firstLost: null, connectionCount: 0, reconnectedSnapshot: false,
-    disconnect: null, releaseJoin: null }
+  const trace = []
+  const hash = value => createHash('sha256').update(JSON.stringify(value)).digest('hex')
+  const record = (kind, connection, message, detail = {}) => {
+    const p = message?.payload
+    const event = { sequence: trace.length + 1, monotonicMs: Math.round(performance.now() * 1000) / 1000,
+      kind, connection, ...detail, ...(p?.operationId ? { operation: hash(p.operationId), payloadDigest: hash(p) } : {}),
+      ...(message?.type === 'BOARD_ACK' ? { duplicate: !!p.duplicate, applied: !!p.applied } : {}) }
+    trace.push(event)
+    return event
+  }
+  const observed = { sent: transmitted, replies, trace, record, firstLost: null, connectionCount: 0, reconnectedSnapshots: new Set(),
+    disconnect: null, releaseJoin: null, disconnectUnready: null }
   let joinHold = mode !== 'timer'
   let heldJoinFrames = null
   const fixtureHost = new URL(stack.apiUrl).host
   await page.routeWebSocket(url => url.host === fixtureHost && url.pathname.startsWith('/ws/rooms/'), ws => {
     const connection = ++observed.connectionCount
+    // Another physical close before ready invalidates that socket's held
+    // frames; they must never be delivered to the next client generation.
+    if (heldJoinFrames) {
+      heldJoinFrames = null
+      observed.releaseJoin = null
+      observed.disconnectUnready = null
+    }
     const server = ws.connectToServer()
+    record('socket-open', connection)
+    const forward = raw => {
+      const message = eventOf(raw)
+      if (message?.type === 'BOARD_SNAPSHOT') {
+        record('snapshot-forwarded', connection, message)
+        if (connection > 1) observed.reconnectedSnapshots.add(connection)
+      }
+      if (message?.payload?.joinReady) record('join-ready-forwarded', connection, message)
+      if (message?.type === 'BOARD_ACK') record('ack-forwarded', connection, message)
+      ws.send(raw)
+    }
     ws.onMessage(raw => {
       const message = eventOf(raw)
-      if (message?.type === 'BOARD_UPDATE') transmitted.push({ payload: message.payload, connection })
+      if (message?.type === 'BOARD_UPDATE') transmitted.push({ payload: message.payload, connection,
+        event: record('update-sent', connection, message) })
       server.send(raw)
     })
     server.onMessage(raw => {
       const message = eventOf(raw)
-      if (message?.type === 'ERROR' || message?.type === 'BOARD_ACK') replies.push({ message, connection })
-      if (connection > 1 && joinHold && (heldJoinFrames || message?.payload?.joinReady)) {
+      if (message?.type === 'BOARD_SNAPSHOT') record('snapshot-received', connection, message)
+      if (message?.payload?.joinReady) record('join-ready-received', connection, message)
+      if (message?.type === 'ERROR' || message?.type === 'BOARD_ACK') replies.push({ message, connection,
+        event: record(message.type === 'BOARD_ACK' ? 'ack-received' : 'rejection-received', connection, message) })
+      if (connection > 1 && joinHold && (mode === 'offline-durable' || heldJoinFrames || message?.payload?.joinReady)) {
         // Delay, but never fabricate, the rejoin receipt and subsequent server frames.
         // Let React observe the actual unsettled snapshot before it becomes ready.
         if (!heldJoinFrames) {
           const frames = []
           heldJoinFrames = frames
           observed.releaseJoin = () => {
+            assert.equal(observed.connectionCount, connection, 'only the current join generation can be released')
             joinHold = false
             heldJoinFrames = null
-            for (const frame of frames) ws.send(frame)
+            for (const frame of frames) forward(frame)
+          }
+          observed.disconnectUnready = () => {
+            record('close-before-join-ready', connection)
+            return ws.close({ code: 1012, reason: 'Test interrupted joining socket' })
           }
         }
         heldJoinFrames.push(raw)
         return
       }
-      if (message?.type === 'BOARD_SNAPSHOT' && connection > 1) observed.reconnectedSnapshot = true
       if (!observed.firstLost && message?.type === 'BOARD_ACK' && message.payload.mode === 'merge' &&
           message.payload.applied && message.payload.elements?.some(item => item.type === 'freedraw' && !item.isDeleted)) {
         // The server and peer still accepted a normal drawing. Only the
         // first acknowledgement for this disposable client is lost.
         observed.firstLost = { payload: message.payload, connection }
-        if (mode !== 'timer') observed.disconnect = () => ws.close({ code: 1012, reason: 'Test connection interrupted' })
+        record('ack-suppressed', connection, message)
+        if (mode !== 'timer') {
+          let closePromise
+          observed.disconnect = () => {
+            if (!closePromise) {
+              record('close-requested', connection)
+              closePromise = ws.close({ code: 1012, reason: 'Test connection interrupted' })
+            }
+            return closePromise
+          }
+          if (mode === 'reconnect-partial') void observed.disconnect()
+        }
         return
       }
-      ws.send(raw)
+      // A slow gesture or test scheduler can let the legitimate 2s timer
+      // retry on the original socket before we explicitly interrupt it.
+      // Keep that operation's ACK lost on this socket too: this scenario
+      // must exercise recovery of outstanding ink across a real reconnect,
+      // not accidentally settle it first. The timer-only case is unchanged.
+      if (mode !== 'timer' && observed.firstLost?.connection === connection &&
+          message?.type === 'BOARD_ACK' &&
+          message.payload.operationId === observed.firstLost.payload.operationId) {
+        record('ack-suppressed', connection, message)
+        return
+      }
+      forward(raw)
     })
   })
   return observed
@@ -124,7 +183,7 @@ async function waitLesson(page, stack, room, owner, predicate, label) {
   }, label)
 }
 
-async function verify({ stack, browser, owner, peer, mode }) {
+async function verify({ stack, browser, owner, peer, mode, iteration = 1, throttle = 1 }) {
   const room = await createRoom(stack, owner, peer, mode)
   const writer = await browser.newPage({ viewport })
   const observer = await browser.newPage({ viewport })
@@ -135,17 +194,32 @@ async function verify({ stack, browser, owner, peer, mode }) {
     const message = eventOf(payload)
     if (message?.type === 'BOARD_UPDATE' || message?.type === 'BOARD_SNAPSHOT') peerBoards.push(message.payload.elements)
   }))
+  let delivery
+  let throttleSession
   let allowWrite
   const writeBarrier = new Promise(resolve => { allowWrite = resolve })
   try {
-    const delivery = await observeDelivery(writer, stack, mode)
+    delivery = await observeDelivery(writer, stack, mode)
+    if (throttle > 1) {
+      throttleSession = await writer.context().newCDPSession(writer)
+      await throttleSession.send('Emulation.setCPUThrottlingRate', { rate: throttle })
+    }
     let sawWrite = false
+    writer.on('response', response => {
+      if (!new URL(response.url()).pathname.endsWith('/lesson')) return
+      const request = response.request(), method = request.method()
+      if (method === 'GET' || method === 'PUT') delivery.record('lesson-response', 0, undefined, {
+        method, status: response.status(), baseRevision: method === 'PUT' ? request.postDataJSON().base_revision : null,
+      })
+    })
     if (mode !== 'timer') {
       const fixtureHost = new URL(stack.apiUrl).host
       await writer.route(url => url.host === fixtureHost && url.pathname.endsWith('/lesson'), async route => {
         if (route.request().method() === 'PUT') {
           sawWrite = true
+          delivery.record('lesson-put-held', 0)
           await writeBarrier
+          delivery.record('lesson-put-released', 0)
         }
         await route.continue()
       })
@@ -165,7 +239,28 @@ async function verify({ stack, browser, owner, peer, mode }) {
     const firstLost = await until(() => delivery.firstLost, 'server accepted the first pen update and only its ack was lost')
     const id = firstLost.payload.elements.find(element => element.type === 'freedraw' && !element.isDeleted).id
     if (mode !== 'timer') {
+      if (mode === 'reconnect-complete') {
+        // Reproduce the ordering that previously raced the original test:
+        // let the real ACK timer retry on the first socket before closing it.
+        // Both server ACKs remain lost only to this disposable writer.
+        const sameSocket = await until(() => delivery.sent.filter(frame =>
+          frame.payload.operationId === firstLost.payload.operationId &&
+          frame.connection === firstLost.connection)[1], 'the original socket timer retransmitted the lost operation')
+        const initial = delivery.sent.find(frame => frame.payload.operationId === firstLost.payload.operationId)
+        assert.deepEqual(sameSocket.payload, initial.payload, 'the pre-disconnect timer preserves the complete original envelope')
+        const heldDuplicate = await until(() => delivery.replies.find(({ message, connection }) =>
+          connection === firstLost.connection && message.type === 'BOARD_ACK' &&
+          message.payload.operationId === firstLost.payload.operationId &&
+          message.payload.duplicate), 'the actual server already answered the original-socket replay')
+        assert.equal(heldDuplicate.message.payload.applied, true)
+        console.log('PASS real timer retry on original socket received a duplicate ACK which remains lost before interruption')
+      }
       await delivery.disconnect()
+      if (partial) {
+        assert.equal(delivery.sent.filter(frame => frame.payload.operationId === firstLost.payload.operationId &&
+          frame.connection === firstLost.connection).length, 1,
+        'immediate loss closes on the first intercepted ack before the old timer can replay')
+      }
       await until(() => delivery.releaseJoin, 'the actual rejoin receipt is awaiting delivery')
       captured = await until(async () => (await draftRows(writer,owner,room)).find(d =>
         d.writer && d.recordId && d.scene.elements.some(e => e.id === id && e.points?.length > 1)), 'the interrupted writer retained a private stroke')
@@ -173,7 +268,20 @@ async function verify({ stack, browser, owner, peer, mode }) {
       assert.equal(captured.roomCode, room.room_code)
       assert.equal(captured.baseRevision, 0)
       if (partial) {
+        if (iteration % 5 === 0) {
+          const interrupted = delivery.connectionCount
+          await delivery.disconnectUnready()
+          await until(() => delivery.connectionCount > interrupted && delivery.releaseJoin,
+            'an independent new generation reaches its own held join receipt')
+          assert.ok(!delivery.sent.some(frame => frame.connection === interrupted),
+            'a socket that closed before join-ready never transmits native ink')
+        }
         await writer.mouse.move(802,446,{steps:10}); await writer.mouse.up()
+        // Keep the readiness receipt held beyond the old socket's ACK timer.
+        // Unconfirmed local ink stays private through the entire gate.
+        await sleep(2200)
+        assert.ok(!delivery.sent.some(frame => frame.connection > firstLost.connection),
+          'neither the obsolete ACK timer nor new local edits send before join-ready')
       }
       delivery.releaseJoin()
       await writer.getByRole('dialog', { name: 'Compare private recovery draft' }).waitFor()
@@ -195,7 +303,11 @@ async function verify({ stack, browser, owner, peer, mode }) {
         'the erasure leaves the original pending queue')
     }
 
-    const second = await until(() => frames()[1], 'the original operation is retransmitted')
+    // A timer replay can be the second frame without being the reconnect
+    // replay. Require the exact operation on the actual new socket instead.
+    const second = await until(() => mode === 'timer' ? frames()[1] :
+      frames().find(frame => frame.connection > firstLost.connection),
+    'the original operation is retransmitted on the expected socket')
     const result = await until(() => delivery.replies.find(({ message, connection }) =>
       connection === second.connection && message.payload.operationId === operationId &&
       (message.type === 'ERROR' || message.payload.duplicate)), 'the actual server answers the replay')
@@ -205,8 +317,15 @@ async function verify({ stack, browser, owner, peer, mode }) {
     assert.equal(result.message.payload.applied, true)
     assert.deepEqual(second.payload, frames()[0].payload, 'every field in the original drawing replay is preserved')
     if (mode !== 'timer') {
-      assert.ok(second.connection > firstLost.connection && delivery.reconnectedSnapshot,
-        'the exact retry is after a real new socket and snapshot')
+      assert.ok(second.connection > firstLost.connection && delivery.reconnectedSnapshots.has(second.connection),
+        'the exact retry is after a real new socket and its snapshot')
+      const beforeReplay = kind => delivery.trace.some(event => event.kind === kind &&
+        event.connection === second.connection && event.sequence < second.event.sequence)
+      assert.ok(beforeReplay('snapshot-forwarded'), 'the replay follows the live snapshot on that socket')
+      assert.ok(beforeReplay('join-ready-forwarded'), 'the replay follows matching join readiness on that socket')
+      const close = delivery.trace.find(event => event.kind === 'close-requested' && event.connection === firstLost.connection)
+      assert.ok(close && close.sequence < second.event.sequence && second.event.sequence < result.event.sequence,
+        'close, exact retry and actual duplicate ACK have monotonic order')
     } else {
       assert.equal(second.connection, firstLost.connection)
     }
@@ -254,6 +373,12 @@ async function verify({ stack, browser, owner, peer, mode }) {
           'only the exact complete same-writer record retires on its durable receipt')
       }
       await review.waitFor({ state: 'hidden' })
+      if (!partial) {
+        assert.equal(delivery.trace.filter(event=>event.kind==='lesson-response'&&event.method==='PUT'&&event.status===200).length,1,
+          'the complete recovered stroke commits exactly one durable write before new work')
+        assert.equal((await draftRows(writer,owner,room)).filter(d=>d.writer===captured.writer).length,0,
+          'the exact same-writer complete draft is retired, not silently replaced')
+      }
       await pen(writer)
       await drag(writer, { x: 610, y: 530 }, { x: 800, y: 570 })
       await until(() => peerBoards.some(board => board?.filter(element => element.type === 'freedraw' && !element.isDeleted).length === 2),
@@ -268,7 +393,86 @@ async function verify({ stack, browser, owner, peer, mode }) {
         '; duplicate ack, peer readback, correct comparison choice and subsequent durable ink')
     }
     assert.deepEqual(errors, [])
-  } finally { allowWrite(); await Promise.all([writer.close(), observer.close()]) }
+    // A fresh observer must receive the exact durable scene, not a duplicate
+    // operation that happened to be hidden by the currently mounted UI.
+    const cold = await browser.newPage({viewport})
+    const coldBoards = []
+    cold.on('websocket', socket => socket.on('framereceived', ({payload}) => {
+      const message = eventOf(payload)
+      if (message?.type === 'BOARD_SNAPSHOT') coldBoards.push(message.payload.elements)
+    }))
+    try {
+      await start(cold,stack,room,peer)
+      await until(() => coldBoards.some(board => {
+        const marks = (board ?? []).filter(e => e.type === 'freedraw' && !e.isDeleted)
+        return mode === 'timer' ? marks.length === 0 && board?.some(e => e.id === id && e.isDeleted) :
+          marks.length === 2 && new Set(marks.map(e=>e.id)).size === 2 && marks.some(e=>e.id===id)
+      }), 'cold new observer context confirms the unique persisted drawing effect')
+      delivery.record('cold-reload-confirmed', 0)
+    } finally { await cold.close() }
+    if (process.env.INKPLOT_DRAWING_TRACE === '1') console.log('DRAWING_TRACE', JSON.stringify({mode,iteration,throttle,trace:delivery.trace}))
+  } catch (error) {
+    if (delivery) console.log('DRAWING_FAILURE_TRACE', JSON.stringify({mode,iteration,throttle,trace:delivery.trace}))
+    throw error
+  } finally { allowWrite(); await throttleSession?.detach().catch(()=>{}); await Promise.all([writer.close(), observer.close()]) }
+}
+
+async function verifyOfflineDurable({stack,browser,owner,peer}) {
+  const room=await createRoom(stack,owner,peer,'authorized HTTP while WS interrupted')
+  const writer=await browser.newPage({viewport}), observer=await browser.newPage({viewport})
+  const peerBoards=[], httpWrites=[]
+  let delivery
+  observer.on('websocket', socket=>socket.on('framereceived',({payload})=>{
+    const message=eventOf(payload)
+    if(message?.type==='BOARD_UPDATE'||message?.type==='BOARD_SNAPSHOT')peerBoards.push(message.payload.elements)
+  }))
+  writer.on('response', response=>{
+    if(new URL(response.url()).pathname.endsWith('/lesson')&&response.request().method()==='PUT')
+      httpWrites.push(response.status())
+  })
+  const marks=board=>(board??[]).filter(e=>e.type==='freedraw'&&!e.isDeleted)
+  try {
+    delivery=await observeDelivery(writer,stack,'offline-durable')
+    const initial=writer.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/lesson')&&r.request().method()==='GET')
+    await Promise.all([start(writer,stack,room,owner),start(observer,stack,room,peer),initial])
+    await pen(writer)
+    await drag(writer,{x:620,y:405},{x:802,y:446})
+    const lost=await until(()=>delivery.firstLost,'initial accepted drawing ACK deliberately lost')
+    const first=lost.payload.elements.find(e=>e.type==='freedraw'&&!e.isDeleted).id
+    await until(()=>peerBoards.some(board=>marks(board).some(e=>e.id===first)),'peer has initial live ink')
+    await delivery.disconnect()
+    await until(()=>delivery.releaseJoin,'the new socket is awaiting its withheld snapshot')
+    assert.equal(delivery.reconnectedSnapshots.size,0)
+    // HTTP is independently authorized after the previous settled join.
+    // Draw another local stroke while the new socket cannot publish anything.
+    await pen(writer)
+    await drag(writer,{x:610,y:530},{x:800,y:570})
+    const stored=await waitLesson(writer,stack,room,owner, data=>{
+      const ink=marks(data.elements)
+      return ink.length===2&&new Set(ink.map(e=>e.id)).size===2&&ink.every(e=>e.points.length>1)&&data
+    },'authorized real HTTP save includes fresh ink before any new WS snapshot')
+    const second=marks(stored.elements).find(e=>e.id!==first).id
+    assert.ok(httpWrites.includes(200),'an authenticated actual HTTP PUT succeeded')
+    assert.equal(delivery.reconnectedSnapshots.size,0,'no new snapshot was forwarded before durable receipt')
+    assert.ok(!delivery.sent.some(f=>f.connection>lost.connection),'no new-socket native publish while handshake is held')
+    assert.ok(!peerBoards.some(b=>marks(b).some(e=>e.id===second)),'the new offline drawing has not been sent to peer')
+    delivery.record('authorized-offline-http-confirmed',0,undefined,{revision:stored.revision,inkCount:2})
+    delivery.releaseJoin()
+    await until(()=>peerBoards.some(b=>{
+      const ink=marks(b)
+      return ink.length===2&&new Set(ink.map(e=>e.id)).size===2&&ink.some(e=>e.id===first)&&ink.some(e=>e.id===second)
+    }),'after actual join both original and offline native strokes reach true peer without duplicates')
+    const confirmed=await waitLesson(writer,stack,room,owner,data=>{
+      const ink=marks(data.elements)
+      return ink.length===2&&ink.some(e=>e.id===first)&&ink.some(e=>e.id===second)&&data
+    },'durable contents remain exactly the two strokes after reconnect')
+    assert.deepEqual(marks(confirmed.elements).map(e=>[e.id,e.points]).sort(),marks(stored.elements).map(e=>[e.id,e.points]).sort())
+    if(process.env.INKPLOT_DRAWING_TRACE==='1')console.log('DRAWING_OFFLINE_TRACE',JSON.stringify(delivery.trace))
+    console.log('PASS real authorized HTTP saves newly drawn ink while WS snapshot is withheld, then exact joined recovery publishes both unique strokes')
+  } catch(error) {
+    if(delivery)console.log('DRAWING_OFFLINE_FAILURE_TRACE',JSON.stringify(delivery.trace))
+    throw error
+  } finally { await Promise.all([writer.close(),observer.close()]) }
 }
 
 export async function runDrawingDelivery({ stack, browser }) {
@@ -279,7 +483,16 @@ export async function runDrawingDelivery({ stack, browser }) {
     account('Drawing fixture writer', 'drawing-delivery-writer@example.com'),
     account('Drawing fixture observer', 'drawing-delivery-observer@example.com'),
   ])
-  for (const mode of ['reconnect-complete', 'reconnect-partial', 'timer']) await verify({ stack, browser, owner, peer, mode })
+  const repetitions = Number(process.env.INKPLOT_DRAWING_DELIVERY_REPETITIONS ?? '1')
+  assert.ok(Number.isSafeInteger(repetitions) && repetitions >= 1 && repetitions <= 20, 'bounded drawing repetitions')
+  for (let iteration=1; iteration<=repetitions; iteration++) {
+    const throttle = repetitions > 1 && iteration%5===0 ? 2 : 1
+    for (const mode of ['reconnect-complete', 'reconnect-partial', 'timer']) {
+      await verify({ stack, browser, owner, peer, mode, iteration, throttle })
+    }
+    if (repetitions > 1) console.log('DRAWING_REPETITION',iteration,'/',repetitions,'CPU throttle',throttle)
+  }
+  await verifyOfflineDurable({stack,browser,owner,peer})
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
