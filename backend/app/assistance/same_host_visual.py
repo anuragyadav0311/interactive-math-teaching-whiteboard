@@ -5,6 +5,7 @@ global configuration change or use of the teacher's localhost on another host.
 from __future__ import annotations
 
 import http.client
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -18,6 +19,7 @@ from typing import Annotated, Literal
 from pydantic import Field, StringConstraints, model_validator
 from app.assistance.contracts import StrictModel
 from app.assistance import semantic_protocol as semantic
+from app.assistance.provider_accounting import AccountingDenied, ProviderAccounting, ProviderBinding
 from app.assistance.hosted_visual import HostedVisualError, VisualAdmission, IDENTITY, LABEL, PROFILE_SOURCE, HostedSemanticRequest, reviewed_semantic, NOTATION, MANUAL, _json, validate_crop
 
 HOST,PORT="127.0.0.1",11434
@@ -164,45 +166,62 @@ class SameHostOllamaTransport:
 
 
 class SameHostRuntime:
-    def __init__(self,config,transport):
-        self.config=config;self.transport=transport;self.revisions={p.id:secrets.token_hex(16) for p in config.profiles}
+    def __init__(self,config,transport,accounting:ProviderAccounting|None=None,*,fixture_only=False):
+        if fixture_only and (isinstance(transport,SameHostOllamaTransport) or accounting is not None):raise ValueError("Synthetic fixture only.")
+        self.config=config;self.transport=transport;self.accounting=accounting;self.fixture_only=fixture_only;self.revisions={p.id:secrets.token_hex(16) for p in config.profiles}
         self.admission=VisualAdmission();self.body_slots=threading.BoundedSemaphore(4);self.discovery=threading.Lock();self.last_discovery=0
     def close(self):self.transport.close()
     def _profile(self,p,flags,state,size=0):
         return {"id":p.id,"label":p.label,"revision":self.revisions[p.id],"sources":[s for s in p.sources if getattr(flags,s)],"state":state,"size_bytes":size}
     def capabilities(self,flags):
-        return [self._profile(p,flags,"configured") for p in self.config.profiles if any(getattr(flags,s) for s in p.sources)]
+        return [self._profile(p,flags,"configured" if self.fixture_only or self.accounting is not None and self.accounting.available() else "unavailable") for p in self.config.profiles if any(getattr(flags,s) for s in p.sources)]
     def discover(self,flags,current):
+        if not self.fixture_only and (self.accounting is None or not self.accounting.available()):raise HostedVisualError('accounting')
         if not current() or not self.discovery.acquire(blocking=False):raise HostedVisualError("busy")
         try:
             if time.monotonic()-self.last_discovery<2:raise HostedVisualError("busy")
             self.last_discovery=time.monotonic()
             result=self.transport.discover(self.config.profiles,self.config.max_model_bytes)
             if not current():raise HostedVisualError("cancelled")
+            if not self.fixture_only and not self.accounting.available():raise HostedVisualError('accounting')
             return [self._profile(p,flags,state,size) for p,state,size in result if any(getattr(flags,s) for s in p.sources)]
         finally:self.discovery.release()
     def recognize(self,access,payload,current,cancelled):
-        profile=next((p for p in self.config.profiles if p.id==payload.profile_id and self.revisions[p.id]==payload.profile_revision and payload.source in p.sources),None)
-        if profile is None or not current():raise HostedVisualError("invalid")
+        profile=next((p for p in self.config.profiles if p.id==payload.profile_id and payload.source in p.sources),None)
+        if profile is None or not current() or payload.consent is not True:raise HostedVisualError("invalid")
+        if self.revisions[profile.id]!=payload.profile_revision:raise HostedVisualError('expired')
+        if not self.fixture_only and self.accounting is None:raise HostedVisualError('accounting')
         is_text=isinstance(payload,HostedSemanticRequest)
-        if is_text and (not semantic.valid_source(payload.text) or semantic.is_explicit_math(payload.text)):
-            raise HostedVisualError("invalid")
+        if is_text and (not semantic.valid_source(payload.text) or semantic.is_explicit_math(payload.text)):raise HostedVisualError("invalid")
         if not is_text:validate_crop(payload.image_base64)
         key=self.admission.admit(access,payload.request_id)
-        if not self.discovery.acquire(blocking=False):
-            self.admission.release(key);raise HostedVisualError("busy")
+        if not self.discovery.acquire(blocking=False):self.admission.release(key);raise HostedVisualError("busy")
+        ticket=None;settled=False
         try:
-            # A local daemon is not assumed cloud-disabled or in the same
-            # namespace: operator explicitly confirmed both in its fixed config.
-            if not current():raise HostedVisualError("cancelled")
+            if not current() or cancelled():raise HostedVisualError("cancelled")
+            if not self.fixture_only:
+                binding=ProviderBinding('same_host',hashlib.sha256(self.config.model_dump_json().encode()+profile.model_dump_json().encode()).hexdigest(),profile.model_name,profile.manifest_digest,payload.source)
+                ticket=self.accounting.reserve(access,payload.request_id,binding)
+            if not current() or cancelled():raise HostedVisualError("cancelled")
+            if ticket is not None:self.accounting.dispatch(ticket)
+            if not current() or cancelled():raise HostedVisualError("cancelled")
+            # The explicitly approved local-only daemon has zero monetary
+            # invoice; the active resource slot is still shared across workers.
             result=self.transport.recognize(profile,self.config.max_model_bytes,payload.source,payload.text if is_text else payload.image_base64,current,cancelled)
             if is_text:result=reviewed_semantic(payload.text,result)
-            if not current():raise HostedVisualError("cancelled")
+            if ticket is not None:self.accounting.settle(ticket);settled=True
+            if not current() or cancelled():raise HostedVisualError("cancelled")
             return {"schema_version":1,"request_id":payload.request_id,"profile_id":profile.id,"profile_revision":payload.profile_revision,"proposal":result}
-        finally:self.discovery.release();self.admission.release(key)
+        except AccountingDenied as error:
+            raise HostedVisualError('busy' if error.reason in ('busy','duplicate','capacity') else 'accounting') from None
+        finally:
+            try:
+                if ticket is not None and not settled:self.accounting.abort(ticket)
+            except AccountingDenied:raise HostedVisualError('accounting') from None
+            finally:self.discovery.release();self.admission.release(key)
 
 
-def operator_same_host_runtime(raw):
+def operator_same_host_runtime(raw,accounting=None):
     if not raw:return None
-    try:return SameHostRuntime(parse_same_host_config(raw),SameHostOllamaTransport())
+    try:return SameHostRuntime(parse_same_host_config(raw),SameHostOllamaTransport(),accounting)
     except Exception:return None

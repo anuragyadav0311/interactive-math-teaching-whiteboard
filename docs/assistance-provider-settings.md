@@ -130,3 +130,18 @@ The source-specific crop is separately confirmed before any reader call,
 and the teacher compares the unconfirmed transcription with the original
 before mathematical checking. No automatic stroke replacement or public
 sharing. See [configuration and actual protocol](assistance-provider-configuration.md).
+
+## P11 shared accounting gate
+
+The later provider-selection UI keeps the existing layout and exact model
+choice separate from authority. A hosted profile without qualified metering
+and operator-approved shared spending policy appears unselectable, not
+connected; an otherwise qualified profile with unavailable shared accounting
+is also unselectable. Configured still does not mean a real vendor is ready.
+Any failed crop-reader attempt clears its source-specific consent; another
+attempt needs a fresh explicit selection/confirmation, never automatic retry.
+A stale profile after restart says reopen AI settings and select again, without
+recovering private results or switching readers. Built-in exact mathematics,
+manual reading and existing verified practice workflows remain available.
+See [shared accounting and operating limits](assistance-provider-accounting.md).
+No real provider, credential, model, invoice or currency choice was made.

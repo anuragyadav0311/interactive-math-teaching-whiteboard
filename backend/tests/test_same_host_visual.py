@@ -77,7 +77,7 @@ class FixtureSameHost:
 def test_owner_only_explicit_discovery_and_consent_same_host_route(client,classroom,monkeypatch):
     enable(monkeypatch);monkeypatch.setenv("ASSISTANCE_SAME_HOST_OLLAMA","1")
     owner,room,writer,viewer,outsider,*_=classroom
-    fixture=FixtureSameHost();runtime=s.SameHostRuntime(config(),fixture)
+    fixture=FixtureSameHost();runtime=s.SameHostRuntime(config(),fixture,fixture_only=True)
     old=client.app.state.assistance_same_host_runtime;client.app.state.assistance_same_host_runtime=runtime
     base=f"/rooms/{room['room_code']}/assistance/v1";headers=auth_headers(owner["access_token"])
     try:

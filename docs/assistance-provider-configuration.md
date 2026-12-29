@@ -1,6 +1,6 @@
 # M9 follow-up: operator-owned provider declarations (not a live connection)
 
-This isolated follow-up adds a strict provider-neutral backend declaration and **still does not connect an AI**. The server can declare both hosted and local modes, pin each exact transport/model/revision plus endpoint/address/credential-reference boundary, and record an operator-approved preferred mode. Status in the admitted owner's existing AI tools capabilities is redacted to declared/approved mode names and `not_connected`. Neither a JSON declaration, setting `ASSISTANCE_HOSTED=1`, nor choosing a preferred mode installs a real adapter. The existing synthetic fixture is still the only language transport runnable through explicitly trusted in-process testing. The ordinary frontend and all production flags remain default-off.
+This isolated follow-up adds a strict provider-neutral backend declaration and **still does not connect an AI**. The server can declare both hosted and local modes, pin each exact transport/model/revision plus endpoint/address/credential-reference boundary, and record an operator-approved preferred mode. Status in the admitted owner's existing AI tools capabilities is redacted to declared/approved mode names and `not_connected`. Neither a JSON declaration, setting `ASSISTANCE_HOSTED=1`, nor choosing a preferred mode installs a real adapter. The older S5 synthetic fixture remains runnable only through explicitly trusted in-process testing. The separately approved visual/semantic server adapters below are not vendor-native connections and now require the shared durable accounting gate described in [provider accounting](assistance-provider-accounting.md). The ordinary frontend and every production assistance flag remain default-off.
 
 ## Configuration ownership and shape
 
@@ -146,6 +146,16 @@ operator before actual use.
 }
 ```
 
+An approved profile with no exact `metering` contract and approved shared
+accounting policy remains **unqualified**: no credential resolution or provider
+request. Default hosted spend is zero and disabled. Existing visual and semantic
+protocol envelopes gain only the exact versioned gateway accounting member
+when an operator has separately reviewed the adapter; the gateway must enforce
+maximum units and support exact bounded usage receipts. See
+[provider accounting](assistance-provider-accounting.md) for the shared policy,
+receipt and activation requirements. No real gateway, provider, model or currency
+is selected by this work.
+
 The secret reference identifies an operator-provisioned environment value
 available only to the backend (never commit it, put it in frontend build
 variables, send it in chat, include it in a profile label, or paste it into
@@ -173,15 +183,16 @@ the exact network contract for that future adapter, not a live vendor call.
   field, generated answer, code or other output establishes mathematical
   truth. The teacher verifies the reading against the visible crop and
   the independent checker validates the mathematical operation separately.
-* The backend uses ephemeral in-memory admission (2 requests/minute per
-  authorized room owner, 8/minute and 60/hour global for this reader
-  runtime; at most 2 active hosted calls, 4 admitted body streams; duplicate
-  request IDs refused for 15 minutes). Server-local additionally serializes
-  its daemon requests. Bounded response and deadlines; redacted failures,
-  no content/credential logs, raw provider packet, browser secrets, board
-  persistence, auto-retry or automatic publishing. These process-local
-  safety limits do not replace an actual provider account spend cap, which
-  is required before enabling a paid provider.
+* The backend retains the bounded process-local admission, body-stream and
+  DNS/daemon guards as additional defenses. Real server-hosted and server-local
+  reads now share a durable transactional owner-across-rooms/global rate and
+  concurrency ledger, exact model/price binding, worst-case monetary reservation
+  and no automatic retry. Unknown billing remains reserved across restarts.
+  The process-local S5 fixture is test-only; provider account/gateway hard caps,
+  exact unit tariffs and independent approval still must be verified before any
+  actual vendor activation. Bounded response/deadlines remain; neither raw
+  source/credential nor the private draft or provider usage packet enters the
+  shared board or teacher browser as accounting data.
 
 Selecting a reader or an "ask each time" preference never sends an image.
 Each actual reading demands a new exact crop/redaction decision, then

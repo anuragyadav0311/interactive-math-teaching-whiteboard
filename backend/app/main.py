@@ -16,6 +16,7 @@ load_local_env()
 
 from app.assistance.flags import load_assistance_flags
 from app.assistance.provider_config import operator_provider_state
+from app.assistance.provider_accounting import AccountingDenied, ProviderAccounting, load_provider_limits
 from app.assistance.hosted_visual import operator_hosted_visual_runtime
 from app.assistance.same_host_visual import operator_same_host_runtime
 from app.assistance.executor import SymbolicExecutor
@@ -66,8 +67,15 @@ async def lifespan(_app: FastAPI):
     # Declaration-only and startup-owned: does not resolve endpoints, keys,
     # models, or install an executor. Invalid config remains disconnected.
     _app.state.assistance_provider_state = operator_provider_state(os.getenv("ASSISTANCE_PROVIDER_CONFIG_JSON"))
-    _app.state.assistance_hosted_visual_runtime = operator_hosted_visual_runtime(os.getenv("ASSISTANCE_HOSTED_VISUAL_CONFIG_JSON")) if load_assistance_flags().hosted_visual else None
-    _app.state.assistance_same_host_runtime=operator_same_host_runtime(os.getenv("ASSISTANCE_SAME_HOST_OLLAMA_CONFIG_JSON")) if load_assistance_flags().same_host_ollama else None
+    accounting=None
+    flags=load_assistance_flags()
+    if flags.hosted_visual or flags.same_host_ollama:
+        from app.database import session as database_session
+        try:accounting=ProviderAccounting(database_session.engine,load_provider_limits(os.getenv('ASSISTANCE_PROVIDER_ACCOUNTING_JSON')))
+        except AccountingDenied:pass  # Fail closed for provider routes only; ordinary/typed tools remain.
+    _app.state.assistance_provider_accounting=accounting
+    _app.state.assistance_hosted_visual_runtime = operator_hosted_visual_runtime(os.getenv("ASSISTANCE_HOSTED_VISUAL_CONFIG_JSON"),accounting) if flags.hosted_visual else None
+    _app.state.assistance_same_host_runtime=operator_same_host_runtime(os.getenv("ASSISTANCE_SAME_HOST_OLLAMA_CONFIG_JSON"),accounting) if flags.same_host_ollama else None
     async def sweep_private_drafts():
         while True:
             await asyncio.sleep(CLEANUP_INTERVAL_SECONDS)

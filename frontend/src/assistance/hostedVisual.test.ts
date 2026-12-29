@@ -67,3 +67,17 @@ it('semantic hosted route has separate explicit consent envelope and rejects wro
   await expect(interpretHostedProblem(route,text,signal)).rejects.toThrow()
   await expect(interpretHostedProblem({...route,profile:p},text,signal)).rejects.toThrow()
 })
+
+it('unqualified hosted and unavailable server readers remain visible but cannot transfer anything',async()=>{
+  const unqualified={...p,state:'unqualified' as const}
+  expect(decodeHostedReaders([unqualified])).toEqual([unqualified])
+  const unavailable={...p,state:'unavailable' as const,size_bytes:0}
+  expect(decodeSameHostReaders([unavailable])).toEqual([unavailable])
+  const before=vi.mocked(apiRequest).mock.calls.length,signal=new AbortController().signal
+  await expect(readHostedCrop({profile:unqualified,roomId:'ROOM1'},'image',new Blob([new Uint8Array(48)],{type:'image/png'}),signal)).rejects.toThrow()
+  const {interpretHostedProblem,providerReadingExpired}=await import('./hostedVisual.ts')
+  await expect(interpretHostedProblem({profile:{...unqualified,sources:['word_problem']},roomId:'ROOM1'},'Solve x+2=3 over the real numbers.',signal)).rejects.toThrow()
+  expect(vi.mocked(apiRequest).mock.calls.length).toBe(before)
+  expect(providerReadingExpired({detail:{code:'ASSISTANCE_PROFILE_EXPIRED'},message:'arbitrary'})).toBe(true)
+  expect(providerReadingExpired({message:'ASSISTANCE_PROFILE_EXPIRED'})).toBe(false)
+})

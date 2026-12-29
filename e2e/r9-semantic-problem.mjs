@@ -47,15 +47,15 @@ server=c.Server(s);print("READY",flush=True);server.serve_forever()`
   const evidence=process.env.INKPLOT_SEMANTIC_EVIDENCE??join(stack.runDir,'semantic')
   await mkdir(evidence,{recursive:true})
   const open=async(actor,width=1440,roomCode=room.room_code)=>{
-    const ctx=await browser.newContext({viewport:{width,height:width===390?844:900},reducedMotion:'reduce'}),p=await ctx.newPage(),frames=[],requests=[],responses=[]
+    const ctx=await browser.newContext({viewport:{width,height:width===390?844:900},reducedMotion:'reduce'}),p=await ctx.newPage(),frames=[],requests=[],responses=[],responseMeta=[]
     p.on('pageerror',e=>errors.push(e.message))
     p.on('websocket',ws=>ws.on('framereceived',({payload})=>{if(typeof payload==='string')frames.push(payload)}))
     p.on('request',r=>requests.push({url:r.url(),method:r.method(),body:r.postData(),headers:r.headers()}))
-    p.on('response',r=>{if(r.url().includes('/assistance/v1/')&&r.request().method()==='POST')void r.json().then(v=>responses.push(v)).catch(()=>{})})
+    p.on('response',r=>{if(r.url().includes('/assistance/v1/')&&r.request().method()==='POST')void r.json().then(v=>{responses.push(v);responseMeta.push({path:new URL(r.url()).pathname.split('/').at(-1),status:r.status(),code:v.detail?.code??null,outcome:v.outcome?.status??null,input_revision:v.input_revision??null})}).catch(()=>{})})
     await p.addInitScript(token=>localStorage.setItem('math-classroom-auth-token-v1',token),actor.access_token)
     await p.goto(stack.webUrl+'/classroom/'+roomCode)
     await until(()=>frames.some(f=>JSON.parse(f).payload?.joinReady),'room joined')
-    return {p,ctx,requests,responses}
+    return {p,ctx,requests,responses,responseMeta}
   }
   const peer=await open(student),graphs=peer.p.locator('article[data-graph-view]'),equations=peer.p.locator('.equation-card')
   for(const mode of enabled?['hosted','same_host','device']:['disabled']){
@@ -145,6 +145,22 @@ server=c.Server(s);print("READY",flush=True);server.serve_forever()`
       await btn(preview,'Confirm Add answer').click();await progress.getByText('Graph and answer both acknowledged live').waitFor()
       await until(async()=>await equations.count()===oldEquations+1,'native answer reaches peer')
       check('ordinary one-layer graph and answer confirmed separately',await graphs.count()===oldGraphs+1&&await equations.count()===oldEquations+1)
+
+      // P11: changing classrooms does NOT replenish this teacher's rate bucket.
+      // The original owner already issued the held/retired and successful hosted
+      // requests. Prove actual rejection from a different room before starting
+      // genuinely independent synthetic-account mathematics cases.
+      const throttledRoom=await post('/rooms',owner.access_token,{name:'Disposable same-owner cross-room rate',subject:'Mathematics'})
+      const blocked=await open(owner,1440,throttledRoom.room_code),bp=blocked.p;await btn(bp,'AI tools').click();const bpanel=bp.getByRole('dialog',{name:'Private math assistance'});await bpanel.waitFor()
+      await bp.getByRole('tab',{name:'AI settings'}).click();const bsettings=bp.getByRole('region',{name:'AI settings'})
+      await bsettings.getByLabel('Preferred provider mode').selectOption('hosted');await bsettings.getByLabel('Approved hosted profile').selectOption('fixture_reader');await bsettings.getByLabel('Word problem interpretation preference').selectOption('ask')
+      await bp.getByRole('tab',{name:'Tools',exact:true}).click();await btn(bpanel,'Interpret word problem').click()
+      const bsection=bpanel.getByRole('region',{name:'Word problem interpretation'}),bconsent=bsection.getByRole('checkbox',{name:/I approve sending/});await bsection.getByLabel('Question text').fill(wrongText);await bconsent.check()
+      const refusal=bp.waitForResponse(r=>r.url().endsWith('/hosted_word_problem'))
+      await btn(bsection,'Interpret question').click();const denied=await refusal;const detail=await denied.json()
+      await until(async()=>await btn(bsection,'Interpret question').isDisabled()&&!(await bconsent.isChecked()),'same-owner rate failure clears consent')
+      check('same owner opening another classroom does not reset hosted quota; exact429, no proposal/ordinary write or exact request',denied.status()===429&&detail.detail?.code==='ASSISTANCE_BUSY'&&!Object.hasOwn(detail,'proposal')&&await bsection.getByRole('region',{name:'Unconfirmed word-problem reading'}).count()===0&&blocked.requests.filter(r=>r.url.endsWith('/hosted_word_problem')).length===1&&blocked.requests.every(r=>!r.url.endsWith('/assistance/v1/interpret'))&&await bp.locator('article[data-graph-view],.equation-card').count()===0)
+      await blocked.ctx.close()
     }
     if(mode!=='hosted'){
       // The same hosted-independent verifier also checks the actual synthetic
@@ -162,10 +178,11 @@ server=c.Server(s);print("READY",flush=True);server.serve_forever()`
     await host.ctx.close()
   }
   if(enabled){
-    // A distinct synthetic room supplies independent normal per-room rate
-    // allowance; never loosen the production 2/min owner/room admission gate.
-    const another=await post('/rooms',owner.access_token,{name:'Disposable strict semantic constraint',subject:'Mathematics'})
-    const a=await open(owner,1440,another.room_code),p=a.p;await btn(p,'AI tools').click()
+    // Independent mathematical acceptance scenarios use a separate explicitly
+    // authenticated synthetic owner, never a reset or bypass of the same account.
+    const scopeOwner=await post('/auth/register',undefined,{name:'Synthetic strict-domain teacher',email:'semantic-domain@example.com',password:'Synthetic-Semantic-Only-42!'})
+    const another=await post('/rooms',scopeOwner.access_token,{name:'Disposable strict semantic constraint',subject:'Mathematics'})
+    const a=await open(scopeOwner,1440,another.room_code),p=a.p;await btn(p,'AI tools').click()
     const panel=p.getByRole('dialog',{name:'Private math assistance'});await panel.waitFor()
     await p.getByRole('tab',{name:'AI settings'}).click();const settings=p.getByRole('region',{name:'AI settings'})
     await settings.getByLabel('Preferred provider mode').selectOption('hosted');await settings.getByLabel('Approved hosted profile').selectOption('fixture_reader')
@@ -182,17 +199,31 @@ server=c.Server(s);print("READY",flush=True);server.serve_forever()`
     check('strict bound enters new explicitly reviewed math revision only, no calculation',await panel.getByLabel('Private formula').inputValue()==='2*x=8'&&await panel.getByLabel('Real domain').inputValue()==='halfline'&&await panel.getByRole('region',{name:'Final answer'}).count()===0)
     await btn(panel,'Review interpretation').click();await panel.getByRole('region',{name:'Proposed interpretation'}).waitFor()
     await btn(panel,'Edit / back').click();await panel.getByLabel('Variables').fill('y')
-    check('edited variable retires prior independent reading, cannot reuse confirmation',await panel.getByRole('region',{name:'Proposed interpretation'}).count()===0&&await panel.getByRole('region',{name:'Final answer'}).count()===0)
-    await panel.getByLabel('Variables').fill('x');await btn(panel,'Review interpretation').click();await panel.getByRole('region',{name:'Proposed interpretation'}).waitFor()
+    check('edited variable retires prior independent reading, cannot reuse confirmation',await panel.getByRole('region',{name:'Proposed interpretation'}).count()===0&&await panel.getByRole('region',{name:'Final answer'}).count()===0&&await panel.getByLabel('Private formula').inputValue()==='2*x=8'&&await panel.getByLabel('Variables').inputValue()==='y')
+    await panel.getByLabel('Variables').fill('x');const correctedAt=a.requests.length;await btn(panel,'Review interpretation').click()
+    try{await panel.getByRole('region',{name:'Proposed interpretation'}).waitFor()}catch(error){
+      console.log('REVIEW_ACTUAL_REVISION_RED',JSON.stringify({panel:await panel.innerText(),formula:await panel.getByLabel('Private formula').inputValue(),variables:await panel.getByLabel('Variables').inputValue(),domain:await panel.getByLabel('Real domain').inputValue(),bound:await panel.getByLabel('Bound',{exact:true}).inputValue(),requests:a.requests.slice(correctedAt).filter(r=>r.url.includes('/assistance/v1/')).map(r=>({path:new URL(r.url).pathname.split('/').at(-1),kind:JSON.parse(r.body??'{}').kind,input_revision:JSON.parse(r.body??'{}').input_revision})),responses:a.responseMeta.slice(-16)}));await p.screenshot({path:join(evidence,'actual-revision-red.png')});throw error
+    }
+    check('restored original variable still proposes exact strict x<3',await panel.getByRole('region',{name:'Proposed interpretation'}).getByText('x < 3',{exact:true}).count()===1)
     await btn(panel,'Edit / back').click();await panel.getByLabel('Bound',{exact:true}).fill('5')
-    check('edited domain bound retires current reading, no stale exact answer',await panel.getByRole('region',{name:'Proposed interpretation'}).count()===0&&await panel.getByRole('region',{name:'Final answer'}).count()===0)
-    await panel.getByLabel('Bound',{exact:true}).fill('3');await btn(panel,'Review interpretation').click();await panel.getByRole('region',{name:'Proposed interpretation'}).waitFor();await btn(panel,'Solve').click();await panel.getByRole('region',{name:'Final answer'}).waitFor()
-    check('independent checked exact solver correctly refuses real root outside strict bound',await panel.locator('.assist-final').textContent()==='No real solutions')
+    check('edited domain bound retires current reading, no stale exact answer',await panel.getByRole('region',{name:'Proposed interpretation'}).count()===0&&await panel.getByRole('region',{name:'Final answer'}).count()===0&&await panel.getByLabel('Private formula').inputValue()==='2*x=8'&&await panel.getByLabel('Bound',{exact:true}).inputValue()==='5')
+    await panel.getByLabel('Bound',{exact:true}).fill('3');await btn(panel,'Review interpretation').click();await panel.getByRole('region',{name:'Proposed interpretation'}).waitFor()
+    check('restored original bound proposes exact x<3, not previously edited bound',await panel.getByRole('region',{name:'Proposed interpretation'}).getByText('x < 3',{exact:true}).count()===1)
+    await btn(panel,'Solve').click();await panel.getByRole('region',{name:'Final answer'}).waitFor()
+    const actualVerify=JSON.parse(a.requests.findLast(r=>r.url.endsWith('/assistance/v1/verify')).body)
+    await until(()=>a.responses.some(r=>r.input_revision===actualVerify.input_revision&&r.outcome?.status==='exact_checked'),'actual matched final strict checked receipt')
+    const actualChecked=a.responses.findLast(r=>r.input_revision===actualVerify.input_revision&&r.outcome?.status==='exact_checked')
+    const strictDomain=d=>d?.kind==='halfline'&&d.variable==='x'&&d.side==='upper'&&d.bound==='3'&&d.closed===false
+    const strictActual=await panel.locator('.assist-final').textContent()
+    const strictTrace={visible:strictActual,requests:a.requests.filter(r=>r.url.includes('/assistance/v1/')&&['interpret','verify','recheck'].includes(new URL(r.url).pathname.split('/').at(-1))).map(r=>{const b=JSON.parse(r.body);return{kind:b.kind,variables:b.variables,domain:b.domain,text:b.source?.text,input_revision:b.input_revision}}),responses:a.responses.filter(b=>b.outcome?.status==='reading_ready'||b.outcome?.status==='exact_checked').map(b=>({input_revision:b.input_revision,outcome:b.outcome.status,reading:b.outcome.reading?.domain,claims:b.outcome.claims?.map(c=>({kind:c.kind,set_kind:c.set_kind,roots:c.roots,value:c.value}))}))}
+    console.log('STRICT_DOMAIN_ACTUAL',JSON.stringify(strictTrace));if(strictActual!=='No real solutions')await p.screenshot({path:join(evidence,'actual-strict-result-red.png')})
+    check('independent checked exact solver correctly refuses real root outside strict bound',strictActual==='No real solutions'&&actualVerify.source.text==='2*x=8'&&actualVerify.variables.join(',')==='x'&&strictDomain(actualVerify.domain)&&actualChecked.input_revision===actualVerify.input_revision&&strictDomain(actualChecked.outcome.reading.domain)&&actualChecked.outcome.claims.length===1&&actualChecked.outcome.claims[0].kind==='exact_set'&&actualChecked.outcome.claims[0].set_kind==='empty'&&actualChecked.outcome.claims[0].roots.length===0)
     await a.ctx.close()
-    // Independent synthetic room and explicit reader change: one normal
-    // admission, no new request after retiring the approved reader.
-    const readerRoom=await post('/rooms',owner.access_token,{name:'Disposable semantic reader retirement',subject:'Mathematics'})
-    const r=await open(owner,1440,readerRoom.room_code),rp=r.p;await btn(rp,'AI tools').click();const rpanel=rp.getByRole('dialog',{name:'Private math assistance'});await rpanel.waitFor()
+    // Another independent synthetic teacher and explicit reader change: one
+    // normal admission, no new request after retiring the approved reader.
+    const retiringOwner=await post('/auth/register',undefined,{name:'Synthetic reader-retirement teacher',email:'semantic-retirement@example.com',password:'Synthetic-Semantic-Only-42!'})
+    const readerRoom=await post('/rooms',retiringOwner.access_token,{name:'Disposable semantic reader retirement',subject:'Mathematics'})
+    const r=await open(retiringOwner,1440,readerRoom.room_code),rp=r.p;await btn(rp,'AI tools').click();const rpanel=rp.getByRole('dialog',{name:'Private math assistance'});await rpanel.waitFor()
     await rp.getByRole('tab',{name:'AI settings'}).click();const rsettings=rp.getByRole('region',{name:'AI settings'})
     await rsettings.getByLabel('Preferred provider mode').selectOption('hosted');await rsettings.getByLabel('Approved hosted profile').selectOption('fixture_reader');await rsettings.getByLabel('Word problem interpretation preference').selectOption('ask')
     await rp.getByRole('tab',{name:'Tools',exact:true}).click();await btn(rpanel,'Interpret word problem').click()

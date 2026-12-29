@@ -4,6 +4,7 @@ import type {WorkspaceForm} from './workspaceIntent.ts'
 import {initialForm,operationLabels} from './workspaceIntent.ts'
 import {decodeSemanticProposal,type SemanticProposal,proposalToForm,reasonText,validSemanticText} from './semanticProblem.ts'
 import {isExplicitMath,verifySourceMeaning,type MeaningSpan} from './semanticMeaning.ts'
+import {providerReadingExpired} from './hostedVisual.ts'
 
 export interface SemanticRoute{
   label:string;destination:'device'|'hosted'|'server';key:string
@@ -32,8 +33,8 @@ function SemanticAttempt({text,setText,route,capabilities,isCurrent,onAccept,onC
     try{
       const proposal=decodeSemanticProposal(source,await route.interpret(source,controller.signal))
       if(alive.current&&active.current===controller&&!controller.signal.aborted&&current.current())setReview(proposal)
-    }catch{
-      if(alive.current&&active.current===controller&&!controller.signal.aborted)setNotice('The approved reader could not extract this problem. Review or enter the formula manually; no calculation was made.')
+    }catch(error){
+      if(alive.current&&active.current===controller&&!controller.signal.aborted)setNotice(providerReadingExpired(error)?'Reader selection expired. Reopen AI settings and select the approved reader again; nothing was calculated.':'The approved reader could not extract this problem. Review or enter the formula manually; no calculation was made.')
     }finally{if(active.current===controller){active.current=null;if(alive.current)setBusy(false)}}
   }
   let form:WorkspaceForm|null=null,meaning:ReturnType<typeof verifySourceMeaning>|null=null

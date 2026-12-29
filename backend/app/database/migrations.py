@@ -82,6 +82,9 @@ TOKEN_STATE_INDEX = "uq_email_verification_tokens_active_user"
 ROOM_LIFECYCLE_COLUMN = "status"
 FILE_COMMIT_COLUMNS = frozenset({"content_hash", "committed"})
 
+# Both additive accounting tables must be present together. No guessed adoption.
+PROVIDER_ACCOUNTING_TABLES = frozenset({"provider_accounting_state", "provider_reservations"})
+
 # Revisions that change data but no DDL. Their schema is indistinguishable from
 # the revision they follow, so detection cannot tell them apart and must not
 # report a mismatch when the recorded revision is one of these.
@@ -224,6 +227,13 @@ def detect_revision(engine: Engine) -> str | None:
             "database is missing base tables: " + ", ".join(sorted(missing))
         )
 
+    accounting_tables = PROVIDER_ACCOUNTING_TABLES & tables
+    if accounting_tables:
+        if accounting_tables != PROVIDER_ACCOUNTING_TABLES or not {"lesson_files", *JOIN_POLICY_TABLES} <= tables:
+            raise SchemaMismatch("Provider accounting schema is partially migrated")
+        if ROOM_LIFECYCLE_COLUMN not in {c["name"] for c in inspector.get_columns("rooms")} or not FILE_COMMIT_COLUMNS <= {c["name"] for c in inspector.get_columns("lesson_files")}:
+            raise SchemaMismatch("Provider accounting exists before room lifecycle schema")
+
     lesson_columns = {column["name"] for column in inspector.get_columns("lessons")}
     durable_present = LESSON_DURABLE_COLUMNS & lesson_columns
     if durable_present != LESSON_DURABLE_COLUMNS:
@@ -276,6 +286,11 @@ def detect_revision(engine: Engine) -> str | None:
         file_commit_present = FILE_COMMIT_COLUMNS <= file_columns
         lifecycle_present = ROOM_LIFECYCLE_COLUMN in room_columns
         if file_commit_present and lifecycle_present:
+            present = PROVIDER_ACCOUNTING_TABLES & tables
+            if present and present != PROVIDER_ACCOUNTING_TABLES:
+                raise SchemaMismatch("Provider accounting schema is partially migrated")
+            if present:
+                return "0009_provider_accounting"
             return "0008_room_lifecycle_and_file_commit"
         if file_commit_present or lifecycle_present:
             raise SchemaMismatch(

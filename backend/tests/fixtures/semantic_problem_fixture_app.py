@@ -39,8 +39,8 @@ async def lifespan(application):
         hosted={**CONFIG,"profiles":[{**CONFIG["profiles"][0],"protocol":"inkplot-reading-v1","sources":["word_problem"]}]}
         local={**SAME,"profiles":[{**SAME["profiles"][0],"sources":["word_problem"]}]}
         prior_h=application.state.assistance_hosted_visual_runtime;prior_s=application.state.assistance_same_host_runtime
-        application.state.assistance_hosted_visual_runtime=HostedVisualRuntime(parse_config(json.dumps(hosted)),FixtureHosted(),lambda _:"synthetic-semantic-only")
-        application.state.assistance_same_host_runtime=SameHostRuntime(parse_same_host_config(json.dumps(local)),FixtureLocal())
+        application.state.assistance_hosted_visual_runtime=HostedVisualRuntime(parse_config(json.dumps(hosted)),FixtureHosted(),lambda _:"synthetic-semantic-only",fixture_only=True)
+        application.state.assistance_same_host_runtime=SameHostRuntime(parse_same_host_config(json.dumps(local)),FixtureLocal(),fixture_only=True)
         try:yield
         finally:
             application.state.assistance_hosted_visual_runtime.close();application.state.assistance_same_host_runtime.close()

@@ -95,10 +95,10 @@ def test_owner_only_semantic_route_consent_profile_gate_replay_and_no_draft(clie
     if mode=="hosted":
         selected["protocol"]="inkplot-reading-v1"
         with pytest.raises(h.HostedVisualError):h.parse_config(json.dumps({**CONFIG,"profiles":[{**selected,"protocol":"inkplot-visual-v1"}]}))
-        fake=Hosted();resolved=[];runtime=h.HostedVisualRuntime(h.parse_config(json.dumps({**CONFIG,"profiles":[selected]})),fake,lambda r:(resolved.append(r) or SECRET))
+        fake=Hosted();resolved=[];runtime=h.HostedVisualRuntime(h.parse_config(json.dumps({**CONFIG,"profiles":[selected]})),fake,lambda r:(resolved.append(r) or SECRET),fixture_only=True)
         attr="assistance_hosted_visual_runtime"
     else:
-        fake=SameHost();resolved=[];runtime=s.SameHostRuntime(s.parse_same_host_config(json.dumps({**LOCAL,"profiles":[selected]})),fake);attr="assistance_same_host_runtime"
+        fake=SameHost();resolved=[];runtime=s.SameHostRuntime(s.parse_same_host_config(json.dumps({**LOCAL,"profiles":[selected]})),fake,fixture_only=True);attr="assistance_same_host_runtime"
     previous=getattr(client.app.state,attr);setattr(client.app.state,attr,runtime)
     try:
         caps=client.get(path+"/capabilities",headers=headers).json()
@@ -109,10 +109,12 @@ def test_owner_only_semantic_route_consent_profile_gate_replay_and_no_draft(clie
         body=dict(schema_version=1,request_id="1"*32,profile_id=selected["id"],profile_revision=runtime.revisions[selected["id"]],source="word_problem",text=SOURCE,consent=True)
         for actor,status in [(writer,403),(viewer,403),(outsider,404),(None,401)]:
             assert client.post(route,headers=auth_headers(actor["access_token"]) if actor else {},json=body).status_code==status
-        for bad in [{**body,"consent":False},{**body,"consent":1},{**body,"profile_revision":"0"*32},{**body,"text":"x"*2001},
+        for bad in [{**body,"consent":False},{**body,"consent":1},{**body,"text":"x"*2001},
                     {**body,"source":"image"},{**body,"image_base64":"x"},{**body,"room_id":"private"},{**body,"url":"https://evil.test"},
                     {**body,"text":"2*x+3=7"},{**body,"text":"2x+3=7"},{**body,"text":"x²−5x+6=0"}]:
             assert client.post(route,headers=headers,json=bad).status_code==422
+        expired=client.post(route,headers=headers,json={**body,"profile_revision":"0"*32})
+        assert expired.status_code==409 and expired.json()["detail"]["code"]=="ASSISTANCE_PROFILE_EXPIRED"
         assert not fake.calls and not resolved
         prev=client.app.state.assistance_store.count
         r=client.post(route,headers=headers,json=body);assert r.status_code==200,r.text
@@ -159,7 +161,7 @@ def test_hosted_semantic_identity_and_retired_access_no_late_proposal():
             else:authority[0]=False
             return response
     for wrong_identity in (True,False):
-        authority=[True];fake=Changing();rt=h.HostedVisualRuntime(config,fake,lambda _:SECRET)
+        authority=[True];fake=Changing();rt=h.HostedVisualRuntime(config,fake,lambda _:SECRET,fixture_only=True)
         try:
             payload=h.parse_semantic_request(json.dumps({"schema_version":1,"request_id":"1"*32,"profile_id":profile["id"],"profile_revision":rt.revisions[profile["id"]],"source":"word_problem","text":SOURCE,"consent":True}).encode())
             with pytest.raises(h.HostedVisualError):rt.recognize(SimpleNamespace(user_id="synthetic",room_id="room"),payload,lambda:authority[0],lambda:False)
@@ -209,14 +211,14 @@ def test_actual_adapters_refuse_same_numbers_wrong_relation(mode):
     if mode=='hosted':
         profile={**PROFILE,'protocol':'inkplot-reading-v1','sources':['word_problem']}
         fake=Hosted(case['proposal'])
-        runtime=h.HostedVisualRuntime(h.parse_config(json.dumps({**CONFIG,'profiles':[profile]})),fake,lambda _:SECRET)
+        runtime=h.HostedVisualRuntime(h.parse_config(json.dumps({**CONFIG,'profiles':[profile]})),fake,lambda _:SECRET,fixture_only=True)
     else:
         profile={**LOCAL_PROFILE,'sources':['word_problem']}
         class Mutated(SameHost):
             def recognize(self,p,max_bytes,source,text,current,cancelled):
                 self.calls.append((p.model_name,source,text));return case['proposal']
         fake=Mutated()
-        runtime=s.SameHostRuntime(s.parse_same_host_config(json.dumps({**LOCAL,'profiles':[profile]})),fake)
+        runtime=s.SameHostRuntime(s.parse_same_host_config(json.dumps({**LOCAL,'profiles':[profile]})),fake,fixture_only=True)
     try:
         payload=h.parse_semantic_request(json.dumps({'schema_version':1,'request_id':'1'*32,'profile_id':profile['id'],'profile_revision':runtime.revisions[profile['id']],'source':'word_problem','text':case['text'],'consent':True}).encode())
         for formula in ("2*x+3=7","2x+3=7","x²−5x+6=0"):

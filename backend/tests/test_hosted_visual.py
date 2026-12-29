@@ -47,7 +47,7 @@ class Fake:
 
 
 def runtime(fake=None,secret_resolver=lambda _:SECRET):
-    return h.HostedVisualRuntime(h.parse_config(json.dumps(CONFIG)),fake or Fake(),secret_resolver)
+    return h.HostedVisualRuntime(h.parse_config(json.dumps(CONFIG)),fake or Fake(),secret_resolver,fixture_only=True)
 
 
 def req(rt,** changes):
@@ -92,9 +92,11 @@ def test_actual_route_owner_consent_rate_and_no_private_metadata(client,classroo
             r=client.post(path+"/hosted_visual",headers=auth_headers(actor["access_token"]) if actor else {},json=req(rt))
             assert r.status_code==status
         headers=auth_headers(owner["access_token"])
-        for bad in [req(rt,consent=False),req(rt,consent=1),req(rt,profile_revision="0"*32),req(rt,profile_id="unknown"),req(rt,room_id=room["id"]),req(rt,image_base64=png(chunk(b"tEXt",b"private"))),req(rt,image_base64=png(width=1025)),req(rt,url="https://evil.test"),req(rt,schema_version=True)]:
+        for bad in [req(rt,consent=False),req(rt,consent=1),req(rt,profile_id="unknown"),req(rt,room_id=room["id"]),req(rt,image_base64=png(chunk(b"tEXt",b"private"))),req(rt,image_base64=png(width=1025)),req(rt,url="https://evil.test"),req(rt,schema_version=True)]:
             r=client.post(path+"/hosted_visual",headers=headers,json=bad)
             assert r.status_code==422,r.text
+        expired=client.post(path+"/hosted_visual",headers=headers,json=req(rt,profile_revision="0"*32))
+        assert expired.status_code==409 and expired.json()["detail"]["code"]=="ASSISTANCE_PROFILE_EXPIRED"
         assert fake.calls==[] and resolved==[]
         r=client.post(path+"/hosted_visual",headers=headers,json=req(rt))
         assert r.status_code==200,r.text
@@ -167,9 +169,10 @@ def test_transport_preconnect_pins_tls_host_never_redirects_or_reconnects():
             assert recorded[0]==("connect",("8.8.8.8",443)) and recorded[1]==("sni","api.reader-fixture.com")
             request=recorded[-1];assert request[1:3]==("POST","/v1/read") and request[3]["Authorization"]=="Bearer "+SECRET and request[3]["Host"]=="api.reader-fixture.com"
             assert SECRET.encode() not in request[4]
-            Response.status=302;before=len(recorded)
-            with pytest.raises(h.HostedVisualError):transport.post(profile,{"synthetic":True},SECRET,lambda:True,lambda:False)
-            assert len([v for v in recorded[before:] if v[0]=="request"])==1
+            for status in (302,429,503):
+                Response.status=status;before=len(recorded)
+                with pytest.raises(h.HostedVisualError):transport.post(profile,{"synthetic":True},SECRET,lambda:True,lambda:False)
+                assert len([v for v in recorded[before:] if v[0]=="request"])==1
             states=iter([True,True,False]);before=len(recorded)
             with pytest.raises(h.HostedVisualError):transport.post(profile,{"synthetic":True},SECRET,lambda:next(states),lambda:False)
             assert not [v for v in recorded[before:] if v[0]=="request"]

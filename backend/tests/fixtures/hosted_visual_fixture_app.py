@@ -34,7 +34,7 @@ async def lifespan(application):
     async with original(application):
         # Direct in-process synthetic binding, not configurable via normal
         # environment flags, does not resolve any hostname or read a secret.
-        application.state.assistance_hosted_visual_runtime=HostedVisualRuntime(parse_config(json.dumps(CONFIG)),FixtureTransport(),lambda _:"synthetic-not-real")
-        application.state.assistance_same_host_runtime=SameHostRuntime(parse_same_host_config(json.dumps(SAME)),FixtureSameHost())
+        application.state.assistance_hosted_visual_runtime=HostedVisualRuntime(parse_config(json.dumps(CONFIG)),FixtureTransport(),lambda _:"synthetic-not-real",fixture_only=True)
+        application.state.assistance_same_host_runtime=SameHostRuntime(parse_same_host_config(json.dumps(SAME)),FixtureSameHost(),fixture_only=True)
         yield
 app.router.lifespan_context=lifespan

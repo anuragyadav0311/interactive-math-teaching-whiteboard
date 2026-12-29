@@ -113,7 +113,7 @@ export default function PrivateVisualEditor({roomId,scope,api,source,localRoute,
       if(!alive.current||controller.signal.aborted||request.current!==controller||!isCurrent())return
       setProposal(reading);releaseCanvas(base.current);base.current=null;setStage('reading');setRedactMode(false);setDrag(null)
     }catch(e){if(alive.current&&request.current===controller&&!controller.signal.aborted)setError(e instanceof Error?e.message:'Could not finalize the crop.')}
-    finally{if(alive.current&&request.current===controller){request.current=null;setBusy(false)}}
+    finally{if(alive.current&&request.current===controller){request.current=null;setBusy(false);if(method==='local')setConsentedRoute(null);if(method==='hosted')setConsentedHosted(null)}}
   }
   const manualChoice=<><label className="assist-check"><input type="checkbox" checked={destination} disabled={busy} onChange={e=>{setDestination(e.target.checked);if(e.target.checked){setLocalConsent(false);setHostedConsent(false)}}}/>{readerAttempted?'Continue with manual reading. Do not send another image; only my reviewed text will go to the checker.':'Keep this crop in this private tab only. No image goes to the checker or a model; only my reviewed text will be sent.'}</label>
       <button type="button" className={localRoute||hostedRoute?"workspace-inspector-action":"workspace-inspector-action is-primary"} disabled={busy||!destination||!dimensions} onClick={()=>void finishCrop('manual')}>Confirm crop and review reading</button></>

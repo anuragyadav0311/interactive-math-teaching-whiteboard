@@ -19,6 +19,7 @@ import { PublicPlacement } from './PublicPlacement.tsx'
 import { ApiError } from '../services/api.ts'
 import { currentTidyRows } from './inkTidySource.ts'
 import { createGraphRevealIntent,type GraphRevealIntent } from './graphRevealIntent.ts'
+import { deferPrivateFormulaFocus } from './privateFormulaFocus.ts'
 import AISettingsPanel from './AISettingsPanel.tsx'
 import { initialProviderPreferences,type ProviderPreferences } from './providerPreferences.ts'
 import type { LocalSettingsState } from './LocalCompanionSettings.tsx'
@@ -172,11 +173,13 @@ export default function MathAssistWorkspace(props:Props){
   const [hubNotice,setHubNotice]=useState('')
   const revision=useRef(0),generation=useRef(0),staleRef=useRef(false),detachedRef=useRef(false),closed=useRef(false)
   const graphReveal=useRef<GraphRevealIntent|null>(null)
+  const formulaFocusLease=useRef<(()=>void)|null>(null)
+  const cancelFormulaFocus=()=>{formulaFocusLease.current?.();formulaFocusLease.current=null}
   const cancelGraphReveal=()=>{graphReveal.current?.cancel();graphReveal.current=null}
   const currentProps=useRef(props)
   useEffect(()=>{currentProps.current=props},[props])
   const retire=()=>{
-    cancelGraphReveal();++generation.current;jobs.retire();reviewSubmitting.current=false;setRecheckInterrupted(false);setPhase('idle');setPrepared(null);setAnswer(null);setPlot(null);setMessage('');setExpired(false);setCorrection(null);setHistory([]);setHistorical(null);setTeacherComment('')
+    cancelFormulaFocus();cancelGraphReveal();++generation.current;jobs.retire();reviewSubmitting.current=false;setRecheckInterrupted(false);setPhase('idle');setPrepared(null);setAnswer(null);setPlot(null);setMessage('');setExpired(false);setCorrection(null);setHistory([]);setHistorical(null);setTeacherComment('')
   }
   const isSourceCurrent=()=>detachedRef.current||sourceStillCurrent(selection,api,currentProps.current.readEquations())
   const localCurrent=()=>!closed.current&&!staleRef.current&&isSessionCurrent(sessionGeneration)&&isSourceCurrent()
@@ -193,7 +196,7 @@ export default function MathAssistWorkspace(props:Props){
     const onChange=()=>{if(!detachedRef.current&&!staleRef.current&&!sourceStillCurrent(selection,api,currentProps.current.readEquations()))staleHandler.current()}
     const unboard=api.onChange(onChange)
     onChange()
-    const closeWorkspace=()=>{closed.current=true;const previous=localRef.current;localRef.current=null;if(previous)void previous.session.disconnect();cancelGraphReveal();++generation.current;jobs.retire()}
+    const closeWorkspace=()=>{closed.current=true;const previous=localRef.current;localRef.current=null;if(previous)void previous.session.disconnect();cancelFormulaFocus();cancelGraphReveal();++generation.current;jobs.retire()}
     return ()=>{closeWorkspace();unsubscribe();unboard()}
   },[api,selection,jobs,sessionGeneration])
   useEffect(()=>{
@@ -223,10 +226,11 @@ export default function MathAssistWorkspace(props:Props){
     return ()=>{clearTimeout(timer);document.removeEventListener('visibilitychange',check);window.removeEventListener('focus',check)}
   },[expiry,jobs])
   const current=(g:number)=>!closed.current&&generation.current===g&&!staleRef.current&&isSessionCurrent(sessionGeneration)&&isSourceCurrent()
+  const focusFormula=()=>{cancelFormulaFocus();const g=generation.current;formulaFocusLease.current=deferPrivateFormulaFocus(props.host,()=>textarea.current,()=>current(g))}
   const localReady=capabilities.local_companion===true&&providerPreferences.mode==='local'&&localState?.session.available&&!!localState.model
   const visualFeature=visualMode==='selected'&&selection.visual?.kind==='ink'?'ink_reading':'image_reading'
-  const selectedHosted=providerPreferences.mode==='hosted'&&hostedProfile?capabilities.hosted_readers?.find(p=>p.id===hostedProfile.id&&p.revision===hostedProfile.revision):undefined
-  const selectedServer=providerPreferences.mode==='same_host'&&sameHostState?.selected?.state==='ready'&&capabilities.same_host_readers?.some(p=>p.id===sameHostState.selected?.id&&p.revision===sameHostState.selected?.revision)?sameHostState.selected:undefined
+  const selectedHosted=providerPreferences.mode==='hosted'&&hostedProfile?capabilities.hosted_readers?.find(p=>p.id===hostedProfile.id&&p.revision===hostedProfile.revision&&p.state==='configured'):undefined
+  const selectedServer=providerPreferences.mode==='same_host'&&sameHostState?.selected?.state==='ready'&&capabilities.same_host_readers?.some(p=>p.id===sameHostState.selected?.id&&p.revision===sameHostState.selected?.revision&&p.state==='configured')?sameHostState.selected:undefined
   const selectedServerReader=selectedHosted??selectedServer
   const hostedRoute:HostedRecognitionRoute|undefined=selectedServerReader&&selectedServerReader.sources.includes(visualFeature==='ink_reading'?'ink':'image')&&providerPreferences.features[visualFeature]==='ask'?{profile:selectedServerReader,roomId,mode:selectedServer?'same_host':'hosted'}:undefined
   const localRoute=localReady&&providerPreferences.features[visualFeature]==='ask'&&localState?.model?.vision?{session:localState.session,model:localState.model}:undefined
@@ -251,7 +255,7 @@ export default function MathAssistWorkspace(props:Props){
     // exact private authority only until the next admitted revision atomically
     // retires it server-side; no shared object is ever edited here.
     setHistorical(historicalResult(answer,plot)??historical);cancelGraphReveal();++generation.current;jobs.advance();setCorrection({target,original:{...form},request:prepared.request});setPrepared(null);setAnswer(null);setPlot(null);setMessage('');setExpired(false)
-    requestAnimationFrame(()=>textarea.current?.focus());return true
+    focusFormula();return true
   }
   const patch=(next:Partial<WorkspaceForm>)=>{
     if(!valid()||correction&&phase!=='idle')return
@@ -350,7 +354,7 @@ export default function MathAssistWorkspace(props:Props){
   }
   const useTyped=()=>{
     setSemanticText(null);retire();setVisualMode(null);setVisualReviewed(false);setTidyMode(null);setConversionPending(false);setInkReading(null);detachedRef.current=true;staleRef.current=false;setDetached(true);setStale(false);setDigests(null);setForm(initialForm(capabilities));setReviewOpen(false)
-    requestAnimationFrame(()=>textarea.current?.focus())
+    focusFormula()
   }
   const startVisual=(mode:'selected'|'local',convert=false)=>{
     setSemanticText(null)
@@ -364,7 +368,7 @@ export default function MathAssistWorkspace(props:Props){
     const convert=reviewedInk&&conversionPending
     retire();setVisualMode(null);setVisualReviewed(true);setConversionPending(false);setInkReading(reviewedInk?text:null);setForm(f=>({...f,text}))
     if(convert)setTidyMode('copy')
-    else requestAnimationFrame(()=>textarea.current?.focus())
+    else focusFormula()
   }
   const startConvert=()=>{
     if(!tidyEligible||!valid()||selection.visual?.kind!=='ink'||detachedRef.current)return
@@ -378,7 +382,7 @@ export default function MathAssistWorkspace(props:Props){
     // an inferred system of equations. Preserve their inclusion/order locally.
     const selected=ordered.filter(i=>included.includes(i))
     setForm(f=>({...f,text:selected.length===1?selection.items[selected[0]].formula??'':''}))
-    setSelectionApplied(true);setReviewOpen(false);requestAnimationFrame(()=>textarea.current?.focus())
+    setSelectionApplied(true);setReviewOpen(false);focusFormula()
   }
   const changeInclusion=(next:number[])=>{retire();setIncluded(next);setSelectionApplied(false);setForm(f=>({...f,text:''}))}
   const move=(index:number,delta:number)=>{
@@ -443,7 +447,7 @@ export default function MathAssistWorkspace(props:Props){
       </section>:null}
       {stale?<div role="alert" className="assist-note"><strong>Source changed</strong><p>The selection was changed, edited or removed. Reselect it on the board and open AI tools again, or start with new typed input.</p><button className="workspace-inspector-action" onClick={useTyped}>Start with typed input</button><button className="workspace-inspector-action" onClick={props.onClose}>Close and reselect</button></div>:<>
         {semanticText!==null?<SemanticProblemPanel initialText={semanticText} route={semanticRoute} capabilities={capabilities} isCurrent={localCurrent}
-          onAccept={next=>{if(valid()){retire();setSemanticText(null);detachedRef.current=true;setDetached(true);setDigests(null);setForm(next);requestAnimationFrame(()=>textarea.current?.focus())}}}
+          onAccept={next=>{if(valid()){retire();setSemanticText(null);detachedRef.current=true;setDetached(true);setDigests(null);setForm(next);focusFormula()}}}
           onClose={()=>setSemanticText(null)} onSettings={()=>setActiveTab('settings')}/>:tidyMode&&selection.visual?.kind==='ink'?<Suspense fallback={<p role="status">Opening private ink review…</p>}>
           {tidyMode==='smooth'?<TidyPanel mode="smooth" roomId={roomId} scope={scope} api={api} selection={selection.visual} sessionGeneration={sessionGeneration}
             isCurrent={()=>!closed.current&&!staleRef.current&&isSourceCurrent()} inkBoardSettled={props.inkBoardSettled} inkBoardRevision={props.inkBoardRevision} forgetInkIntent={props.forgetInkIntent} track={props.trackPlacement} onClose={()=>setTidyMode(null)}/>
@@ -495,7 +499,7 @@ export default function MathAssistWorkspace(props:Props){
           {form.operation==='solve_and_graph'?<label>Graph representation<select aria-label="Graph representation" value={choice} onChange={e=>{retire();setChoice(e.target.value as 'residual'|'two_curves')}}><option value="residual">Residual: left − right</option><option value="two_curves">Both sides as separate curves</option></select></label>:null}
           {correction?<label>Teacher comment (optional)<textarea className="assist-teacher-comment" value={teacherComment} disabled={busy} onChange={e=>setTeacherComment(e.target.value)} maxLength={160} rows={2}/></label>:null}
           {!ready?<button className="workspace-inspector-action is-primary" disabled={busy} onClick={()=>void prepare()}>{correction?'Review corrected reading':prepared?'Retry interpretation':'Review interpretation'}</button>:null}
-          {correction?<button className="workspace-inspector-action" disabled={busy} onClick={()=>{retire();setForm(initialForm(capabilities));requestAnimationFrame(()=>textarea.current?.focus())}}>Discard correction and start again</button>:null}
+          {correction?<button className="workspace-inspector-action" disabled={busy} onClick={()=>{retire();setForm(initialForm(capabilities));focusFormula()}}>Discard correction and start again</button>:null}
         </section>:null}
         {expired?<p className="assist-note" role="status">Private draft expired. Review the input again to continue.</p>:null}
         {message?<p className="assist-note" role="status">{message}</p>:null}
@@ -504,7 +508,7 @@ export default function MathAssistWorkspace(props:Props){
           <div tabIndex={-1} ref={reviewFocus}><ReviewReading reading={prepared.snapshot.outcome.reading} originalText={prepared.request.source.kind==='typed'?prepared.request.source.text:''} confirmed={Boolean(answer||plot)||phase==='verify'||phase==='preview'}/></div>
           <div className="assist-actions">
             {!answer&&!plot&&!busy&&!recheckInterrupted?<button className="workspace-inspector-action is-primary" disabled={prepared.snapshot.outcome.reading.uncertain_spans.length>0} onClick={e=>void confirm(e.currentTarget)}>{operationLabels[form.operation]}</button>:null}
-            <button className="workspace-inspector-action" disabled={busy&&Boolean(capabilities.recheck)||recheckInterrupted} onClick={()=>{if(!startCorrection()){retire();requestAnimationFrame(()=>textarea.current?.focus())}}}>Edit / back</button>
+            <button className="workspace-inspector-action" disabled={busy&&Boolean(capabilities.recheck)||recheckInterrupted} onClick={()=>{if(!startCorrection()){retire();focusFormula()}}}>Edit / back</button>
           </div>
         </>:<OutcomeNotice snapshot={prepared.snapshot}/>:null}
         {answer&&phase!=='recheck_graph'?goodAnswer&&(answer.outcome.status==='exact_checked'||answer.outcome.status==='numerical_estimate')?<CheckedAnswer outcome={answer.outcome}/>:<>
@@ -520,7 +524,7 @@ export default function MathAssistWorkspace(props:Props){
             answer={answer} plot={plot} sourceRefs={detached?[]:ordered.filter(i=>included.includes(i)).map(i=>({kind:selection.items[i].kind,object_id:selection.items[i].id,object_version:selection.items[i].version,source_digest:digests![i]}))}
             position={props.placementLocation} track={props.trackPlacement} isCurrent={(()=>{const g=generation.current;return()=>current(g)})()}/>:null}
         {capabilities.recheck&&currentReview&&!recheckInterrupted?<RevisionNotice review={currentReview}/>:null}
-        {(recheckInterrupted||!busy&&!correction&&currentReview&&['ambiguous','disagreement'].includes(currentReview.disposition))?<button className="workspace-inspector-action is-primary" onClick={()=>{retire();requestAnimationFrame(()=>textarea.current?.focus())}}>Start new private review</button>:null}
+        {(recheckInterrupted||!busy&&!correction&&currentReview&&['ambiguous','disagreement'].includes(currentReview.disposition))?<button className="workspace-inspector-action is-primary" onClick={()=>{retire();focusFormula()}}>Start new private review</button>:null}
         {capabilities.recheck&&!busy&&!correction&&!recheckInterrupted&&latestSnapshot()?<section className="assist-reading" aria-label="Private recheck options">
           <h3>Review or recheck</h3><p className="workspace-inspector-note">Choose a separate private source, calculation or graph check. A disagreement or unsupported check is unconfirmed; no classroom object changes or publication.</p>
           <label>Teacher comment (optional)<textarea className="assist-teacher-comment" value={teacherComment} onChange={e=>setTeacherComment(e.target.value)} maxLength={160} rows={2}/></label>

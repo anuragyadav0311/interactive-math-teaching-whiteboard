@@ -638,6 +638,7 @@ async def _server_visual(room_id,request,credential,same_host,semantic=False):
                 await asyncio.sleep(.1)
                 if await request.is_disconnected():cancel.set()
             result=await job
+            if not await run_in_threadpool(current):raise HostedVisualError("cancelled")
             return JSONResponse(result,headers=_PRIVATE_HEADERS)
         finally:
             cancel.set()
@@ -645,6 +646,9 @@ async def _server_visual(room_id,request,credential,same_host,semantic=False):
     except HostedVisualError as error:
         mapping={"invalid":(422,"ASSISTANCE_INVALID_REQUEST","Invalid or unavailable approved hosted reading input."),
                  "busy":(429,"ASSISTANCE_BUSY","The approved reader's recent request limit was reached."),
+                 "expired":(409,"ASSISTANCE_PROFILE_EXPIRED","Reader selection expired. Reopen AI settings and select the approved reader again."),
+                 "budget":(503,"ASSISTANCE_UNAVAILABLE","Hosted reading is not qualified for the approved spending limits."),
+                 "accounting":(503,"ASSISTANCE_UNAVAILABLE","Reader accounting is unavailable; use manual reading. Do not automatically retry."),
                  "credential":(503,"ASSISTANCE_UNAVAILABLE","The operator must configure the approved hosted credential."),
                  "cancelled":(409,"ASSISTANCE_AUTHORITY_CHANGED","Reader request was cancelled or private access changed."),
                  "offline":(503,"ASSISTANCE_UNAVAILABLE","Ollama is not reachable on the InkPlot server loopback."),
@@ -678,6 +682,7 @@ async def same_host_readers(room_id:str,request:Request,credential:HTTPAuthoriza
             try:return _auth(room_id,credential)==original
             except Exception:return False
         readers=await run_in_threadpool(runtime.discover,flags,current)
+        if not await run_in_threadpool(current):raise HostedVisualError("cancelled")
         return JSONResponse({"schema_version":1,"readers":readers},headers=_PRIVATE_HEADERS)
     except HostedVisualError as error:
         return _error(429 if error.code=="busy" else 503,"ASSISTANCE_UNAVAILABLE","Server-local reader discovery is unavailable or busy.")

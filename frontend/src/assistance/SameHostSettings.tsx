@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from 'react'
 import {discoverSameHost,type SameHostReader} from './hostedVisual.ts'
 export interface SameHostState{readers:SameHostReader[];selected:SameHostReader|null}
 interface Props{roomId:string;state:SameHostState|null;onChange:(value:SameHostState|null)=>void;isCurrent:()=>boolean}
-const status={configured:'Not checked',ready:'Ready',offline:'Offline',not_installed:'Not installed',ineligible:'Ineligible'}
+const status={configured:'Not checked',ready:'Ready',offline:'Offline',not_installed:'Not installed',ineligible:'Ineligible',unavailable:'Accounting unavailable'}
 export default function SameHostSettings({roomId,state,onChange,isCurrent}:Props){
   const [busy,setBusy]=useState(false),[notice,setNotice]=useState('')
   const active=useRef<AbortController|null>(null),alive=useRef(false)

@@ -46,3 +46,13 @@ describe('provider settings remain inert, redacted and separate from actual cons
     expect(html).not.toContain('http://')
   })
 })
+
+it('renders an unqualified hosted profile as disabled without claiming connection or enabling a provider',()=>{
+  const unavailable={id:'unqualified',label:'Unqualified approved profile',revision:'e'.repeat(32),sources:['image' as const],state:'unqualified' as const}
+  const preferences=preferMode(initialProviderPreferences(),'hosted')
+  const html=renderToStaticMarkup(<AISettingsPanel capabilities={{...capabilities,hosted_readers:[unavailable]}} preferences={preferences} onChange={()=>{}} onHostedChange={()=>{}}/>)
+  expect(html).toContain('Not qualified for spending')
+  expect(html).toContain('Hosted reading is not qualified for approved spending limits')
+  expect(html).toContain('No AI model connected')
+  expect(html).toMatch(/<option[^>]*value="unqualified"[^>]*disabled|<option[^>]*disabled[^>]*value="unqualified"/)
+})

@@ -34,8 +34,8 @@ export default function AISettingsPanel({capabilities,preferences,onChange,local
   const localEnabled=capabilities.local_companion===true&&preferences.mode==='local'&&!!onLocalChange&&!!isCurrent
   const localConnected=localEnabled&&!!localState?.session.available&&!!localState.model
   const hostedEnabled=preferences.mode==='hosted'&&!!onHostedChange&&Boolean(capabilities.hosted_readers?.length)
-  const hostedSelected=hostedEnabled&&!!hostedProfile
-  const sameHostEnabled=preferences.mode==='same_host'&&!!onSameHostChange&&!!isCurrent&&!!roomId&&Boolean(capabilities.same_host_readers?.length)
+  const hostedSelected=hostedEnabled&&hostedProfile?.state==='configured'&&capabilities.hosted_readers?.some(p=>p.id===hostedProfile.id&&p.revision===hostedProfile.revision&&p.state==='configured')
+  const sameHostEnabled=preferences.mode==='same_host'&&!!onSameHostChange&&!!isCurrent&&!!roomId&&Boolean(capabilities.same_host_readers?.some(p=>p.state==='configured'))
   const sameHostSelected=sameHostEnabled&&!!sameHostState?.selected
   const renderFeature=(feature:ProviderFeature)=>{
         const state=providerFeatureState(preferences,feature,status)
@@ -61,12 +61,13 @@ export default function AISettingsPanel({capabilities,preferences,onChange,local
 
     </div>
     {localEnabled?<LocalCompanionSettings state={localState} onChange={onLocalChange!} isCurrent={isCurrent!} semanticEnabled={capabilities.word_problem===true}/>:null}
-    {preferences.mode==='same_host'?(sameHostEnabled?<SameHostSettings roomId={roomId!} state={sameHostState} onChange={onSameHostChange!} isCurrent={isCurrent!}/>:<section className="assist-settings-card"><h3>Server-local reader</h3><p className="workspace-inspector-note">Not configured. For remote InkPlot, choose Local on this device.</p></section>):null}
+    {preferences.mode==='same_host'?(sameHostEnabled?<SameHostSettings roomId={roomId!} state={sameHostState} onChange={onSameHostChange!} isCurrent={isCurrent!}/>:<section className="assist-settings-card"><h3>Server-local reader</h3><p className="workspace-inspector-note">{capabilities.same_host_readers?.some(p=>p.state==='unavailable')?'Shared reader accounting unavailable. Built-in maths remains available.':'Not configured. For remote InkPlot, choose Local on this device.'}</p></section>):null}
     {preferences.mode==='hosted'?<section className="assist-settings-card" aria-label="Approved hosted API reader">
       <h3>Hosted reader</h3>
-      {hostedEnabled?<><label>Approved profile<select aria-label="Approved hosted profile" value={hostedProfile?.id??''} onChange={e=>onHostedChange?.(capabilities.hosted_readers?.find(p=>p.id===e.target.value)??null)}>
-        <option value="">Choose an approved reader</option>{capabilities.hosted_readers!.map(p=><option value={p.id} key={p.id}>{p.label}</option>)}</select></label>
-        {hostedSelected?<p role="status" className="workspace-inspector-note">Configured · not live-verified. A hosted reading sends only the crop or question you approve.</p>:null}
+      {hostedEnabled?<><label>Approved profile<select aria-label="Approved hosted profile" value={hostedSelected?hostedProfile?.id??'':''} onChange={e=>onHostedChange?.(capabilities.hosted_readers?.find(p=>p.id===e.target.value&&p.state==='configured')??null)}>
+        <option value="">Choose an approved reader</option>{capabilities.hosted_readers!.map(p=><option value={p.id} key={p.id} disabled={p.state!=='configured'}>{p.label}{p.state==='unqualified'?' · Not qualified for spending':p.state==='unavailable'?' · Accounting unavailable':''}</option>)}</select></label>
+        {!capabilities.hosted_readers!.some(p=>p.state==='configured')?<p role="status" className="workspace-inspector-note">{capabilities.hosted_readers!.some(p=>p.state==='unavailable')?'Hosted accounting is unavailable. Built-in tools remain available.':'Hosted reading is not qualified for approved spending limits. Built-in tools remain available.'}</p>:null}
+        {hostedSelected?<p role="status" className="workspace-inspector-note">Configured · approved accounting limits; live connection not verified. A hosted reading sends only the crop or question you approve.</p>:null}
       </>:<p className="workspace-inspector-note">No approved hosted reader yet. Ask the deployment operator to configure one.</p>}
     </section>:null}
     <fieldset className="assist-settings-card assist-settings-policy"><legend>Offer AI for</legend>

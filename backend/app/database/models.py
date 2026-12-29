@@ -3,6 +3,8 @@ import uuid
 
 from sqlalchemy import (
     Boolean,
+    BigInteger,
+    CheckConstraint,
     DateTime,
     ForeignKey,
     Index,
@@ -390,4 +392,57 @@ class EmailVerificationToken(Base):
     # that forgets to set it produces a usable link rather than a dead one.
     status: Mapped[str] = mapped_column(
         String(16), nullable=False, server_default="active", default="active"
+    )
+
+
+class ProviderAccountingState(Base):
+    """Single shared serialization row, created atomically on first use."""
+    __tablename__ = "provider_accounting_state"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    serial: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    last_epoch_ms: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    policy_key: Mapped[str | None] = mapped_column(String(64))
+    currency: Mapped[str | None] = mapped_column(String(3))
+    __table_args__ = (CheckConstraint("id = 1", name="ck_provider_accounting_singleton"),)
+
+
+class ProviderReservation(Base):
+    """Content-free, immutable dispatch identity; no foreign-key cascade resets spend."""
+    __tablename__ = "provider_reservations"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    request_key: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    owner_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    scope_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    binding_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    model_id: Mapped[str] = mapped_column(String(120), nullable=False)
+    model_revision: Mapped[str] = mapped_column(String(96), nullable=False)
+    source: Mapped[str] = mapped_column(String(16), nullable=False)
+    mode: Mapped[str] = mapped_column(String(16), nullable=False)
+    price_version: Mapped[str] = mapped_column(String(96), nullable=False)
+    currency: Mapped[str | None] = mapped_column(String(3))
+    max_input: Mapped[int] = mapped_column(Integer, nullable=False)
+    max_output: Mapped[int] = mapped_column(Integer, nullable=False)
+    max_image: Mapped[int] = mapped_column(Integer, nullable=False)
+    input_rate: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    output_rate: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    image_rate: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    max_cost: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    actual_input: Mapped[int | None] = mapped_column(Integer)
+    actual_output: Mapped[int | None] = mapped_column(Integer)
+    actual_image: Mapped[int | None] = mapped_column(Integer)
+    actual_cost: Mapped[int | None] = mapped_column(BigInteger)
+    state: Mapped[str] = mapped_column(String(16), nullable=False)
+    created_ms: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    expires_ms: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    dispatched_ms: Mapped[int | None] = mapped_column(BigInteger)
+    completed_ms: Mapped[int | None] = mapped_column(BigInteger)
+    __table_args__ = (
+        CheckConstraint("state IN ('reserved','dispatched','unknown','settled','void','max_charge')", name="ck_provider_reservation_state"),
+        CheckConstraint("mode IN ('hosted','same_host')", name="ck_provider_reservation_mode"),
+        CheckConstraint("max_cost >= 0 AND (actual_cost IS NULL OR (actual_cost >= 0 AND actual_cost <= max_cost))", name="ck_provider_reservation_cost"),
+        CheckConstraint("expires_ms > created_ms", name="ck_provider_reservation_expiry"),
+        Index("ix_provider_reservation_created", "created_ms"),
+        Index("ix_provider_reservation_owner_created", "owner_key", "created_ms"),
+        Index("ix_provider_reservation_state", "state"),
+        Index("ix_provider_reservation_completed", "completed_ms"),
     )

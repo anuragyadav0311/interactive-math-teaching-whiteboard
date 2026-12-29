@@ -202,6 +202,50 @@ def _source_revision(source) -> str:
     return current_revision(source) or "unstamped"
 
 
+def provider_accounting_command(args) -> int:
+    """Server-operator only, no network, secrets, prompts or raw account IDs."""
+    import json
+    import os
+    from sqlalchemy import func,select
+    from sqlalchemy.exc import SQLAlchemyError
+    from app.database import session
+    from app.database.models import ProviderReservation
+    from app.assistance.provider_accounting import AccountingDenied,ProviderAccounting,ProviderLimits,load_provider_limits
+    try:
+        if not session.schema_state().ready:
+            print('Provider accounting schema unavailable; use the reviewed migration workflow.')
+            return 1
+        if args.command=='provider-accounting-status':
+            table=ProviderReservation.__table__
+            with session.engine.connect() as conn:
+                counts=dict(conn.execute(select(table.c.state,func.count()).group_by(table.c.state)).all())
+                pending=list(conn.execute(select(table.c.id,table.c.mode,table.c.price_version,table.c.currency,table.c.max_cost,table.c.state,table.c.expires_ms).where(table.c.state.in_(['unknown','dispatched','reserved'])).order_by(table.c.created_ms).limit(100)).mappings())
+            print(json.dumps({'counts':counts,'pending':[dict(row) for row in pending],'pending_limit':100},sort_keys=True))
+        elif args.command=='provider-accounting-reconcile':
+            if not args.confirm_invoice:raise AccountingDenied('invalid')
+            usage=None
+            values=(args.price_version,args.input_units,args.output_units,args.image_units)
+            if not args.charge_maximum:
+                if any(v is None for v in values):raise AccountingDenied('invalid')
+                usage=dict(dispatch_id=args.dispatch_id,price_version=args.price_version,input_units=args.input_units,output_units=args.output_units,image_units=args.image_units)
+            elif any(v is not None for v in values):raise AccountingDenied('invalid')
+            ProviderAccounting(session.engine,ProviderLimits()).reconcile(args.dispatch_id,usage=usage,charge_maximum=args.charge_maximum,operator_confirmed=True)
+            print('Exact provider accounting reservation reconciled; no retry.')
+        elif args.command=='provider-accounting-rotate-limits':
+            if not args.confirm_all_readers_disabled:raise AccountingDenied('invalid')
+            old=load_provider_limits(os.getenv('ASSISTANCE_PROVIDER_ACCOUNTING_JSON'))
+            with open(args.next_policy,'rb') as handle:raw=handle.read(4097)
+            if not 0<len(raw)<=4096:raise AccountingDenied('configuration')
+            new=load_provider_limits(raw.decode('utf-8'))
+            ProviderAccounting(session.engine,old).reconfigure(new,operator_confirmed=True)
+            print('Accounting policy rotated. Keep readers disabled until every replica has the identical approved configuration.')
+        else:raise AccountingDenied('invalid')
+    except (AccountingDenied,OSError,UnicodeError,ValueError,SQLAlchemyError):
+        print('Provider accounting operation refused; no provider request or retry performed.')
+        return 1
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -244,6 +288,16 @@ def main(argv: list[str] | None = None) -> int:
         help="Report counts and digests without writing anything",
     )
 
+    subparsers.add_parser('provider-accounting-status',help='Read redacted durable accounting counts and pending opaque dispatch receipts (operator only)')
+    reconcile=subparsers.add_parser('provider-accounting-reconcile',help='Reconcile one unknown provider dispatch against an independently reviewed invoice or the entire held maximum')
+    reconcile.add_argument('--dispatch-id',required=True)
+    reconcile.add_argument('--confirm-invoice',action='store_true',help='Explicit operator confirmation of reviewed invoice/maximum and no still-running local inference')
+    reconcile.add_argument('--charge-maximum',action='store_true')
+    reconcile.add_argument('--price-version');reconcile.add_argument('--input-units',type=int);reconcile.add_argument('--output-units',type=int);reconcile.add_argument('--image-units',type=int)
+    rotate=subparsers.add_parser('provider-accounting-rotate-limits',help='Rotate one shared accounting policy while all readers are disabled and no reservation is unresolved')
+    rotate.add_argument('--next-policy',required=True,help='Exact bounded operator-reviewed local JSON file, no credentials')
+    rotate.add_argument('--confirm-all-readers-disabled',action='store_true')
+
     args = parser.parse_args(argv)
     if args.command in ("provision-account", "provision-teacher"):
         return provision_account(args.email, args.name, args.password)
@@ -253,6 +307,8 @@ def main(argv: list[str] | None = None) -> int:
         return check_schema()
     if args.command == "migrate-sqlite":
         return migrate_sqlite(args.source, args.destination, dry_run=args.dry_run)
+    if args.command.startswith("provider-accounting-"):
+        return provider_accounting_command(args)
 
     parser.print_help()
     return 2

@@ -58,7 +58,7 @@ def unavailable() -> AssistanceError:
 
 
 def not_found() -> AssistanceError:
-    return AssistanceError(404, "ASSISTANCE_NOT_FOUND", "Private draft not found or expired.")
+    return AssistanceError(404, "ASSISTANCE_NOT_FOUND", "Private draft not found or expired. Reopen the private workspace and start a new review.")
 
 
 def conflict() -> AssistanceError:

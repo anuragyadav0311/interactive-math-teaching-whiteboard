@@ -277,6 +277,13 @@ jobs:
           node e2e/r9-p10-typed-pilot.mjs typed
           node e2e/r9-s6-graph-reveal.mjs
 
+      - name: Verify default hosted unqualified and durable metered consent in synthetic browser
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: |
+          node e2e/r9-p11-provider-consent.mjs unqualified
+          node e2e/r9-p11-provider-consent.mjs metered
+
       - name: Install the lockfile-selected managed WebKit
         working-directory: frontend
         env:

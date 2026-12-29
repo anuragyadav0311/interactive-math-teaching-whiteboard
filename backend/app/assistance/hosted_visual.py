@@ -8,6 +8,7 @@ import binascii
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 import http.client
+import hashlib
 import ipaddress
 import json
 import os
@@ -26,6 +27,7 @@ from pydantic import Field, StringConstraints, model_validator
 from app.assistance.contracts import StrictModel, Text, _pairs, _nonfinite
 from app.assistance import semantic_protocol as semantic
 from app.assistance.provider_config import ProviderDeclaration, _parse_endpoint
+from app.assistance.provider_accounting import AccountingDenied, MeteredPrice, ProviderAccounting, ProviderBinding
 
 MAX_HOSTED_CONFIG = 16_384
 MAX_CROP = 1024 * 1024
@@ -58,11 +60,18 @@ class HostedVisualProfile(StrictModel):
     protocol: Literal["inkplot-visual-v1","inkplot-reading-v1"]
     declaration: ProviderDeclaration
     sources: Annotated[tuple[PROFILE_SOURCE,...],Field(min_length=1,max_length=3)]
+    metering: MeteredPrice | None = None
     @model_validator(mode="after")
     def authorized_profile(self):
         if self.declaration.mode!="hosted" or not self.declaration.operator_approved or len(set(self.sources))!=len(self.sources) or "word_problem" in self.sources and self.protocol!="inkplot-reading-v1":
             raise ValueError("Approved hosted profile required.")
+        if self.metering is not None and any(source in ('image','ink') for source in self.sources) and self.metering.max_image==0:
+            raise ValueError("Visual source requires an approved image-unit bound.")
         return self
+
+    def binding(self,source):
+        identity=self.declaration.identity
+        return ProviderBinding('hosted',hashlib.sha256(self.model_dump_json().encode()).hexdigest(),identity.model_id,identity.revision,source,self.metering)
 
 
 class HostedVisualConfig(StrictModel):
@@ -283,7 +292,7 @@ class VisualAdmission:
     def __init__(self):
         self.lock=threading.Lock();self.active=set();self.per_owner={};self.global_times=deque();self.global_hour=deque();self.seen={}
     def admit(self,access,request_id):
-        key=(access.user_id,access.room_id); now=time.monotonic()
+        key=access.user_id; now=time.monotonic()
         with self.lock:
             self.per_owner={k:q for k,q in self.per_owner.items() if q and now-q[-1]<60}
             self.seen={k:v for k,v in self.seen.items() if now-v<900}
@@ -302,54 +311,81 @@ class VisualAdmission:
 
 
 class HostedVisualRuntime:
-    """Short-lived in-memory admission counters, no image/draft persistence.
-    Trusted tests inject a fake transport and secret resolver, not via env."""
-    def __init__(self,config,transport,secret_resolver):
-        self.config=config;self.transport=transport;self.secret_resolver=secret_resolver
+    """Real hosted routes need an exact metered profile and shared reservation.
+
+    A separately supplied fake-only transport may run the historic synthetic
+    contract tests; normal operator startup cannot select this test path.
+    """
+    def __init__(self,config,transport,secret_resolver,accounting:ProviderAccounting|None=None,*,fixture_only=False):
+        if fixture_only and (isinstance(transport,PinnedHTTPSVisualTransport) or accounting is not None):raise ValueError("Synthetic fixture only.")
+        self.config=config;self.transport=transport;self.secret_resolver=secret_resolver;self.accounting=accounting;self.fixture_only=fixture_only
         self.revisions={p.id:secrets.token_hex(16) for p in config.profiles}
         self.admission=VisualAdmission();self.body_slots=threading.BoundedSemaphore(4)
+    def _qualified(self,p,source):return self.fixture_only or self.accounting is not None and self.accounting.qualifies(p.binding(source))
     def capabilities(self,flags):
+        ready=self.fixture_only or self.accounting is not None and self.accounting.available()
         return [{"id":p.id,"label":p.label,"revision":self.revisions[p.id],
-                 "sources":[s for s in p.sources if getattr(flags,s)],"state":"configured"}
+                 "sources":[s for s in p.sources if getattr(flags,s)],
+                 "state":("configured" if ready else "unavailable") if all(self._qualified(p,s) for s in p.sources if getattr(flags,s)) else "unqualified"}
                 for p in self.config.profiles if any(getattr(flags,s) for s in p.sources)]
     def close(self):
         self.transport.close()
     def recognize(self,access,payload,current,cancelled):
-        profile=next((p for p in self.config.profiles if p.id==payload.profile_id and self.revisions[p.id]==payload.profile_revision and payload.source in p.sources),None)
+        profile=next((p for p in self.config.profiles if p.id==payload.profile_id and payload.source in p.sources),None)
         if profile is None or not current():raise HostedVisualError("invalid")
+        if self.revisions[profile.id]!=payload.profile_revision:raise HostedVisualError("expired")
+        if payload.consent is not True:raise HostedVisualError("invalid")
         is_text=isinstance(payload,HostedSemanticRequest)
         if is_text and (not semantic.valid_source(payload.text) or semantic.is_explicit_math(payload.text)):
             raise HostedVisualError("invalid")
         if not is_text:validate_crop(payload.image_base64)
+        if not self._qualified(profile,payload.source):raise HostedVisualError("budget")
         key=self.admission.admit(access,payload.request_id)
+        ticket=None;settled=False
         try:
-            if not current():raise HostedVisualError("cancelled")
-            # Secret resolution only here, after explicit consent, admitted
-            # owner, bounded crop, exact profile and rate admission.
+            if not current() or cancelled():raise HostedVisualError("cancelled")
+            if not self.fixture_only:
+                ticket=self.accounting.reserve(access,payload.request_id,profile.binding(payload.source))
+            if not current() or cancelled():raise HostedVisualError("cancelled")
+            # Server credential resolution only after the durable maximum
+            # reservation commits. No outside call on default/failed policy.
             credential=self.secret_resolver(profile.declaration.secret_ref)
             if not isinstance(credential,str) or not 1<=len(credential)<=4096 or not credential.isascii() or any(ord(c)<=32 or ord(c)>=127 for c in credential):
                 raise HostedVisualError("credential")
             identity=profile.declaration.identity
             body={"schema_version":1,"model_id":identity.model_id,"revision":identity.revision,"source":payload.source}
-            if is_text:
-                body.update(text=payload.text,task="extract_single_math_problem_no_solve")
-            else:
-                body.update(image_base64=payload.image_base64,task="transcribe_one_mathematical_reading_no_solve")
+            if is_text:body.update(text=payload.text,task="extract_single_math_problem_no_solve")
+            else:body.update(image_base64=payload.image_base64,task="transcribe_one_mathematical_reading_no_solve")
+            if not current() or cancelled():raise HostedVisualError("cancelled")
+            if ticket is not None:
+                body['accounting']=ticket.metered_envelope(profile.metering)
+                self.accounting.dispatch(ticket)  # Commit single dispatch CAS BEFORE any possible POST.
+            if not current() or cancelled():raise HostedVisualError("cancelled")
             result=self.transport.post(profile,body,credential,current,cancelled)
-            if not current():raise HostedVisualError("cancelled")
+            usage=None
+            if ticket is not None:
+                if type(result) is not dict or 'accounting_usage' not in result:raise HostedVisualError('accounting')
+                usage=result['accounting_usage'];result={k:v for k,v in result.items() if k!='accounting_usage'}
             if is_text:
                 if type(result) is not dict or set(result)!={"schema_version","model_id","revision","proposal"} or type(result["schema_version"]) is not int or result["schema_version"]!=1 or result["model_id"]!=identity.model_id or result["revision"]!=identity.revision:raise HostedVisualError()
                 proposal=reviewed_semantic(payload.text,result["proposal"])
-            else:
-                proposal=decode_proposal(result,identity)
+            else:proposal=decode_proposal(result,identity)
+            if ticket is not None:
+                self.accounting.settle(ticket,usage);settled=True
+            if not current() or cancelled():raise HostedVisualError("cancelled")
             return {"schema_version":1,"request_id":payload.request_id,"profile_id":profile.id,
                     "profile_revision":payload.profile_revision,"proposal":proposal}
+        except AccountingDenied as error:
+            raise HostedVisualError('busy' if error.reason in ('busy','duplicate','capacity') else 'budget' if error.reason=='budget' else 'accounting') from None
         finally:
-            self.admission.release(key)
+            try:
+                if ticket is not None and not settled:self.accounting.abort(ticket)
+            except AccountingDenied:raise HostedVisualError('accounting') from None
+            finally:self.admission.release(key)
 
 
-def operator_hosted_visual_runtime(raw):
-    """No network or credential access at startup; explicit configured policy."""
+def operator_hosted_visual_runtime(raw,accounting=None):
+    """No network or credential access at startup; default hosted unqualified."""
     if not raw:return None
-    try:return HostedVisualRuntime(parse_config(raw),PinnedHTTPSVisualTransport(),lambda ref:os.getenv(ref))
+    try:return HostedVisualRuntime(parse_config(raw),PinnedHTTPSVisualTransport(),lambda ref:os.getenv(ref),accounting)
     except Exception:return None

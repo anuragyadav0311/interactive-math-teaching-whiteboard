@@ -8,8 +8,8 @@ import {isExplicitMath} from './semanticMeaning.ts'
 
 export type HostedSource='image'|'ink'
 type ReaderSource=HostedSource|'word_problem'
-export interface HostedReader{id:string;label:string;revision:string;sources:ReaderSource[];state:'configured'}
-export interface SameHostReader{id:string;label:string;revision:string;sources:ReaderSource[];state:'configured'|'ready'|'offline'|'not_installed'|'ineligible';size_bytes:number}
+export interface HostedReader{id:string;label:string;revision:string;sources:ReaderSource[];state:'configured'|'unqualified'|'unavailable'}
+export interface SameHostReader{id:string;label:string;revision:string;sources:ReaderSource[];state:'configured'|'ready'|'offline'|'not_installed'|'ineligible'|'unavailable';size_bytes:number}
 export interface HostedRecognitionRoute{profile:HostedReader|SameHostReader;roomId:string;mode?:'hosted'|'same_host'}
 const obj=(v:unknown):v is Record<string,unknown>=>Boolean(v)&&typeof v==='object'&&!Array.isArray(v)
 const keys=(v:Record<string,unknown>,wanted:string[])=>Object.keys(v).length===wanted.length&&wanted.every(k=>Object.hasOwn(v,k))
@@ -21,9 +21,9 @@ export function decodeHostedReaders(raw:unknown):HostedReader[]{
   return raw.map(v=>{
     if(!obj(v)||!keys(v,['id','label','revision','sources','state'])||typeof v.id!=='string'||!id.test(v.id)||seen.has(v.id)||
        typeof v.label!=='string'||!label.test(v.label)||typeof v.revision!=='string'||!pin.test(v.revision)||
-       !Array.isArray(v.sources)||v.sources.length<1||v.sources.length>3||v.sources.some(s=>s!=='image'&&s!=='ink'&&s!=='word_problem')||new Set(v.sources).size!==v.sources.length||v.state!=='configured')throw fail()
+       !Array.isArray(v.sources)||v.sources.length<1||v.sources.length>3||v.sources.some(s=>s!=='image'&&s!=='ink'&&s!=='word_problem')||new Set(v.sources).size!==v.sources.length||!['configured','unqualified','unavailable'].includes(String(v.state)))throw fail()
     seen.add(v.id)
-    return {id:v.id,label:v.label,revision:v.revision,sources:v.sources as ReaderSource[],state:'configured'}
+    return {id:v.id,label:v.label,revision:v.revision,sources:v.sources as ReaderSource[],state:v.state as HostedReader['state']}
   })
 }
 
@@ -34,7 +34,7 @@ export function decodeSameHostReaders(raw:unknown,discovery=false):SameHostReade
     if(!obj(v)||!keys(v,['id','label','revision','sources','state','size_bytes'])||typeof v.id!=='string'||!id.test(v.id)||seen.has(v.id)||
        typeof v.label!=='string'||!label.test(v.label)||typeof v.revision!=='string'||!pin.test(v.revision)||
        !Array.isArray(v.sources)||v.sources.length<1||v.sources.length>3||v.sources.some(s=>s!=='image'&&s!=='ink'&&s!=='word_problem')||new Set(v.sources).size!==v.sources.length||
-       !(discovery?['ready','offline','not_installed','ineligible']:['configured']).includes(String(v.state))||
+       !(discovery?['ready','offline','not_installed','ineligible','unavailable']:['configured','unavailable']).includes(String(v.state))||
        typeof v.size_bytes!=='number'||!Number.isSafeInteger(v.size_bytes)||v.size_bytes<0||v.size_bytes>3e9||(v.state==='ready')!==(v.size_bytes>0))throw fail()
     seen.add(v.id)
     return {id:v.id,label:v.label,revision:v.revision,sources:v.sources as ReaderSource[],state:v.state as SameHostReader['state'],size_bytes:v.size_bytes}
@@ -48,7 +48,7 @@ export async function discoverSameHost(roomId:string,signal:AbortSignal):Promise
 export async function readHostedCrop(route:HostedRecognitionRoute,source:HostedSource,blob:Blob,signal:AbortSignal):Promise<VisualReadingProposal>{
   const sameHost=route.mode==='same_host'
   const profile=sameHost?decodeSameHostReaders([route.profile],true)[0]:decodeHostedReaders([route.profile])[0]
-  if(sameHost&&profile.state!=='ready')throw fail()
+  if(sameHost?profile.state!=='ready':profile.state!=='configured')throw fail()
   if(signal.aborted||!profile.sources.includes(source)||blob.type!=='image/png'||blob.size<45||blob.size>1024*1024)throw fail()
   const bytes=new Uint8Array(await blob.arrayBuffer());let encoded:string
   try{let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));encoded=btoa(binary)}
@@ -64,11 +64,16 @@ export async function readHostedCrop(route:HostedRecognitionRoute,source:HostedS
 
 export async function interpretHostedProblem(route:HostedRecognitionRoute,text:string,signal:AbortSignal):Promise<SemanticProposal>{
   const sameHost=route.mode==='same_host',profile=sameHost?decodeSameHostReaders([route.profile],true)[0]:decodeHostedReaders([route.profile])[0]
-  if(signal.aborted||sameHost&&profile.state!=='ready'||!profile.sources.includes('word_problem')||!validSemanticText(text)||isExplicitMath(text))throw fail()
+  if(signal.aborted||(sameHost?profile.state!=='ready':profile.state!=='configured')||!profile.sources.includes('word_problem')||!validSemanticText(text)||isExplicitMath(text))throw fail()
   const requestId=crypto.randomUUID().replaceAll('-','')
   const raw=await apiRequest<unknown>(privateAssistancePath(route.roomId,sameHost?'same_host_word_problem':'hosted_word_problem'),{method:'POST',cache:'no-store',signal,timeoutMs:sameHost?65_000:25_000,
     body:JSON.stringify({schema_version:1,request_id:requestId,profile_id:profile.id,profile_revision:profile.revision,source:'word_problem',text,consent:true})})
   if(signal.aborted||!obj(raw)||!keys(raw,['schema_version','request_id','profile_id','profile_revision','proposal'])||raw.schema_version!==1||
     raw.request_id!==requestId||raw.profile_id!==profile.id||raw.profile_revision!==profile.revision)throw fail()
   return decodeSemanticProposal(text,raw.proposal)
+}
+
+/** Only known redacted server refusal codes may choose actionable text. */
+export function providerReadingExpired(error:unknown):boolean{
+  return obj(error)&&obj(error.detail)&&error.detail.code==='ASSISTANCE_PROFILE_EXPIRED'
 }
