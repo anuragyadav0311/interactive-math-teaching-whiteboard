@@ -80,7 +80,8 @@ async function observeDelivery(page, stack, mode) {
     return event
   }
   const observed = { sent: transmitted, replies, trace, record, firstLost: null, connectionCount: 0, reconnectedSnapshots: new Set(),
-    disconnect: null, releaseJoin: null, disconnectUnready: null }
+    disconnect: null, releaseJoin: null, disconnectUnready: null, releaseTimerAck: null }
+  let timerAckReleased = false
   let joinHold = mode !== 'timer'
   let heldJoinFrames = null
   const fixtureHost = new URL(stack.apiUrl).host
@@ -156,11 +157,30 @@ async function observeDelivery(page, stack, mode) {
         }
         return
       }
+      // The timer-only case must test an actually outstanding client ACK,
+      // not assume the test reaches Eraser inside the real retry interval.
+      // Hold the matching genuine duplicate until the actual queued gesture
+      // completes; any further matching receipts stay held as well.
+      if (mode === 'timer' && !timerAckReleased && observed.firstLost?.connection === connection &&
+          message?.type === 'BOARD_ACK' &&
+          message.payload.operationId === observed.firstLost.payload.operationId) {
+        record('ack-suppressed', connection, message)
+        if (!observed.releaseTimerAck && message.payload.duplicate && message.payload.applied) {
+          observed.releaseTimerAck = () => {
+            assert.equal(observed.connectionCount, connection, 'timer ACK belongs to the original socket')
+            timerAckReleased = true
+            observed.releaseTimerAck = null
+            record('timer-ack-release-requested', connection, message)
+            forward(raw)
+          }
+        }
+        return
+      }
       // A slow gesture or test scheduler can let the legitimate 2s timer
       // retry on the original socket before we explicitly interrupt it.
       // Keep that operation's ACK lost on this socket too: this scenario
       // must exercise recovery of outstanding ink across a real reconnect,
-      // not accidentally settle it first. The timer-only case is unchanged.
+      // not accidentally settle it first.
       if (mode !== 'timer' && observed.firstLost?.connection === connection &&
           message?.type === 'BOARD_ACK' &&
           message.payload.operationId === observed.firstLost.payload.operationId) {
@@ -293,14 +313,35 @@ async function verify({ stack, browser, owner, peer, mode, iteration = 1, thrott
     await until(() => peerBoards.some(board => board?.some(element => element.id === id && !element.isDeleted)),
       'true peer received live ink before retransmission')
 
+    let timerForwardedAck
     if (mode === 'timer') {
-      assert.equal(frames().length, 1, 'the initial acknowledgement is still outstanding when pressing Eraser')
+      // Deliberately exercise the slow scheduler that previously raced this
+      // fixture: the real same-socket retry has already happened, but its
+      // genuine matching ACK is still withheld from the writer.
+      const releaseAck = await until(() => delivery.releaseTimerAck,
+        'the genuine duplicate timer acknowledgement is awaiting delivery')
+      assert.ok(frames().length >= 2, 'a real timer retransmission occurred before pressing Eraser')
+      for (const frame of frames()) {
+        assert.equal(frame.connection, firstLost.connection, 'every pending timer retry stays on the original socket')
+        assert.deepEqual(frame.payload, frames()[0].payload, 'every pending timer retry preserves the exact operation payload')
+      }
+      const forwarded = () => delivery.trace.find(event => event.kind === 'ack-forwarded' &&
+        event.connection === firstLost.connection && event.operation === frames()[0].event.operation)
+      const sentErasure = () => delivery.sent.find(frame =>
+        frame.payload.elements.some(element => element.id === id && element.isDeleted))
+      assert.equal(forwarded(), undefined, 'no matching acknowledgement has settled the original drawing')
+      assert.equal(sentErasure(), undefined, 'no initial outbound erasure')
       await writer.keyboard.press('e')
       await writer.locator('.whiteboard[data-active-tool="eraser"]').waitFor()
       await drag(writer, { x: 710, y: 380 }, { x: 710, y: 480 }, 10)
-      // Only the acknowledged initial operation may precede the queued erasure.
-      await until(() => delivery.sent.find(frame => frame.payload.elements.some(element => element.id === id && element.isDeleted)),
-        'the erasure leaves the original pending queue')
+      const gesture = delivery.record('timer-eraser-gesture-completed', firstLost.connection)
+      assert.equal(forwarded(), undefined, 'the matching ACK stays outstanding through the actual eraser gesture')
+      assert.equal(sentErasure(), undefined, 'the erasure stays queued behind the still outstanding operation')
+      releaseAck()
+      timerForwardedAck = forwarded()
+      assert.ok(timerForwardedAck && timerForwardedAck.duplicate && timerForwardedAck.applied &&
+        gesture.sequence < timerForwardedAck.sequence, 'the actual duplicate ACK is forwarded only after the trusted eraser gesture')
+      await until(sentErasure, 'the erasure leaves the original pending queue after the genuine ACK')
     }
 
     // A timer replay can be the second frame without being the reconnect
@@ -335,6 +376,8 @@ async function verify({ stack, browser, owner, peer, mode, iteration = 1, thrott
         'queued erasure sent')
       assert.notEqual(erase.payload.operationId, operationId)
       assert.ok(erase.payload.changedElementIds.includes(id))
+      assert.ok(timerForwardedAck && timerForwardedAck.sequence < erase.event.sequence,
+        'the genuine matching ACK precedes transmission of the exact queued erasure')
       await until(() => peerBoards.some(board => board?.some(element => element.id === id && element.isDeleted)),
         'actual peer sees the authoritative erasure, not stale ink')
       await waitLesson(writer, stack, room, owner, data => data.elements.some(element => element.id === id && element.isDeleted),
