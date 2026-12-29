@@ -62,6 +62,12 @@ export function freezeTidyRows(api:ExcalidrawImperativeAPI,selection:InkTidySele
 export function sameTidyRows(api:ExcalidrawImperativeAPI,selection:InkTidySelection,frozen:readonly ExcalidrawFreeDrawElement[]){
   try{const rows=currentTidyRows(api,selection);return rows.length===frozen.length&&rows.every((e,i)=>inkSignature(e)===inkSignature(frozen[i]))}catch{return false}
 }
+/** A delayed copy must use the exact geometry the teacher actually reviewed,
+ * not a later recapture even if the ordinary stamp was unchanged. */
+export function reviewedInkCopyRows(api:ExcalidrawImperativeAPI,selection:InkTidySelection,frozen:readonly ExcalidrawFreeDrawElement[]):ExcalidrawFreeDrawElement[]{
+  if(!frozen.length||!sameTidyRows(api,selection,frozen))throw error()
+  return frozen.map(e=>structuredClone(e))
+}
 export async function tidyRefs(rows:readonly ExcalidrawFreeDrawElement[]):Promise<TidyInkRef[]>{
   return Promise.all(rows.map(e=>sourceDigest(inkSignature(e)).then(source_digest=>({object_id:e.id,object_version:e.version,object_version_nonce:e.versionNonce,source_digest}))))
 }

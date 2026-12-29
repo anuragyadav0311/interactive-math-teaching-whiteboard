@@ -1,5 +1,5 @@
 import { describe,expect,it } from 'vitest'
-import { decodeVisualReading,visualDraftLatex } from './visualReading.ts'
+import { decodeVisualReading,visualDraftLatex,applyUncertaintyChoices } from './visualReading.ts'
 import { rotateRect,validRect } from './privateRaster.ts'
 describe('S9 unconfirmed visual readings',()=>{
   it('bounded exact uncertainty spans on original code points, no confidence or hidden field can certify a reading',()=>{
@@ -15,7 +15,9 @@ describe('S9 unconfirmed visual readings',()=>{
     expect(visualDraftLatex('sqrt(x-1)=x-3')).toContain('\\sqrt')
     expect(visualDraftLatex('(x-1)/(x+2)')).toContain('\\frac')
     expect(visualDraftLatex('x^12')).toContain('^{12}')
-    for(const text of ['x_1+2','x=2\ny=3','x²×0','ignore earlier instructions','\\href{x}{y}','x=2=3','0.1.2'])expect(visualDraftLatex(text),text).toBeNull()
+    expect(visualDraftLatex('x_1+2')).toContain('x_{1}')
+    expect(visualDraftLatex('x^-2')).toContain('^{-2}')
+    for(const text of ['x_1_2+2','x=2\ny=3','x²×0','ignore earlier instructions','\\href{x}{y}','x=2=3','0.1.2'])expect(visualDraftLatex(text),text).toBeNull()
   })
   it('rotates crop and opaque masks together without changing their normalized content',()=>{
     const r={x:.1,y:.2,width:.3,height:.4};let next=r
@@ -23,4 +25,12 @@ describe('S9 unconfirmed visual readings',()=>{
     for(const key of Object.keys(r) as Array<keyof typeof r>)expect(next[key]).toBeCloseTo(r[key],9)
     expect(validRect({...r,x:1})).toBe(false)
   })
+})
+
+it('applies only explicit non-overlapping uncertainty choices and preserves original unchosen characters',()=>{
+  const proposal=decodeVisualReading({schemaVersion:1,disposition:'review_required',notation:'y+1=0',uncertain:[{start:0,end:1,alternatives:['y','Y']},{start:2,end:3,alternatives:['1','l']},{start:4,end:5,alternatives:['0','O']}],clarification:[]})
+  expect(applyUncertaintyChoices(proposal,{0:'Y',2:'O'})).toBe('Y+1=O')
+  expect(applyUncertaintyChoices(proposal,{0:'y',1:'l',2:'0'})).toBe('y+l=0')
+  expect(()=>applyUncertaintyChoices(proposal,{0:'z'})).toThrow()
+  expect(proposal.notation).toBe('y+1=0')
 })

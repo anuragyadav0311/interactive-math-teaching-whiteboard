@@ -30,20 +30,35 @@ export function decodeVisualReading(value:unknown):VisualReadingProposal{
   }
   return structuredClone(value) as unknown as VisualReadingProposal
 }
+/** Apply explicit per-span choices to the original code-point offsets. An
+ * unresolved span keeps its original literal; the review UI still prohibits
+ * confirmation until every ambiguity is addressed or explicitly edited. */
+export function applyUncertaintyChoices(proposal:VisualReadingProposal,choices:Readonly<Record<number,string>>):string {
+ const checked=decodeVisualReading(proposal),units=Array.from(checked.notation)
+ for(const key of Object.keys(choices)){const i=Number(key);if(!Number.isInteger(i)||i<0||i>=checked.uncertain.length||String(i)!==key)throw new Error('Invalid uncertainty selection.')}
+ let result='',offset=0
+ checked.uncertain.forEach((span,i)=>{
+  const original=units.slice(span.start,span.end).join(''),selected=choices[i]
+  if(selected!==undefined&&selected!==original&&!span.alternatives.includes(selected))throw new Error('Invalid uncertainty selection.')
+  result+=units.slice(offset,span.start).join('')+(selected??original);offset=span.end
+ })
+ return result+units.slice(offset).join('')
+}
 /** Display-only typesetting of the draft's exact ASCII tokens. Numerals come
  * from the original lexemes, never the graph parser's binary64 values. For
  * unsupported/ambiguous structure retain plain exact text, do not guess. */
 export function visualDraftLatex(text:string):string|null{
-  if(!text.trim()||text.length>512||!/^[A-Za-z0-9.()+*/^= \t-]+$/.test(text)||text.split('=').length>2)return null
+  if(!text.trim()||text.length>512||!/^[A-Za-z0-9_.()+*/^= \t-]+$/.test(text)||text.split('=').length>2)return null
   // Adjacent numeric tokens are ambiguous (e.g. a decimal point or lost
   // separator). The ordinary graph parser permits implicit multiplication;
   // visual review must not silently invent that operator.
-  const tokens=text.match(/(?:\d+(?:\.\d*)?|\.\d+)|[a-z]+|[^\s]/g)??[]
+  const tokens=text.match(/(?:\d+(?:\.\d*)?|\.\d+)|[a-z][a-z0-9_]*|[^\s]/g)??[]
   const numeral=(v:string)=>/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(v)
   if(tokens.some((v,i)=>i>0&&numeral(v)&&numeral(tokens[i-1])))return null
   try{
-    const variables=[...new Set((text.match(/[a-z][a-z0-9]*/g)??[]).filter(v=>!FUNCTIONS.includes(v)&&!Object.hasOwn(CONSTANTS,v)))]
-    if(variables.some(v=>v.length!==1)||variables.length>3)return null
+    const variables=[...new Set((text.match(/[a-z][a-z0-9_]*/g)??[]).filter(v=>!FUNCTIONS.includes(v)&&!Object.hasOwn(CONSTANTS,v)))]
+    const safeVariable=/^[a-z](?:_[a-z0-9]{1,8})?$/
+    if(variables.some(v=>!safeVariable.test(v))||variables.length>3)return null
     const side=(raw:string)=>{
       const parsed=parseExpression(raw,[],{variables}),nums=parsed.numeralLexemes.slice();let used=0
       const precedence=(n:Node):number=>n.t==='neg'?3:n.t==='bin'?n.op==='+'||n.op==='-'?1:n.op==='*'?2:n.op==='/'?5:4:5
@@ -52,7 +67,7 @@ export function visualDraftLatex(text:string):string|null{
         switch(node.t){
           case 'num':{const s=nums[used++];if(!s||!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(s))throw new Error();return s}
           case 'const':return node.name==='pi'?'\\pi':'e'
-          case 'var':case 'param':if(!/^[a-z]$/.test(node.name))throw new Error();return node.name
+          case 'var':case 'param':{if(!safeVariable.test(node.name))throw new Error();const [base,index]=node.name.split('_');return index?base+'_{'+index+'}':base}
           case 'neg':{const a=tree(node.a);return '-'+(precedence(node.a)<3?grouped(a):a)}
           case 'bin':{
             const a=tree(node.a),b=tree(node.b)

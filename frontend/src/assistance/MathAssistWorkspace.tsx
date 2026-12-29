@@ -18,7 +18,7 @@ import { ReviewReading } from './ReadingReview.tsx'
 import { ReadingDifference,RevisionNotice } from './RevisionReview.tsx'
 import { PublicPlacement } from './PublicPlacement.tsx'
 import { ApiError } from '../services/api.ts'
-import { currentTidyRows } from './inkTidySource.ts'
+import { currentTidyRows,freezeTidyRows,sameTidyRows } from './inkTidySource.ts'
 import { createGraphRevealIntent,type GraphRevealIntent } from './graphRevealIntent.ts'
 import { deferPrivateFormulaFocus } from './privateFormulaFocus.ts'
 import AISettingsPanel from './AISettingsPanel.tsx'
@@ -147,14 +147,16 @@ export default function MathAssistWorkspace(props:Props){
   const [digests,setDigests]=useState<string[]|null>(null)
   const [reviewOpen,setReviewOpen]=useState(false)
   const [visualMode,setVisualMode]=useState<'selected'|'local'|null>(null)
+  const [handwritingMode,setHandwritingMode]=useState(false)
   const [visualReviewed,setVisualReviewed]=useState(false)
   const [tidyMode,setTidyMode]=useState<'smooth'|'copy'|null>(null)
   const [conversionPending,setConversionPending]=useState(false)
-  const [inkReading,setInkReading]=useState<string|null>(null)
-  const [tidyEligible]=useState(()=>{
-    if(!capabilities.tidy||selection.visual?.kind!=='ink')return false
+  const [inkReading,setInkReading]=useState<{text:string;rows:ReturnType<typeof freezeTidyRows>}|null>(null)
+  const [handwritingEligible]=useState(()=>{
+    if(!capabilities.ink||selection.visual?.kind!=='ink')return false
     try{currentTidyRows(api,selection.visual);return true}catch{return false}
   })
+  const tidyEligible=capabilities.tidy&&handwritingEligible
   const [phase,setPhase]=useState<'idle'|'interpret'|'verify'|'preview'|'recheck_calculation'|'recheck_graph'>('idle')
   const [prepared,setPrepared]=useState<{request:InterpretRequest;snapshot:DraftSnapshot}|null>(null)
   const [answer,setAnswer]=useState<DraftSnapshot|null>(null)
@@ -270,7 +272,7 @@ export default function MathAssistWorkspace(props:Props){
   }
   const patch=(next:Partial<WorkspaceForm>)=>{
     if(!valid()||correction&&phase!=='idle')return
-    if(next.text!==undefined&&next.text!==inkReading)setInkReading(null)
+    if(next.text!==undefined&&next.text!==inkReading?.text)setInkReading(null)
     if(correction){setMessage('');setForm(f=>({...f,...next}));return}
     if(capabilities.recheck&&prepared&&phase==='idle'&&startCorrection()){setForm(f=>({...f,...next}));return}
     retire(true);setForm(f=>({...f,...next}))
@@ -367,24 +369,27 @@ export default function MathAssistWorkspace(props:Props){
     setSemanticText(null);retire();setVisualMode(null);setVisualReviewed(false);setTidyMode(null);setConversionPending(false);setInkReading(null);detachedRef.current=true;staleRef.current=false;setDetached(true);setStale(false);setDigests(null);setForm(initialForm(capabilities));setReviewOpen(false)
     focusFormula()
   }
-  const startVisual=(mode:'selected'|'local',convert=false)=>{
+  const startVisual=(mode:'selected'|'local',convert=false,handwriting=false)=>{
     setSemanticText(null)
     if(mode==='selected'&&(!selection.visual||!valid()))return
     if(mode==='local'){detachedRef.current=true;staleRef.current=false;setDetached(true);setStale(false);setDigests(null)}
-    retire();setVisualReviewed(false);setInkReading(null);setTidyMode(null);setConversionPending(convert);setForm(initialForm(capabilities));setVisualMode(mode);setReviewOpen(false)
+    retire();setVisualReviewed(false);setInkReading(null);setTidyMode(null);setConversionPending(convert);setHandwritingMode(handwriting);setForm(initialForm(capabilities));setVisualMode(mode);setReviewOpen(false)
   }
   const acceptVisual=(text:string)=>{
     if(!valid())return
-    const reviewedInk=tidyEligible&&!detachedRef.current&&visualMode==='selected'&&selection.visual?.kind==='ink'
-    const convert=reviewedInk&&conversionPending
-    retire();setVisualMode(null);setVisualReviewed(true);setConversionPending(false);setInkReading(reviewedInk?text:null);setForm(f=>({...f,text}))
+    let reviewedInk:{text:string;rows:ReturnType<typeof freezeTidyRows>}|null=null
+    if(tidyEligible&&!detachedRef.current&&visualMode==='selected'&&selection.visual?.kind==='ink'){
+      try{reviewedInk={text,rows:freezeTidyRows(api,selection.visual)}}catch{markStale();return}
+    }
+    const convert=Boolean(reviewedInk)&&conversionPending
+    retire();setVisualMode(null);setVisualReviewed(true);setConversionPending(false);setInkReading(reviewedInk);setForm(f=>({...f,text}))
     if(convert)setTidyMode('copy')
     else focusFormula()
   }
   const startConvert=()=>{
     if(!tidyEligible||!valid()||selection.visual?.kind!=='ink'||detachedRef.current)return
-    if(inkReading)setTidyMode('copy')
-    else startVisual('selected',true)
+    if(inkReading){if(!sameTidyRows(api,selection.visual,inkReading.rows)){markStale();return}setTidyMode('copy')}
+    else startVisual('selected',true,true)
   }
   const applySelection=()=>{
     if(!valid())return
@@ -462,19 +467,21 @@ export default function MathAssistWorkspace(props:Props){
           onClose={()=>setSemanticText(null)} onSettings={()=>setActiveTab('settings')}/>:tidyMode&&selection.visual?.kind==='ink'?<Suspense fallback={<p role="status">Opening private ink review…</p>}>
           {tidyMode==='smooth'?<TidyPanel mode="smooth" roomId={roomId} scope={scope} api={api} selection={selection.visual} sessionGeneration={sessionGeneration}
             isCurrent={()=>!closed.current&&!staleRef.current&&isSourceCurrent()} inkBoardSettled={props.inkBoardSettled} inkBoardRevision={props.inkBoardRevision} forgetInkIntent={props.forgetInkIntent} track={props.trackPlacement} onClose={()=>setTidyMode(null)}/>
-          :inkReading?<TidyPanel mode="copy" reviewedText={inkReading} roomId={roomId} scope={scope} api={api} selection={selection.visual} sessionGeneration={sessionGeneration}
+          :inkReading?<TidyPanel mode="copy" reviewedText={inkReading.text} reviewedRows={inkReading.rows} roomId={roomId} scope={scope} api={api} selection={selection.visual} sessionGeneration={sessionGeneration}
             isCurrent={()=>!closed.current&&!staleRef.current&&isSourceCurrent()} inkBoardSettled={props.inkBoardSettled} inkBoardRevision={props.inkBoardRevision} forgetInkIntent={props.forgetInkIntent} track={props.trackPlacement} onClose={()=>setTidyMode(null)}/>:null}
         </Suspense>:visualMode?<Suspense fallback={<p role="status">Opening private visual source…</p>}>
           {conversionPending?<p className="workspace-inspector-note">Review the selected ink first. You will then explicitly confirm a separate editable copy; your original strokes remain.</p>:null}
-          <VisualEditor key={visualMode} roomId={roomId} scope={scope} api={api}
+          <VisualEditor key={visualMode+':'+handwritingMode} handwriting={handwritingMode} roomId={roomId} scope={scope} api={api}
           source={visualMode==='selected'?selection.visual??null:null} isCurrent={()=>!closed.current&&isSessionCurrent(sessionGeneration)&&isSourceCurrent()}
           localRoute={localRoute} hostedRoute={hostedRoute} onAccept={acceptVisual} onAcceptQuestion={capabilities.word_problem&&!conversionPending?text=>{if(valid()){setSemanticSourceKind(visualMode==='selected'&&selection.visual?.kind==='ink'?'ink':'image');acceptVisual(text);setSemanticText(text)}}:undefined} onClose={()=>{setVisualMode(null);setConversionPending(false)}}/></Suspense>:<>
         {(capabilities.image||capabilities.ink)&&!busy?<section ref={visualSection} tabIndex={-1} className="assist-source assist-visual-source" aria-label="Private image or ink sources">
           {visualReviewed?<p className="workspace-inspector-note">Visual reading reviewed. Private image bytes have been released; only your copied formula remains.</p>:<h3>Image or ink</h3>}
           {!detached&&selection.visual?<button type="button" className="workspace-inspector-action" onClick={()=>startVisual('selected')}>{visualReviewed?'Review selected source again':selection.visual.kind==='image'?'Review selected image':'Review selected ink'}</button>:null}
           {capabilities.image?<button type="button" className="workspace-inspector-action" onClick={()=>startVisual('local')}>Use a private local image</button>:null}
-          {tidyEligible&&!detached?<div className="assist-actions"><button type="button" className="workspace-inspector-action" onClick={()=>{if(valid())setTidyMode('smooth')}}><Icon name="inkSmoothing"/><span>Smooth strokes</span></button>
-            <button type="button" className="workspace-inspector-action" onClick={startConvert}>Convert to text / math</button></div>:null}
+          {handwritingEligible&&!detached?<div className="assist-actions">{tidyEligible?<button type="button" className="workspace-inspector-action" onClick={()=>{if(valid())setTidyMode('smooth')}}><Icon name="inkSmoothing"/><span>Smooth strokes</span></button>:null}
+            <button type="button" className="workspace-inspector-action" onClick={()=>startVisual('selected',false,true)}>Read handwriting</button>
+            {tidyEligible?<button type="button" className="workspace-inspector-action" onClick={startConvert}>Typeset copy</button>:null}</div>:null}
+          {capabilities.image?<button type="button" className="workspace-inspector-action" onClick={()=>startVisual('local',false,true)}>Read handwriting photo</button>:null}
           {!detached&&selection.visual&&!visualReviewed?<button ref={typedAlternative} type="button" className="workspace-inspector-action" onClick={useTyped}>Use typed input instead</button>:null}
           {!selection.visual&&!visualReviewed?<p className="workspace-inspector-note">{capabilities.image&&capabilities.ink?'Select one classroom image or ordinary pen strokes':capabilities.image?'Select one classroom image':'Select ordinary pen strokes'} before opening AI tools. No full board capture.</p>:null}
           {capabilities.tidy&&(detached||!tidyEligible)&&!visualReviewed?<p className="workspace-inspector-note">For smoothing, draw with the pen, select complete unlocked ordinary strokes (no mixed, locked or incomplete groups), then reopen AI tools. Preview a separate copy; letters are not recognized or rewritten.</p>:null}

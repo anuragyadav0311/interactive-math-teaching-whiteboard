@@ -1,3 +1,5 @@
+import {visualDraftLatex} from './visualReading.ts'
+import {EquationRenderer} from '../components/Equation/EquationRenderer.tsx'
 import { useEffect,useMemo,useRef,useState } from 'react'
 import { exportToCanvas } from '@excalidraw/excalidraw'
 import type { ExcalidrawFreeDrawElement,NonDeletedExcalidrawElement } from '@excalidraw/excalidraw/element/types'
@@ -9,14 +11,14 @@ import { useTheme } from '../store/useTheme.ts'
 import { createPrivateTabScope } from './contracts.ts'
 import { releaseCanvas } from './privateRaster.ts'
 import type { PlacementIntent } from './PublicPlacement.tsx'
-import { freezeTidyRows,projectedTidyRows,sameTidyRows,tidyEdits,tidyProposalDigest,tidyRefs,type InkTidySelection } from './inkTidySource.ts'
+import { freezeTidyRows,reviewedInkCopyRows,projectedTidyRows,sameTidyRows,tidyEdits,tidyProposalDigest,tidyRefs,type InkTidySelection } from './inkTidySource.ts'
 import { applyInkCopy,applyInkSmooth,discardInkCopy,previewInkCopy,previewInkSmooth,type InkCopyReview,type InkSmoothReview,type SmoothRequest } from './inkTidyClient.ts'
 
 interface Common {
   roomId:string;scope:string;api:ExcalidrawImperativeAPI;selection:InkTidySelection;sessionGeneration:number
   isCurrent:()=>boolean;inkBoardSettled:()=>boolean;inkBoardRevision:()=>number;forgetInkIntent:(id:string)=>void;track:(intent:PlacementIntent)=>boolean;onClose:()=>void
 }
-type Props=Common&({mode:'smooth'}|{mode:'copy';reviewedText:string})
+type Props=Common&({mode:'smooth'}|{mode:'copy';reviewedText:string;reviewedRows:readonly ExcalidrawFreeDrawElement[]})
 type Frozen={rows:ExcalidrawFreeDrawElement[];error:string}
 function capture(p:Common):Frozen{
   try{return {rows:freezeTidyRows(p.api,p.selection),error:''}}catch{return {rows:[],error:'Select complete, unlocked ordinary pen strokes. Protected, mixed or changed ink cannot be tidied.'}}
@@ -144,8 +146,8 @@ function SmoothPanel(p:Common){
     <button className="workspace-inspector-action" onClick={p.onClose}>{done?'Return to workspace':'Cancel smoothing'}</button>
   </section>
 }
-function CopyPanel(p:Common&{reviewedText:string}){
-  const [{rows,error}]=useState(()=>capture(p)),[review,setReview]=useState<InkCopyReview|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[expired,setExpired]=useState(false),[uncertain,setUncertain]=useState(false),[done,setDone]=useState(false)
+function CopyPanel(p:Common&{reviewedText:string;reviewedRows:readonly ExcalidrawFreeDrawElement[]}){
+  const [{rows,error}]=useState<Frozen>(()=>{try{return {rows:reviewedInkCopyRows(p.api,p.selection,p.reviewedRows),error:''}}catch{return {rows:[],error:'The reviewed ink changed. Reselect the original and review it again. No copy was made.'}}}),[review,setReview]=useState<InkCopyReview|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[expired,setExpired]=useState(false),[uncertain,setUncertain]=useState(false),[done,setDone]=useState(false)
   const active=useRef(false),locked=useRef(false),attempt=useRef<InkCopyReview|null>(null),confirmed=useRef(false)
   const valid=()=>active.current&&Boolean(rows.length)&&still(p,rows)
   useEffect(()=>{active.current=true;return()=>{active.current=false;const item=attempt.current;if(item&&!confirmed.current&&isSessionCurrent(p.sessionGeneration))void discardInkCopy(p.roomId,p.scope,item).catch(()=>{})}},[p.roomId,p.scope,p.sessionGeneration])
@@ -181,9 +183,11 @@ function CopyPanel(p:Common&{reviewedText:string}){
     }catch(e){if(active.current){setMessage(safeError(e));setUncertain(!knownRejected(e));if(knownRejected(e)){confirmed.current=false;setExpired(true)}}}
     finally{locked.current=false;if(active.current)setBusy(false)}
   }
+  const typeset=visualDraftLatex(p.reviewedText)
   return <section className="assist-visual-editor" aria-label="Convert reviewed ink to editable text">
-    <h3>Convert to text / math</h3><p className="workspace-inspector-note">Your confirmed S9 reading, not a checked answer. Add a separate editable native text object beside the selected ink (or below an obstruction). Original strokes remain; Replace is not offered.</p>
-    <pre className="assist-public-text">{p.reviewedText}</pre>
+    <h3>Typeset copy</h3><p className="workspace-inspector-note">Your confirmed S9 reading, not a checked answer. Add a separate editable native text object beside the selected ink (or below an obstruction). Original strokes remain; Replace is not offered.</p>
+    <div className="assist-visual-typeset" aria-label="Private typeset preview">{typeset?<EquationRenderer latex={typeset}/>:<pre className="assist-public-text">{p.reviewedText}</pre>}</div>
+    <p className="workspace-inspector-note">The separate classroom copy is editable text. Use the exact math tools for a checked native equation or graph.</p>
     {error?<p role="alert">{error}</p>:<>
       {!done&&!uncertain&&(!review||expired)?<button type="button" className="workspace-inspector-action" disabled={busy} onClick={()=>void prepare()}>Preview editable text position</button>:null}
       {review&&!done?<div className="assist-source"><strong>Exact public copy</strong>

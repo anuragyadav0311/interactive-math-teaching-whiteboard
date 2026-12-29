@@ -183,7 +183,7 @@ try{
         throw err
       })
     }
-  if(!on){check('image and ink flags off hide all visual source entry points; ordinary workspace remains',await btn(panel(p),'Use a private local image').count()===0&&await panel(p).getByLabel('Private formula').count()===1)}
+  if(!on){check('image and ink flags off hide all visual and handwriting source entry points; ordinary workspace remains',await btn(panel(p),'Use a private local image').count()===0&&await btn(panel(p),'Read handwriting').count()===0&&await btn(panel(p),'Read handwriting photo').count()===0&&await btn(panel(p),'Typeset copy').count()===0&&await panel(p).getByLabel('Private formula').count()===1)}
   else if(process.env.INKPLOT_S9_RESIZE_DIAGNOSTIC==='1'){
     await btn(p,'AI tools').click();await panel(p).waitFor({state:'hidden'})
     await p.setViewportSize({width:390,height:844});await btn(p,'AI tools').waitFor({state:'visible'});await btn(p,'AI tools').click();await panel(p).waitFor()
@@ -254,8 +254,9 @@ try{
     await choose(interlacedPng);await awaitCanvas()
     const adam=await previewPixels(p)
     check('valid Adam7 PNG decodes all independent original color swatches',adam.width===w&&adam.height===h&&adam.counts.every(x=>x===w*h/4),adam)
-    await discard();await local()
+    await discard();await btn(panel(p),'Read handwriting photo').click();await edit(p).waitFor()
     await choose(png);await awaitCanvas()
+    check('handwriting photo starts a private original crop with no specialist configuration or vector transfer',await edit(p).getByText(/Specialist handwriting recognition is not connected/).count()===1&&await edit(p).getByLabel('Selected handwriting scope').count()===0&&host.requests.slice(normalMark).every(r=>!r.url.endsWith('/hosted_visual')&&!r.url.endsWith('/handwriting_strokes')))
     const full=await previewPixels(p)
     check('valid private PNG actually decodes four original color swatches without ordinary transfer',full.width===w&&full.height===h&&full.counts.every(x=>x===w*h/4),full)
     await edit(p).getByLabel('Crop width percent').fill('50')
@@ -310,7 +311,8 @@ try{
     await btn(p,'AI tools').click();await panel(p).waitFor({state:'hidden'})
     const observedInkBounds=await selectInk(p)
     await btn(p,'AI tools').click();await panel(p).waitFor()
-    await btn(panel(p),'Review selected ink').click();await btn(edit(p),'Load selected source').click();await awaitCanvas()
+    await btn(panel(p),'Read handwriting').click();await btn(edit(p),'Load selected source').click();await awaitCanvas()
+    check('selected handwriting scope is exact complete native pen only, not shape or nearby stroke, no vector sent',/1 complete selected stroke · 6 points/.test(await edit(p).getByLabel('Selected handwriting scope').textContent())&&host.requests.slice(normalMark).every(r=>!r.url.endsWith('/handwriting_strokes')&&!r.url.endsWith('/hosted_visual')))
     const raster=await previewPixels(p,[selectedInk,underInk,otherInk,...colors])
     check('real selected native ink raster contains ONLY selected pen, no underlying shape/other stroke/image',raster.counts[0]>100&&raster.counts.slice(1).every(x=>x===0),raster)
     await discard();await btn(p,'AI tools').click();await panel(p).waitFor({state:'hidden'})
@@ -515,8 +517,12 @@ try{
           manifest.push({id:output.id,sha256:output.sha256,size:output.size,disposition:'clarification_required',scriptedTeacherReviewMs:Math.round(performance.now()-before)})
         }else{
           assert(await btn(fixtureBox,'Use reviewed formula').isDisabled())
-          if(row.proposal.uncertain.length){assert(await fixtureBox.getByLabel('Uncertain notation').count()===1);await btn(fixtureBox,'Resolve symbols manually').click()}
-          await fixtureBox.getByLabel('Editable visual reading').fill(row.expected_notation)
+          if(row.proposal.uncertain.length){
+            assert(await fixtureBox.getByLabel('Uncertain notation').count()===1);await btn(fixtureBox,'Resolve symbols manually').click()
+            assert(await fixtureBox.getByRole('checkbox',{name:/compared the crop/}).isDisabled(), 'mere manual resolve click must not approve unchanged uncertainty')
+            if(row.expected_notation===row.proposal.notation){for(const [i,u] of row.proposal.uncertain.entries())await fixtureBox.getByLabel('Resolve symbol '+(i+1)).selectOption(Array.from(row.proposal.notation).slice(u.start,u.end).join(''))}
+            else await fixtureBox.getByLabel('Editable visual reading').fill(row.expected_notation)
+          }else await fixtureBox.getByLabel('Editable visual reading').fill(row.expected_notation)
           assert(await btn(fixtureBox,'Use reviewed formula').isDisabled())
           await fixtureBox.getByRole('checkbox',{name:/compared the crop/}).check();await btn(fixtureBox,'Use reviewed formula').click()
           assert.equal(await fixture.evaluate(()=>window.__s9Review.accepted),row.expected_notation)

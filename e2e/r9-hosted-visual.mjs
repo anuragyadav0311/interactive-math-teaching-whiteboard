@@ -28,13 +28,13 @@ try{
   const room=await post('/rooms',owner.access_token,{name:'Synthetic hosted verification',subject:'Math'})
   const invite=await post('/rooms/'+room.id+'/invitations',owner.access_token)
   await post('/rooms/join',student.access_token,{token:invite.token});await post('/rooms/'+room.id+'/members/'+student.user.id+'/admit',owner.access_token)
-  async function open(actor,width=1440,height=900){
+  async function open(actor,width=1440,height=900,roomCode=room.room_code){
     const context=await browser.newContext({viewport:{width,height},reducedMotion:'reduce'}),p=await context.newPage(),frames=[],requests=[]
     p.on('pageerror',e=>errors.push(e.message))
     p.on('websocket',ws=>ws.on('framereceived',({payload})=>{if(typeof payload==='string')frames.push(payload)}))
     p.on('request',r=>requests.push({url:r.url(),method:r.method(),body:r.postData()}))
     await p.addInitScript(({token,theme})=>{localStorage.setItem('math-classroom-auth-token-v1',token);localStorage.setItem('math-classroom-theme',theme)},{token:actor.access_token,theme})
-    await p.goto(stack.webUrl+'/classroom/'+room.room_code)
+    await p.goto(stack.webUrl+'/classroom/'+roomCode)
     await until(()=>frames.some(f=>JSON.parse(f).payload?.joinReady),'real room join')
     await until(()=>p.evaluate(t=>document.documentElement.dataset.theme===t,theme),'actual theme preference applied')
     return {p,requests,context}
@@ -66,7 +66,7 @@ try{
     await select.scrollIntoViewIfNeeded();await p.screenshot({path:join(evidence,'settings-'+suffix+'.png')})
     if(settingsOnly){await host.context.close();continue}
     await p.getByRole('tab',{name:'Tools',exact:true}).click();await panel.waitFor()
-    await btn(panel,'Use a private local image').click()
+    await btn(panel,'Read handwriting photo').click()
     const visual=panel.getByRole('region',{name:'Private visual source editor'});await visual.waitFor()
     const image=await p.evaluate(()=>{const c=document.createElement('canvas');c.width=360;c.height=96;const g=c.getContext('2d');g.fillStyle='white';g.fillRect(0,0,360,96);g.fillStyle='black';g.font='32px sans-serif';g.fillText('2x + 3 = 7',24,60);return c.toDataURL('image/png').split(',')[1]})
     await visual.getByLabel('Choose private image').setInputFiles({name:'synthetic-equation.png',mimeType:'image/png',buffer:Buffer.from(image,'base64')})
@@ -91,6 +91,29 @@ try{
     const store=await p.evaluate(()=>JSON.stringify({local:{...localStorage},session:{...sessionStorage}}))
     check(suffix+' crop and profile not persisted',!store.includes(data.image_base64)&&!store.includes(data.profile_revision))
     await host.context.close()
+  }
+  if(enabled&&!settingsOnly){
+    const endingOwner=await post('/auth/register',undefined,{name:'Synthetic handwriting late End',email:'handwriting-late-end@example.com',password:'Synthetic-hosted-only!2026'})
+    const endingRoom=await post('/rooms',endingOwner.access_token,{name:'Disposable handwriting late End',subject:'Math'})
+    const host=await open(endingOwner,1440,900,endingRoom.room_code),second=await open(endingOwner,1440,900,endingRoom.room_code),p=host.p
+    const panel=p.getByRole('dialog',{name:'Private math assistance'}),settings=p.getByRole('region',{name:'AI settings'})
+    await btn(p,'AI tools').click();await p.getByRole('tab',{name:'AI settings'}).click();await settings.getByLabel('Preferred provider mode').selectOption(sameHost?'same_host':'hosted')
+    if(sameHost)await btn(settings,'Check server models').click()
+    await settings.getByLabel(sameHost?'Approved server local model':'Approved hosted profile').selectOption(sameHost?'fixture_local':'fixture_reader');await settings.getByLabel('Image and equation recognition preference').selectOption('ask')
+    await p.getByRole('tab',{name:'Tools',exact:true}).click();await btn(panel,'Read handwriting photo').click()
+    const visual=panel.getByRole('region',{name:'Private visual source editor'})
+    const bytes=await p.evaluate(()=>{const c=document.createElement('canvas');c.width=360;c.height=96;const g=c.getContext('2d');g.fillStyle='white';g.fillRect(0,0,360,96);g.fillStyle='black';g.font='32px serif';g.fillText('2*x+3=7',15,55);return c.toDataURL('image/png').split(',')[1]})
+    await visual.getByLabel('Choose private image').setInputFiles({name:'synthetic-late-reading.png',mimeType:'image/png',buffer:Buffer.from(bytes,'base64')});await p.locator('canvas[data-private-crop-canvas]').waitFor()
+    let held=false,release;const gate=new Promise(r=>release=r)
+    const routeName=sameHost?'same_host_visual':'hosted_visual';await p.route('**/assistance/v1/'+routeName,async route=>{const response=await route.fetch();assert(response.ok());held=true;await gate;await route.fulfill({response}).catch(()=>{})},{times:1})
+    await visual.getByRole('checkbox',{name:/I approve sending only this cropped/}).check();await btn(visual,sameHost?'Read approved crop on server':'Read approved crop with hosted API').click();await until(()=>held,'genuine approved synthetic image response held')
+    check('cancellable in-flight dedicated handwriting has no premature proposal',await visual.getByLabel('Editable visual reading').count()===0)
+    await second.p.bringToFront();if(!await btn(second.p,'End session').isVisible())await second.p.getByRole('button',{name:/^People \(/}).click()
+    await btn(second.p,'End session').click();await btn(second.p.getByRole('dialog',{name:'End this session?'}),'End Session').click()
+    await panel.waitFor({state:'hidden'});await until(async()=>{const row=await apiRequest(stack.apiUrl,'GET','/rooms/'+endingRoom.id,{token:endingOwner.access_token});return row.status==='ENDED'&&row.active===false},'actual remote End before held specialist reply',70000)
+    release();await sleep(200)
+    check('late approved crop response after actual room closure cannot reopen handwriting, calculate or place',await panel.count()===0&&await p.locator('canvas[data-private-crop-canvas]').count()===0&&host.requests.filter(r=>r.url.endsWith('/'+routeName)).length===1&&host.requests.every(r=>!r.url.endsWith('/assistance/v1/interpret')&&!r.url.endsWith('/assistance/v1/place')))
+    await second.context.close();await host.context.close()
   }
   check('no JavaScript errors or external hosted destination contacted',errors.length===0&&peer.requests.every(r=>!r.url.includes('/hosted_visual')))
   await writeFile(join(evidence,'result.json'),JSON.stringify({enabled,sameHost,settingsOnly,theme,checks,errors},null,2))

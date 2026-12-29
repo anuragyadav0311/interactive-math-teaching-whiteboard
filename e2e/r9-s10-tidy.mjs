@@ -208,9 +208,9 @@ try{
     check('group dark/mobile private cancellation preserves both native source and copy',grouped.every(g=>samePoints(row(peer,g.id).points,g.points))&&ids.every(id=>row(peer,id)))
   }else{
   await selectOriginal(host);await btn(p,'AI tools').click();await panel(p).waitFor()
-  if(!on){check('default off hides both S10 actions in a genuine selected ordinary pen',await btn(panel(p),'Smooth strokes').count()===0&&await btn(panel(p),'Convert to text / math').count()===0)}
+  if(!on){check('default off hides both S10 actions in a genuine selected ordinary pen',await btn(panel(p),'Smooth strokes').count()===0&&await btn(panel(p),'Typeset copy').count()===0)}
   else{
-    check('two distinct explicit host ink commands; admitted writer gets none',await btn(panel(p),'Smooth strokes').count()===1&&await btn(panel(p),'Convert to text / math').count()===1&&await btn(peer.p,'AI tools').count()===0)
+    check('three distinct explicit host ink commands; admitted writer gets none',await btn(panel(p),'Smooth strokes').count()===1&&await btn(panel(p),'Read handwriting').count()===1&&await btn(panel(p),'Typeset copy').count()===1&&await btn(peer.p,'AI tools').count()===0)
     const smoothingMark=btn(panel(p),'Smooth strokes').locator('svg')
     check('smoothing action has the chosen decorative 16px insight-nib outline',await smoothingMark.count()===1&&await smoothingMark.getAttribute('aria-hidden')==='true'&&await smoothingMark.getAttribute('width')==='16'&&await smoothingMark.getAttribute('stroke-width')==='1.75'&&(await smoothingMark.locator('path').first().getAttribute('d'))?.startsWith('M3.5 20.4 6 11.6'))
     const before=await lessons(),peerBefore=JSON.stringify(latest(peer))
@@ -266,9 +266,9 @@ try{
     }
     const originalNow=row(peer,ink.id)
     // Use a different original to ensure manual S9 review does not include smoothed-copy material.
-    await selectOriginal(host,otherInk,nearby.id);await btn(p,'AI tools').click();await panel(p).waitFor();await btn(panel(p),'Convert to text / math').click();await edit(p).waitFor()
-    await btn(edit(p),'Load selected source').click();await p.locator('[data-private-crop-canvas]').waitFor();await edit(p).getByRole('checkbox',{name:/Keep this crop/}).check();await btn(edit(p),'Confirm crop and review reading').click()
-    const reading='x^2-5*x+6=0';await edit(p).getByLabel('Editable visual reading').fill(reading);await edit(p).getByRole('checkbox',{name:/compared the crop/}).check();await btn(edit(p),'Use reviewed formula').click();await copy(p).waitFor()
+    await selectOriginal(host,otherInk,nearby.id);await btn(p,'AI tools').click();await panel(p).waitFor();await btn(panel(p),'Read handwriting').click();await edit(p).waitFor()
+    await btn(edit(p),'Load selected source').click();await p.locator('[data-private-crop-canvas]').waitFor();check('Read handwriting starts exact selected complete stroke review; no vector or specialist transfer',await edit(p).getByLabel('Selected handwriting scope').count()===1&&await edit(p).getByText(/No pressure, timestamps or vector data sent/).count()===1&&await edit(p).getByText(/Specialist handwriting recognition is not connected/).count()===1);await edit(p).getByRole('checkbox',{name:/Keep this crop/}).check();await btn(edit(p),'Confirm crop and review reading').click()
+    const reading='x^2-5*x+6=0';await edit(p).getByLabel('Editable visual reading').fill(reading);await edit(p).getByRole('checkbox',{name:/compared the crop/}).check();await btn(edit(p),'Use reviewed formula').click();await edit(p).waitFor({state:'detached'});check('reviewed handwriting stays private editable copy before a separate delayed Typeset copy action',await panel(p).getByLabel('Private formula').inputValue()===reading&&latest(peer).every(e=>e.type!=='text'));await btn(panel(p),'Typeset copy').click();await copy(p).waitFor()
     await btn(copy(p),'Preview editable text position').click();await copy(p).getByText('Exact public copy',{exact:true}).waitFor()
     check('confirmed manual S9 reading, exact copy preview, original ink still present, no replace or write',await copy(p).getByText(reading,{exact:true}).count()>=1&&await btn(copy(p),'Replace').count()===0&&latest(peer).every(e=>e.type!=='text'))
     await btn(copy(p),'Add editable text copy').click();const text=await until(()=>latest(peer)?.find(e=>e.type==='text'&&!e.isDeleted&&e.text===reading),'actual ordinary editable text copy')

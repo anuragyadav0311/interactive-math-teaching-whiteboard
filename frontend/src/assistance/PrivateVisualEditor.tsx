@@ -1,3 +1,5 @@
+import {freezeTidyRows,sameTidyRows} from './inkTidySource.ts'
+import {normalizeHandwritingStrokes,strokePacketDigest} from './handwritingStrokes.ts'
 import { useCallback,useLayoutEffect,useRef,useState,useEffect,type PointerEvent } from 'react'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import { acquireBoardVisual } from './visualAcquisition.ts'
@@ -24,11 +26,14 @@ function RectInputs({rect,onChange,prefix}:{rect:RasterRect;onChange:(v:RasterRe
     <input type="number" min={key==='x'||key==='y'?0:1} max={100} step={1} value={percent(rect[key])} aria-label={prefix+' '+['left','top','width','height'][i]+' percent'}
       onChange={e=>onChange(rectPatch(rect,key,Number(e.target.value)))}/></label>)}</div>
 }
-interface Props {roomId:string;scope:string;api:ExcalidrawImperativeAPI;source:BoardVisualSelection|null;localRoute?:LocalRecognitionRoute;hostedRoute?:HostedRecognitionRoute;isCurrent:()=>boolean;onAccept:(text:string)=>void;onAcceptQuestion?:(text:string)=>void;onClose:()=>void}
-export default function PrivateVisualEditor({roomId,scope,api,source,localRoute,hostedRoute,isCurrent,onAccept,onAcceptQuestion,onClose}:Props){
+interface Props {handwriting?:boolean;roomId:string;scope:string;api:ExcalidrawImperativeAPI;source:BoardVisualSelection|null;localRoute?:LocalRecognitionRoute;hostedRoute?:HostedRecognitionRoute;isCurrent:()=>boolean;onAccept:(text:string)=>void;onAcceptQuestion?:(text:string)=>void;onClose:()=>void}
+export default function PrivateVisualEditor({handwriting=false,roomId,scope,api,source,localRoute,hostedRoute,isCurrent,onAccept,onAcceptQuestion,onClose}:Props){
   const sourceName=source?.kind==='ink'?'Selected ink':source?.kind==='image'?'Selected classroom image':'Private local image'
   const base=useRef<HTMLCanvasElement|null>(null),preview=useRef<HTMLCanvasElement>(null),request=useRef<AbortController|null>(null),alive=useRef(false),expiresAt=useRef(0)
   const [loaded,setLoaded]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('')
+  const frozenInk=useRef<ReturnType<typeof freezeTidyRows>|null>(null),approvedCropDigest=useRef<string|null>(null)
+  const [strokeSummary,setStrokeSummary]=useState<{strokes:number;points:number}|null>(null)
+  const sourceCurrent=()=>isCurrent()&&(!frozenInk.current||source?.kind==='ink'&&sameTidyRows(api,source,frozenInk.current))
   const [stage,setStage]=useState<'crop'|'reading'>('crop'),[crop,setCrop]=useState<RasterRect>(FULL_CROP)
   const [rotation,setRotation]=useState<CropRotation>(0),[masks,setMasks]=useState<RasterRect[]>([]),[mask,setMask]=useState<RasterRect>(START_MASK)
   const [destination,setDestination]=useState(false),[redactMode,setRedactMode]=useState(false),[drag,setDrag]=useState<RasterRect|null>(null)
@@ -45,21 +50,21 @@ export default function PrivateVisualEditor({roomId,scope,api,source,localRoute,
   const [dimensions,setDimensions]=useState<{width:number;height:number}|null>(null)
   const dragStart=useRef<{x:number;y:number;pointer:number}|null>(null)
   const release=useCallback(()=>{
-    expiresAt.current=0;request.current?.abort();request.current=null;releaseCanvas(base.current);base.current=null;releaseCanvas(preview.current);dragStart.current=null
+    expiresAt.current=0;frozenInk.current=null;approvedCropDigest.current=null;request.current?.abort();request.current=null;releaseCanvas(base.current);base.current=null;releaseCanvas(preview.current);dragStart.current=null
   },[])
   useEffect(()=>{
     if(!loaded||!expiresAt.current)return
     const deadline=expiresAt.current
     const expire=()=>{
       if(!alive.current||expiresAt.current!==deadline||Date.now()<deadline)return
-      release();setBusy(false);setLoaded(false);setStage('crop');setCrop(FULL_CROP);setRotation(0);setMasks([]);setDestination(false);setConsentedRoute(null);setConsentedHosted(null);setReaderAttempted(null);setProposal(null);setDrag(null);setRedactMode(false);setDimensions(null)
+      release();setStrokeSummary(null);setBusy(false);setLoaded(false);setStage('crop');setCrop(FULL_CROP);setRotation(0);setMasks([]);setDestination(false);setConsentedRoute(null);setConsentedHosted(null);setReaderAttempted(null);setProposal(null);setDrag(null);setRedactMode(false);setDimensions(null)
       setError('Private crop expired. Load the source again or return to typed input.')
     }
     const timer=setTimeout(expire,Math.max(0,deadline-Date.now()))
     document.addEventListener('visibilitychange',expire);window.addEventListener('focus',expire)
     return ()=>{clearTimeout(timer);document.removeEventListener('visibilitychange',expire);window.removeEventListener('focus',expire)}
   },[loaded,release])
-  useEffect(()=>{alive.current=true;return()=>{alive.current=false;request.current?.abort();request.current=null;releaseCanvas(base.current);base.current=null;dragStart.current=null}},[])
+  useEffect(()=>{alive.current=true;return()=>{alive.current=false;frozenInk.current=null;approvedCropDigest.current=null;request.current?.abort();request.current=null;releaseCanvas(base.current);base.current=null;dragStart.current=null}},[])
   useLayoutEffect(()=>{const c=preview.current;return()=>releaseCanvas(c)},[loaded])
   useLayoutEffect(()=>{
     if(!loaded||stage!=='crop'||!base.current||!preview.current)return
@@ -67,19 +72,27 @@ export default function PrivateVisualEditor({roomId,scope,api,source,localRoute,
     catch(e){releaseCanvas(preview.current);setDimensions(null);setError(e instanceof Error?e.message:'Could not prepare the crop.')}
   },[loaded,crop,rotation,masks,stage])
   const acquire=async(file?:File)=>{
-    if(busy||loaded||!isCurrent())return
+    if(busy||loaded||!sourceCurrent())return
     const controller=new AbortController();request.current?.abort();request.current=controller
     setBusy(true);setError('')
     let candidate:HTMLCanvasElement|undefined
     try{
+      if(handwriting&&source?.kind==='ink'){
+        const frozen=freezeTidyRows(api,source),packet=normalizeHandwritingStrokes(frozen)
+        await strokePacketDigest(packet);abortIfNeeded(controller.signal)
+        if(!alive.current||!isCurrent()||!sameTidyRows(api,source,frozen))throw new Error('Selected strokes changed. Close and reselect handwriting.')
+        // Only in-tab preview metadata. No normalized vector or digest is
+        // transmitted; a qualified specialist stroke route is not connected.
+        frozenInk.current=frozen;setStrokeSummary({strokes:packet.strokes.length,points:packet.strokes.reduce((n,r)=>n+r.length,0)})
+      }
       candidate=source?await acquireBoardVisual(roomId,scope,source,api,controller.signal):file?await decodePrivateRaster(file,controller.signal):undefined
       abortIfNeeded(controller.signal)
-      if(!candidate||!alive.current||request.current!==controller||!isCurrent()){releaseCanvas(candidate);return}
+      if(!candidate||!alive.current||request.current!==controller||!sourceCurrent()){releaseCanvas(candidate);return}
       base.current=candidate;candidate=undefined;expiresAt.current=Date.now()+PRIVATE_VISUAL_TTL_MS;setLoaded(true)
-    }catch(e){if(alive.current&&!controller.signal.aborted&&request.current===controller)setError(e instanceof Error?e.message:'Could not load the private source.')}
+    }catch(e){if(alive.current&&!controller.signal.aborted&&request.current===controller){frozenInk.current=null;setStrokeSummary(null);setError(e instanceof Error?e.message:'Could not load the private source.')}}
     finally{releaseCanvas(candidate);if(alive.current&&request.current===controller){request.current=null;setBusy(false)}}
   }
-  const update=()=>{setDestination(false);setLocalConsent(false);setHostedConsent(false);dragStart.current=null;setDrag(null)}
+  const update=()=>{approvedCropDigest.current=null;setDestination(false);setLocalConsent(false);setHostedConsent(false);dragStart.current=null;setDrag(null)}
   const rotate=()=>{update();setRotation(v=>((v+90)%360) as CropRotation);setCrop(rotateRect(crop));setMasks(v=>v.map(rotateRect))}
   const addMask=(r:RasterRect)=>{
     if(!validRect(r)||masks.length>=MAX_REDACTIONS)return
@@ -90,13 +103,14 @@ export default function PrivateVisualEditor({roomId,scope,api,source,localRoute,
   const rectFrom=(a:{x:number;y:number},b:{x:number;y:number})=>({x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),width:Math.abs(a.x-b.x),height:Math.abs(a.y-b.y)})
   const finishCrop=async(method:'manual'|'local'|'hosted')=>{
     const route=routeRef.current,hosted=hostedRef.current
-    if(busy||!dimensions||!preview.current||!isCurrent()||method==='manual'&&!destination||method==='local'&&(!localConsent||!route?.session.available||Math.max(dimensions.width,dimensions.height)>1024)||method==='hosted'&&(!hostedConsent||!hosted||Math.max(dimensions.width,dimensions.height)>1024))return
+    if(busy||!dimensions||!preview.current||!sourceCurrent()||method==='manual'&&!destination||method==='local'&&(!localConsent||!route?.session.available||Math.max(dimensions.width,dimensions.height)>1024)||method==='hosted'&&(!hostedConsent||!hosted||Math.max(dimensions.width,dimensions.height)>1024))return
     const c=preview.current,controller=new AbortController();request.current=controller;setBusy(true);setError('')
     try{
       // Send only the metadata-stripped composited crop, and only after its
       // explicit consent. Keep the original preview for mandatory comparison.
       const blob=await encodePrivateCrop(c,controller.signal)
-      if(!alive.current||controller.signal.aborted||request.current!==controller||!isCurrent())return
+      const digest=handwriting?Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer())),v=>v.toString(16).padStart(2,'0')).join(''):null
+      if(!alive.current||controller.signal.aborted||request.current!==controller||!sourceCurrent())return
       let reading:VisualReadingProposal|null=null
       if(method==='local'&&route){
         if(blob.size>1024*1024)throw new Error('Local reading is limited to a 1 MiB, 1024 × 1024 crop. Crop a smaller area.')
@@ -110,15 +124,17 @@ export default function PrivateVisualEditor({roomId,scope,api,source,localRoute,
         reading=await readHostedCrop(hosted,source?.kind==='ink'?'ink':'image',blob,controller.signal)
         if(hostedRef.current?.profile.id!==hosted.profile.id||hostedRef.current.profile.revision!==hosted.profile.revision||hostedRef.current.roomId!==hosted.roomId||hostedRef.current.mode!==hosted.mode)return
       }
-      if(!alive.current||controller.signal.aborted||request.current!==controller||!isCurrent())return
-      setProposal(reading);releaseCanvas(base.current);base.current=null;setStage('reading');setRedactMode(false);setDrag(null)
+      if(!alive.current||controller.signal.aborted||request.current!==controller||!sourceCurrent())return
+      approvedCropDigest.current=digest;setProposal(reading);releaseCanvas(base.current);base.current=null;setStage('reading');setRedactMode(false);setDrag(null)
     }catch(e){if(alive.current&&request.current===controller&&!controller.signal.aborted)setError(e instanceof Error?e.message:'Could not finalize the crop.')}
     finally{if(alive.current&&request.current===controller){request.current=null;setBusy(false);if(method==='local')setConsentedRoute(null);if(method==='hosted')setConsentedHosted(null)}}
   }
   const manualChoice=<><label className="assist-check"><input type="checkbox" checked={destination} disabled={busy} onChange={e=>{setDestination(e.target.checked);if(e.target.checked){setLocalConsent(false);setHostedConsent(false)}}}/>{readerAttempted?'Continue with manual reading. Do not send another image; only my reviewed text will go to the checker.':'Keep this crop in this private tab only. No image goes to the checker or a model; only my reviewed text will be sent.'}</label>
       <button type="button" className={localRoute||hostedRoute?"workspace-inspector-action":"workspace-inspector-action is-primary"} disabled={busy||!destination||!dimensions} onClick={()=>void finishCrop('manual')}>Confirm crop and review reading</button></>
   return <section className="assist-reading assist-visual-editor" aria-label="Private visual source editor">
-    <h3>{sourceName}</h3>
+    <h3>{handwriting?'Read handwriting · '+sourceName:sourceName}</h3>
+    {handwriting?<p className="workspace-inspector-note">Specialist handwriting recognition is not connected. Review the original privately, optionally use a separately approved image reader, or type a corrected reading. Nothing is automatically replaced or calculated.</p>:null}
+    {strokeSummary?<p role="status" className="workspace-inspector-note" aria-label="Selected handwriting scope">{strokeSummary.strokes} complete selected stroke{strokeSummary.strokes===1?'':'s'} · {strokeSummary.points} points in current scene order. No pressure, timestamps or vector data sent. Only an explicitly approved cropped image may use an existing reader.</p>:null}
     {!loaded?<><p className="workspace-inspector-note">{source?.kind==='image'?'Load only the selected room-approved image. If the original board image is cropped, hidden source edges are excluded.':source?.kind==='ink'?'Rasterize only the selected ordinary pen strokes. Other drawings, text, graph content and underlying objects are excluded.':'Choose one still PNG, JPEG or WebP from this device (up to 5 MiB, 8 megapixels). Loading it stays in this tab; only an explicitly approved hosted reading later transfers cropped pixels.'}</p>
       {source?<button type="button" className="workspace-inspector-action is-primary" disabled={busy} onClick={()=>void acquire()}>Load selected source</button>:
       <label>Choose private image<input aria-label="Choose private image" type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void acquire(file)}}/></label>}</>:null}
@@ -136,7 +152,7 @@ export default function PrivateVisualEditor({roomId,scope,api,source,localRoute,
           {drag?<span className="assist-visual-mask-gesture" style={{left:percent(drag.x)+'%',top:percent(drag.y)+'%',width:percent(drag.width)+'%',height:percent(drag.height)+'%'}}/>:null}
         </div>
       </div>
-      {stage==='reading'?<VisualReadingReview proposal={proposal} readerAttempted={readerAttempted} onAccept={text=>{if(isCurrent()){release();onAccept(text)}}} onAcceptQuestion={onAcceptQuestion?text=>{if(isCurrent()){release();onAcceptQuestion(text)}}:undefined}/>:null}
+      {stage==='reading'?<VisualReadingReview proposal={proposal} readerAttempted={readerAttempted} handwriting={handwriting} onAccept={text=>{if(sourceCurrent()&&(!handwriting||approvedCropDigest.current)){release();onAccept(text)}else setError('The handwriting source or crop changed; reopen and review the current selection.')}} onAcceptQuestion={onAcceptQuestion?text=>{if(sourceCurrent()&&(!handwriting||approvedCropDigest.current)){release();onAcceptQuestion(text)}else setError('The handwriting source or crop changed; reopen and review the current selection.')}:undefined}/>:null}
     </div>
     {stage==='crop'?<>
       <div className="assist-actions"><button type="button" className="workspace-inspector-action" disabled={busy} onClick={rotate}>Rotate 90°</button><button type="button" className="workspace-inspector-action" disabled={busy} onClick={()=>{update();setCrop(FULL_CROP)}}>Reset crop</button></div>
