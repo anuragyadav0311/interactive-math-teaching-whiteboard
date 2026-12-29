@@ -48,9 +48,8 @@ import { downloadStudentWorksheet,downloadTeacherKey } from './practicePublicati
 import StudentWorksheetPreview from './StudentWorksheetPreview.tsx'
 import PracticeTopicBrowser from './PracticeTopicBrowser.tsx'
 import PracticeCurriculumPicker from './PracticeCurriculumPicker.tsx'
-import QuestionBankPanel from './QuestionBankPanel.tsx'
-import type {BankTier} from './questionBankClient.ts'
-import {defaultCurriculumChoice,curriculumSelection,type CurriculumChoice} from './practiceCurriculumSelection.ts'
+import QuestionBankPanel,{type BankRecall} from './QuestionBankPanel.tsx'
+import {defaultCurriculumChoice,curriculumSelection,bankHandoff,type BankHandoff,type BankHandoffRequest,type CurriculumChoice} from './practiceCurriculumSelection.ts'
 import {curriculumTopicById} from './practiceCurriculum.ts'
 import { sectionById,type PracticeSection } from './practiceSections.ts'
 import './workspace.css'
@@ -187,7 +186,9 @@ export default function PracticeDialog({roomId,live,saved,onClose}:{roomId:strin
   const [sources,setSources]=useState(()=>initialReviews(live)),[choice,setChoice]=useState<Family[]>(['linear']),[tier,setTier]=useState<Tier>('Easy'),[count,setCount]=useState<5|10>(5),[seed,setSeed]=useState(''),[confirmed,setConfirmed]=useState(false)
   const [sourceSection,setSourceSection]=useState<PracticeSection|null>(null)
   const [bankEnabled,setBankEnabled]=useState(false),[bankIndexed,setBankIndexed]=useState(false),[preferBankAtOpen]=useState(()=>!initialReviews(live).length&&live?.capture.visual?.kind!=='ink')
-  const [practiceMode,setPracticeMode]=useState<'bank'|'topic'|'custom'>(()=>initialReviews(live).length||live?.capture.visual?.kind==='ink'?'custom':'topic'),[quickChoice,setQuickChoice]=useState<CurriculumChoice>(()=>({...defaultCurriculumChoice}))
+  const [practiceMode,setPracticeMode]=useState<'bank'|'topic'|'custom'>(()=>initialReviews(live).length||live?.capture.visual?.kind==='ink'?'custom':'topic'),[quickChoice,setQuickChoice]=useState<CurriculumChoice>(()=>({...defaultCurriculumChoice})),[handoff,setHandoff]=useState<BankHandoff|null>(null)
+  const bankRecall=useRef<BankRecall|null>(null)
+  const getBankRecall=useCallback(()=>bankRecall.current,[]),rememberBankRecall=useCallback((value:BankRecall|null)=>{bankRecall.current=value},[])
   const [editingId,setEditingId]=useState<string|null>(null),[pollTick,setPollTick]=useState(0),[scope]=useState(practiceScope)
   const [job,setJob]=useState<PracticeSnapshot|null>(null),[deadline,setDeadline]=useState(0),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(''),[savedCopy,setSavedCopy]=useState<LessonRecord|null>(null),[visual,setVisual]=useState(false)
   const [student,setStudent]=useState<StudentWorksheetProjection|null>(null),studentRef=useRef<StudentWorksheetProjection|null>(null),[selectedSteps,setSelectedSteps]=useState<ReadonlySet<number>>(()=>new Set(Array.from({length:10},(_,i)=>i+1))),[mutationUncertain,setMutationUncertain]=useState(()=>Boolean(practiceMutation(roomId)))
@@ -249,18 +250,16 @@ export default function PracticeDialog({roomId,live,saved,onClose}:{roomId:strin
       receive(value);if(current()){resetSteps();setMutationUncertain(false);setSources([]);setSavedCopy(null);setConfirmed(false)}
     }catch(e){if(current())setError(message(e))}finally{operation.current=false;if(current())setBusy(false)}
   }
-  const fallbackFromBank=(topic?:string,tier?:BankTier)=>{
-    const aliases:Record<string,string>={'powers':'derivatives','polynomial-derivatives':'derivatives','chain-rule':'derivatives','indefinite-integrals':'polynomial-integrals','geometric-series':'infinite-series','linear-systems-fractions':'linear-systems'}
-    const mapped=topic?curriculumTopicById(aliases[topic]??topic):undefined
-    if(mapped)setQuickChoice(v=>({...v,branch:mapped.branch,topic:mapped.id,tier:tier??v.tier}))
-    setPracticeMode('topic')
+  const fallbackFromBank=(request?:BankHandoffRequest)=>{
+    const reviewed=bankHandoff(request)
+    setQuickChoice(reviewed.choice);setHandoff(reviewed);setPracticeMode('topic')
   }
   const generateTopic=async()=>{
     const selected=curriculumSelection(quickChoice)
     if(operation.current||!selected)return
     operation.current=true;setBusy(true);setError('')
     try{
-      const value=await startPractice(roomId,{count:quickChoice.count,tier:quickChoice.tier,families:[selected.family],seed:null,examples:[],confirmed:true,curriculum_topic_id:selected.topic.id})
+      const value=await startPractice(roomId,{count:selected.count,tier:quickChoice.tier,families:[selected.family],seed:null,examples:[],confirmed:true,curriculum_topic_id:selected.topic.id})
       receive(value);if(current()){resetSteps();setMutationUncertain(false);setConfirmed(false)}
     }catch(e){if(current())setError(message(e))}finally{operation.current=false;if(current())setBusy(false)}
   }
@@ -293,8 +292,8 @@ export default function PracticeDialog({roomId,live,saved,onClose}:{roomId:strin
       {loading?<p role="status">Opening private practice…</p>:null}
       {error?<p role="alert" className="error-banner">{error}</p>:null}
       {!loading&&!visibleJob?<>
-        <div className={bankEnabled?"practice-mode bank-enabled":"practice-mode"} role="group" aria-label="Practice creation mode">{bankEnabled?<button type="button" aria-pressed={practiceMode==='bank'} disabled={busy} onClick={()=>setPracticeMode('bank')}>Question bank</button>:null}<button type="button" aria-pressed={practiceMode==='topic'} disabled={busy} onClick={()=>setPracticeMode('topic')}>{bankEnabled?'Original variants':'By topic'}</button><button type="button" aria-pressed={practiceMode==='custom'} disabled={busy} onClick={()=>setPracticeMode('custom')}>Advanced options</button></div>
-        {practiceMode==='bank'&&bankEnabled?<QuestionBankPanel key={`${roomId}:${bankIndexed?2:1}`} roomId={roomId} indexed={bankIndexed} onFallback={fallbackFromBank}/>:practiceMode==='topic'?<><PracticeCurriculumPicker choice={quickChoice} onChange={setQuickChoice} busy={busy} onGenerate={()=>void generateTopic()}/>{sources.length?<p className="muted-copy">Your reviewed examples remain in Advanced options; topic-only generation does not send them.</p>:null}</>:<>
+        <div className={bankEnabled?"practice-mode bank-enabled":"practice-mode"} role="group" aria-label="Practice creation mode">{bankEnabled?<button type="button" aria-pressed={practiceMode==='bank'} disabled={busy} onClick={()=>setPracticeMode('bank')}>Question bank</button>:null}<button type="button" aria-pressed={practiceMode==='topic'} disabled={busy} onClick={()=>practiceMode==='bank'?fallbackFromBank():setPracticeMode('topic')}>{bankEnabled?'Original variants':'By topic'}</button><button type="button" aria-pressed={practiceMode==='custom'} disabled={busy} onClick={()=>setPracticeMode('custom')}>Advanced options</button></div>
+        {practiceMode==='bank'&&bankEnabled?<QuestionBankPanel key={`${roomId}:${bankIndexed?2:1}`} roomId={roomId} indexed={bankIndexed} getRecall={getBankRecall} onRecall={rememberBankRecall} onFallback={fallbackFromBank}/>:practiceMode==='topic'?<>{handoff?<section className="practice-curriculum-skill" aria-label="Reviewed library handoff"><strong>{handoff.kind==='exact'?'Exact reviewed skill':handoff.kind==='related'?'Related skill requires your choice':'Generated variants unavailable for this bank selection'}</strong><small>{handoff.request?`${handoff.request.title} · ${handoff.request.tier} · ${handoff.request.count} requested from books. `:''}{handoff.reason} {handoff.request&&![5,10].includes(handoff.request.count)?'Choose a fresh 5 or 10 question count. ':''}Original generated variants remain separate from stored textbook exercises.</small>{handoff.related?<button type="button" className="btn btn-secondary" disabled={busy} onClick={()=>{setQuickChoice(handoff.related!);setHandoff(null)}}>Use related skill: {handoff.skill}</button>:null}{bankEnabled?<button type="button" className="btn btn-secondary" disabled={busy} onClick={()=>{setHandoff(null);setPracticeMode('bank')}}>Return to stored library</button>:null}</section>:null}<PracticeCurriculumPicker choice={quickChoice} onChange={v=>{setQuickChoice(v);setHandoff(null)}} busy={busy} onGenerate={()=>void generateTopic()}/>{sources.length?<p className="muted-copy">Your reviewed examples remain in Advanced options; topic-only generation does not send them.</p>:null}</>:<>
         <p>Choose the skill or review specific examples. Supported exact real scalar maths and structured 2×2/3×3 linear systems, bounded polynomial integrals, counting, finite probability and elementary number theory; English templates, no external model. Only reviewed mathematical text is submitted, never a board or an image.</p>
         <div className="practice-config"><label>Questions<select value={count} onChange={e=>{setCount(Number(e.target.value) as 5|10);setConfirmed(false)}}><option value={5}>5</option><option value={10}>10</option></select></label><label>Difficulty<select value={tier} onChange={e=>changeTier(e.target.value as Tier)}>{tiers.map(t=><option key={t}>{t}</option>)}</select></label><label>Seed (optional)<input type="text" inputMode="numeric" maxLength={10} value={seed} onChange={e=>{setSeed(e.target.value);setConfirmed(false)}} placeholder="Random"/></label></div>
         <p className="muted-copy">{description[tier]} Designed difficulty, not calibrated by human trials.</p>

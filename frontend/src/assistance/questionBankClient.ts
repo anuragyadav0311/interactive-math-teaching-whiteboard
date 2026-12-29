@@ -175,11 +175,22 @@ export function decodeIndexedSelection(value:unknown,query:{revision:string;topi
   if(!unique(records.map(q=>q.id)))return bad()
   return {schema_version:2,revision:query.revision,topic:query.topic,tier:query.tier,requested:query.count,available:value.available,questions:records}
 }
-export async function retrieveBank(room:string,catalogue:BankCatalogue,topic:string,tier:BankTier,n:number,excluded:readonly string[],signal?:AbortSignal){
+function bankQuery(catalogue:BankCatalogue,topic:string,tier:BankTier,n:number,excluded:readonly string[]){
   const indexed=catalogue.schema_version===2
   if(!count(n,1,10)||!tiers.includes(tier)||!catalogue.topics.some(t=>t.id===topic)||excluded.length>256||!unique([...excluded])||excluded.some(id=>!slug(id)||!indexed&&!catalogue.matching.some(q=>q.id===id)))return bad()
+  return {schema_version:catalogue.schema_version,revision:catalogue.revision,topic,tier,count:n,exclude_ids:[...excluded]}
+}
+export async function availableBank(room:string,catalogue:BankCatalogue,topic:string,tier:BankTier,n:number,excluded:readonly string[],signal?:AbortSignal){
+  const query=bankQuery(catalogue,topic,tier,n,excluded),gen=getSessionGeneration()
+  const value=await apiRequest<unknown>(path(room)+(query.schema_version===2?'/v2':'')+'/availability',{method:'POST',body:JSON.stringify(query),cache:'no-store',signal})
+  const limit=catalogue.topics.find(t=>t.id===topic)?.counts[tier]
+  if(!isSessionCurrent(gen)||signal?.aborted||!exact(value,['schema_version','revision','topic','tier','available'])||value.schema_version!==query.schema_version||value.revision!==query.revision||value.topic!==topic||value.tier!==tier||limit===undefined||!indexedCount(value.available,0,limit))return bad()
+  return value.available
+}
+export async function retrieveBank(room:string,catalogue:BankCatalogue,topic:string,tier:BankTier,n:number,excluded:readonly string[],signal?:AbortSignal){
+  const indexed=catalogue.schema_version===2
   const gen=getSessionGeneration()
-  const query={schema_version:indexed?2:1,revision:catalogue.revision,topic,tier,count:n,exclude_ids:[...excluded]}
+  const query=bankQuery(catalogue,topic,tier,n,excluded)
   const value=await apiRequest<unknown>(path(room)+(indexed?'/v2':''),{method:'POST',body:JSON.stringify(query),cache:'no-store',signal})
   if(!isSessionCurrent(gen))return bad()
   return indexed?decodeIndexedSelection(value,query,catalogue):decodeBankSelection(value,query,catalogue)

@@ -121,16 +121,16 @@ async def question_bank_catalogue(room_id:str,request:Request,credential:HTTPAut
     except ValueError:return _error(422,'ASSISTANCE_INVALID_REQUEST','Invalid question bank request.')
 
 
-@router.post('/rooms/{room_id}/assistance/v1/question-bank',include_in_schema=False)
-async def question_bank_select(room_id:str,request:Request,credential:HTTPAuthorizationCredentials|None=Depends(bearer_scheme)):
+async def _legacy_bank_post(room_id,request,credential,*,count_only=False):
     try:
         initial=await run_in_threadpool(_auth,room_id,credential,start=True)
         if not question_bank.enabled():raise unavailable()
+        if request.url.query:raise ValueError()
         query=question_bank.parse(await _read(request,max_bytes=32*1024))
         current=await run_in_threadpool(_auth,room_id,credential,start=True)
         if initial!=current or not question_bank.enabled():
             raise AssistanceError(403,'ASSISTANCE_AUTHORITY_CHANGED','Private access changed.')
-        result=await run_in_threadpool(question_bank.select,query)
+        result=await run_in_threadpool(question_bank.availability if count_only else question_bank.select,query)
         if not question_bank.enabled() or await run_in_threadpool(_auth,room_id,credential,start=True)!=current:
             raise AssistanceError(403,'ASSISTANCE_AUTHORITY_CHANGED','Private access changed.')
         return JSONResponse(result,headers=_PRIVATE_HEADERS)
@@ -139,9 +139,18 @@ async def question_bank_select(room_id:str,request:Request,credential:HTTPAuthor
     except SQLAlchemyError:return _error(503,'ASSISTANCE_UNAVAILABLE','Private practice is unavailable.')
     except (ValueError,ValidationError,UnicodeError,RecursionError,ClientDisconnect):return _error(422,'ASSISTANCE_INVALID_REQUEST','Invalid question bank request.')
 
+@router.post('/rooms/{room_id}/assistance/v1/question-bank',include_in_schema=False)
+async def question_bank_select(room_id:str,request:Request,credential:HTTPAuthorizationCredentials|None=Depends(bearer_scheme)):
+    return await _legacy_bank_post(room_id,request,credential)
+
+
+@router.post('/rooms/{room_id}/assistance/v1/question-bank/availability',include_in_schema=False)
+async def question_bank_availability(room_id:str,request:Request,credential:HTTPAuthorizationCredentials|None=Depends(bearer_scheme)):
+    return await _legacy_bank_post(room_id,request,credential,count_only=True)
+
 # V2 is a separate default-off contract. The current v1 path remains unchanged
 # for existing clients and the original generator.
-async def _indexed_bank(room_id, request, credential, kind, *, selecting=False):
+async def _indexed_bank(room_id, request, credential, kind, *, selecting=False,count_only=False):
     try:
         initial=await run_in_threadpool(_auth,room_id,credential,start=True)
         if not question_bank_indexed.enabled():raise unavailable()
@@ -151,7 +160,7 @@ async def _indexed_bank(room_id, request, credential, kind, *, selecting=False):
             current=await run_in_threadpool(_auth,room_id,credential,start=True)
             if initial!=current or not question_bank_indexed.enabled():
                 raise AssistanceError(403,'ASSISTANCE_AUTHORITY_CHANGED','Private access changed.')
-            result=await run_in_threadpool(question_bank_indexed.select,query)
+            result=await run_in_threadpool(question_bank_indexed.availability if count_only else question_bank_indexed.select,query)
         elif kind is None:
             if request.url.query:raise ValueError()
             current=initial
@@ -184,3 +193,8 @@ async def indexed_bank_page(room_id:str,kind:str,request:Request,credential:HTTP
 @router.post('/rooms/{room_id}/assistance/v1/question-bank/v2',include_in_schema=False)
 async def indexed_bank_select(room_id:str,request:Request,credential:HTTPAuthorizationCredentials|None=Depends(bearer_scheme)):
     return await _indexed_bank(room_id,request,credential,'select',selecting=True)
+
+
+@router.post('/rooms/{room_id}/assistance/v1/question-bank/v2/availability',include_in_schema=False)
+async def indexed_bank_availability(room_id:str,request:Request,credential:HTTPAuthorizationCredentials|None=Depends(bearer_scheme)):
+    return await _indexed_bank(room_id,request,credential,'availability',selecting=True,count_only=True)

@@ -186,14 +186,21 @@ class Store:
         rows=self.db.execute('SELECT id,topic,match_json FROM q WHERE id>?'+extra+' ORDER BY id LIMIT ?',args).fetchall()
         # No question key, original answer, private teacher excerpt or full source text.
         return {'revision':revision,'matching':[{'id':i,'topic':t,'expressions':decode(e)} for i,t,e in rows[:limit]],'next':rows[limit-1][0] if len(rows)>limit else None}
-    def retrieve(self,revision,topic,tier,count,excluded=()):
-        self._revision(revision);need(slug(topic) and tier in TIERS and type(count) is int and 1<=count<=10 and isinstance(excluded,(list,tuple)) and len(excluded)<=MAX_EXCLUDE and all(slug(i) for i in excluded) and len(set(excluded))==len(excluded),'Invalid reviewed retrieval query')
+    def _eligible(self,revision,topic,tier,excluded=()):
+        self._revision(revision);need(slug(topic) and tier in TIERS and isinstance(excluded,(list,tuple)) and len(excluded)<=MAX_EXCLUDE and all(slug(i) for i in excluded) and len(set(excluded))==len(excluded),'Invalid reviewed retrieval query')
         need(self.db.execute('SELECT 1 FROM topic WHERE id=?',(topic,)).fetchone(),'Unknown reviewed topic')
         if excluded:
             args=','.join('?' for _ in excluded);known=self.db.execute('SELECT count(*) FROM q WHERE id IN ('+args+')',excluded).fetchone()[0];need(known==len(excluded),'Unknown excluded question')
         where='topic=? AND tier=?';params=[topic,tier]
         if excluded:where+=' AND id NOT IN ('+','.join('?' for _ in excluded)+')';params+=list(excluded)
         available=self.db.execute('SELECT count(*) FROM q WHERE '+where,params).fetchone()[0]
+        return where,params,available
+    def availability(self,revision,topic,tier,excluded=()):
+        _,_,available=self._eligible(revision,topic,tier,excluded)
+        return {'revision':revision,'topic':topic,'tier':tier,'available':available}
+    def retrieve(self,revision,topic,tier,count,excluded=()):
+        need(type(count) is int and 1<=count<=10,'Invalid reviewed retrieval count')
+        where,params,available=self._eligible(revision,topic,tier,excluded)
         # Uniform random sampling by indexed sorted offsets; only up to ten full
         # teacher-authorized records are processed, no large bank materialization.
         picks=SystemRandom().sample(range(available),min(count,available));out=[]

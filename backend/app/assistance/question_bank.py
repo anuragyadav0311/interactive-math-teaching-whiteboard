@@ -111,7 +111,7 @@ def catalogue():
         "matching":[{"id":q["id"],"topic":q["topic"],"expressions":list(q["match_expressions"])} for q in questions.values()]}
 
 
-def select(query:Query):
+def _eligible(query:Query):
     topics,sources,questions,pools=_index()
     if query.revision!=REVISION:
         raise AssistanceError(409,"QUESTION_BANK_CHANGED","The question bank changed. Reopen the library.")
@@ -119,6 +119,16 @@ def select(query:Query):
         raise AssistanceError(422,"QUESTION_BANK_INVALID_FILTER","Choose a known topic and difficulty.")
     excluded=set(query.exclude_ids)
     ids=[k for k in pools.get((query.topic,query.tier),()) if k not in excluded]
+    return ids,sources,questions
+
+
+def availability(query:Query):
+    ids,_,_=_eligible(query)
+    return {"schema_version":1,"revision":REVISION,"topic":query.topic,"tier":query.tier,"available":len(ids)}
+
+
+def select(query:Query):
+    ids,sources,questions=_eligible(query)
     chosen=SystemRandom().sample(ids,min(query.count,len(ids)))
     records=[]
     for k in chosen:

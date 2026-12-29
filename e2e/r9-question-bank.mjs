@@ -70,6 +70,36 @@ try{
     await bank.getByLabel('Question bank topic').waitFor()
     check('actual AI tools entry opens the source library first',await btn(dialog,'Question bank').getAttribute('aria-pressed')==='true'&&await bank.getByText(indexed?'876 stored':'544 stored',{exact:true}).count()===1)
     if(indexed)check('indexed opening fetches compact metadata and topic pages only, not matching/source pages or legacy catalogue',teacher.requests.some(r=>r.path.endsWith('/question-bank/v2/topics'))&&teacher.requests.every(r=>!r.path.endsWith('/question-bank/v2/matching')&&!r.path.endsWith('/question-bank/v2/sources')&&!r.path.endsWith('/question-bank')))
+    if(indexed){
+      // Initial previous generator choice is Algebra Easy 5. Engineering
+      // Challenge 10 must never carry it across indiscriminately.
+      await bank.getByLabel('Question bank maths branch').selectOption('engineering')
+      await bank.getByLabel('Question bank topic').selectOption('eng-second-order')
+      await bank.getByLabel('Question bank difficulty').selectOption('Challenge')
+      await bank.getByLabel('Question bank count').selectOption('10')
+      await btn(bank,'Generate original variants instead').click();await dialog.getByRole('region',{name:'Reviewed library handoff'}).waitFor()
+      const actual={branch:await dialog.getByLabel('1. Maths branch').inputValue(),topic:await dialog.getByLabel('2. Topic').inputValue(),tier:await dialog.getByLabel('3. Difficulty').inputValue(),count:await dialog.getByLabel('4. Number of questions').inputValue(),generateDisabled:await btn(dialog,'Generate private questions').isDisabled(),starts:teacher.requests.filter(r=>r.method==='POST'&&r.path.endsWith('/assistance/v1/practice')).length}
+      check('unavailable Engineering Challenge 10 opens blank generator skill and exact request, never stale Algebra Easy 5',actual.branch===''&&actual.topic===''&&actual.tier==='Challenge'&&actual.count==='10'&&actual.generateDisabled&&actual.starts===0,actual)
+      await btn(dialog,'Return to stored library').click();await bank.getByLabel('Question bank topic').waitFor()
+      check('return to bank keeps exact same selected topic/tier/count and does not retrieve automatically',await bank.getByLabel('Question bank topic').inputValue()==='eng-second-order'&&await bank.getByLabel('Question bank difficulty').inputValue()==='Challenge'&&await bank.getByLabel('Question bank count').inputValue()==='10'&&teacher.receipts.length===0)
+      await bank.getByLabel('Question bank topic').selectOption('eng-matrix-operations');await bank.getByLabel('Question bank difficulty').selectOption('Standard');await btn(bank,'Generate original variants instead').click()
+      await dialog.getByRole('region',{name:'Reviewed library handoff'}).waitFor()
+      check('actual related Engineering skill shows explicit narrower offer, no inherited generator selection',await dialog.getByLabel('2. Topic').inputValue()===''&&await btn(dialog,'Generate private questions').isDisabled()&&await dialog.getByText(/Only 2×2 inverse/).count()===1)
+      await dialog.getByRole('button',{name:/Use related skill: Find the inverse of a rational matrix/}).click()
+      check('explicit related choice preserves Standard 10 and specific inverse topic',await dialog.getByLabel('2. Topic').inputValue()==='two-by-two-matrix-skills'&&await dialog.getByLabel('3. Difficulty').inputValue()==='Standard'&&await dialog.getByLabel('4. Number of questions').inputValue()==='10'&&await btn(dialog,'Generate private questions').isEnabled())
+      await btn(dialog,'Question bank').click();await bank.getByLabel('Question bank topic').waitFor()
+      for(const n of [1,3,5,10]){
+        await bank.getByLabel('Question bank maths branch').selectOption('algebra');await bank.getByLabel('Question bank topic').selectOption('quadratic-equations');await bank.getByLabel('Question bank difficulty').selectOption('Easy');await bank.getByLabel('Question bank count').selectOption(String(n))
+        await btn(bank,'Generate original variants instead').click();await dialog.getByRole('region',{name:'Reviewed library handoff'}).waitFor()
+        check('exact bank handoff '+n+' questions does not auto-use stale count or start a job',await dialog.getByLabel('2. Topic').inputValue()==='quadratic-equations'&&await dialog.getByLabel('3. Difficulty').inputValue()==='Easy'&&await dialog.getByLabel('4. Number of questions').inputValue()===(n===5||n===10?String(n):'')&&await btn(dialog,'Generate private questions').isDisabled()===(n===1||n===3)&&teacher.requests.every(r=>!(r.method==='POST'&&r.path.endsWith('/assistance/v1/practice'))))
+        if(n===1||n===3){await dialog.getByLabel('4. Number of questions').selectOption('10');assert(await btn(dialog,'Generate private questions').isEnabled())}
+        await btn(dialog,'Question bank').click();await bank.getByLabel('Question bank topic').waitFor()
+      }
+      const boundaries=[['engineering','eng-dft','Easy',0],['calculus','powers','Easy',1],['calculus','chain-rule','Standard',3],['calculus','polynomial-derivatives','Easy',4],['calculus','indefinite-integrals','Easy',5],['algebra','quadratic-equations','Easy',9],['algebra','collect-terms','Easy',10],['algebra','quadratic-equations','Standard',11]]
+      for(const [branch,topic,tier,n] of boundaries){await bank.getByLabel('Question bank maths branch').selectOption(branch);await bank.getByLabel('Question bank topic').selectOption(topic);await bank.getByLabel('Question bank difficulty').selectOption(tier);await bank.getByLabel('Question bank count').selectOption('10');assert(await bank.getByText(new RegExp('^'+n+' eligible remaining after exclusions')).count()===1);assert((await bank.getByText(/Shortage:/).count()>0)===(n<10));assert((await btn(bank,'Retrieve stored questions').isDisabled())===(n===0))}
+      check('actual 0/1/3/4/5/9/10/11 stored versus eligible exact shortages, no automatic other tier or job',true)
+      await bank.getByLabel('Question bank count').selectOption('5')
+    }
     check('all six branches have actual authentic exercise coverage', (await bank.getByLabel('Question bank maths branch').locator('option').allTextContents()).filter(t=>/\([1-9][0-9]*\)$/.test(t)).length===6)
     const seeded=JSON.parse(readFileSync(new URL('../backend/app/assistance/question_bank_catalogue.json',import.meta.url),'utf8'))
     if(indexed){for(const name of ['reviewed-author-64.json','reviewed-engineering-114.json','reviewed-engineering-68.json','reviewed-distinct-author-86.json']){const extra=JSON.parse(readFileSync(new URL('../backend/app/assistance/question_bank_packs/'+name,import.meta.url),'utf8'));seeded.questions.push(...extra.questions);seeded.topics.push(...extra.topics)}}
@@ -103,6 +133,7 @@ try{
     check('actual modern public-domain textbook questions decode and retain separate teacher answer',stats.questions.length===3&&stats.questions.every(q=>q.source.title.startsWith('Online Statistics Education')&&q.answer.length===2))
     await bank.getByText(/3 of .* stored exercises retrieved/).waitFor()
     await btn(bank,'Preview student worksheet').click()
+    check('actual partial worksheet clearly labels 3 of 5 before any student download',await dialog.getByText('Partial stored worksheet: 3 of 5 requested questions. No replacement tier or generated variants were added.',{exact:true}).count()===1)
     const statsDownload=p.waitForEvent('download');await btn(p,'Download student worksheet PDF').click()
     const statsPdf=join(evidence,'statistics-student.pdf');await (await statsDownload).saveAs(statsPdf)
     const statsText=execFileSync('pdftotext',[statsPdf,'-'],{encoding:'utf8'})
@@ -440,7 +471,7 @@ try{
     const keyFile=join(evidence,'synthetic-private-teacher.pdf');await (await teacherPdf).saveAs(keyFile)
     const key=execFileSync('pdftotext',[keyFile,'-'],{encoding:'utf8'})
     check('teacher PDF includes separate private answer key plus source',key.includes('PRIVATE TEACHER KEY')&&key.includes('Real solution')&&key.includes('Wentworth'))
-    await btn(bank,'Generate original variants instead').click()
+    await btn(bank,'Generate original variants instead').click();await dialog.getByRole('region',{name:'Reviewed library handoff'}).waitFor()
     check('fallback is explicitly chosen and leaves existing generator topic available',await btn(dialog,'Original variants').getAttribute('aria-pressed')==='true'&&await dialog.getByLabel('2. Topic').inputValue()==='quadratic-equations')
     check('clicking fallback alone generates nothing',teacher.requests.every(r=>!(r.method==='POST'&&r.path.endsWith('/assistance/v1/practice'))))
     if(indexed){
@@ -450,6 +481,12 @@ try{
       await bank.getByLabel('Question bank maths branch').selectOption('algebra')
       await bank.getByLabel('Question bank topic').selectOption('quadratic-equations')
       await bank.getByLabel('Question bank difficulty').selectOption('Easy')
+      await bank.getByText(/^0 eligible remaining after exclusions/).waitFor()
+      check('return from generator preserves prior retrieval and taught exclusions, no duplicate available',await btn(bank,'Retrieve stored questions').isDisabled())
+      // Explicit teacher reset is necessary before a fresh real result can
+      // exercise the existing stale-export refusal fixture.
+      await btn(bank,'Allow previously retrieved exercises').click()
+      await bank.getByText(/^8 eligible remaining after exclusions/).waitFor()
       await btn(bank,'Retrieve stored questions').click()
       await bank.getByRole('region',{name:'Private retrieved exercises'}).waitFor()
       await btn(bank,'Show private answer key').click()
@@ -465,6 +502,24 @@ try{
       await p.unrouteAll({behavior:'wait'})
       await btn(dialog,'Close').click();await btn(p,'AI tools').click();await btn(p,'Practice questions').click();await bank.getByLabel('Question bank topic').waitFor()
       check('explicit reopen negotiates the current pinned index again',await bank.getByText(`${seeded.questions.length} stored`,{exact:true}).count()===1)
+      let handoffRefused=0
+      await p.route(u=>u.pathname.endsWith('/question-bank/v2')&&!u.search,async r=>{
+        if(r.request().method()!=='GET')return r.continue()
+        handoffRefused++;await r.fulfill({status:409,contentType:'application/json',body:JSON.stringify({detail:{code:'QUESTION_BANK_CHANGED',message:'The question bank changed. Reopen the library.'}})})
+      })
+      await btn(bank,'Generate original variants instead').click();await bank.getByText('Question bank access changed or the requested revision is unavailable. Reopen the library.',{exact:true}).waitFor()
+      check('stale manifest actual fallback refuses stale generator handoff and retires the catalogue',handoffRefused===1&&await btn(dialog,'Question bank').getAttribute('aria-pressed')==='true'&&await dialog.getByLabel('2. Topic').count()===0&&teacher.requests.every(r=>!(r.method==='POST'&&r.path.endsWith('/assistance/v1/practice'))))
+      await p.unrouteAll({behavior:'wait'});await btn(dialog,'Close').click();await btn(p,'AI tools').click();await btn(p,'Practice questions').click();await bank.getByLabel('Question bank topic').waitFor()
+      await bank.getByLabel('Question bank maths branch').selectOption('algebra');await bank.getByLabel('Question bank topic').selectOption('quadratic-equations');await bank.getByLabel('Question bank difficulty').selectOption('Challenge');await bank.getByLabel('Question bank count').selectOption('10')
+      await btn(bank,'Generate original variants instead').click();await dialog.getByRole('region',{name:'Reviewed library handoff'}).waitFor()
+      check('zero stored exact Challenge skill does not silently substitute another tier',await dialog.getByLabel('3. Difficulty').inputValue()==='Challenge'&&await dialog.getByLabel('4. Number of questions').inputValue()==='10'&&teacher.requests.every(r=>!(r.method==='POST'&&r.path.endsWith('/assistance/v1/practice'))))
+      await btn(dialog,'Generate private questions').click()
+      const sent=await until(()=>teacher.requests.filter(r=>r.method==='POST'&&r.path.endsWith('/assistance/v1/practice')).map(r=>JSON.parse(r.body)).find(r=>r.kind==='start'),'actual explicit generated request')
+      check('teacher explicit exact handoff starts only ten Challenge quadratic original variants',sent.count===10&&sent.tier==='Challenge'&&sent.curriculum_topic_id==='quadratic-equations'&&JSON.stringify(sent.families)==='["quadratic"]'&&sent.examples.length===0)
+      await dialog.getByRole('status').filter({hasText:'10 of 10 independently checked'}).waitFor({timeout:30000})
+      await btn(dialog,'Preview student worksheet').click();const generated=p.getByRole('dialog',{name:'Student worksheet preview'});await generated.waitFor()
+      check('actual generated worksheet is 10 checked originals, not mixed with bank/source exercises',await generated.locator('.student-worksheet-question').count()===10&&!(await generated.innerText()).includes('Wentworth')&&!(await generated.innerText()).includes('Source:'))
+      await btn(generated,'Close').click()
     }
     check('no external requests or participant bank exposure during review',teacher.requests.every(r=>!r.origin.includes('gutenberg')&&!r.origin.includes('wikimedia')&&!r.origin.includes('math.hkust.edu.hk')&&!r.origin.includes('jirka.org')&&!r.origin.includes('activecalculus.org')&&!r.origin.includes('creativecommons.org')&&!r.origin.includes('never-contact.example.invalid'))&&student.requests.every(r=>!r.path.includes('/question-bank'))&&student.frames.every(f=>!f.includes('wentworth-1904')&&!f.includes('PRIVATE PPTX CANARY')&&!f.includes('PRIVATE NOTES CANARY')))
   }

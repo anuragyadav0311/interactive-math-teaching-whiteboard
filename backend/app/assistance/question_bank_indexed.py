@@ -205,3 +205,13 @@ def select(query):
             raise _invalid() from error
         except sqlite3.Error as error:
             raise _unavailable("query") from error
+
+
+def availability(query):
+    with _open(query.revision) as store:
+        try:
+            return {'schema_version':2,**store.availability(query.revision,query.topic,query.tier,query.exclude_ids)}
+        except PackError as error:
+            raise _invalid() from error
+        except sqlite3.Error as error:
+            raise _unavailable("query") from error
