@@ -1,7 +1,7 @@
 import {afterEach,describe,expect,it,vi} from 'vitest'
-import {apiRequest} from '../services/api.ts'
+import {ApiError,apiRequest} from '../services/api.ts'
 import {clearStoredAuthToken,setStoredAuthToken} from '../services/session.ts'
-import {decodeIndexedMetadata,decodeIndexedPage,decodeIndexedSelection,questionBankCatalogue,indexedSourceSummary,matchIndexedLocalExcerpt,retrieveBank,type BankCatalogue,type BankMatch} from './questionBankClient.ts'
+import {bankAccessInvalidated,decodeIndexedMetadata,decodeIndexedPage,decodeIndexedSelection,questionBankCatalogue,indexedSourceSummary,matchIndexedLocalExcerpt,retrieveBank,type BankCatalogue,type BankMatch} from './questionBankClient.ts'
 import {practiceFeatures} from './practiceClient.ts'
 import {bankStudentProjection} from './questionBankPublication.ts'
 vi.mock('../services/api.ts',async load=>({...await load<typeof import('../services/api.ts')>(),apiRequest:vi.fn()}))
@@ -19,6 +19,11 @@ const query={revision,topic:'powers',tier:'Easy' as const,count:1,exclude_ids:[]
 const validMatch=(v:unknown):v is BankMatch=>typeof v==='object'&&v!==null&&Object.keys(v).length===3&&'id' in v&&'topic' in v&&'expressions' in v
 afterEach(()=>{vi.mocked(apiRequest).mockReset();clearStoredAuthToken()})
 describe('default-off indexed source-bank transport',()=>{
+  it('retires stale or explicitly unavailable bank access without treating transient failure as a revision',()=>{
+    for(const status of [401,403,404,409,503])expect(bankAccessInvalidated(new ApiError(status,'Synthetic bank refusal'))).toBe(true)
+    for(const status of [0,422,429,500])expect(bankAccessInvalidated(new ApiError(status,'Synthetic bank retry'))).toBe(false)
+    expect(bankAccessInvalidated(new Error('Temporary network failure'))).toBe(false)
+  })
   it('accepts compact bounded metadata and rejects wrong revision, counts, page limits or answer fields',()=>{
     expect(decodeIndexedMetadata(meta).topics).toBe(1)
     for(const wrong of [{...meta,count:130},{...meta,revision:'not-digest'},{...meta,page_limits:{...meta.page_limits,matching:129}},{...meta,matching:[]}]){

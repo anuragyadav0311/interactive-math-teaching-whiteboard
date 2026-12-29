@@ -443,6 +443,29 @@ try{
     await btn(bank,'Generate original variants instead').click()
     check('fallback is explicitly chosen and leaves existing generator topic available',await btn(dialog,'Original variants').getAttribute('aria-pressed')==='true'&&await dialog.getByLabel('2. Topic').inputValue()==='quadratic-equations')
     check('clicking fallback alone generates nothing',teacher.requests.every(r=>!(r.method==='POST'&&r.path.endsWith('/assistance/v1/practice'))))
+    if(indexed){
+      // An explicit revision refusal after a real successful private retrieval
+      // is delivered to the compiled UI. No simulated question or key is used.
+      await btn(dialog,'Question bank').click();await bank.getByLabel('Question bank topic').waitFor()
+      await bank.getByLabel('Question bank maths branch').selectOption('algebra')
+      await bank.getByLabel('Question bank topic').selectOption('quadratic-equations')
+      await bank.getByLabel('Question bank difficulty').selectOption('Easy')
+      await btn(bank,'Retrieve stored questions').click()
+      await bank.getByRole('region',{name:'Private retrieved exercises'}).waitFor()
+      await btn(bank,'Show private answer key').click()
+      assert(await bank.getByLabel('Private checked answer').count()>0)
+      let refusal=0;const downloadEvents=[];p.on('download',d=>downloadEvents.push(d))
+      await p.route(u=>u.pathname.endsWith('/question-bank/v2')&&!u.search,async r=>{
+        if(r.request().method()!=='GET')return r.continue()
+        refusal++;await r.fulfill({status:409,contentType:'application/json',body:JSON.stringify({detail:{code:'QUESTION_BANK_CHANGED',message:'The question bank changed. Reopen the library.'}})})
+      })
+      await btn(bank,'Export private teacher review PDF').click()
+      await bank.getByText('Question bank access changed or the requested revision is unavailable. Reopen the library.',{exact:true}).waitFor()
+      check('explicit stale revision retires private result, answer and export before downloading',refusal===1&&downloadEvents.length===0&&await bank.getByLabel('Private checked answer').count()===0&&await btn(bank,'Export private teacher review PDF').count()===0&&await bank.getByLabel('Question bank topic').count()===0)
+      await p.unrouteAll({behavior:'wait'})
+      await btn(dialog,'Close').click();await btn(p,'AI tools').click();await btn(p,'Practice questions').click();await bank.getByLabel('Question bank topic').waitFor()
+      check('explicit reopen negotiates the current pinned index again',await bank.getByText(`${seeded.questions.length} stored`,{exact:true}).count()===1)
+    }
     check('no external requests or participant bank exposure during review',teacher.requests.every(r=>!r.origin.includes('gutenberg')&&!r.origin.includes('wikimedia')&&!r.origin.includes('math.hkust.edu.hk')&&!r.origin.includes('jirka.org')&&!r.origin.includes('activecalculus.org')&&!r.origin.includes('creativecommons.org')&&!r.origin.includes('never-contact.example.invalid'))&&student.requests.every(r=>!r.path.includes('/question-bank'))&&student.frames.every(f=>!f.includes('wentworth-1904')&&!f.includes('PRIVATE PPTX CANARY')&&!f.includes('PRIVATE NOTES CANARY')))
   }
   check('no browser JavaScript errors',errors.length===0,{errors})

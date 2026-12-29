@@ -17,9 +17,16 @@ simplification, and it is explained at the end.
 | A pooled connection for the application, optionally | Serverless providers cap connections per plan | Provider's pooled endpoint |
 
 The application refuses an explicit `sslmode` of `disable`, `allow` or `prefer`
-when `APP_ENV=production`. Leaving `sslmode` off is accepted, because libpq
-negotiates TLS and a provider that requires it will refuse a plaintext session —
-but `require` or `verify-full` is what you should write down.
+when `APP_ENV=production`. Omitting `sslmode` is also refused: libpq can
+fall back to plaintext. Only an explicitly opted-in loopback/RFC 1918 literal
+address (`DB_ALLOW_LOCAL_PLAINTEXT=1`) may omit it. DNS names are never
+classified as private by resolving them. Keep that flag `0` for a managed DB;
+require TLS, preferably `verify-full` with the provider CA. In canonical
+Compose set `INKPLOT_DATABASE_URL` to the secure URL; the backend's unchanged
+application guard checks it. For the bundled stock database, either configure
+TLS with a documented operator override or deliberately opt in to the private
+literal-address transport on its dedicated internal subnet as described in
+[README](../README.md#option-3-docker-compose-with-nginx-and-a-single-browser-origin).
 
 ## 2. Two URLs, one of which is not used by the application
 

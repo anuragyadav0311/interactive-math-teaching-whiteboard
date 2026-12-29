@@ -203,3 +203,21 @@ def test_owner_identity_change_after_selection_discards_answer_receipt(client,cl
     monkeypatch.setattr(bank,'select',after_read)
     result=client.post(url,headers=headers,json=query)
     assert result.status_code==403 and 'questions' not in result.json()
+
+
+def test_corrupt_requested_index_reports_operator_failure_without_legacy_downgrade(client,classroom,indexed,monkeypatch,tmp_path,caplog):
+    owner,room,*_=classroom
+    base=f"/rooms/{room['room_code']}/assistance/v1/"
+    headers=auth_headers(owner["access_token"])
+    corrupt=tmp_path/"manifest.json"
+    corrupt.write_text('{"untrusted":"no raw contents in logs"}')
+    monkeypatch.setattr(bank,"MANIFEST",corrupt)
+    cap=client.get(base+"practice",headers=headers)
+    assert cap.json().get("question_bank_indexed") is True
+    response=client.get(base+"question-bank/v2",headers=headers)
+    assert response.status_code==503 and response.json()["detail"]["code"]=="QUESTION_BANK_UNAVAILABLE"
+    assert "questions" not in response.json() and bank._runtime is None
+    assert "indexed_question_bank_unavailable" in caplog.text and bank.REVISION in caplog.text
+    assert "no raw contents in logs" not in caplog.text and str(corrupt) not in caplog.text
+    # A separately requested explicit legacy route remains legacy, not a silent substitute for v2.
+    assert client.get(base+"question-bank",headers=headers).json()["count"]==len(json.loads(legacy.FILE.read_bytes())["questions"])

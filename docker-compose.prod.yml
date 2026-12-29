@@ -2,7 +2,9 @@ services:
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
-    networks: [database]
+    networks:
+      database:
+        ipv4_address: ${INKPLOT_DATABASE_IP:-172.30.92.2}
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-mathclass}
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
@@ -32,7 +34,11 @@ services:
       mail_egress:
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD before deploying}@postgres:5432/${POSTGRES_DB:-mathclass}
+      # TLS remains mandatory unless an operator explicitly opts into the
+      # bundled, private-only literal-address database transport. The remote
+      # URL override is subject to the unchanged application TLS guard.
+      DATABASE_URL: ${INKPLOT_DATABASE_URL:-postgresql+psycopg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD before deploying}@${INKPLOT_DATABASE_IP:-172.30.92.2}:5432/${POSTGRES_DB:-mathclass}}
+      DB_ALLOW_LOCAL_PLAINTEXT: ${DB_ALLOW_LOCAL_PLAINTEXT:-0}
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set a strong JWT_SECRET_KEY before deploying}
       JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-480}
       APP_ENV: ${APP_ENV:-production}
@@ -54,6 +60,7 @@ services:
       ASSISTANCE_TIDY: ${ASSISTANCE_TIDY:-0}
       ASSISTANCE_PRACTICE: ${ASSISTANCE_PRACTICE:-0}
       ASSISTANCE_QUESTION_BANK: ${ASSISTANCE_QUESTION_BANK:-0}
+      ASSISTANCE_QUESTION_BANK_INDEXED: ${ASSISTANCE_QUESTION_BANK_INDEXED:-0}
       # Optional declarations only; does not activate a language adapter.
       ASSISTANCE_PROVIDER_CONFIG_JSON: ${ASSISTANCE_PROVIDER_CONFIG_JSON:-}
       FORWARDED_ALLOW_IPS: ${INKPLOT_EDGE_IP:-172.30.91.2}
@@ -96,6 +103,9 @@ networks:
         - subnet: ${INKPLOT_PROXY_SUBNET:-172.30.91.0/29}
   database:
     internal: true
+    ipam:
+      config:
+        - subnet: ${INKPLOT_DATABASE_SUBNET:-172.30.92.0/29}
   # SMTP may be external. Only the API attaches to this egress network and it
   # still has no published ports; the database remains entirely private.
   mail_egress:

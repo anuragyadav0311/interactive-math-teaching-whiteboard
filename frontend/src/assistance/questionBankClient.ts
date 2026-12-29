@@ -1,6 +1,10 @@
 /** Private direct bank retrieval. No board or model request, browser storage
  * or teacher-supplied text crosses this adapter. */
-import {apiRequest} from '../services/api.ts'
+import {ApiError,apiRequest} from '../services/api.ts'
+
+/** Explicit refusal, stale revision or invalid pinned bank: retire every private
+ * result/page instead of leaving old version content exportable. */
+export const bankAccessInvalidated=(error:unknown):boolean=>error instanceof ApiError&&[401,403,404,409,503].includes(error.status)
 import {getSessionGeneration,isSessionCurrent} from '../services/session.ts'
 export const bankTiers=['Easy','Standard','Challenge'] as const
 export type BankTier=typeof bankTiers[number]

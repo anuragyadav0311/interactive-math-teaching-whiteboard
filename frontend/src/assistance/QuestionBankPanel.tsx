@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react'
 import {Icon} from '../components/ui/Icon.tsx'
 import {getSessionGeneration,isSessionCurrent} from '../services/session.ts'
-import {questionBankCatalogue,questionBankCurrentRevision,indexedSourceSummary,retrieveBank,matchLocalExcerpt,matchIndexedLocalExcerpt,bankTiers,type BankCatalogue,type BankSelection,type BankTier} from './questionBankClient.ts'
+import {bankAccessInvalidated,questionBankCatalogue,questionBankCurrentRevision,indexedSourceSummary,retrieveBank,matchLocalExcerpt,matchIndexedLocalExcerpt,bankTiers,type BankCatalogue,type BankSelection,type BankTier} from './questionBankClient.ts'
 import {downloadStudentWorksheet,downloadTeacherKey} from './practicePublicationPdf.ts'
 import {bankStudentProjection,bankTeacherProjection} from './questionBankPublication.ts'
 import {PPTX_FILE_LIMIT,readLocalPptx} from './localPptx.ts'
@@ -23,6 +23,10 @@ export default function QuestionBankPanel({roomId,indexed=false,onFallback}:{roo
   const [matchStatus,setMatchStatus]=useState(''),[scanning,setScanning]=useState(false),[sourceStatus,setSourceStatus]=useState('')
   const current=()=>alive.current&&isSessionCurrent(generation.current)
   const clear=()=>{run.current++;resultRef.current=null;setResult(null);setShowAnswers(false);setStudent(false)}
+  const invalidate=()=>{
+    clear();matchAbort.current?.abort();sourceAbort.current?.abort();setCatalogue(null);setMatching(null);setSeen(new Set());setSourceStatus('');setMatchStatus('');setScanning(false);setBusy(false)
+    setError('Question bank access changed or the requested revision is unavailable. Reopen the library.')
+  }
   useEffect(()=>{
     alive.current=true;const ctrl=new AbortController()
     void questionBankCatalogue(roomId,ctrl.signal,indexed).then(value=>{
@@ -42,7 +46,7 @@ export default function QuestionBankPanel({roomId,indexed=false,onFallback}:{roo
       const v=await retrieveBank(roomId,catalogue,topic,tier,n,[...excluded])
       if(!current()||marker!==run.current)return
       resultRef.current=v;setResult(v);setSeen(old=>new Set([...old,...v.questions.map(q=>q.id)]))
-    }catch(e){if(current()&&marker===run.current)setError(msg(e))}
+    }catch(e){if(current()&&marker===run.current){if(bankAccessInvalidated(e))invalidate();else setError(msg(e))}}
     finally{operation.current=false;if(current()&&marker===run.current)setBusy(false)}
   }
   const file=async(teacher:boolean)=>{
@@ -52,10 +56,11 @@ export default function QuestionBankPanel({roomId,indexed=false,onFallback}:{roo
     const marker=run.current,isCurrent=()=>current()&&run.current===marker&&resultRef.current===value
     try{
       const freshRevision=await questionBankCurrentRevision(roomId,indexed)
-      if(!isCurrent()||freshRevision!==value.revision)throw new Error('Question bank access changed. Reopen the library.')
+      if(!isCurrent())return
+      if(freshRevision!==value.revision){invalidate();return}
       if(teacher)await downloadTeacherKey(bankTeacherProjection(value),isCurrent)
       else await downloadStudentWorksheet(bankStudentProjection(value),isCurrent)
-    }catch(e){if(isCurrent())setError(msg(e))}
+    }catch(e){if(isCurrent()){if(bankAccessInvalidated(e))invalidate();else setError(msg(e))}}
     finally{operation.current=false;if(isCurrent())setBusy(false)}
   }
   const readSlides=async()=>{
@@ -79,7 +84,7 @@ export default function QuestionBankPanel({roomId,indexed=false,onFallback}:{roo
       if(!current()||ctrl.signal.aborted)return
       setCatalogue(old=>old?.revision===value.revision?{...old,source_summary:sources}:old)
       setSourceStatus('')
-    }catch(e){if(current()&&!ctrl.signal.aborted)setSourceStatus(msg(e))}
+    }catch(e){if(current()&&!ctrl.signal.aborted){if(bankAccessInvalidated(e))invalidate();else setSourceStatus(msg(e))}}
     finally{if(sourceAbort.current===ctrl)sourceAbort.current=null}
   }
   const reviewExcerpt=async()=>{
@@ -93,7 +98,7 @@ export default function QuestionBankPanel({roomId,indexed=false,onFallback}:{roo
       })
       if(!current()||ctrl.signal.aborted||marker!==run.current)return
       setMatching(result);setMatchStatus('')
-    }catch(e){if(current()&&marker===run.current)setMatchStatus(ctrl.signal.aborted?'Matching cancelled. No partial exclusions applied.':msg(e))}
+    }catch(e){if(current()&&marker===run.current){if(!ctrl.signal.aborted&&bankAccessInvalidated(e))invalidate();else setMatchStatus(ctrl.signal.aborted?'Matching cancelled. No partial exclusions applied.':msg(e))}}
     finally{if(matchAbort.current===ctrl){matchAbort.current=null;operation.current=false;if(current()&&marker===run.current){setBusy(false);setScanning(false)}}}
   }
   const clearExcerpt=()=>{setExcerpt('');setMatching(null);setSlides(null);setSlideStatus('');setMatchStatus('');if(slideInput.current)slideInput.current.value='';clear()}

@@ -250,3 +250,35 @@ Rostock commit, not blanket URL permissions. Student and teacher printable
 citations distinguish adapted CC BY-SA4 and translated CC BY4 from previous
 CC BY3 HK source. The private key does not enter the student worksheet or
 matching index. Default-off and no deployment.
+
+
+## Production configuration and operator rollback
+
+Both question bank runtime flags default to `0` in `.env.example` and
+`docker-compose.prod.yml`. `VITE_INKPLOT_ASSISTANCE_UI=1` is a **build**
+argument for the compiled bundle; rebuild the backend image to change it.
+The runtime flags `ASSISTANCE_CORE`, `ASSISTANCE_EXACT`, `ASSISTANCE_CHECKED`,
+`ASSISTANCE_PRACTICE`, `ASSISTANCE_QUESTION_BANK` and
+`ASSISTANCE_QUESTION_BANK_INDEXED` must all be `1` for indexed retrieval.
+A single indexed flag grants no access. Changing runtime flags requires
+recreating the backend container with the updated environment, not simply
+restarting its old process. No new frontend build is needed for runtime-only
+changes. The question library never enables a hosted/local provider.
+
+Keep the backend private temporary directory writable and sized for sealed
+index compilation (capped at 512,000,000 bytes per process, plus the bounded input
+packs). The image contains the code-pinned manifest and exact source packs.
+Every byte length, digest, source permission and database seal is validated
+before the requested revision may serve data. On failure the v2 endpoint
+returns an explicit `503 QUESTION_BANK_UNAVAILABLE`; the operator log
+`indexed_question_bank_unavailable` carries only the expected revision and
+phase (`initialize`, `seal`, or `query`). No other revision is substituted.
+
+The operator can explicitly roll back by recreating the backend with
+`ASSISTANCE_QUESTION_BANK_INDEXED=0` and keeping the legacy bank and its
+prerequisites enabled. Old v2 pages and selections are refused; the private
+results and export controls are retired when stale access is detected. Reopen
+the library to negotiate capabilities and retrieve the unchanged 544-item v1
+revision. Never reinterpret a stale v2 cursor as a v1 request. The current
+reviewed manifest has 876 questions, 19 sources and 122 topics, but derive
+future expectations from the new reviewed manifest.

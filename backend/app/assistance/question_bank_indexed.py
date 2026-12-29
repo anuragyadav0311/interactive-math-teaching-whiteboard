@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import json
+import logging
 import os
 from pathlib import Path
 import re
@@ -27,6 +28,7 @@ REVISION = '871c404a403d768635a330baf6950c6a2499aaa734e0e01bccdca1d14dbfd922'
 MANIFEST = Path(__file__).with_name('question_bank_index_manifest.json')
 PACKS = Path(__file__).with_name('question_bank_packs')
 BASE = 'base-544.json'
+_LOGGER = logging.getLogger(__name__)
 _LOCK = Lock()
 _runtime = None
 
@@ -35,7 +37,10 @@ def enabled():
     return legacy.enabled() and os.getenv('ASSISTANCE_QUESTION_BANK_INDEXED', '').strip().lower() in {'1', 'on', 'true', 'yes'}
 
 
-def _unavailable():
+def _unavailable(stage):
+    # Do not emit the exception, pack contents or filesystem path. The fixed
+    # revision and phase identify the operator action without leaking data.
+    _LOGGER.error("indexed_question_bank_unavailable revision=%s stage=%s", REVISION, stage)
     return AssistanceError(503, 'QUESTION_BANK_UNAVAILABLE', 'The reviewed indexed question bank is unavailable.')
 
 
@@ -152,7 +157,7 @@ def _current():
             try:
                 _runtime = _build_runtime()
             except (OSError, ValueError, TypeError, KeyError, UnicodeError, sqlite3.Error) as error:
-                raise _unavailable() from error
+                raise _unavailable("initialize") from error
         return _runtime
 
 
@@ -166,7 +171,7 @@ def _open(revision):
     try:
         return _current().index.open()
     except (OSError, PackError, sqlite3.Error) as error:
-        raise _unavailable() from error
+        raise _unavailable("seal") from error
 
 
 def page(kind, query):
@@ -184,7 +189,7 @@ def page(kind, query):
         except PackError as error:
             raise _invalid() from error
         except sqlite3.Error as error:
-            raise _unavailable() from error
+            raise _unavailable("query") from error
 
 
 def select(query):
@@ -199,4 +204,4 @@ def select(query):
         except PackError as error:
             raise _invalid() from error
         except sqlite3.Error as error:
-            raise _unavailable() from error
+            raise _unavailable("query") from error
