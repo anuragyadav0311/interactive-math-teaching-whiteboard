@@ -35,6 +35,7 @@ import {
 } from './lib/pageHelpers.mjs'
 import { inkStats } from './lib/pixels.mjs'
 import { apiRequest } from './lib/stack.mjs'
+import { observeS1NativeState } from './lib/s1-native-observation.mjs'
 
 const HOST = { name: 'Qiu Host', email: 'q2-board-sync-host@example.com', password: 'Passw0rd!23' }
 const GUEST = { name: 'Quin Guest', email: 'q2-board-sync-guest@example.com', password: 'Passw0rd!23' }
@@ -863,10 +864,9 @@ async function s1Click(page, x, y) {
   await page.click(Math.round(origin.left + x), Math.round(origin.top + y))
 }
 
-async function s1DoubleClick(page, x, y) {
-  const origin = await s1CanvasOrigin(page)
-  const px = Math.round(origin.left + x)
-  const py = Math.round(origin.top + y)
+async function s1DoubleClickViewport(page, x, y) {
+  const px = Math.round(x)
+  const py = Math.round(y)
   await page.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: px, y: py, button: 'left', clickCount: 1 })
   await page.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: px, y: py, button: 'left', clickCount: 1 })
   await s1Sleep(60)
@@ -880,6 +880,10 @@ async function s1ConnectSession(stack, account, token, roomCode) {
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: S1_WS_HOOK })
   await page.navigate(`${stack.webUrl}/login`)
   await page.evaluate(`window.localStorage.setItem('math-classroom-auth-token-v1', ${JSON.stringify(token)})`)
+  // The compiled preview has no dev-module callback to observe. Its ordinary
+  // DOM editor guard below still applies; CI runs this suite in dev mode.
+  const doneObserving = process.env.M8_E2E_FRONTEND !== 'preview' && account.email === S1_WRITER.email
+    ? await observeS1NativeState(page, stack.webUrl) : null
   await page.navigate(`${stack.webUrl}/classroom/${roomCode}`)
   await page.evaluate(PAGE_HELPERS + TOOL_HELPERS + S1_SCENE_HELPERS)
   await page.waitFor(BOARD_READY, { label: `${account.name} board` })
@@ -887,6 +891,7 @@ async function s1ConnectSession(stack, account, token, roomCode) {
     label: `${account.name} canvases`,
   })
   await s1Sleep(600)
+  if(doneObserving)await doneObserving()
   return page
 }
 
@@ -1165,11 +1170,42 @@ export async function runM8S1TransformsSuite({ stack, report }) {
     await s1AssertConverged(report, everyone(), 'restyled rectangle converges')
 
     // ------------------------------- 6. writer edits the existing text in place
-    mark = await writer.evaluate('window.__frames.length')
     const textBefore = await writer.evaluate(`window.__live(${JSON.stringify(textId)})`)
-    await s1DoubleClick(writer, textBefore.x + 20, textBefore.y + 10)
-    await s1Sleep(400)
-    await writer.evaluate(`(() => { const ta = document.querySelector('.excalidraw textarea'); if (ta) ta.focus() })()`)
+    const state = `window.__s1ReadOnlyState(${JSON.stringify(textId)})`
+    const observe = await writer.evaluate("typeof window.__s1ReadOnlyState === 'function'")
+    const snapshot = observe ? await writer.evaluate(state) : null
+    if (observe) {
+      // Exercise real Hand-tool input. A canvas origin plus scene x/y is not
+      // an existing element's viewport location after a participant pans.
+      await writer.evaluate(`window.__clickTool('Hand (pan and orbit)')`)
+      await writer.waitFor(`${state}.activeTool === 'hand'`, { timeoutMs: 15_000, label: 'writer Hand tool' })
+      await s1Drag(writer, { x: 1000, y: 210 }, { x: 1096, y: 266 }, 8)
+      await writer.waitFor(`Math.abs(${state}.scroll[0] - ${snapshot.scroll[0]}) > 40`, { timeoutMs: 15_000, label: 'actual writer pan' })
+      await writer.evaluate(`window.__clickTool('2D Board')`)
+      await writer.waitFor(`${state}.activeTool === 'selection' && ${state}.editingId === null`, { timeoutMs: 15_000, label: 'writer selection tool' })
+      const panned = await writer.evaluate(state)
+      const outside = Math.abs(panned.legacyTarget.x - panned.sceneCenter.x) > panned.element.width * panned.zoom / 2 ||
+        Math.abs(panned.legacyTarget.y - panned.sceneCenter.y) > panned.element.height * panned.zoom / 2
+      report.check('real pan makes the legacy raw text click miss its original element', outside,
+        JSON.stringify({ original: snapshot, panned }))
+      if (!outside) throw new Error('The real panned target did not exercise the coordinate regression')
+    }
+    mark = await writer.evaluate('window.__frames.length')
+    const target = observe
+      ? (await writer.evaluate(state)).sceneCenter
+      : await s1CanvasOrigin(writer).then(origin => ({ x: origin.left + textBefore.x + 20, y: origin.top + textBefore.y + 10 }))
+    await s1DoubleClickViewport(writer, target.x, target.y)
+    // Never select-all/insert into an arbitrary textarea. The actual existing
+    // editor must be open with its original value before typing anything;
+    // otherwise fail this fixture, not by creating an unrelated text element.
+    const originalEditor = `(() => {
+      const t = document.activeElement
+      return t instanceof HTMLTextAreaElement && t.closest('.excalidraw') !== null
+        && t.value === ${JSON.stringify(textBefore.text)}
+        ${observe ? `&& ${state}.editingId === ${JSON.stringify(textId)}` : ''}
+    })()`
+    await writer.waitFor(originalEditor, { timeoutMs: 15_000, label: 'original text editor and value acquired before typing' })
+    if (observe) console.log('S1_EXISTING_TEXT_EDITOR', JSON.stringify(await writer.evaluate(state)))
     await writer.key('a', { modifiers: writerShortcut })
     await writer.send('Input.insertText', { text: 'edited' })
     await s1Sleep(200)
@@ -1184,6 +1220,17 @@ export async function runM8S1TransformsSuite({ stack, report }) {
       `text elements ${textCount}, content "${textAfter && textAfter.text}"`,
     )
     await s1WaitScenes(everyone(), `(() => { const el = window.__live(${JSON.stringify(textId)}); return el && el.text === 'edited' })()`, 'text edit reaches every client')
+    if (observe) {
+      // Restore actual viewport through ordinary input before subsequent steps
+      // whose older scene-coordinate helpers assume the initial viewport.
+      await writer.evaluate(`window.__clickTool('Hand (pan and orbit)')`)
+      await writer.waitFor(`${state}.activeTool === 'hand'`, { timeoutMs: 15_000, label: 'restore writer Hand tool' })
+      await s1Drag(writer, { x: 1096, y: 266 }, { x: 1000, y: 210 }, 8)
+      await writer.waitFor(`JSON.stringify(${state}.scroll) === ${JSON.stringify(JSON.stringify(snapshot.scroll))}`,
+        { timeoutMs: 15_000, label: 'writer original viewport restored' })
+      await writer.evaluate(`window.__clickTool('2D Board')`)
+      await writer.waitFor(`${state}.activeTool === 'selection'`, { timeoutMs: 15_000, label: 'writer selection restored' })
+    }
 
     // --------------------------- 7. writer draws a stroke, host moves it
     mark = await writer.evaluate('window.__frames.length')
