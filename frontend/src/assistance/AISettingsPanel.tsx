@@ -1,3 +1,4 @@
+import { privateSharingGuidance } from './privateSharingGuidance.ts'
 import LocalCompanionSettings,{type LocalSettingsState} from './LocalCompanionSettings.tsx'
 import type { HostedReader } from './hostedVisual.ts'
 import SameHostSettings,{type SameHostState} from './SameHostSettings.tsx'
@@ -76,7 +77,7 @@ export default function AISettingsPanel({capabilities,preferences,onChange,local
     </fieldset>
     <details className="assist-settings-card">
       <summary>Connection details and privacy</summary>
-      <div className="assist-settings-setup"><ProviderDetails status={status}/><p>The older language declarations are separate from the approved reading profiles above.</p><p><strong>Local:</strong> an explicitly approved reader on your device. The dedicated companion is paired in this workspace; review its output.</p>
+      <div className="assist-settings-setup"><p><strong>Presenting the board:</strong> {privateSharingGuidance}</p><ProviderDetails status={status}/><p>The older language declarations are separate from the approved reading profiles above.</p><p><strong>Local:</strong> an explicitly approved reader on your device. The dedicated companion is paired in this workspace; review its output.</p>
         <p><strong>Server-local:</strong> optional self-host only, never accesses a remote teacher’s localhost.</p><p><strong>Hosted:</strong> an approved HTTPS API, pinned model revision and network destination, and a server-only credential reference.</p>
         <p>Both require a verified adapter, exact data bounds, per-request consent, usage/cost limits, privacy review and benchmark results. No arbitrary URL, hosted API key or operator credential can be entered or retrieved by this teacher view. The local companion lists installed model identities only.</p>
       </div>

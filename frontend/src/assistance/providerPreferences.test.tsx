@@ -29,6 +29,12 @@ describe('provider settings remain inert, redacted and separate from actual cons
     for(const feature of providerFeatures)preferences=preferFeature(preferences,feature,'ask')
     for(const feature of providerFeatures)expect(providerFeatureState(preferences,feature,declared)).toMatchObject({connection:'not_connected',canSend:false,preference:'ask'})
   })
+  it('states the limits of private content when presenting the teacher screen',()=>{
+    const html=renderToStaticMarkup(<AISettingsPanel capabilities={capabilities} preferences={initialProviderPreferences()} onChange={()=>{}}/>)
+    expect(html).toContain('Screen sharing can expose private content.')
+    expect(html).toContain('Share a separately admitted viewer tab')
+    expect(html).not.toContain('automatically hides')
+  })
   it('actual settings markup exposes no credential fields, arbitrary URL or claim of model connection',()=>{
     const html=renderToStaticMarkup(<AISettingsPanel capabilities={capabilities} preferences={initialProviderPreferences()} onChange={()=>{}}/>)
     expect(html).toContain('No AI model connected')

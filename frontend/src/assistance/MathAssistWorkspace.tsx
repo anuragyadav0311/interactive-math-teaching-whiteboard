@@ -1,3 +1,4 @@
+import { privateSharingGuidance } from './privateSharingGuidance.ts'
 import { lazy,Suspense,useEffect,useRef,useState } from 'react'
 import { algebraicRootDisplay } from './algebraicRootDisplay.ts'
 import { createPortal } from 'react-dom'
@@ -418,7 +419,7 @@ export default function MathAssistWorkspace(props:Props){
       e.stopPropagation()
       if(e.key==='Escape'&&!reviewOpen){e.preventDefault();props.onClose()}
     }}>
-      <p className="assist-privacy"><Icon name="eyeOff" size={16}/><span><strong>Private to you.</strong> Drafts stay out of the classroom and saved board. {capabilities.place?'Only a separate confirmed public selection can be shared.':''}</span></p>
+      <p className="assist-privacy"><Icon name="eyeOff" size={16}/><span><strong>Private to you.</strong> Drafts stay out of the classroom and saved board. {capabilities.place?'Only a separate confirmed public selection can be shared.':''} {privateSharingGuidance}</span></p>
       {!visualMode&&!tidyMode&&!reviewOpen&&!stale&&semanticText===null?<section className="assist-hub" aria-label="AI tools navigation">
         {!busy?<div className="assist-hub-actions">
           <p className="assist-hub-group-label">Solve &amp; create</p>

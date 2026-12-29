@@ -485,7 +485,11 @@ def independent_graph(problem,proposal):
                     if value.startswith("RootOf("):
                         _,_,lo,hi=extract_root(value)
                         if not lo<position<hi or "approx." not in mark["label"]:raise PlotError("conflicting_checks")
-                    elif not near(float(F(value)),mark[var]):raise PlotError("conflicting_checks")
+                    # Exact rational roots have a unique canonical float
+                    # display coordinate, as derived independently from their
+                    # certified Fraction. Never compare to a near-zero value
+                    # or rely on the separate rational-curve helper's locals.
+                    elif mark[var]!=float(F(value)):raise PlotError("conflicting_checks")
         if plot["orientation"]!=orientation or spec["view"]["lockAspect"] is not False or any(c["independentVariable"]!=var for c in spec["definition"]["curves"]):raise PlotError("conflicting_checks")
         other="y" if var=="x" else "x"
         domain=plot["domain"]

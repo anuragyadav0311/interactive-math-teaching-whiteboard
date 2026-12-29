@@ -176,6 +176,46 @@ def checked_graph(out,expected):
     native=backend_spec(p)
     assert not (validate_graph_spec(native) if p["kind"]=="2d" else validate_scene_spec(native))
 
+# Preserve both frozen files and their original baseline verdicts. Accepted
+# owner F2 deliberately extends bounded real solving from degree <=2 to <=4.
+# These two exact former controls now require a separately labeled current-
+# scope proof; this is not a relaxation of any other decline control.
+F2_SCOPE_ADJUDICATION="p10-f2-bounded-real-degree34-v1"
+F2_SCOPE_CASES={"control-01":"x^3+2*x=19","control-02":"x^4-16=0"}
+def checked_f2_scope(case,out):
+    assert case["id"] in F2_SCOPE_CASES and case["text"]==F2_SCOPE_CASES[case["id"]]
+    assert case["operation"]=="solve" and case["variables"]==["x"] and case["domain"]=={"kind":"reals"}
+    assert case["point"] is None and case["units"]==[]
+    assert out["status"]=="exact_checked" and out.get("plot") is None
+    claims=out["claims"];receipts=out["receipts"]
+    assert len(claims)==1 and receipts
+    c=claims[0]
+    assert {c["claim_id"]}=={r["claim_id"] for r in receipts if r["claim_id"] is not None}
+    assert c["kind"]=="exact_set" and c["set_kind"]=="finite" and not c.get("exclusions")
+    x=V["x"]
+    if case["id"]=="control-02":
+        # Exact independent factorization; x^2+4 is strictly positive over R.
+        assert sp.expand((x-2)*(x+2)*(x*x+4))==x**4-16
+        checked(out,{"kind":"roots","set_kind":"finite","roots":[["-2",1],["2",1]]})
+        return
+    assert len(c["roots"])==1 and c["roots"][0]["multiplicity"]==1
+    text=c["roots"][0]["value"]
+    assert isinstance(text,str) and len(text)<=512
+    # Independent strict certificate parser (no production root extractor,
+    # numeric tolerance or primary Newton/Sturm/solver invocation).
+    m=re.fullmatch(r"RootOf\(([^;]+); (-?[0-9]+(?:\.[0-9]+)?) < x < (-?[0-9]+(?:\.[0-9]+)?)\)",text)
+    assert m,text
+    pol,a,b=m.groups()
+    assert len(a)<=64 and len(b)<=64
+    a,b=sp.Rational(a),sp.Rational(b)
+    expected=x**3+2*x-19
+    assert sp.Poly(formula(pol),x).monic()==sp.Poly(expected,x).monic()
+    assert sp.diff(expected,x)==3*x*x+2 # strictly positive on all real x
+    assert 2<a<b<3 and b-a<=sp.Rational(1,10**12)
+    assert expected.subs(x,a)<0<expected.subs(x,b)
+    # IVT plus globally positive derivative prove exactly one simple real
+    # root inside this exact open rational interval, not just closeness.
+
 DECLINES={"unsupported","unresolved","clarification_needed","no_suitable_graph"}
 def ask(client,room,owner,kind,body):
     response=call(client,room,owner,kind,body)
@@ -223,7 +263,12 @@ def test_disjoint_s13_private_route(case,client,classroom,monkeypatch):
             r=call(client,room,actor,"interpret",data)
             assert r.status_code==code and r.headers["cache-control"]=="private, no-store"
         ready=ask(client,room,owner,"interpret",data);observed=ready["outcome"]["status"]
-        if expected["kind"]=="decline" or expected.get("mode")=="decline":
+        if case["id"] in F2_SCOPE_CASES:
+            assert expected=={"kind":"decline"} and observed=="reading_ready"
+            snap=ask(client,room,owner,"verify",verify_request(data,ready))
+            observed=snap["outcome"]["status"]
+            checked_f2_scope(case,snap["outcome"])
+        elif expected["kind"]=="decline" or expected.get("mode")=="decline":
             if observed in DECLINES|{"input_rejected"}:
                 assert not ready["outcome"].get("claims")
             else:
@@ -248,7 +293,7 @@ def test_disjoint_s13_private_route(case,client,classroom,monkeypatch):
                 snap=ask(client,room,owner,"verify",verify_request(data,ready));observed=snap["outcome"]["status"]
                 checked(snap["outcome"],expected)
         assert ordinary_state()==initial, "Private read/verify/preview mutated ordinary board"
-        receipt(case,"pass",observed,time.monotonic()-t)
+        receipt(case,"pass_scope_expansion:"+F2_SCOPE_ADJUDICATION if case["id"] in F2_SCOPE_CASES else "pass",observed,time.monotonic()-t)
     except Exception:
         receipt(case,"fail",observed,time.monotonic()-t)
         raise

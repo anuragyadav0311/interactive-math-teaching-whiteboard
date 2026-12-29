@@ -74,6 +74,57 @@ def test_owner_actual_graph_is_confirmed_and_never_labels_approx_as_exact(choice
     from app.assistance.plot import PlotError
     with pytest.raises(PlotError):independent_graph(p,altered)
 
+@pytest.mark.parametrize("choice",["residual","two_curves"])
+@pytest.mark.parametrize("text",["x^4-16=0","(x-1)*(x+2)*(2*x-1)*(3*x+1)=0","(x^2-2)*(x-1)^2=0"])
+def test_higher_degree_graph_recheck_rational_markers_exact_canonical_display(text,choice):
+    from copy import deepcopy
+    import math
+    from app.assistance.plot import build_plot,PlotError
+    from app.assistance.recheck import independent_graph
+    p=prepared(text,operation="solve_and_graph")
+    out,claim=result(text,operation="solve_and_graph")
+    proposal=build_plot(p,choice=choice,checked=out)
+    assert proposal["status"]=="plotted",proposal
+    roots=claim["roots"]
+    marks=sorted(proposal["plot"]["markers"],key=lambda m:m["x"])
+    assert len(marks)==len(roots)
+    rational=[(root,mark) for root,mark in zip(roots,marks) if not root["value"].startswith("RootOf(")]
+    assert rational
+    assert all(mark["x"]==float(F(root["value"])) for root,mark in rational)
+    independent_graph(p,proposal)
+    # Even a single-ULP change in an authored rational display position
+    # does not match its own exact canonical real coordinate certificate.
+    tampered=deepcopy(proposal)
+    first=rational[0][1]
+    wrong=next(mark for mark in tampered["plot"]["markers"] if mark==first)
+    wrong["x"]=math.nextafter(wrong["x"],math.inf)
+    with pytest.raises(PlotError):independent_graph(p,tampered)
+
+
+def test_actual_private_rational_quartic_graph_recheck_worker(client,classroom,monkeypatch):
+    from test_assistance_s1 import call,payload
+    from test_assistance_s3 import _api_ready,_api_verify
+    from test_assistance_s4 import _preview
+    from test_assistance_s7 import enabled,recheck
+    from app.websocket.manager import room_manager
+    owner,room,writer,viewer,*_=classroom
+    enabled(monkeypatch)
+    original=room_manager.get_graphs(room["id"])
+    base=payload(text="x^4-16=0");base["operation"]="solve_and_graph"
+    ready,_=_api_ready(client,room,owner,base)
+    checked,_=_api_ready(client,room,owner,_api_verify(base,ready),"verify")
+    claim=checked["outcome"]["claims"][0]
+    assert [(r["value"],r["multiplicity"]) for r in claim["roots"]]==[("-2",1),("2",1)]
+    graph,_=_api_ready(client,room,owner,_preview(base,checked,"residual"),"preview")
+    assert graph["outcome"]["status"]=="plot_only"
+    request=recheck(base,graph,"graph")
+    assert call(client,room,viewer,"recheck",request).status_code==403
+    current,_=_api_ready(client,room,owner,request,"recheck")
+    assert current["revision"]["disposition"]=="unchanged" and current["revision"]["provider_attempts"]==0
+    assert sorted(m["x"] for m in current["outcome"]["plot"]["markers"])==[-2.0,2.0]
+    assert room_manager.get_graphs(room["id"])==original
+
+
 def test_bounded_cubic_intermediate_family_moved_from_old_unsupported_fixture():
     _,claim=result("x^3=2")
     assert len(claim["roots"])==1 and claim["roots"][0]["multiplicity"]==1

@@ -1,3 +1,4 @@
+import { privateSharingGuidance } from './privateSharingGuidance.ts'
 import {limitQuestionLines,limitProofLines,defaultLimitDraft,draftFromLimit,normalizeLimitDraft,limitTierSuitable,type LimitDraft} from './finiteLimitPractice.ts'
 import {tangentQuestionLines,tangentProofLines,defaultTangentDraft,draftFromTangent,normalizeTangentDraft,tangentTierSuitable,type TangentDraft} from './tangentPractice.ts'
 import {areaQuestionLines,areaProofLines,defaultAreaDraft,draftFromArea,normalizeAreaDraft,areaTierSuitable,type AreaDraft} from './areaPractice.ts'
@@ -293,6 +294,7 @@ export default function PracticeDialog({roomId,live,saved,onClose}:{roomId:strin
   if(student&&visibleJob&&!publicationBlocked)return <dialog ref={dialog} className="classroom-dialog practice-dialog" aria-labelledby={title} onCancel={e=>{e.preventDefault();closeStudent()}}><div className="dialog-surface"><header className="practice-header"><div><h2 id={title}>Student worksheet preview</h2><p className="muted-copy">Questions only · Local download</p></div><button type="button" className="btn btn-secondary" onClick={onClose}>Close</button></header><StudentWorksheetPreview projection={student} busy={busy} error={error} onBack={closeStudent} onExport={()=>void downloadStudent()}/></div></dialog>
   return <dialog ref={dialog} className="classroom-dialog practice-dialog" aria-labelledby={title} onCancel={e=>{e.preventDefault();onClose()}}><div className="dialog-surface"><header className="practice-header"><div><h2 id={title}>{bankEnabled?'Practice questions':'Similar practice questions'}</h2><p className="muted-copy">Private teacher review · No classroom changes</p></div><button type="button" className="btn btn-secondary" onClick={onClose}>Close</button></header>
     <div className="practice-content">
+      <p className="muted-copy">{privateSharingGuidance}</p>
       {loading?<p role="status">Opening private practice…</p>:null}
       {error?<p role="alert" className="error-banner">{error}</p>:null}
       {!loading&&!visibleJob?<>

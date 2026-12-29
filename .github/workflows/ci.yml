@@ -270,6 +270,13 @@ jobs:
           CHROME_PATH: /usr/bin/google-chrome
         run: node e2e/r9-f3-inspector-layout.mjs
 
+      - name: Verify typed-only classroom pilot and explicit private graph reveal
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: |
+          node e2e/r9-p10-typed-pilot.mjs typed
+          node e2e/r9-s6-graph-reveal.mjs
+
       - name: Install the lockfile-selected managed WebKit
         working-directory: frontend
         env:

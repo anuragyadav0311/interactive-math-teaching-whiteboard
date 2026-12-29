@@ -35,11 +35,16 @@ export function createGraphRevealIntent(host:HTMLElement,origin:HTMLElement,stil
       if(focus&&focus!==document.body&&focus!==initialFocus&&focus!==origin)return false
       const inspector=target.closest<HTMLElement>('.workspace-inspector')
       if(!inspector||!inspector.contains(host))return false
-      const rect=inspector.getBoundingClientRect(),top=rect.top+inspector.clientTop,bottom=top+inspector.clientHeight
-      const header=inspector.querySelector<HTMLElement>('.workspace-inspector-head')?.getBoundingClientRect()
+      // The bounded AI frame scrolls its existing content panel; its
+      // title/tabs sit outside that clip. Keep the legacy outer-aside path
+      // for an inspector without such a containing panel.
+      const panel=target.closest<HTMLElement>('.workspace-inspector-panel')
+      const scroller=panel&&inspector.contains(panel)&&panel.contains(target)?panel:inspector
+      const rect=scroller.getBoundingClientRect(),top=rect.top+scroller.clientTop,bottom=top+scroller.clientHeight
+      const header=scroller===inspector?inspector.querySelector<HTMLElement>('.workspace-inspector-head')?.getBoundingClientRect():undefined
       const sticky=header?Math.max(0,Math.min(bottom,header.bottom)-top):0
       const delta=graphRevealDelta(target.getBoundingClientRect(),{top,bottom},sticky)
-      if(delta)inspector.scrollTop+=delta
+      if(delta)scroller.scrollTop+=delta
       // If the teacher was using the graph action, transfer focus into its
       // native preview. An unrelated focus target is never replaced.
       if(initialFocus===origin)target.focus({preventScroll:true})
