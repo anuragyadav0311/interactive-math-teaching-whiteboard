@@ -162,6 +162,16 @@ class Oracle:
             if node[1]!=variable:raise FamilyError()
             return root
         if kind=="neg":return -self.original_at(node[1],variable,root)
+        if kind=="call" and node[1]=="sqrt":
+            # A rational square root is exact only when BOTH numerator and
+            # denominator are perfect squares. Never approximate an irrational
+            # radical or infer a sign/complex convention.
+            a=self.original_at(node[2],variable,root)
+            if a.b:raise FamilyError("unsupported_family")
+            if a.a<0:raise FamilyError("undefined")
+            p,q=isqrt(a.a.numerator),isqrt(a.a.denominator)
+            if p*p!=a.a.numerator or q*q!=a.a.denominator:raise FamilyError("unsupported_family")
+            return Surd(bounded(F(p,q)))
         if kind!="bin":raise FamilyError()
         op,left,right=node[1:4]
         a=self.original_at(left,variable,root);b=self.original_at(right,variable,root)

@@ -204,8 +204,31 @@ def _solve(problem,sp,symbols,values,oracle):
     return _checked([claim],[checks],steps)
 
 
+def _has_sqrt(node):
+    if node[0]=="call":return node[1]=="sqrt" or _has_sqrt(node[2])
+    if node[0]=="neg":return _has_sqrt(node[1])
+    if node[0]=="bin":return _has_sqrt(node[2]) or _has_sqrt(node[3])
+    return False
+
+
 def _rational(problem,sp,symbols,values,oracle):
     variable=problem.variables[0] if problem.variables else None
+    if problem.operation=="evaluate" and variable is None and _has_sqrt(problem.sides[0].tree):
+        # Only constant exact evaluation. No change to the rational-form
+        # grammar for solve/simplify, variable-domain radicals or root finding.
+        # Original-tree Fraction arithmetic guards every operation (including
+        # zero division, 0^0 and negative square roots) before checking the
+        # independently constructed symbolic expression.
+        value=oracle.original_at(problem.sides[0].tree,None,Surd(F(0)))
+        if value.b:raise FamilyError("unsupported_family")
+        expected=_root_expr(sp,value)
+        if not _equal(sp,values[0],expected):raise FamilyError("conflicting_checks")
+        claim=_claim("exact_value","substitution",value=_text(expected))
+        return _checked([claim],[[receipt("substitution",FRAC+"/original-tree-perfect-rational-sqrt"),
+                                  receipt("substitution",SYMPY+"/exact-substitution"),
+                                  receipt("domain",FRAC+"/exact-nonnegative-square-and-zero-guards")]],
+                        [_step(problem.original,_text(expected),"Every radical is a nonnegative rational perfect square; exact rational arithmetic and independent symbolic evaluation agree.")])
+
     # A trusted dummy symbol only for constant polynomial coefficient work.
     x=symbols[variable] if variable is not None else sp.Symbol("x",real=True)
     form=oracle.form(problem.sides[0].tree,variable)
@@ -279,15 +302,25 @@ def _trig(node):
 
 
 def _differentiate(problem,sp,symbols,values,oracle):
-    x=symbols[problem.variables[0]];variable=problem.variables[0];positive=[];guards=[]
+    x=symbols[problem.variables[0]];variable=problem.variables[0];positive=[];guards=[];uses_quotient=False
     def derive(node):
+        nonlocal uses_quotient
         try:form=oracle.form(node,variable)
         except FamilyError as e:
             if e.reason!="unsupported_family":raise
         else:
-            if form.d!=ONE:raise FamilyError()
             guards.extend(form.guards)
-            return _poly(sp,form.n,x),_poly(sp,oracle.derivative(form.n),x)
+            if form.d==ONE:
+                return _poly(sp,form.n,x),_poly(sp,oracle.derivative(form.n),x)
+            # Independent exact quotient rule in bounded Fraction coefficient
+            # arrays, not a call to the symbolic derivative. Guard the ORIGINAL
+            # denominators even when a rational expression cancels a hole.
+            uses_quotient=True
+            n,d=form.n,form.d
+            num=oracle.sub(oracle.mul(oracle.derivative(n),d),oracle.mul(n,oracle.derivative(d)))
+            den=oracle.mul(d,d)
+            derivative=oracle.reduced(num,den,form.guards)
+            return _poly(sp,n,x)/_poly(sp,d,x),_poly(sp,derivative.n,x)/_poly(sp,derivative.d,x)
         kind=node[0]
         if kind=="neg":
             a,da=derive(node[1]);return -a,-da
@@ -324,7 +357,9 @@ def _differentiate(problem,sp,symbols,values,oracle):
     claim=_claim("exact_relation","derivative",_exclusions(sp,oracle,guards,x),conditions,relation=relation)
     explanation="Independent coefficient and restricted sum/product/chain rules agree exactly with the symbolic derivative."
     if _trig(problem.sides[0].tree):explanation="Independent differentiation rules in radians agree exactly with the symbolic derivative."
-    return _checked([claim],[[receipt("derivative",FRAC+"/coefficient-chain-rules"),receipt("derivative",SYMPY+"/symbolic-diff"),
+    if uses_quotient:explanation="Exact Fraction quotient rule and independent symbolic derivative agree; original denominator exclusions are preserved."
+    rule="coefficient-quotient-rules" if uses_quotient else "coefficient-chain-rules"
+    return _checked([claim],[[receipt("derivative",FRAC+"/"+rule),receipt("derivative",SYMPY+"/symbolic-diff"),
                               receipt("domain",FRAC+"/real-interior")]],[_step(problem.original,relation,explanation)])
 
 
