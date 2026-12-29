@@ -325,10 +325,10 @@ physical-device acceptance, deployment or activation occurred.
 
 The legacy 128 engineering exercises remain exact. An additional reviewed
 Lebl cohort in the optional v2 index adds 89 engineering, 17 calculus and
-8 linear algebra parts from 87 authentic source exercise units. The current
-indexed engineering branch has 217 distinct complete exercise parts (still
+8 linear algebra parts from 87 authentic source exercise units. That earlier
+indexed engineering branch had 217 distinct complete exercise parts (still
 seven actual engineering source works, with 140 engineering tasks from
-Lebl and 77 from other authors). The whole v2 index contains 722 exercises,
+Lebl and 77 from other authors). At that stage the v2 index contained 722 exercises,
 97 topics and 16 works, while v1 remains 544. The new engineering coverage
 is matrix exponentials and linear IVPs, convolution, Green/Volterra and
 Laplace inverse, Dirac impulses and beam deflection, Fourier extensions and
@@ -338,3 +338,29 @@ and reindex exercises. See [INDEXED-V2.md](INDEXED-V2.md) for exact pins,
 independent certificate replay, remaining scope gaps and rights. No
 unreviewed source question is returned, and the optional flag remains off
 by default. No actual provider or external service is used for retrieval.
+
+
+## Next independently certified engineering author pack (68 parts)
+
+The optional indexed corpus adds 68 authentic source parts, all engineering,
+from 49 numbered exercises across three previously rights-reviewed author
+works: 23 Lebl fixed wave/d'Alembert, 22 Chasnov vector calculus, 23 Chasnov
+numerical methods. The compiler preserves the preceding 722 exact records
+(legacy v1 remains544). Indexed engineering increases217→285, with exact
+per-source counts: 163 Lebl *Notes on Diffy Qs*, 32 Chasnov *Vector Calculus*,
+31 Chasnov *Numerical Methods*, 19 Chasnov *Differential Equations*,
+16 Chasnov *Matrix Algebra*, 16 Johnson, 8 Lebl *Complex Analysis*. Total
+790 checked stored exercise parts across111 topics/16 source works. Real
+standalone tasks and mathematically independently verified keys only. Source
+unit overlap and duplicate mathematical/display fingerprints are rejected,
+56 authored key parts agree and 68 wrong controls fail. See [INDEXED-V2.md](INDEXED-V2.md)
+and the separate [exact data attribution and proof fixture](engineering-author-68/README.md).
+
+Coverage now includes Fourier/d'Alembert waves and reflections, gradient and
+conservative fields, multiple flux surfaces, source/vortex singularities,
+Green/Stokes, secant convergence, numerical matrix iteration, nonlinear
+system Newton, Lorenz equilibria, exact quadrature/error and splines. Direct
+Z-transform problem breadth, special functions, advanced optimization and
+other unrepresented textbook sections remain explicitly incomplete; no
+metadata-only reference or model-generated variant is counted. Production
+activation remains off.

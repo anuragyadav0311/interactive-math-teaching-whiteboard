@@ -13,9 +13,9 @@ The newer bulk extension above adds118 linear-algebra source subparts, taking
 the directly retrievable total to544 across73 topics/15 works.
 The original 298-question section below is retained as a historical receipt.
 **Optional current indexed v2:** [INDEXED-V2.md](INDEXED-V2.md) describes
-the separate default-off revisioned corpus of 722 questions / 97 topics /
-16 actual author works, preserving the exact 544 legacy records. Two
-independently certified additional packs contribute 64 and 114 authentic
+the separate default-off revisioned corpus of 790 questions / 111 topics /
+16 actual author works, preserving the exact 544 legacy records. Three
+independently certified additional packs contribute 64, 114 and 68 authentic
 exercise parts. Only this explicit v2 capability serves the expanded records;
 the existing v1 catalogue and source inputs remain unchanged.
 

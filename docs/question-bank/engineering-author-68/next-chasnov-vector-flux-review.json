@@ -1,0 +1,869 @@
+{
+  "active": false,
+  "counts": {
+    "author_key_parts_confirmed": 22,
+    "reviewed_vector_calculus_parts": 22,
+    "source_units": 14,
+    "wrong_controls_refused": 22
+  },
+  "records": [
+    {
+      "active": false,
+      "author": "Jeffrey Robert Chasnov",
+      "author_answer_pdf_page_range": [
+        170,
+        171
+      ],
+      "author_answer_raw": "1. Use cylindrical coordinates with the origin at the exact center of the cylinder, with the\nz-axis down the long symmetry axis. The flat top disk of the cylinder will be at z = l/2\nand the bottom disk of the cylinder will be at z = \u2212l/2. The lateral curved surface of the\ncylinder is at \u03c1 = a.\n   We have for the surface integral on the lateral surface,\n\n                                  \ud835\udc5f = a\ud835\udf0c\u02c6 + z \u02c6\n                                             \ud835\udc67,                  d\ud835\udc46 = \u02c6\n                                                                      \ud835\udf0cdS,\n\nand for the total surface area of the lateral surface, S = 2\u03c0al. Therefore,\n                                  \u0002                     \u0002\n                                          \ud835\udc5f \u00b7 d\ud835\udc46 = a            dS = 2\u03c0a2 l.\n                                      S                     S\n\nOn the top disk of the cylinder, we have\n\n                                          l\n                                 \ud835\udc5f = \u03c1\ud835\udf0c\u02c6 + \u02c6\ud835\udc67,                   d\ud835\udc46 = \ud835\udc67\u02c6 dS,\n                                          2\n\nand for the total surface area of the top disk, S = \u03c0a2 . Therefore,\n                                  \u0002                     \u0002\n                                                 l                     \u03c0a2 l\n                                        \ud835\udc5f \u00b7 d\ud835\udc46 =                dS =         .\n                                      S          2          S           2\n\nThe bottom disk of the cylinder will yield the same result, so that\n\n                                                                   \u03c0a2 l\n                                \ud835\udc5f \u00b7 d\ud835\udc46 = 2\u03c0a2 l + 2 \u00d7                    = 3\u03c0a2 l,\n                            S                                       2\n\nwhich is three times the volume of the cylinder.\n\f             APPENDIX C. PROBLEM AND PRACTICE QUIZ SOLUTIONS                                                  164",
+      "author_key_confirmed": true,
+      "independent_certificate": "Independent parameterized side and cap flux integrals plus constant divergence \u00d7 volume; omission of caps rejected.",
+      "locator": "Lecture 41 problem 1",
+      "operation": "closed-cylinder-flux",
+      "pdf_sha256": "7621fcfcd730c2b06f549b6ef8b79d0864aeb229086da597204321a47666f82e",
+      "rights": "CC BY 3.0 Hong Kong",
+      "source_id": "chasnov-vector-2022",
+      "source_pdf_page_range": [
+        100,
+        100
+      ],
+      "source_printed_page": 93,
+      "source_prompt": "1. Compute the surface integral of \ud835\udc5f = x\ud835\udc56 + y\ud835\udc57 + z\ud835\udc58 over a closed cylinder centered at the\norigin with radius a and length l.",
+      "source_prompt_sha256": "05d297acaba27c5ef8516847eec5e8d1341ea58928f093732e92e25a1067ff2a",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/vector-calculus-for-engineers.pdf",
+      "source_visual_page_sha256": "7e575e27e6af481411e8540ccf58ef2192d5a802a50880d076553a4aea136146",
+      "task": {
+        "center": "origin",
+        "field": [
+          "x",
+          "y",
+          "z"
+        ],
+        "length": "l",
+        "normal": "outward",
+        "radius": "a"
+      },
+      "verified_key": {
+        "both_caps": "pi*a**2*l",
+        "lateral": "2*pi*a**2*l",
+        "total_flux": "3*pi*a**2*l"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author": "Jeffrey Robert Chasnov",
+      "author_answer_pdf_page_range": [
+        171,
+        171
+      ],
+      "author_answer_raw": "1. To find the mass flux, we use\n                                                (\ufe03   (\ufe02 r )\ufe022 )\ufe03\n                                      \ud835\udc62(\ud835\udc5f ) = um 1 \u2212             \ud835\udc58.\n                                                        R\n\nWith d\ud835\udc46 = \ud835\udc58 r dr d\u03b8, the mass flux through a cross section of the pipe is given by\n                        \u0002                   \u0002 2\u03c0 \u0002 R                (\ufe03      (\ufe02 r )\ufe022 )\ufe03\n                                \u03c1\ud835\udc62 \u00b7 d\ud835\udc46 =                      \u03c1um 1 \u2212                    r dr d\u03b8\n                            S                   0      0                      R\n                                                               \u0002 1 (\ufe02         )\ufe02\n                                       = 2\u03c0R2 \u03c1um                       1 \u2212 s2 s ds\n                                                                0\n                                             1\n                                       =       \u03c0R2 \u03c1um .\n                                             2\n\nThis is one-half of what it would be if the entire fluid was moving with velocity um . Using\nthe formula for um , we have                \u0002\n                                                                    \u03c0GR4\n                                                    \u03c1\ud835\udc62 \u00b7 d\ud835\udc46 =            .\n                                                S                    8\u03bd\nThis result is called the Hagen-Poiseuille equation, which relates the pressure gradient to\nthe radius of the pipe for a fixed mass flux.",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact polar area integration and independent average velocity u_m/2; wrong factor of two rejected.",
+      "locator": "Lecture 42 problem 1",
+      "operation": "laminar-pipe-mass-flux",
+      "pdf_sha256": "7621fcfcd730c2b06f549b6ef8b79d0864aeb229086da597204321a47666f82e",
+      "rights": "CC BY 3.0 Hong Kong",
+      "source_id": "chasnov-vector-2022",
+      "source_pdf_page_range": [
+        102,
+        102
+      ],
+      "source_printed_page": 95,
+      "source_prompt": "1. Calculate the mass flux of a laminar fluid of density \u03c1, kinematic viscosity \u03bd and con-\nstant pressure gradient G passing through a cross section of a pipe of radius R. Choosing\nz as the symmetry axis for the pipe, the velocity of the fluid is given by\n                                            (\ufe03    (\ufe02 r )\ufe022 )\ufe03\n                                \ud835\udc62(\ud835\udc5f ) = um 1 \u2212                  \ud835\udc58,\n                                                       R\n\nwhere r is the radial coordinate in the cross section and\n\n                                                 GR2\n                                        um =\n                                                 4\u03bd\u03c1\n\nis the maximum velocity of the fluid in the center of the pipe.",
+      "source_prompt_sha256": "e85e32ae1f780435d175dc9eafe1093789a38ca7831f92f140b398110875be29",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/vector-calculus-for-engineers.pdf",
+      "source_visual_page_sha256": "e4cb15c371a92f84f521e13faf16a552eb3470d8e72ef9e37c5244c5e3206f57",
+      "task": {
+        "density": "rho",
+        "kinematic_viscosity": "nu",
+        "pressure_gradient": "G",
+        "radius": "R",
+        "u": "u_m*(1-(r/R)^2) z_hat",
+        "u_m": "G*R^2/(4*nu*rho)"
+      },
+      "verified_key": {
+        "mass_flux": "pi*G*R**4/(8*nu)"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author": "Jeffrey Robert Chasnov",
+      "author_answer_pdf_page_range": [
+        172,
+        173
+      ],
+      "author_answer_raw": "1. With \u03d5(\ud835\udc5f ) = x2 y + xy2 + z:\n\n  a) \u2207\u03d5 = (2xy + y2 )\ud835\udc56 + ( x2 + 2xy)\ud835\udc57 + \ud835\udc58\n                                                      \u0001\n  b) Using the gradient theorem,                          C \u2207\u03d5 \u00b7 d\ud835\udc5f = \u03d5 (1, 1, 1) \u2212 \u03d5 (0, 0, 0) = 3.\n\n  c) Integrating over the three directed line segments given by (1) (0, 0, 0) to (1, 0, 0); (2)\n      (1, 0, 0) to (1, 1, 0), and; (3) (1, 1, 0) to (1, 1, 1):\n                           \u0002                          \u0002                    \u0002                     \u0002\n                                   \u2207\u03d5 \u00b7 d\ud835\udc5f =                   \u2207\u03d5 \u00b7 d\ud835\udc5f +            \u2207\u03d5 \u00b7 d\ud835\udc5f +             \u2207\u03d5 \u00b7 d\ud835\udc5f\n                               C                          C1                   C2                    C3\n                                                               \u0002 1                    \u0002 1\n                                                    = 0+             (1 + 2y) dy +          dz\n                                                                0                      0\n                                                    = 3.\n\f              APPENDIX C. PROBLEM AND PRACTICE QUIZ SOLUTIONS                               166",
+      "author_key_confirmed": true,
+      "independent_certificate": "Independent partial derivatives and exact original directional derivative identity; altered gradient rejected.",
+      "locator": "Lecture 43 problem 1(a)",
+      "operation": "gradient-polynomial",
+      "pdf_sha256": "7621fcfcd730c2b06f549b6ef8b79d0864aeb229086da597204321a47666f82e",
+      "rights": "CC BY 3.0 Hong Kong",
+      "source_id": "chasnov-vector-2022",
+      "source_pdf_page_range": [
+        106,
+        106
+      ],
+      "source_printed_page": 99,
+      "source_prompt": "1. Let \u03d5(\ud835\udc5f ) = x2 y + xy2 + z.\n\n  a) Compute \u2207\u03d5.\n                \u0001\n  b) Compute        C \u2207\u03d5 \u00b7 d\ud835\udc5f from (0, 0, 0) to (1, 1, 1) using the gradient theorem.\n                \u0001\n   c) Compute       C \u2207\u03d5 \u00b7 d\ud835\udc5f along the line segments (0, 0, 0) to (1, 0, 0) to (1, 1, 0) to (1, 1, 1).",
+      "source_prompt_sha256": "0094735559218f94fd317da5e3930a1b64863cfb226d5436a16966552276051e",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/vector-calculus-for-engineers.pdf",
+      "source_visual_page_sha256": "150252423632d72bc568dfabd593c033c835d8a227649a76a134fb83ec85b056",
+      "task": {
+        "potential": "x**2*y + x*y**2 + z"
+      },
+      "verified_key": {
+        "gradient": [
+          "2*x*y + y**2",
+          "x**2 + 2*x*y",
+          "1"
+        ]
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author": "Jeffrey Robert Chasnov",
+      "author_answer_pdf_page_range": [
+        172,
+        173
+      ],
+      "author_answer_raw": "1. With \u03d5(\ud835\udc5f ) = x2 y + xy2 + z:\n\n  a) \u2207\u03d5 = (2xy + y2 )\ud835\udc56 + ( x2 + 2xy)\ud835\udc57 + \ud835\udc58\n                                                      \u0001\n  b) Using the gradient theorem,                          C \u2207\u03d5 \u00b7 d\ud835\udc5f = \u03d5 (1, 1, 1) \u2212 \u03d5 (0, 0, 0) = 3.\n\n  c) Integrating over the three directed line segments given by (1) (0, 0, 0) to (1, 0, 0); (2)\n      (1, 0, 0) to (1, 1, 0), and; (3) (1, 1, 0) to (1, 1, 1):\n                           \u0002                          \u0002                    \u0002                     \u0002\n                                   \u2207\u03d5 \u00b7 d\ud835\udc5f =                   \u2207\u03d5 \u00b7 d\ud835\udc5f +            \u2207\u03d5 \u00b7 d\ud835\udc5f +             \u2207\u03d5 \u00b7 d\ud835\udc5f\n                               C                          C1                   C2                    C3\n                                                               \u0002 1                    \u0002 1\n                                                    = 0+             (1 + 2y) dy +          dz\n                                                                0                      0\n                                                    = 3.\n\f              APPENDIX C. PROBLEM AND PRACTICE QUIZ SOLUTIONS                               166",
+      "author_key_confirmed": true,
+      "independent_certificate": "Potential difference independently checked via direct straight-path integration; wrong unit adjustment rejected.",
+      "locator": "Lecture 43 problem 1(b)",
+      "operation": "gradient-theorem",
+      "pdf_sha256": "7621fcfcd730c2b06f549b6ef8b79d0864aeb229086da597204321a47666f82e",
+      "rights": "CC BY 3.0 Hong Kong",
+      "source_id": "chasnov-vector-2022",
+      "source_pdf_page_range": [
+        106,
+        106
+      ],
+      "source_printed_page": 99,
+      "source_prompt": "1. Let \u03d5(\ud835\udc5f ) = x2 y + xy2 + z.\n\n  a) Compute \u2207\u03d5.\n                \u0001\n  b) Compute        C \u2207\u03d5 \u00b7 d\ud835\udc5f from (0, 0, 0) to (1, 1, 1) using the gradient theorem.\n                \u0001\n   c) Compute       C \u2207\u03d5 \u00b7 d\ud835\udc5f along the line segments (0, 0, 0) to (1, 0, 0) to (1, 1, 0) to (1, 1, 1).",
+      "source_prompt_sha256": "0094735559218f94fd317da5e3930a1b64863cfb226d5436a16966552276051e",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/vector-calculus-for-engineers.pdf",
+      "source_visual_page_sha256": "150252423632d72bc568dfabd593c033c835d8a227649a76a134fb83ec85b056",
+      "task": {
+        "end": [
+          1,
+          1,
+          1
+        ],
+        "potential": "x**2*y + x*y**2 + z",
+        "start": [
+          0,
+          0,
+          0
+        ]
+      },
+      "verified_key": {
+        "line_integral": "3"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author": "Jeffrey Robert Chasnov",
+      "author_answer_pdf_page_range": [
+        172,
+        173
+      ],
+      "author_answer_raw": "1. With \u03d5(\ud835\udc5f ) = x2 y + xy2 + z:\n\n  a) \u2207\u03d5 = (2xy + y2 )\ud835\udc56 + ( x2 + 2xy)\ud835\udc57 + \ud835\udc58\n                                                      \u0001\n  b) Using the gradient theorem,                          C \u2207\u03d5 \u00b7 d\ud835\udc5f = \u03d5 (1, 1, 1) \u2212 \u03d5 (0, 0, 0) = 3.\n\n  c) Integrating over the three directed line segments given by (1) (0, 0, 0) to (1, 0, 0); (2)\n      (1, 0, 0) to (1, 1, 0), and; (3) (1, 1, 0) to (1, 1, 1):\n                           \u0002                          \u0002                    \u0002                     \u0002\n                                   \u2207\u03d5 \u00b7 d\ud835\udc5f =                   \u2207\u03d5 \u00b7 d\ud835\udc5f +            \u2207\u03d5 \u00b7 d\ud835\udc5f +             \u2207\u03d5 \u00b7 d\ud835\udc5f\n                               C                          C1                   C2                    C3\n                                                               \u0002 1                    \u0002 1\n                                                    = 0+             (1 + 2y) dy +          dz\n                                                                0                      0\n                                                    = 3.\n\f              APPENDIX C. PROBLEM AND PRACTICE QUIZ SOLUTIONS                               166",
+      "author_key_confirmed": true,
+      "independent_certificate": "Three independent parameterized segment dot integrals and exact potential difference; wrong sum rejected.",
+      "locator": "Lecture 43 problem 1(c)",
+      "operation": "piecewise-line-integral",
+      "pdf_sha256": "7621fcfcd730c2b06f549b6ef8b79d0864aeb229086da597204321a47666f82e",
+      "rights": "CC BY 3.0 Hong Kong",
+      "source_id": "chasnov-vector-2022",
+      "source_pdf_page_range": [
+        106,
+        106
+      ],
+      "source_printed_page": 99,
+      "source_prompt": "1. Let \u03d5(\ud835\udc5f ) = x2 y + xy2 + z.\n\n  a) Compute \u2207\u03d5.\n                \u0001\n  b) Compute        C \u2207\u03d5 \u00b7 d\ud835\udc5f from (0, 0, 0) to (1, 1, 1) using the gradient theorem.\n                \u0001\n   c) Compute       C \u2207\u03d5 \u00b7 d\ud835\udc5f along the line segments (0, 0, 0) to (1, 0, 0) to (1, 1, 0) to (1, 1, 1).",
+      "source_prompt_sha256": "0094735559218f94fd317da5e3930a1b64863cfb226d5436a16966552276051e",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/vector-calculus-for-engineers.pdf",
+      "source_visual_page_sha256": "150252423632d72bc568dfabd593c033c835d8a227649a76a134fb83ec85b056",
+      "task": {
+        "ordered_path": [
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            1,
+            1,
+            0
+          ],
+          [
+            1,
+            1,
+            1
+          ]
+        ],
+        "potential": "x**2*y + x*y**2 + z"
+      },
+      "verified_key": {
+        "segment_integrals": [
+          "0",
+          "2",
+          "1"
+        ],
+        "sum": "3"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author": "Jeffrey Robert Chasnov",
+      "author_answer_pdf_page_range": [
+        173,
+        173
+      ],
+      "author_answer_raw": "1. With \ud835\udc62 = (2xy + z2 )\ud835\udc56 + (2yz + x2 )\ud835\udc57 + (2zx + y2 )\ud835\udc58:\n\n  a)\n                                  \u20d3                                         \u20d3\n                                  \u20d3\n                                  \u20d3   \ud835\udc56                  \ud835\udc57               \ud835\udc58  \u20d3\n                                                                            \u20d3\n                          \u2207 \u00d7 \ud835\udc62 = \u20d3 \u2202/\u2202x\n                                  \u20d3                                         \u20d3\n                                                       \u2202/\u2202y          \u2202/\u2202z \u20d3\n                                  \u20d3                                         \u20d3\n                                  \u20d32xy + z2           2yz + x2     2zx + y2 \u20d3\n                                  = (2y \u2212 2y)\ud835\udc56 + (2z \u2212 2z)\ud835\udc57 + (2x \u2212 2x )\ud835\udc58\n                                  = 0.\n\n\n  b) We need to satisfy\n\n                      \u2202\u03d5                         \u2202\u03d5                       \u2202\u03d5\n                         = 2xy + z2 ,               = 2yz + x2 ,             = 2zx + y2 .\n                      \u2202x                         \u2202y                       \u2202z\n\n       Integrate the first equation to get\n                                  \u0002\n                             \u03d5=       (2xy + z2 ) dx = x2 y + xz2 + f (y, z).\n\n       Take the derivative with respect to y and satisfy the second equation:\n\n                                      \u2202f                                \u2202f\n                             x2 +        = 2yz + x2          or            = 2yz.\n                                      \u2202y                                \u2202y\n\n       Integrate this equation for f to get\n                                             \u0002\n                                       f =       2yz dy = y2 z + g(z).\n\n\n       Take the derivative of \u03d5 = x2 y + xz2 + y2 z + g(z) with respect to z and satisfy the\n       last gradient equation:\n\n                         2xz + y2 + g\u2032 (z) = 2zx + y2              or        g\u2032 (z) = 0.\n\n       Therefore, g(z) = c where c is a constant, and \u03d5 = x2 y + y2 z + z2 x + c.",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact equality of cross partials on simply connected R^3; perturbation of one component fails curl test.",
+      "locator": "Lecture 44 problem 1(a)",
+      "operation": "conservative-field",
+      "pdf_sha256": "7621fcfcd730c2b06f549b6ef8b79d0864aeb229086da597204321a47666f82e",
+      "rights": "CC BY 3.0 Hong Kong",
+      "source_id": "chasnov-vector-2022",
+      "source_pdf_page_range": [
+        108,
+        108
+      ],
+      "source_printed_page": 101,
+      "source_prompt": "1. Let \ud835\udc62 = (2xy + z2 )\ud835\udc56 + (2yz + x2 )\ud835\udc57 + (2zx + y2 )\ud835\udc58.\n\n  a) Show that \ud835\udc62 is a conservative vector field.\n\n  b) Calculate the scalar field \u03d5 such that \ud835\udc62 = \u2207\u03d5.",
+      "source_prompt_sha256": "18416433d7d95edc04561a6a8f52fc08a7de4a86ac0369bd68409abc5bf88649",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/vector-calculus-for-engineers.pdf",
+      "source_visual_page_sha256": "ca51f2612eb91ec1fe57118d8965e8b1570dfc667605415ab11a1212f6447269",
+      "task": {
+        "domain": "R^3",
+        "field": [
+          "2*x*y + z**2",
+          "x**2 + 2*y*z",
+          "2*x*z + y**2"
+        ]
+      },
+      "verified_key": {
+        "conservative": true,
+        "curl": [
+          "0",
+          "0",
+          "0"
+        ]
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author": "Jeffrey Robert Chasnov",
+      "author_answer_pdf_page_range": [
+        173,
+        173
+      ],
+      "author_answer_raw": "1. With \ud835\udc62 = (2xy + z2 )\ud835\udc56 + (2yz + x2 )\ud835\udc57 + (2zx + y2 )\ud835\udc58:\n\n  a)\n                                  \u20d3                                         \u20d3\n                                  \u20d3\n                                  \u20d3   \ud835\udc56                  \ud835\udc57               \ud835\udc58  \u20d3\n                                                                            \u20d3\n                          \u2207 \u00d7 \ud835\udc62 = \u20d3 \u2202/\u2202x\n                                  \u20d3                                         \u20d3\n                                                       \u2202/\u2202y          \u2202/\u2202z \u20d3\n                                  \u20d3                                         \u20d3\n                                  \u20d32xy + z2           2yz + x2     2zx + y2 \u20d3\n                                  = (2y \u2212 2y)\ud835\udc56 + (2z \u2212 2z)\ud835\udc57 + (2x \u2212 2x )\ud835\udc58\n                                  = 0.\n\n\n  b) We need to satisfy\n\n                      \u2202\u03d5                         \u2202\u03d5                       \u2202\u03d5\n                         = 2xy + z2 ,               = 2yz + x2 ,             = 2zx + y2 .\n                      \u2202x                         \u2202y                       \u2202z\n\n       Integrate the first equation to get\n                                  \u0002\n                             \u03d5=       (2xy + z2 ) dx = x2 y + xz2 + f (y, z).\n\n       Take the derivative with respect to y and satisfy the second equation:\n\n                                      \u2202f                                \u2202f\n                             x2 +        = 2yz + x2          or            = 2yz.\n                                      \u2202y                                \u2202y\n\n       Integrate this equation for f to get\n                                             \u0002\n                                       f =       2yz dy = y2 z + g(z).\n\n\n       Take the derivative of \u03d5 = x2 y + xz2 + y2 z + g(z) with respect to z and satisfy the\n       last gradient equation:\n\n                         2xz + y2 + g\u2032 (z) = 2zx + y2              or        g\u2032 (z) = 0.\n\n       Therefore, g(z) = c where c is a constant, and \u03d5 = x2 y + y2 z + z2 x + c.",
+      "author_key_confirmed": true,
+      "independent_certificate": "Independent exact integration and all three gradient residuals; altered potential rejected.",
+      "locator": "Lecture 44 problem 1(b)",
+      "operation": "scalar-potential",
+      "pdf_sha256": "7621fcfcd730c2b06f549b6ef8b79d0864aeb229086da597204321a47666f82e",
+      "rights": "CC BY 3.0 Hong Kong",
+      "source_id": "chasnov-vector-2022",
+      "source_pdf_page_range": [
+        108,
+        108
+      ],
+      "source_printed_page": 101,
+      "source_prompt": "1. Let \ud835\udc62 = (2xy + z2 )\ud835\udc56 + (2yz + x2 )\ud835\udc57 + (2zx + y2 )\ud835\udc58.\n\n  a) Show that \ud835\udc62 is a conservative vector field.\n\n  b) Calculate the scalar field \u03d5 such that \ud835\udc62 = \u2207\u03d5.",
+      "source_prompt_sha256": "18416433d7d95edc04561a6a8f52fc08a7de4a86ac0369bd68409abc5bf88649",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/vector-calculus-for-engineers.pdf",
+      "source_visual_page_sha256": "ca51f2612eb91ec1fe57118d8965e8b1570dfc667605415ab11a1212f6447269",
+      "task": {
+        "field": [
+          "2*x*y + z**2",
+          "x**2 + 2*y*z",
+          "2*x*z + y**2"
+        ]
+      },
+      "verified_key": {
+        "potential": "x**2*y + x*z**2 + y**2*z + C"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author": "Jeffrey Robert Chasnov",
+      "author_answer_pdf_page_range": [
+        175,
+        176
+      ],
+      "author_answer_raw": "1. With \ud835\udc62 = x2 y \ud835\udc56 + y2 z \ud835\udc57 + z2 x \ud835\udc58, we use \u2207 \u00b7 \ud835\udc62 = 2xy + 2yz + 2zx. We have for the\nleft-hand side of the divergence theorem,\n\u0002                              \u0002 L\u0002 L\u0002 L\n        (\u2207 \u00b7 \ud835\udc62) dV = 2                                     ( xy + yz + zx ) dx dy dz\n    V\n                               [\ufe040\u0002           0       0\n                                                      \u0002 L                   \u0002 L             \u0002 L        \u0002 L          \u0002 L            \u0002 L          \u0002 L        \u0002 L          ]\ufe04\n                                          L\n                       =2                     x dx                 y dy              dz +         dx         y dy         z dz +         x dx         dy         z dz\n                                      0                    0                    0            0          0            0              0            0          0\n\n                       = 2( L5 /4 + L5 /4 + L5 /4)\n                       = 3L5 /2.\n\nFor the right-hand side of the divergence theorem, the flux integral only has nonzero\n\f            APPENDIX C. PROBLEM AND PRACTICE QUIZ SOLUTIONS                                                                      169\n\ncontributions from the three sides located at x = L, y = L and z = L. The corresponding\nunit normal vectors are \ud835\udc56, \ud835\udc57 and \ud835\udc58, and the corresponding integrals are\n                             \u0002 L\u0002 L                              \u0002 L\u0002 L                               \u0002 L\u0002 L\n                                                 2                                  2\n                \ud835\udc62 \u00b7 d\ud835\udc46 =                        L y dy dz +                     L z dx dz +                         L2 x dx dy\n            S                  0        0                         0        0                              0     0\n                           = L /2 + L5 /2 + L5 /2\n                               5\n\n                           = 3L5 /2.",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact independent triple integration and all six oriented faces; omitted face pair rejected.",
+      "locator": "Lecture 47 problem 1",
+      "operation": "cube-divergence-test",
+      "pdf_sha256": "7621fcfcd730c2b06f549b6ef8b79d0864aeb229086da597204321a47666f82e",
+      "rights": "CC BY 3.0 Hong Kong",
+      "source_id": "chasnov-vector-2022",
+      "source_pdf_page_range": [
+        115,
+        115
+      ],
+      "source_printed_page": 108,
+      "source_prompt": "1. Test the divergence theorem using \ud835\udc62 = x2 y \ud835\udc56 + y2 z \ud835\udc57 + z2 x \ud835\udc58 for a cube of side L lying\nin the first octant with a vertex at the origin.",
+      "source_prompt_sha256": "c236ae36221763b2217df2fa5f0776b526b9910e19c4c9cd1a5d40667db19f85",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/vector-calculus-for-engineers.pdf",
+      "source_visual_page_sha256": "1bf668fe8ea33af09cab6893ceec5650cf46b4c6ab07b193a99d6e314988f4f2",
+      "task": {
+        "cube": "[0,L]^3",
+        "field": [
+          "x**2*y",
+          "y**2*z",
+          "x*z**2"
+        ],
+        "normal": "outward"
+      },
+      "verified_key": {
+        "divergence": "2*x*y + 2*x*z + 2*y*z",
+        "opposite_face_pairs": [
+          "L**5/2",
+          "L**5/2",
+          "L**5/2"
+        ],
+        "surface_flux": "3*L**5/2",
+        "volume_integral": "3*L**5/2"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author": "Jeffrey Robert Chasnov",
+      "author_answer_pdf_page_range": [
+        175,
+        176
+      ],
+      "author_answer_raw": "2. With \ud835\udc5f = x\ud835\udc56 + y\ud835\udc57 + z\ud835\udc58, we have \u2207 \u00b7 \ud835\udc5f = 3. Therefore, from the divergence theorem we\nhave                           \u0002                      \u0002                             \u0002\n                                       \ud835\udc5f \u00b7 d\ud835\udc46 =               \u2207 \u00b7 \ud835\udc5f dV = 3                   dV = 3L3 .\n                                   S                      V                              V\n\nNote that the integral is equal to three times the volume of the cube and is independent\nof the placement and orientation of the coordinate system.",
+      "author_key_confirmed": true,
+      "independent_certificate": "Constant divergence and translation-independent opposite-face integrals; volume is L^3 under rigid rotation. Omitted face rejected.",
+      "locator": "Lecture 47 problem 2",
+      "operation": "cube-position-field-flux",
+      "pdf_sha256": "7621fcfcd730c2b06f549b6ef8b79d0864aeb229086da597204321a47666f82e",
+      "rights": "CC BY 3.0 Hong Kong",
+      "source_id": "chasnov-vector-2022",
+      "source_pdf_page_range": [
+        115,
+        115
+      ],
+      "source_printed_page": 108,
+      "source_prompt": "2. Compute the flux integral of \ud835\udc5f = x\ud835\udc56 + y\ud835\udc57 + z\ud835\udc58 over a cube with side lengths equal to L\nby applying the divergence theorem to convert the flux integral into a volume integral.",
+      "source_prompt_sha256": "60eedc5179ffa56329c100aaac6986cdd91ff876c6a1d42cd65ed082ecf10548",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/vector-calculus-for-engineers.pdf",
+      "source_visual_page_sha256": "1bf668fe8ea33af09cab6893ceec5650cf46b4c6ab07b193a99d6e314988f4f2",
+      "task": {
+        "cube": "side L, orientation/position arbitrary",
+        "field": [
+          "x",
+          "y",
+          "z"
+        ]
+      },
+      "verified_key": {
+        "divergence": "3",
+        "flux": "3*L^3"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author": "Jeffrey Robert Chasnov",
+      "author_answer_pdf_page_range": [
+        176,
+        178
+      ],
+      "author_answer_raw": "1. With \ud835\udc62 = \u02c6\n            \ud835\udc5f/r, we use spherical coordinates to compute\n\n                                                                 1 d         1\n                                                     \u2207\u00b7\ud835\udc62 =        2\n                                                                      (r ) = 2 .\n                                                                 r dr        r\n\nTherefore, for the left-hand side of the divergence theorem we have\n                              \u0002                                   \u0002 R (\ufe03            )\ufe03\n                                                                               1\n                                      (\u2207 \u00b7 \ud835\udc62) dV = 4\u03c0                                    r2 dr = 4\u03c0R.\n                                  V                                0           r2\n\nFor the right-hand side of the divergence theorem, we have for a sphere of radius R\ncentered at the origin, d\ud835\udc46 = \ud835\udc5f\u02c6 dS and\n\n                                                                1      4\u03c0R2\n                                            \ud835\udc62 \u00b7 d\ud835\udc46 =              dS =      = 4\u03c0R.\n                                       S                      S R       R",
+      "author_key_confirmed": true,
+      "independent_certificate": "Independent spherical flux and excised volume integrals, vanishing inner flux proves no extra delta; incorrect doubled flux rejected.",
+      "locator": "Lecture 48 problem 1",
+      "operation": "integrable-singular-radial-flux",
+      "pdf_sha256": "7621fcfcd730c2b06f549b6ef8b79d0864aeb229086da597204321a47666f82e",
+      "rights": "CC BY 3.0 Hong Kong",
+      "source_id": "chasnov-vector-2022",
+      "source_pdf_page_range": [
+        117,
+        117
+      ],
+      "source_printed_page": 110,
+      "source_prompt": "1. Test the divergence theorem using \ud835\udc62 = \u02c6\n                                         \ud835\udc5f/r for a sphere of radius R centered at the\norigin.",
+      "source_prompt_sha256": "39653750bc6ab11b041e84623140ea53e1e9281e0430e6bf742d0cbe9e9601ae",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/vector-calculus-for-engineers.pdf",
+      "source_visual_page_sha256": "c0e54b5a940bb6c12bbb52779f7881ed68a9a2f049f4729b49708060baef12f0",
+      "task": {
+        "domain": "r>0, singular at origin",
+        "field": "r_hat/r",
+        "sphere_radius": "R"
+      },
+      "verified_key": {
+        "divergence": "1/r^2 for r>0",
+        "flux": "4*pi*R",
+        "scope": "Excise radius eps then limit eps->0; inner flux tends zero.",
+        "volume_integral": "4*pi*R"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author": "Jeffrey Robert Chasnov",
+      "author_answer_pdf_page_range": [
+        176,
+        178
+      ],
+      "author_answer_raw": "2. With \ud835\udc5f = x\ud835\udc56 + y\ud835\udc57 + z\ud835\udc58, we have \u2207 \u00b7 \ud835\udc5f = 3. Therefore, from the divergence theorem we\nhave              \u0002                    \u0002                           \u0002                         (\ufe03           )\ufe03\n                                                                                                  4\n                          \ud835\udc5f \u00b7 d\ud835\udc46 =              \u2207 \u00b7 \ud835\udc5f dV = 3               dV = 3                   \u03c0R3        = 4\u03c0R3 .\n                      S                     V                          V                          3\nNote that the integral is equal to three times the volume of the sphere and is independent\nof the placement and orientation of the coordinate system.",
+      "author_key_confirmed": true,
+      "independent_certificate": "Constant divergence volume and independent direct radial surface flux; wrong factor rejected.",
+      "locator": "Lecture 48 problem 2",
+      "operation": "sphere-position-field-flux",
+      "pdf_sha256": "7621fcfcd730c2b06f549b6ef8b79d0864aeb229086da597204321a47666f82e",
+      "rights": "CC BY 3.0 Hong Kong",
+      "source_id": "chasnov-vector-2022",
+      "source_pdf_page_range": [
+        117,
+        117
+      ],
+      "source_printed_page": 110,
+      "source_prompt": "2. Compute the flux integral of \ud835\udc5f = x\ud835\udc56 + y\ud835\udc57 + z\ud835\udc58 over a sphere of radius R by applying\nthe divergence theorem to convert the flux integral into a volume integral.",
+      "source_prompt_sha256": "8113134e02cff62cf38d03733c249b7741dbf1937ffbfcf75cd400151b162360",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/vector-calculus-for-engineers.pdf",
+      "source_visual_page_sha256": "c0e54b5a940bb6c12bbb52779f7881ed68a9a2f049f4729b49708060baef12f0",
+      "task": {
+        "field": [
+          "x",
+          "y",
+          "z"
+        ],
+        "sphere_radius": "R"
+      },
+      "verified_key": {
+        "flux": "4*pi*R**3"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author": "Jeffrey Robert Chasnov",
+      "author_answer_pdf_page_range": [
+        176,
+        178
+      ],
+      "author_answer_raw": "3. We consider the velocity field given by\n\n                                                                \u039b( x\ud835\udc56 + y\ud835\udc57 + z\ud835\udc58 )\n                                        \ud835\udc62( x, y, z) =                                 .\n                                                               4\u03c0 ( x2 + y2 + z2 )3/2\n\f         APPENDIX C. PROBLEM AND PRACTICE QUIZ SOLUTIONS                                                                 170\n                                                                                            \u221a\ufe01\na) Using spherical coordinates, we have \ud835\udc5f = r\ud835\udc5f\u02c6 with r =                                         x2 + y2 + z2 . Therefore,\n\n                                                                     \u039b\ud835\udc5f\u02c6\n                                                        \ud835\udc62=               .\n                                                                    4\u03c0r2\n\n\n\nb) We compute \u2207 \u00b7 \ud835\udc62 for r \u0338= 0 using spherical coordinates:\n\n                                                                               \u039b\n                                                               (\ufe03        (\ufe03          )\ufe03)\ufe03\n                                                     1 \u2202\n                                     \u2207\u00b7\ud835\udc62 =                          r2                      = 0.\n                                                     r2 \u2202r                    4\u03c0r2\n\n\n\nc) We now consider the volume integral of \u2207 \u00b7 \ud835\udc62, i.e.,\n                                                       \u0002\n                                                               \u2207 \u00b7 \ud835\udc62 dV.\n                                                           V\n\n  If V does not contain the origin, then this volume integral is zero. If V contains the\n  origin, and since \u2207 \u00b7 \ud835\udc62 = 0 everywhere except at the origin, we need only integrate\n  over a small sphere of volume V \u2032 \u2282 V centered at the origin. We therefore have\n  from the divergence theorem\n                             \u0002                          \u0002\n                                     \u2207 \u00b7 \ud835\udc62 dV =                  \u2207 \u00b7 \ud835\udc62 dV =                  \ud835\udc62 \u00b7 d\ud835\udc46,\n                                 V                          V\u2032                          S\u2032\n\n  where the surface S\u2032 is now the surface of a sphere of radius R, say, centered at the\n  origin. Since d\ud835\udc46 = \u02c6\n                     \ud835\udc5fdS, we have\n\n                                                                 \u039b\n                                                  \ud835\udc62 \u00b7 d\ud835\udc46 =                          dS = \u039b,\n                                             S\u2032                 4\u03c0R2           S\u2032\n\n  since the surface area of the sphere is 4\u03c0R2 . Therefore,\n\n                                     \u0002\n                                                                \u23a7\n                                                                \u23a80,           (0, 0, 0) \u2208\n                                                                                        / V;\n                                             \u2207 \u00b7 \ud835\udc62 dV =\n                                         V                      \u23a9\u039b,           (0, 0, 0) \u2208 V.\n\n  For those of you familiar with the one-dimensional Dirac delta function, say from\n  my course Differential Equations for Engineers, what we have here is\n\n                                                     \u2207 \u00b7 \ud835\udc62 = \u039b\u03b4(\ud835\udc5f ),\n\n  where \u03b4(\ud835\udc5f ) is the three-dimensional Dirac delta function satisfying\n\n                                             \u03b4(\ud835\udc5f ) = 0,              when \ud835\udc5f \u0338= 0,\n\n  and                \u0002\n                             \u03b4(\ud835\udc5f ) dV = 1,                     provided the origin is in V.\n                         V\n\n  In Cartesian or in spherical coordinates, the three-dimensional Dirac delta function\n\f              APPENDIX C. PROBLEM AND PRACTICE QUIZ SOLUTIONS                                     171\n\n        centered at the origin may be written as\n\n                                                                                    1\n                                    \u03b4 (\ud835\udc5f ) = \u03b4 ( x ) \u03b4 ( y ) \u03b4 ( z ) =                  \u03b4 (r ),\n                                                                                   4\u03c0r2\n\n        where \u03b4( x ), \u03b4(y), \u03b4(z) and \u03b4(r ) are one-dimensional Dirac delta functions.",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact Cartesian-to-spherical substitution of position vector, radial magnitude preserved; altered component rejected.",
+      "locator": "Lecture 48 problem 3(a)",
+      "operation": "spherical-source-coordinate",
+      "pdf_sha256": "7621fcfcd730c2b06f549b6ef8b79d0864aeb229086da597204321a47666f82e",
+      "rights": "CC BY 3.0 Hong Kong",
+      "source_id": "chasnov-vector-2022",
+      "source_pdf_page_range": [
+        117,
+        117
+      ],
+      "source_printed_page": 110,
+      "source_prompt": "3. With \u039b a constant, consider the velocity field of a fluid given by\n\n                                              \u039b( x\ud835\udc56 + y\ud835\udc57 + z\ud835\udc58 )\n                             \ud835\udc62( x, y, z) =                          .\n                                             4\u03c0 ( x2 + y2 + z2 )3/2\n\n  a) Using spherical coordinates, show that\n\n                                                        \u039b\ud835\udc5f\u02c6\n                                             \ud835\udc62(r ) =        .\n                                                       4\u03c0r2\n\n  b) Using spherical coordinates, show that \u2207 \u00b7 \ud835\udc62 = 0 provided r \u0338= 0.\n\n   c) Using the divergence theorem, show that\n                                         \u0002\n                                                 \u2207 \u00b7 \ud835\udc62 dV = \u039b,\n                                             V\n\n      provided that the volume V contains the origin, and is zero otherwise. You have\n      therefore shown that the divergence of the velocity field is given by\n\n                                             \u2207 \u00b7 \ud835\udc62 = \u039b\u03b4(\ud835\udc5f ),\n\n      where \u03b4(\ud835\udc5f ) is the three-dimensional Dirac delta function. This velocity field is called\n      a source flow.",
+      "source_prompt_sha256": "624fda428a8570c29afb0d771e2557fdca7fcf4b272ab993fbd317f548c2d1de",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/vector-calculus-for-engineers.pdf",
+      "source_visual_page_sha256": "c0e54b5a940bb6c12bbb52779f7881ed68a9a2f049f4729b49708060baef12f0",
+      "task": {
+        "field": "Lambda*(x,y,z)/(4*pi*(x^2+y^2+z^2)^(3/2))"
+      },
+      "verified_key": {
+        "radial_field": "Lambda*r_hat/(4*pi*r^2)"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author": "Jeffrey Robert Chasnov",
+      "author_answer_pdf_page_range": [
+        176,
+        178
+      ],
+      "author_answer_raw": "3. We consider the velocity field given by\n\n                                                                \u039b( x\ud835\udc56 + y\ud835\udc57 + z\ud835\udc58 )\n                                        \ud835\udc62( x, y, z) =                                 .\n                                                               4\u03c0 ( x2 + y2 + z2 )3/2\n\f         APPENDIX C. PROBLEM AND PRACTICE QUIZ SOLUTIONS                                                                 170\n                                                                                            \u221a\ufe01\na) Using spherical coordinates, we have \ud835\udc5f = r\ud835\udc5f\u02c6 with r =                                         x2 + y2 + z2 . Therefore,\n\n                                                                     \u039b\ud835\udc5f\u02c6\n                                                        \ud835\udc62=               .\n                                                                    4\u03c0r2\n\n\n\nb) We compute \u2207 \u00b7 \ud835\udc62 for r \u0338= 0 using spherical coordinates:\n\n                                                                               \u039b\n                                                               (\ufe03        (\ufe03          )\ufe03)\ufe03\n                                                     1 \u2202\n                                     \u2207\u00b7\ud835\udc62 =                          r2                      = 0.\n                                                     r2 \u2202r                    4\u03c0r2\n\n\n\nc) We now consider the volume integral of \u2207 \u00b7 \ud835\udc62, i.e.,\n                                                       \u0002\n                                                               \u2207 \u00b7 \ud835\udc62 dV.\n                                                           V\n\n  If V does not contain the origin, then this volume integral is zero. If V contains the\n  origin, and since \u2207 \u00b7 \ud835\udc62 = 0 everywhere except at the origin, we need only integrate\n  over a small sphere of volume V \u2032 \u2282 V centered at the origin. We therefore have\n  from the divergence theorem\n                             \u0002                          \u0002\n                                     \u2207 \u00b7 \ud835\udc62 dV =                  \u2207 \u00b7 \ud835\udc62 dV =                  \ud835\udc62 \u00b7 d\ud835\udc46,\n                                 V                          V\u2032                          S\u2032\n\n  where the surface S\u2032 is now the surface of a sphere of radius R, say, centered at the\n  origin. Since d\ud835\udc46 = \u02c6\n                     \ud835\udc5fdS, we have\n\n                                                                 \u039b\n                                                  \ud835\udc62 \u00b7 d\ud835\udc46 =                          dS = \u039b,\n                                             S\u2032                 4\u03c0R2           S\u2032\n\n  since the surface area of the sphere is 4\u03c0R2 . Therefore,\n\n                                     \u0002\n                                                                \u23a7\n                                                                \u23a80,           (0, 0, 0) \u2208\n                                                                                        / V;\n                                             \u2207 \u00b7 \ud835\udc62 dV =\n                                         V                      \u23a9\u039b,           (0, 0, 0) \u2208 V.\n\n  For those of you familiar with the one-dimensional Dirac delta function, say from\n  my course Differential Equations for Engineers, what we have here is\n\n                                                     \u2207 \u00b7 \ud835\udc62 = \u039b\u03b4(\ud835\udc5f ),\n\n  where \u03b4(\ud835\udc5f ) is the three-dimensional Dirac delta function satisfying\n\n                                             \u03b4(\ud835\udc5f ) = 0,              when \ud835\udc5f \u0338= 0,\n\n  and                \u0002\n                             \u03b4(\ud835\udc5f ) dV = 1,                     provided the origin is in V.\n                         V\n\n  In Cartesian or in spherical coordinates, the three-dimensional Dirac delta function\n\f              APPENDIX C. PROBLEM AND PRACTICE QUIZ SOLUTIONS                                     171\n\n        centered at the origin may be written as\n\n                                                                                    1\n                                    \u03b4 (\ud835\udc5f ) = \u03b4 ( x ) \u03b4 ( y ) \u03b4 ( z ) =                  \u03b4 (r ),\n                                                                                   4\u03c0r2\n\n        where \u03b4( x ), \u03b4(y), \u03b4(z) and \u03b4(r ) are one-dimensional Dirac delta functions.",
+      "author_key_confirmed": true,
+      "independent_certificate": "Independent Cartesian and radial divergence calculations; additive radial r term has divergence3 and is rejected.",
+      "locator": "Lecture 48 problem 3(b)",
+      "operation": "spherical-source-divergence",
+      "pdf_sha256": "7621fcfcd730c2b06f549b6ef8b79d0864aeb229086da597204321a47666f82e",
+      "rights": "CC BY 3.0 Hong Kong",
+      "source_id": "chasnov-vector-2022",
+      "source_pdf_page_range": [
+        117,
+        117
+      ],
+      "source_printed_page": 110,
+      "source_prompt": "3. With \u039b a constant, consider the velocity field of a fluid given by\n\n                                              \u039b( x\ud835\udc56 + y\ud835\udc57 + z\ud835\udc58 )\n                             \ud835\udc62( x, y, z) =                          .\n                                             4\u03c0 ( x2 + y2 + z2 )3/2\n\n  a) Using spherical coordinates, show that\n\n                                                        \u039b\ud835\udc5f\u02c6\n                                             \ud835\udc62(r ) =        .\n                                                       4\u03c0r2\n\n  b) Using spherical coordinates, show that \u2207 \u00b7 \ud835\udc62 = 0 provided r \u0338= 0.\n\n   c) Using the divergence theorem, show that\n                                         \u0002\n                                                 \u2207 \u00b7 \ud835\udc62 dV = \u039b,\n                                             V\n\n      provided that the volume V contains the origin, and is zero otherwise. You have\n      therefore shown that the divergence of the velocity field is given by\n\n                                             \u2207 \u00b7 \ud835\udc62 = \u039b\u03b4(\ud835\udc5f ),\n\n      where \u03b4(\ud835\udc5f ) is the three-dimensional Dirac delta function. This velocity field is called\n      a source flow.",
+      "source_prompt_sha256": "624fda428a8570c29afb0d771e2557fdca7fcf4b272ab993fbd317f548c2d1de",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/vector-calculus-for-engineers.pdf",
+      "source_visual_page_sha256": "c0e54b5a940bb6c12bbb52779f7881ed68a9a2f049f4729b49708060baef12f0",
+      "task": {
+        "domain": "r>0",
+        "radial_field": "Lambda*r_hat/(4*pi*r^2)"
+      },
+      "verified_key": {
+        "divergence": "0 away from origin"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author": "Jeffrey Robert Chasnov",
+      "author_answer_pdf_page_range": [
+        176,
+        178
+      ],
+      "author_answer_raw": "3. We consider the velocity field given by\n\n                                                                \u039b( x\ud835\udc56 + y\ud835\udc57 + z\ud835\udc58 )\n                                        \ud835\udc62( x, y, z) =                                 .\n                                                               4\u03c0 ( x2 + y2 + z2 )3/2\n\f         APPENDIX C. PROBLEM AND PRACTICE QUIZ SOLUTIONS                                                                 170\n                                                                                            \u221a\ufe01\na) Using spherical coordinates, we have \ud835\udc5f = r\ud835\udc5f\u02c6 with r =                                         x2 + y2 + z2 . Therefore,\n\n                                                                     \u039b\ud835\udc5f\u02c6\n                                                        \ud835\udc62=               .\n                                                                    4\u03c0r2\n\n\n\nb) We compute \u2207 \u00b7 \ud835\udc62 for r \u0338= 0 using spherical coordinates:\n\n                                                                               \u039b\n                                                               (\ufe03        (\ufe03          )\ufe03)\ufe03\n                                                     1 \u2202\n                                     \u2207\u00b7\ud835\udc62 =                          r2                      = 0.\n                                                     r2 \u2202r                    4\u03c0r2\n\n\n\nc) We now consider the volume integral of \u2207 \u00b7 \ud835\udc62, i.e.,\n                                                       \u0002\n                                                               \u2207 \u00b7 \ud835\udc62 dV.\n                                                           V\n\n  If V does not contain the origin, then this volume integral is zero. If V contains the\n  origin, and since \u2207 \u00b7 \ud835\udc62 = 0 everywhere except at the origin, we need only integrate\n  over a small sphere of volume V \u2032 \u2282 V centered at the origin. We therefore have\n  from the divergence theorem\n                             \u0002                          \u0002\n                                     \u2207 \u00b7 \ud835\udc62 dV =                  \u2207 \u00b7 \ud835\udc62 dV =                  \ud835\udc62 \u00b7 d\ud835\udc46,\n                                 V                          V\u2032                          S\u2032\n\n  where the surface S\u2032 is now the surface of a sphere of radius R, say, centered at the\n  origin. Since d\ud835\udc46 = \u02c6\n                     \ud835\udc5fdS, we have\n\n                                                                 \u039b\n                                                  \ud835\udc62 \u00b7 d\ud835\udc46 =                          dS = \u039b,\n                                             S\u2032                 4\u03c0R2           S\u2032\n\n  since the surface area of the sphere is 4\u03c0R2 . Therefore,\n\n                                     \u0002\n                                                                \u23a7\n                                                                \u23a80,           (0, 0, 0) \u2208\n                                                                                        / V;\n                                             \u2207 \u00b7 \ud835\udc62 dV =\n                                         V                      \u23a9\u039b,           (0, 0, 0) \u2208 V.\n\n  For those of you familiar with the one-dimensional Dirac delta function, say from\n  my course Differential Equations for Engineers, what we have here is\n\n                                                     \u2207 \u00b7 \ud835\udc62 = \u039b\u03b4(\ud835\udc5f ),\n\n  where \u03b4(\ud835\udc5f ) is the three-dimensional Dirac delta function satisfying\n\n                                             \u03b4(\ud835\udc5f ) = 0,              when \ud835\udc5f \u0338= 0,\n\n  and                \u0002\n                             \u03b4(\ud835\udc5f ) dV = 1,                     provided the origin is in V.\n                         V\n\n  In Cartesian or in spherical coordinates, the three-dimensional Dirac delta function\n\f              APPENDIX C. PROBLEM AND PRACTICE QUIZ SOLUTIONS                                     171\n\n        centered at the origin may be written as\n\n                                                                                    1\n                                    \u03b4 (\ud835\udc5f ) = \u03b4 ( x ) \u03b4 ( y ) \u03b4 ( z ) =                  \u03b4 (r ),\n                                                                                   4\u03c0r2\n\n        where \u03b4( x ), \u03b4(y), \u03b4(z) and \u03b4(r ) are one-dimensional Dirac delta functions.",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact every-radius spherical flux, zero ordinary divergence outside; excision and test-function limit gives the point-source distribution. Incorrect strength rejected.",
+      "locator": "Lecture 48 problem 3(c)",
+      "operation": "distributional-point-source",
+      "pdf_sha256": "7621fcfcd730c2b06f549b6ef8b79d0864aeb229086da597204321a47666f82e",
+      "rights": "CC BY 3.0 Hong Kong",
+      "source_id": "chasnov-vector-2022",
+      "source_pdf_page_range": [
+        117,
+        117
+      ],
+      "source_printed_page": 110,
+      "source_prompt": "3. With \u039b a constant, consider the velocity field of a fluid given by\n\n                                              \u039b( x\ud835\udc56 + y\ud835\udc57 + z\ud835\udc58 )\n                             \ud835\udc62( x, y, z) =                          .\n                                             4\u03c0 ( x2 + y2 + z2 )3/2\n\n  a) Using spherical coordinates, show that\n\n                                                        \u039b\ud835\udc5f\u02c6\n                                             \ud835\udc62(r ) =        .\n                                                       4\u03c0r2\n\n  b) Using spherical coordinates, show that \u2207 \u00b7 \ud835\udc62 = 0 provided r \u0338= 0.\n\n   c) Using the divergence theorem, show that\n                                         \u0002\n                                                 \u2207 \u00b7 \ud835\udc62 dV = \u039b,\n                                             V\n\n      provided that the volume V contains the origin, and is zero otherwise. You have\n      therefore shown that the divergence of the velocity field is given by\n\n                                             \u2207 \u00b7 \ud835\udc62 = \u039b\u03b4(\ud835\udc5f ),\n\n      where \u03b4(\ud835\udc5f ) is the three-dimensional Dirac delta function. This velocity field is called\n      a source flow.",
+      "source_prompt_sha256": "624fda428a8570c29afb0d771e2557fdca7fcf4b272ab993fbd317f548c2d1de",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/vector-calculus-for-engineers.pdf",
+      "source_visual_page_sha256": "c0e54b5a940bb6c12bbb52779f7881ed68a9a2f049f4729b49708060baef12f0",
+      "task": {
+        "radial_field": "Lambda*r_hat/(4*pi*r^2)",
+        "region": "volume may enclose origin"
+      },
+      "verified_key": {
+        "distributional_divergence": "Lambda*delta_3(position)",
+        "integral": "Lambda if encloses origin; 0 otherwise"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author": "Jeffrey Robert Chasnov",
+      "author_answer_pdf_page_range": [
+        179,
+        179
+      ],
+      "author_answer_raw": "1. With \ud835\udc62 = \u2212y\ud835\udc56 + x\ud835\udc57, we use \u2202u2 /\u2202x \u2212 \u2202u1 /\u2202y = 2. For a square of side L, we have for\nthe left-hand side of Green\u2019s theorem\n                          \u0002 (\ufe03           )\ufe03   \u0002\n                                \u2202u2  \u2202u\n                                    \u2212 1 dA = 2 dA = 2L2 .\n                           A    \u2202x    \u2202y        A\n\nWhen the square lies in the first quadrant with vertex at the origin, we have for the right-\nhand side of Green\u2019s theorem,\n                                          \u0002 L            \u0002 L               \u0002 0                      \u0002 0\n                  (u1 dx + u2 dy) =             0 dx +          L dy +              (\u2212 L) dx +            0 dy = 2L2 .\n              C                            0                0                  L                     L",
+      "author_key_confirmed": true,
+      "independent_certificate": "Independent four-edge circulation and direct area integral; reversed orientation wrong.",
+      "locator": "Lecture 50 problem 1",
+      "operation": "green-square",
+      "pdf_sha256": "7621fcfcd730c2b06f549b6ef8b79d0864aeb229086da597204321a47666f82e",
+      "rights": "CC BY 3.0 Hong Kong",
+      "source_id": "chasnov-vector-2022",
+      "source_pdf_page_range": [
+        122,
+        122
+      ],
+      "source_printed_page": 115,
+      "source_prompt": "1. Test Green\u2019s theorem using \ud835\udc62 = \u2212y\ud835\udc56 + x\ud835\udc57 for a square of side L lying in the first\nquadrant with vertex at the origin.",
+      "source_prompt_sha256": "0da75359dacff60cfa2791be46378c1aa0d88a198f194f5db5af9a0686bfb2d9",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/vector-calculus-for-engineers.pdf",
+      "source_visual_page_sha256": "367f4823ed2dfbb6c970cac4ce8d5d4de860a34c9ee8e69992c6655d26cded14",
+      "task": {
+        "field": [
+          "-y",
+          "x"
+        ],
+        "orientation": "counterclockwise",
+        "square": "[0,L]^2"
+      },
+      "verified_key": {
+        "area_integral": "2*L^2",
+        "boundary_integral": "2*L^2",
+        "curl_2d": "2"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author": "Jeffrey Robert Chasnov",
+      "author_answer_pdf_page_range": [
+        179,
+        179
+      ],
+      "author_answer_raw": "2. With \ud835\udc62 = \u2212y\ud835\udc56 + x\ud835\udc57, we use \u2202u2 /\u2202x \u2212 \u2202u1 /\u2202y = 2. For a circle of radius R, we have for\nthe left-hand side of Green\u2019s theorem,\n                              \u0002 (\ufe03                     )\ufe03              \u0002\n                                         \u2202u2  \u2202u\n                                             \u2212 1            dA = 2             dA = 2\u03c0R2 .\n                                 A       \u2202x   \u2202y                           A\n\nFor a circle of radius R centered at the origin, we change variables to x = R cos \u03b8 and\ny = R sin \u03b8. Then dx = \u2212 R sin \u03b8 d\u03b8 and dy = R cos \u03b8 d\u03b8, and we have for the right-hand\nside of Green\u2019s theorem,\n                                                                  \u0002 2\u03c0\n            (u1 dx + u2 dy) =            (\u2212y dx + x dy) =                ( R2 sin2 \u03b8 + R2 cos2 \u03b8 )d\u03b8 = 2\u03c0R2 .\n        C                            C                             0",
+      "author_key_confirmed": true,
+      "independent_certificate": "Independent circular parameterization and polar double integral; reverse orientation rejected.",
+      "locator": "Lecture 50 problem 2",
+      "operation": "green-circle",
+      "pdf_sha256": "7621fcfcd730c2b06f549b6ef8b79d0864aeb229086da597204321a47666f82e",
+      "rights": "CC BY 3.0 Hong Kong",
+      "source_id": "chasnov-vector-2022",
+      "source_pdf_page_range": [
+        122,
+        122
+      ],
+      "source_printed_page": 115,
+      "source_prompt": "2. Test Green\u2019s theorem using \ud835\udc62 = \u2212y\ud835\udc56 + x\ud835\udc57 for a circle of radius R centered at the origin.",
+      "source_prompt_sha256": "69551b7d4ec42ea9d39b1911a747c2d0deafeb48d2e61d40aa493c38d57b4f03",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/vector-calculus-for-engineers.pdf",
+      "source_visual_page_sha256": "367f4823ed2dfbb6c970cac4ce8d5d4de860a34c9ee8e69992c6655d26cded14",
+      "task": {
+        "field": [
+          "-y",
+          "x"
+        ],
+        "orientation": "counterclockwise",
+        "radius": "R"
+      },
+      "verified_key": {
+        "area_integral": "2*pi*R**2",
+        "boundary_integral": "2*pi*R**2"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author": "Jeffrey Robert Chasnov",
+      "author_answer_pdf_page_range": [
+        179,
+        182
+      ],
+      "author_answer_raw": "1. Let \ud835\udc62 = u1 ( x, y, z) \ud835\udc56 + u2 ( x, y, z) \ud835\udc57 + u3 ( x, y, z) \ud835\udc58. Then\n                            (\ufe03                   )\ufe03        (\ufe03                      )\ufe03        (\ufe03              )\ufe03\n                                 \u2202u3  \u2202u                        \u2202u1  \u2202u                           \u2202u2  \u2202u\n                   \u2207\u00d7\ud835\udc62 =             \u2212 2              \ud835\udc56+            \u2212 3                 \ud835\udc57+            \u2212 1         \ud835\udc58.\n                                 \u2202y    \u2202z                        \u2202z  \u2202x                           \u2202x   \u2202y\n\f                APPENDIX C. PROBLEM AND PRACTICE QUIZ SOLUTIONS                                                173\n\n     a) For an area lying in the y-z plane bounded by a curve C, the normal vector to the\n       area is \ud835\udc56. Therefore, Green\u2019s theorem is given by\n                                     \u0002 (\ufe03                  )\ufe03\n                                            \u2202u3  \u2202u\n                                                \u2212 2             dA =          (u2 dy + u3 dz);\n                                       A    \u2202y    \u2202z                      C\n\n\n     b) For an area lying in the z-x plane bounded by a curve C, the normal vector to the\n       area is \ud835\udc57. Therefore, Green\u2019s theorem is given by\n                                     \u0002 (\ufe03                  )\ufe03\n                                            \u2202u1  \u2202u\n                                                \u2212 3             dA =          (u3 dz + u1 dx );\n                                       A     \u2202z  \u2202x                       C\n\n\nThe correct orientation of the curves are determined by the right-hand rule, using a right-\nhanded coordinate system.",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact corresponding curl component and projected tangent differential from Stokes theorem; sign reversal fails on a linear test field.",
+      "locator": "Lecture 51 problem 1(a)",
+      "operation": "green-plane-from-stokes",
+      "pdf_sha256": "7621fcfcd730c2b06f549b6ef8b79d0864aeb229086da597204321a47666f82e",
+      "rights": "CC BY 3.0 Hong Kong",
+      "source_id": "chasnov-vector-2022",
+      "source_pdf_page_range": [
+        124,
+        124
+      ],
+      "source_printed_page": 117,
+      "source_prompt": "1. From Stokes\u2019 theorem, determine the form of Green\u2019s theorem for a curve lying in the\n\n  a) y-z plane;\n\n  b) z-x plane.",
+      "source_prompt_sha256": "fb22fb158ff0bd9ad129ff89eac4261b9a926bb57b24376332258a6cdfdbfcc1",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/vector-calculus-for-engineers.pdf",
+      "source_visual_page_sha256": "7de2d8b68314e6e39fedeb0b8bd7aa21898c032b69489a55c60d77dec60a496e",
+      "task": {
+        "field": [
+          "u1",
+          "u2",
+          "u3"
+        ],
+        "normal": "+i",
+        "plane": "y-z"
+      },
+      "verified_key": {
+        "boundary_form": "u2 dy + u3 dz",
+        "orientation": "right-hand rule",
+        "surface_integrand": "d(u3)/dy - d(u2)/dz"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author": "Jeffrey Robert Chasnov",
+      "author_answer_pdf_page_range": [
+        179,
+        182
+      ],
+      "author_answer_raw": "1. Let \ud835\udc62 = u1 ( x, y, z) \ud835\udc56 + u2 ( x, y, z) \ud835\udc57 + u3 ( x, y, z) \ud835\udc58. Then\n                            (\ufe03                   )\ufe03        (\ufe03                      )\ufe03        (\ufe03              )\ufe03\n                                 \u2202u3  \u2202u                        \u2202u1  \u2202u                           \u2202u2  \u2202u\n                   \u2207\u00d7\ud835\udc62 =             \u2212 2              \ud835\udc56+            \u2212 3                 \ud835\udc57+            \u2212 1         \ud835\udc58.\n                                 \u2202y    \u2202z                        \u2202z  \u2202x                           \u2202x   \u2202y\n\f                APPENDIX C. PROBLEM AND PRACTICE QUIZ SOLUTIONS                                                173\n\n     a) For an area lying in the y-z plane bounded by a curve C, the normal vector to the\n       area is \ud835\udc56. Therefore, Green\u2019s theorem is given by\n                                     \u0002 (\ufe03                  )\ufe03\n                                            \u2202u3  \u2202u\n                                                \u2212 2             dA =          (u2 dy + u3 dz);\n                                       A    \u2202y    \u2202z                      C\n\n\n     b) For an area lying in the z-x plane bounded by a curve C, the normal vector to the\n       area is \ud835\udc57. Therefore, Green\u2019s theorem is given by\n                                     \u0002 (\ufe03                  )\ufe03\n                                            \u2202u1  \u2202u\n                                                \u2212 3             dA =          (u3 dz + u1 dx );\n                                       A     \u2202z  \u2202x                       C\n\n\nThe correct orientation of the curves are determined by the right-hand rule, using a right-\nhanded coordinate system.",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact corresponding curl component and projected tangent differential from Stokes theorem; sign reversal fails on a linear test field.",
+      "locator": "Lecture 51 problem 1(b)",
+      "operation": "green-plane-from-stokes",
+      "pdf_sha256": "7621fcfcd730c2b06f549b6ef8b79d0864aeb229086da597204321a47666f82e",
+      "rights": "CC BY 3.0 Hong Kong",
+      "source_id": "chasnov-vector-2022",
+      "source_pdf_page_range": [
+        124,
+        124
+      ],
+      "source_printed_page": 117,
+      "source_prompt": "1. From Stokes\u2019 theorem, determine the form of Green\u2019s theorem for a curve lying in the\n\n  a) y-z plane;\n\n  b) z-x plane.",
+      "source_prompt_sha256": "fb22fb158ff0bd9ad129ff89eac4261b9a926bb57b24376332258a6cdfdbfcc1",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/vector-calculus-for-engineers.pdf",
+      "source_visual_page_sha256": "7de2d8b68314e6e39fedeb0b8bd7aa21898c032b69489a55c60d77dec60a496e",
+      "task": {
+        "field": [
+          "u1",
+          "u2",
+          "u3"
+        ],
+        "normal": "+j",
+        "plane": "z-x"
+      },
+      "verified_key": {
+        "boundary_form": "u3 dz + u1 dx",
+        "orientation": "right-hand rule",
+        "surface_integrand": "d(u1)/dz - d(u3)/dx"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author": "Jeffrey Robert Chasnov",
+      "author_answer_pdf_page_range": [
+        179,
+        182
+      ],
+      "author_answer_raw": "2. We have \ud835\udc62 = \u2212y\ud835\udc56 + x\ud835\udc57. The right-hand side of Stokes\u2019 theorem was computed in an\nearlier problem on Green\u2019s theorem and we repeat the solution here. For a circle of radius\nR lying in the x-y plane with center at the origin, we change variables to x = R cos \u03d5 and\ny = R sin \u03d5. Then dx = \u2212 R sin \u03d5 d\u03d5 and dy = R cos \u03d5 d\u03d5, and we have for the right-hand\nside of Stokes\u2019 theorem,\n                                                                         \u0002 2\u03c0\n     \ud835\udc62 \u00b7 d\ud835\udc5f =       (u1 dx + u2 dy) =           (\u2212y dx + x dy) =                 ( R2 sin2 \u03d5 + R2 cos2 \u03d5)d\u03d5 = 2\u03c0R2 .\n C              C                           C                             0\n\nThe left-hand side of Stokes\u2019 theorem uses\n                                             \u20d3                               \u20d3\n                                             \u20d3 \ud835\udc56                \ud835\udc57         \ud835\udc58 \u20d3\u20d3\n                                             \u20d3\n                                     \u2207 \u00d7 \ud835\udc62 = \u20d3\u2202/\u2202x                       \u2202/\u2202z\u20d3 = 2\ud835\udc58;\n                                             \u20d3                               \u20d3\n                                                            \u2202/\u2202y\n                                             \u20d3                               \u20d3\n                                             \u20d3 \u2212y               x         0 \u20d3\n\n                  \ud835\udc5fR2 sin \u03b8 d\u03b8 d\u03d5, we have\nso that with d\ud835\udc46 = \u02c6\n                          \u0002                                \u0002 2\u03c0 \u0002 \u03c0/2\n                                                       2\n                                  (\u2207 \u00d7 \ud835\udc62) \u00b7 d\ud835\udc46 = 2R                           \ud835\udc58 \u00b7 \ud835\udc5f\u02c6 sin \u03b8 d\u03b8 d\u03d5.\n                              S                             0       0\n\nWith\n                                                                     \u02c6\n                                                \ud835\udc58 = cos \u03b8 \ud835\udc5f\u02c6 \u2212 sin \u03b8 \ud835\udf03,\n\nwe have\n                                                    \ud835\udc58 \u00b7 \ud835\udc5f\u02c6 = cos \u03b8;\n\nand\n                          \u0002                                \u0002 2\u03c0          \u0002 \u03c0/2\n                                  (\u2207 \u00d7 \ud835\udc62) \u00b7 d\ud835\udc46 = 2R2                d\u03d5           cos \u03b8 sin \u03b8 d\u03b8\n                              S                             0     0\n\n                                                  = 2\u03c0R2 sin2 \u03b8 \u20d30 = 2\u03c0R2 .\n                                                                \u20d3\u03c0/2\n\f            APPENDIX C. PROBLEM AND PRACTICE QUIZ SOLUTIONS                                                                      174",
+      "author_key_confirmed": true,
+      "independent_certificate": "Independent spherical surface curl integral and circular line integral; reverse orientation rejected.",
+      "locator": "Lecture 51 problem 2",
+      "operation": "stokes-hemisphere",
+      "pdf_sha256": "7621fcfcd730c2b06f549b6ef8b79d0864aeb229086da597204321a47666f82e",
+      "rights": "CC BY 3.0 Hong Kong",
+      "source_id": "chasnov-vector-2022",
+      "source_pdf_page_range": [
+        124,
+        124
+      ],
+      "source_printed_page": 117,
+      "source_prompt": "2. Test Stokes\u2019 theorem using \ud835\udc62 = \u2212y\ud835\udc56 + x\ud835\udc57 for a hemisphere of radius R with z > 0\nbounded by a circle of radius R lying in the x-y plane with center at the origin.",
+      "source_prompt_sha256": "091d5e2b23138922c707465fb4749224e481f8b85f4802394db737c61c813afc",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/vector-calculus-for-engineers.pdf",
+      "source_visual_page_sha256": "7de2d8b68314e6e39fedeb0b8bd7aa21898c032b69489a55c60d77dec60a496e",
+      "task": {
+        "field": [
+          "-y",
+          "x",
+          "0"
+        ],
+        "normal": "outward, compatible boundary",
+        "surface": "upper hemisphere radius R"
+      },
+      "verified_key": {
+        "boundary_integral": "2*pi*R**2",
+        "curl": [
+          "0",
+          "0",
+          "2"
+        ],
+        "surface_integral": "2*pi*R**2"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author": "Jeffrey Robert Chasnov",
+      "author_answer_pdf_page_range": [
+        179,
+        182
+      ],
+      "author_answer_raw": "3. We consider the two-dimensional velocity field given by\n\n                                                  \u0393           \u2212y\ud835\udc56 + x\ud835\udc57\n                                                         (\ufe03                    )\ufe03\n                                              \ud835\udc62=                                    .\n                                                 2\u03c0            x 2 + y2\n\n  a) Cylindrical coordinates are defined by\n\n            x = \u03c1 cos \u03d5,         y = \u03c1 sin \u03d5,          \ud835\udc56 = cos \u03d5\ud835\udf0c\u02c6 \u2212 sin \u03d5 \u02c6\n                                                                          \ud835\udf11,                       \ud835\udc57 = sin \u03d5\ud835\udf0c\u02c6 + cos \u03d5 \u02c6\n                                                                                                                      \ud835\udf11.\n\n     Substituting into \ud835\udc62, we obtain\n                                                                       \u0393\ud835\udf11\u02c6\n                                                          \ud835\udc62=               .\n                                                                       2\u03c0\u03c1\n\n  b) Let \ud835\udf14 = \u2207 \u00d7 \ud835\udc62. For \u03c1 \u0338= 0, our velocity field satisfies u\u03c1 = 0, u\u03d5 = \u0393/(2\u03c0\u03c1), uz = 0,\n     and we find using cylindrical coordinates,\n\n                                                                                                               \u0393\n                                            (\ufe03                                 )\ufe03            (\ufe03          (\ufe03        )\ufe03)\ufe03\n                                                 1 \u2202           1 \u2202u\u03c1                              1 \u2202\n                    \ud835\udf14 = \u2207 \u00d7 \ud835\udc62 = \ud835\udc58\u02c6                    (\u03c1u\u03d5 ) \u2212                      = \ud835\udc58\u02c6                                  = 0.\n                                                 \u03c1 \u2202\u03c1          \u03c1 \u2202\u03d5                               \u03c1 \u2202\u03c1        2\u03c0\n\n  c) We now consider a surface integral of the vorticity field over an area in the x-y plane\n     containing the origin, i.e.,                        \u0002\n                                                                  \ud835\udf14 \u00b7 \u02c6\ud835\udc58dS.\n                                                              S\n\n     Because \ud835\udf14 = 0 everywhere except at \u03c1 = 0, we can reduce this integral to be that\n     over a circle of radius R centered at the origin. Then applying Stokes\u2019 theorem,\n            \u0002                    \u0002                                                      \u0002 2\u03c0 (\ufe03\n                                                                                                     \u0393\ud835\udf11\u02c6\n                                                                                                              )\ufe03\n                    \ud835\udf14 \u00b7 \u02c6\ud835\udc58dS =           (\u2207 \u00d7 \ud835\udc62) \u00b7 \u02c6\ud835\udc58dS =              \ud835\udc62 \u00b7 d\ud835\udc5f =                                     \ud835\udf11Rd\u03d5 = \u0393.\n                                                                                                                   \u00b7 \u02c6\n                S                    S                             C                     0          2\u03c0R\n\n     Now \ud835\udf14 equals zero everywhere except at the origin, and the two-dimensional in-\n     tegral of its z-component over any area in the x-y plane containing the origin is\n     equal to \u0393. We can therefore identify the z-component of \ud835\udf14 with \u0393 times the two-\n     dimensional Dirac delta function, i.e.,\n\n                                                      \ud835\udf14 = \u0393\u03b4( x )\u03b4(y)\ud835\udc58,\n                                                                     \u02c6\n\n     where \u03b4( x ) and \u03b4(y) are one-dimensional Dirac delta functions. This vorticity field\n     is called a two-dimensional point vortex. The two-dimensional Dirac delta function,\n     here written in Cartesian coordinates, can also be written in cylindrical (or polar)\n     coordinates as\n                                                                         1\n                                                    \u03b4( x )\u03b4(y) =            \u03b4 ( \u03c1 ).\n                                                                        2\u03c0\u03c1\n\f                 APPENDIX C. PROBLEM AND PRACTICE QUIZ SOLUTIONS                                                                             175",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact cylindrical coordinate substitution and independent azimuthal unit vector; incorrect radial component rejected.",
+      "locator": "Lecture 51 problem 3(a)",
+      "operation": "point-vortex-coordinate",
+      "pdf_sha256": "7621fcfcd730c2b06f549b6ef8b79d0864aeb229086da597204321a47666f82e",
+      "rights": "CC BY 3.0 Hong Kong",
+      "source_id": "chasnov-vector-2022",
+      "source_pdf_page_range": [
+        124,
+        124
+      ],
+      "source_printed_page": 117,
+      "source_prompt": "3. Consider the two-dimensional velocity field of a fluid given by\n\n                                           \u0393        \u2212y\ud835\udc56 + x\ud835\udc57\n                                               (\ufe03               )\ufe03\n                               \ud835\udc62( x, y) =                            .\n                                          2\u03c0         x 2 + y2\n\n  a) Using cylindrical coordinates, show that\n\n                                                        \u0393\ud835\udf11\u02c6\n                                       \ud835\udc62(\u03c1, \u03d5, z) =         .\n                                                        2\u03c0\u03c1\n\n  b) The vorticity field of the fluid is defined as \ud835\udf14 = \u2207 \u00d7 \ud835\udc62. Using cylindrical coordi-\n     nates, show that \ud835\udf14 = 0 provided \u03c1 \u0338= 0.\n\n  c) Using Stokes\u2019 theorem, show that the surface integral of the vorticity field over an\n     area in the x-y plane containing the origin is equal to \u0393, and therefore that the\n     vorticity is given by \ud835\udf14 = \u0393\u03b4( x )\u03b4(y)\ud835\udc58,\n                                          \u02c6 where \u03b4( x ) and \u03b4(y) are one-dimensional\n     Dirac delta functions. This is the definition of a point vortex of strength \u0393.",
+      "source_prompt_sha256": "ee25ddc5e10dd1e37a8f317fc552f628ab5129a2409a0abb5e66fcf4830e2ca1",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/vector-calculus-for-engineers.pdf",
+      "source_visual_page_sha256": "7de2d8b68314e6e39fedeb0b8bd7aa21898c032b69489a55c60d77dec60a496e",
+      "task": {
+        "field": "Gamma*(-y,x,0)/(2*pi*(x^2+y^2))"
+      },
+      "verified_key": {
+        "cylindrical_field": "Gamma*phi_hat/(2*pi*rho)"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author": "Jeffrey Robert Chasnov",
+      "author_answer_pdf_page_range": [
+        179,
+        182
+      ],
+      "author_answer_raw": "3. We consider the two-dimensional velocity field given by\n\n                                                  \u0393           \u2212y\ud835\udc56 + x\ud835\udc57\n                                                         (\ufe03                    )\ufe03\n                                              \ud835\udc62=                                    .\n                                                 2\u03c0            x 2 + y2\n\n  a) Cylindrical coordinates are defined by\n\n            x = \u03c1 cos \u03d5,         y = \u03c1 sin \u03d5,          \ud835\udc56 = cos \u03d5\ud835\udf0c\u02c6 \u2212 sin \u03d5 \u02c6\n                                                                          \ud835\udf11,                       \ud835\udc57 = sin \u03d5\ud835\udf0c\u02c6 + cos \u03d5 \u02c6\n                                                                                                                      \ud835\udf11.\n\n     Substituting into \ud835\udc62, we obtain\n                                                                       \u0393\ud835\udf11\u02c6\n                                                          \ud835\udc62=               .\n                                                                       2\u03c0\u03c1\n\n  b) Let \ud835\udf14 = \u2207 \u00d7 \ud835\udc62. For \u03c1 \u0338= 0, our velocity field satisfies u\u03c1 = 0, u\u03d5 = \u0393/(2\u03c0\u03c1), uz = 0,\n     and we find using cylindrical coordinates,\n\n                                                                                                               \u0393\n                                            (\ufe03                                 )\ufe03            (\ufe03          (\ufe03        )\ufe03)\ufe03\n                                                 1 \u2202           1 \u2202u\u03c1                              1 \u2202\n                    \ud835\udf14 = \u2207 \u00d7 \ud835\udc62 = \ud835\udc58\u02c6                    (\u03c1u\u03d5 ) \u2212                      = \ud835\udc58\u02c6                                  = 0.\n                                                 \u03c1 \u2202\u03c1          \u03c1 \u2202\u03d5                               \u03c1 \u2202\u03c1        2\u03c0\n\n  c) We now consider a surface integral of the vorticity field over an area in the x-y plane\n     containing the origin, i.e.,                        \u0002\n                                                                  \ud835\udf14 \u00b7 \u02c6\ud835\udc58dS.\n                                                              S\n\n     Because \ud835\udf14 = 0 everywhere except at \u03c1 = 0, we can reduce this integral to be that\n     over a circle of radius R centered at the origin. Then applying Stokes\u2019 theorem,\n            \u0002                    \u0002                                                      \u0002 2\u03c0 (\ufe03\n                                                                                                     \u0393\ud835\udf11\u02c6\n                                                                                                              )\ufe03\n                    \ud835\udf14 \u00b7 \u02c6\ud835\udc58dS =           (\u2207 \u00d7 \ud835\udc62) \u00b7 \u02c6\ud835\udc58dS =              \ud835\udc62 \u00b7 d\ud835\udc5f =                                     \ud835\udf11Rd\u03d5 = \u0393.\n                                                                                                                   \u00b7 \u02c6\n                S                    S                             C                     0          2\u03c0R\n\n     Now \ud835\udf14 equals zero everywhere except at the origin, and the two-dimensional in-\n     tegral of its z-component over any area in the x-y plane containing the origin is\n     equal to \u0393. We can therefore identify the z-component of \ud835\udf14 with \u0393 times the two-\n     dimensional Dirac delta function, i.e.,\n\n                                                      \ud835\udf14 = \u0393\u03b4( x )\u03b4(y)\ud835\udc58,\n                                                                     \u02c6\n\n     where \u03b4( x ) and \u03b4(y) are one-dimensional Dirac delta functions. This vorticity field\n     is called a two-dimensional point vortex. The two-dimensional Dirac delta function,\n     here written in Cartesian coordinates, can also be written in cylindrical (or polar)\n     coordinates as\n                                                                         1\n                                                    \u03b4( x )\u03b4(y) =            \u03b4 ( \u03c1 ).\n                                                                        2\u03c0\u03c1\n\f                 APPENDIX C. PROBLEM AND PRACTICE QUIZ SOLUTIONS                                                                             175",
+      "author_key_confirmed": true,
+      "independent_certificate": "Independent Cartesian derivatives and cylindrical formula; added solid rotation has nonzero vorticity.",
+      "locator": "Lecture 51 problem 3(b)",
+      "operation": "point-vortex-classical-curl",
+      "pdf_sha256": "7621fcfcd730c2b06f549b6ef8b79d0864aeb229086da597204321a47666f82e",
+      "rights": "CC BY 3.0 Hong Kong",
+      "source_id": "chasnov-vector-2022",
+      "source_pdf_page_range": [
+        124,
+        124
+      ],
+      "source_printed_page": 117,
+      "source_prompt": "3. Consider the two-dimensional velocity field of a fluid given by\n\n                                           \u0393        \u2212y\ud835\udc56 + x\ud835\udc57\n                                               (\ufe03               )\ufe03\n                               \ud835\udc62( x, y) =                            .\n                                          2\u03c0         x 2 + y2\n\n  a) Using cylindrical coordinates, show that\n\n                                                        \u0393\ud835\udf11\u02c6\n                                       \ud835\udc62(\u03c1, \u03d5, z) =         .\n                                                        2\u03c0\u03c1\n\n  b) The vorticity field of the fluid is defined as \ud835\udf14 = \u2207 \u00d7 \ud835\udc62. Using cylindrical coordi-\n     nates, show that \ud835\udf14 = 0 provided \u03c1 \u0338= 0.\n\n  c) Using Stokes\u2019 theorem, show that the surface integral of the vorticity field over an\n     area in the x-y plane containing the origin is equal to \u0393, and therefore that the\n     vorticity is given by \ud835\udf14 = \u0393\u03b4( x )\u03b4(y)\ud835\udc58,\n                                          \u02c6 where \u03b4( x ) and \u03b4(y) are one-dimensional\n     Dirac delta functions. This is the definition of a point vortex of strength \u0393.",
+      "source_prompt_sha256": "ee25ddc5e10dd1e37a8f317fc552f628ab5129a2409a0abb5e66fcf4830e2ca1",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/vector-calculus-for-engineers.pdf",
+      "source_visual_page_sha256": "7de2d8b68314e6e39fedeb0b8bd7aa21898c032b69489a55c60d77dec60a496e",
+      "task": {
+        "domain": "rho>0",
+        "field": "Gamma*phi_hat/(2*pi*rho)"
+      },
+      "verified_key": {
+        "curl": [
+          "0",
+          "0",
+          "0"
+        ]
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author": "Jeffrey Robert Chasnov",
+      "author_answer_pdf_page_range": [
+        179,
+        182
+      ],
+      "author_answer_raw": "3. We consider the two-dimensional velocity field given by\n\n                                                  \u0393           \u2212y\ud835\udc56 + x\ud835\udc57\n                                                         (\ufe03                    )\ufe03\n                                              \ud835\udc62=                                    .\n                                                 2\u03c0            x 2 + y2\n\n  a) Cylindrical coordinates are defined by\n\n            x = \u03c1 cos \u03d5,         y = \u03c1 sin \u03d5,          \ud835\udc56 = cos \u03d5\ud835\udf0c\u02c6 \u2212 sin \u03d5 \u02c6\n                                                                          \ud835\udf11,                       \ud835\udc57 = sin \u03d5\ud835\udf0c\u02c6 + cos \u03d5 \u02c6\n                                                                                                                      \ud835\udf11.\n\n     Substituting into \ud835\udc62, we obtain\n                                                                       \u0393\ud835\udf11\u02c6\n                                                          \ud835\udc62=               .\n                                                                       2\u03c0\u03c1\n\n  b) Let \ud835\udf14 = \u2207 \u00d7 \ud835\udc62. For \u03c1 \u0338= 0, our velocity field satisfies u\u03c1 = 0, u\u03d5 = \u0393/(2\u03c0\u03c1), uz = 0,\n     and we find using cylindrical coordinates,\n\n                                                                                                               \u0393\n                                            (\ufe03                                 )\ufe03            (\ufe03          (\ufe03        )\ufe03)\ufe03\n                                                 1 \u2202           1 \u2202u\u03c1                              1 \u2202\n                    \ud835\udf14 = \u2207 \u00d7 \ud835\udc62 = \ud835\udc58\u02c6                    (\u03c1u\u03d5 ) \u2212                      = \ud835\udc58\u02c6                                  = 0.\n                                                 \u03c1 \u2202\u03c1          \u03c1 \u2202\u03d5                               \u03c1 \u2202\u03c1        2\u03c0\n\n  c) We now consider a surface integral of the vorticity field over an area in the x-y plane\n     containing the origin, i.e.,                        \u0002\n                                                                  \ud835\udf14 \u00b7 \u02c6\ud835\udc58dS.\n                                                              S\n\n     Because \ud835\udf14 = 0 everywhere except at \u03c1 = 0, we can reduce this integral to be that\n     over a circle of radius R centered at the origin. Then applying Stokes\u2019 theorem,\n            \u0002                    \u0002                                                      \u0002 2\u03c0 (\ufe03\n                                                                                                     \u0393\ud835\udf11\u02c6\n                                                                                                              )\ufe03\n                    \ud835\udf14 \u00b7 \u02c6\ud835\udc58dS =           (\u2207 \u00d7 \ud835\udc62) \u00b7 \u02c6\ud835\udc58dS =              \ud835\udc62 \u00b7 d\ud835\udc5f =                                     \ud835\udf11Rd\u03d5 = \u0393.\n                                                                                                                   \u00b7 \u02c6\n                S                    S                             C                     0          2\u03c0R\n\n     Now \ud835\udf14 equals zero everywhere except at the origin, and the two-dimensional in-\n     tegral of its z-component over any area in the x-y plane containing the origin is\n     equal to \u0393. We can therefore identify the z-component of \ud835\udf14 with \u0393 times the two-\n     dimensional Dirac delta function, i.e.,\n\n                                                      \ud835\udf14 = \u0393\u03b4( x )\u03b4(y)\ud835\udc58,\n                                                                     \u02c6\n\n     where \u03b4( x ) and \u03b4(y) are one-dimensional Dirac delta functions. This vorticity field\n     is called a two-dimensional point vortex. The two-dimensional Dirac delta function,\n     here written in Cartesian coordinates, can also be written in cylindrical (or polar)\n     coordinates as\n                                                                         1\n                                                    \u03b4( x )\u03b4(y) =            \u03b4 ( \u03c1 ).\n                                                                        2\u03c0\u03c1\n\f                 APPENDIX C. PROBLEM AND PRACTICE QUIZ SOLUTIONS                                                                             175",
+      "author_key_confirmed": true,
+      "independent_certificate": "Every-radius exact oriented line circulation and zero curl on punctured domain; test-function limit yields two-dimensional Dirac distribution. Incorrect strength rejected.",
+      "locator": "Lecture 51 problem 3(c)",
+      "operation": "distributional-point-vortex",
+      "pdf_sha256": "7621fcfcd730c2b06f549b6ef8b79d0864aeb229086da597204321a47666f82e",
+      "rights": "CC BY 3.0 Hong Kong",
+      "source_id": "chasnov-vector-2022",
+      "source_pdf_page_range": [
+        124,
+        124
+      ],
+      "source_printed_page": 117,
+      "source_prompt": "3. Consider the two-dimensional velocity field of a fluid given by\n\n                                           \u0393        \u2212y\ud835\udc56 + x\ud835\udc57\n                                               (\ufe03               )\ufe03\n                               \ud835\udc62( x, y) =                            .\n                                          2\u03c0         x 2 + y2\n\n  a) Using cylindrical coordinates, show that\n\n                                                        \u0393\ud835\udf11\u02c6\n                                       \ud835\udc62(\u03c1, \u03d5, z) =         .\n                                                        2\u03c0\u03c1\n\n  b) The vorticity field of the fluid is defined as \ud835\udf14 = \u2207 \u00d7 \ud835\udc62. Using cylindrical coordi-\n     nates, show that \ud835\udf14 = 0 provided \u03c1 \u0338= 0.\n\n  c) Using Stokes\u2019 theorem, show that the surface integral of the vorticity field over an\n     area in the x-y plane containing the origin is equal to \u0393, and therefore that the\n     vorticity is given by \ud835\udf14 = \u0393\u03b4( x )\u03b4(y)\ud835\udc58,\n                                          \u02c6 where \u03b4( x ) and \u03b4(y) are one-dimensional\n     Dirac delta functions. This is the definition of a point vortex of strength \u0393.",
+      "source_prompt_sha256": "ee25ddc5e10dd1e37a8f317fc552f628ab5129a2409a0abb5e66fcf4830e2ca1",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/vector-calculus-for-engineers.pdf",
+      "source_visual_page_sha256": "7de2d8b68314e6e39fedeb0b8bd7aa21898c032b69489a55c60d77dec60a496e",
+      "task": {
+        "field": "Gamma*phi_hat/(2*pi*rho)",
+        "orientation": "positive z, counterclockwise",
+        "surface": "xy area containing origin"
+      },
+      "verified_key": {
+        "circulation": "Gamma",
+        "vorticity_distribution": "Gamma*delta(x)*delta(y)*k_hat"
+      },
+      "wrong_key_control_refused": true
+    }
+  ],
+  "review_only": true,
+  "schema": 1,
+  "source_id": "chasnov-vector-2022"
+}

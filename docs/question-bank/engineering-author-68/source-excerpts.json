@@ -1,0 +1,716 @@
+{
+  "schema": 1,
+  "source_rows": {
+    "chasnov-numerical-2022": {
+      "Lecture 16 problem 1": {
+        "author_answer_pdf_page_range": [
+          179,
+          179
+        ],
+        "author_answer_raw": "1. Use |en+1 | = 0.5|en | p .\n\n                                 Error\n Iteration #      p=1           p = 1.6         p=2\n       0             1             1              1\n       1            0.5           0.5            0.5\n       2           0.25          0.165          0.125\n       3           0.125        2.80e-02      7.81e-03\n       4          0.0625        1.64e-03      3.05e-05\n       5         3.13e-02       1.74e-05      4.66e-10",
+        "original_section_sha256": "1bcb95c0644d883f5b25fb14471de5a33919102b752545b4e04aee1d2c32811f",
+        "source_pdf_page_range": [
+          45,
+          45
+        ],
+        "source_printed_page": 38,
+        "source_prompt": "1. Complete the table below. Assume |en+1 | = 0.5|en | p .\n\n                        Error\n Iteration #   p=1     p = 1.6    p=2\n      0          1        1         1\n      1         0.5      0.5       0.5\n      2\n      3\n      4\n      5",
+        "source_prompt_sha256": "58ac25030a27c6a68f419c6906edf81f01a1470ce60e55f8da89972e5f95db92",
+        "source_rendered_page_sha256": "f0b2cc91ced74bf6f0fd4f1861b695b6ce85715fa8852a7520be11fc287baee1"
+      },
+      "Lecture 17 problem 1": {
+        "author_answer_pdf_page_range": [
+          179,
+          181
+        ],
+        "author_answer_raw": "1. We start with\n                                                        ( x n \u2212 x n \u22121 ) f ( x n )\n                                    x n +1 = x n \u2212                                 .\n                                                         f ( x n ) \u2212 f ( x n \u22121 )\n   a) Let en = r \u2212 xn . Then xn = r \u2212 en and xn\u22121 = r \u2212 en\u22121 , so that\n\n                                        x n \u2212 x n \u22121 = ( r \u2212 e n ) \u2212 ( r \u2212 e n \u22121 )\n                                                      = ( e n \u22121 \u2212 e n ).\n\f         PROBLEM SOLUTIONS AND MATLAB LEARNER TEMPLATES                                                          173\n\n   Subtract both sides of the secant method from r to obtain\n\n                                                           ( e n \u22121 \u2212 e n ) f ( r \u2212 e n )\n                                  e n +1 = e n +                                          .\n                                                         f ( r \u2212 e n ) \u2212 f ( r \u2212 e n \u22121 )\n\n\n\nb) We Taylor series f for small e, using f (r ) = 0, to obtain\n\n                                                        1\n                            f (r \u2212 en ) = \u2212en f 0 (r ) + en2 f 00 (r ) + . . . ,\n                                                        2\n                                                          1\n                         f (r \u2212 en\u22121 ) = \u2212en\u22121 f 0 (r ) + en2 \u22121 f 00 (r ) + . . . ,\n                                                          2\n\n   so that\n\n                                                               1\n        f (r \u2212 en ) \u2212 f (r \u2212 en\u22121 ) = (en\u22121 \u2212 en ) f 0 (r ) + (en2 \u2212 en2 \u22121 ) f 00 (r ) + . . .\n                                                      \u0012        2                                 \u0013\n                                                         0       1                  00\n                                    = ( e n \u22121 \u2212 e n ) f ( r ) \u2212 ( e n \u22121 + e n ) f ( r ) + . . . ,\n                                                                 2\n\n   and the secant method becomes\n\n                                                     \u2212en f 0 (r ) + 12 en2 f 00 (r ) + . . .\n                          e n +1 = e n +                                                     .\n                                                f 0 (r ) \u2212 21 (en\u22121 + en ) f 00 (r ) + . . .\n\n\n\nc) We rewrite the previous equation to obtain\n\n                                                                             f 00 (r )\n                                                                1 \u2212 12 en f 0 (r) + . . .\n                          en+1 == en \u2212 en                                                f 00 (r )\n                                                                                                     .\n                                                         1 \u2212 12 (en\u22121 + en ) f 0 (r) + . . .\n\n   We now Taylor series expand the denominator to obtain\n\n                                     1 f 00 (r )                                            f 00 (r )\n                              \u0012                                   \u0013\u0012                                         \u0013\n                                                                           1\n         e n +1 = e n \u2212 e n       1 \u2212 en 0       +...                   1 + ( e n \u22121 + e n ) 0        +...\n                                     2 f (r )                              2                 f (r )\n                     1 f 00 (r )\n               =\u2212                e n e n \u22121 + . . . ,\n                     2 f 0 (r )\n\n   or to leading order\n                                                         1 f 00 (r )\n                                       | e n +1 | =                  |en ||en\u22121 |.                                (1)\n                                                         2 f 0 (r )\n\n\nd) To determine the order of convergence, we look for a solution of the form\n\n                                  | e n +1 | = k | e n | p ,         | e n | = k | e n \u22121 | p .\n\n   Substitution into (1) results in\n\n                                                     2         k f 00 (r )\n                                   k p +1 | e n \u22121 | p =                   | e n \u22121 | p +1 .\n                                                               2 f 0 (r )\n\f            PROBLEM SOLUTIONS AND MATLAB LEARNER TEMPLATES                            174\n\n      Equating the power of en\u22121 results in\n\n                                            p2 = p + 1.\n\n      The rate of convergence of the secant method, given by p, is therefore the positive\n      root of the quadratic equation p2 \u2212 p \u2212 1 = 0, or\n                                            \u221a\n                                                5+1\n                                      p=            \u2248 1.618,\n                                                 2\n\n      which coincidentally is the famous irrational number that is called the golden ratio,\n      and goes by the symbol \u03a6.",
+        "original_section_sha256": "f5028e42514522892c66c47cf1f514a66ca670b9436e92fb73158dc766509cdd",
+        "source_pdf_page_range": [
+          47,
+          47
+        ],
+        "source_printed_page": 40,
+        "source_prompt": "1. Take the following steps to determine the rate of convergence of the secant method,\ngiven by\n                                                  ( x n \u2212 x n \u22121 ) f ( x n )\n                              x n +1 = x n \u2212                                 .\n                                                   f ( x n ) \u2212 f ( x n \u22121 )\n  a) Let en = r \u2212 xn , and subtract both sides of the secant method from r to obtain\n\n                                                    ( e n \u22121 \u2212 e n ) f ( r \u2212 e n )\n                              e n +1 = e n +                                       .\n                                                  f ( r \u2212 e n ) \u2212 f ( r \u2212 e n \u22121 )\n\n  b) Taylor series expand f (r \u2212 en ) and f (r \u2212 en\u22121 ) for small e using f (r ) = 0. Obtain\n\n                                                \u2212en f 0 (r ) + 12 en2 f 00 (r ) + . . .\n                          e n +1 = e n +                                                .\n                                           f 0 (r ) \u2212 21 (en\u22121 + en ) f 00 (r ) + . . .\n\n  c) For small e, use the Taylor series expansion\n\n                                        1\n                                           = 1 + e + e2 + . . .\n                                       1\u2212e\n\n     to obtain\n                                                  1 f 00 (r )\n                                   | e n +1 | =               |en ||en\u22121 |.\n                                                  2 f 0 (r )\n\n  d) Try |en+1 | = k|en | p and |en | = k|en\u22121 | p to obtain the equation p2 = p + 1. Determine\n     p.",
+        "source_prompt_sha256": "8a0166872118fafdedf3029030c70ac37241862a3408d566c818336cecedb2b6",
+        "source_rendered_page_sha256": "12c6a6100889fc5ae42b7d4b106e9fd5ad1a01863435961127a20da8cedda080",
+        "source_visual_key_page_sha256": "47bff5be05c775f7dfb5b2266f5047e66e83f6cda6d130a3fd73e49b781afcf0"
+      },
+      "Lecture 18 problem 1": {
+        "author_answer_pdf_page_range": [
+          181,
+          182
+        ],
+        "author_answer_raw": "1. We are looking for the four solutions to z4 = 1. Clearly, one and minus one are\nsolutions. Since i2 = (\u2212i )2 = \u22121, the four solutions, moving counterclockwise around\nthe unit circle, are evidently\n\n                        r1 = 1,   r2 = i,        r3 = \u22121,      r4 = \u2212i.\n\nTheir location on the unit circle in the complex plane is shown below.\n\f            PROBLEM SOLUTIONS AND MATLAB LEARNER TEMPLATES                      175",
+        "original_section_sha256": "4bf2d349e658aa4c13ced5a0ee2cf4e98bc957b1b0d98699397603a32b45650c",
+        "source_pdf_page_range": [
+          49,
+          49
+        ],
+        "source_printed_page": 42,
+        "source_prompt": "1. What are the four fourth roots of unity?",
+        "source_prompt_sha256": "796f8c036e38558a746a7414a046d294c94ea7392e7a790d7711561ef3533c66",
+        "source_rendered_page_sha256": "cee21ef8a700282c349a906ac3efb9d9c5f4c4bac7ac9344c0641698ede71ca1"
+      },
+      "Lecture 27 problem 1": {
+        "author_answer_pdf_page_range": [
+          187,
+          187
+        ],
+        "author_answer_raw": "1. Let TL be the time to compute recombination with L loci. We have\n\n                                                  TL = k3 L ,\n\nso that\n                                   TL+1 = k3 L+1 = 3k3 L = 3TL .\n\nIf L = 15 takes 10 sec, then the time for L = 16 is estimated to be 3 \u00d7 10 sec = 30 sec.",
+        "original_section_sha256": "bd961563ef4bfa91b7b272cb2eea9b0d30abc046cf41840135bc2b47b855462a",
+        "source_pdf_page_range": [
+          69,
+          69
+        ],
+        "source_printed_page": 62,
+        "source_prompt": "1. A genetic model of recombination is solved using a computational algorithm that scales\nlike O(3 L ), where L is the number of loci modeled. If it takes 10 sec to compute recombi-\nnation when L = 15, estimate how long it takes to compute recombination when L = 16.",
+        "source_prompt_sha256": "ad29b1d54422333734849e42b82905909e354e0cedad9d2e024cdcf86f356cfd",
+        "source_rendered_page_sha256": "30a8934dedcda6208080575c39712f6e0883bf0bc734f3646365c2480a10885d"
+      },
+      "Lecture 28 problem 1": {
+        "author_answer_pdf_page_range": [
+          187,
+          187
+        ],
+        "author_answer_raw": "1.\n\n     a) The summation denoted as \u2211nk=1 1 is just the addition of n ones and is equal to n.\n\n     b) The simplest way to compute \u2211nk=1 k is to define this sum to be X, and to write X\n       twice as follows:\n\n                                   X = 1+          2          +       3       + . . .+ n\n                                   X = n + (n \u2212 1) + (n \u2212 2)+ . . .+ 1.\n\n       Adding these two equations yields 2X = n(n + 1), or X = n(n + 1)/2.\n\n     c) The trick to compute \u2211nk=1 k2 is to use the expansion (k \u2212 1)3 = k3 \u2212 3k2 + 3k \u2212 1,\n       and to write k3 \u2212 (k \u2212 1)3 = 3k2 \u2212 3k + 1. Since \u2211nk=1 k3 \u2212 (k \u2212 1)3 is what is called a\n       telescoping series (each new term cancels with part of the preceding term), we have\n\n                            n                                        n             n        n\n                           \u2211 k3 \u2212 (k \u2212 1)3 = n3 = 3 \u2211 k2 \u2212 3 \u2211 k + \u2211 1.\n                           k =1                                   k =1            k =1     k =1\n\n       Therefore,\n                       n           \u0012                                  \u0013\n                           1               3n(n + 1)                          1\n                      \u2211k =3 2           3\n                                       n +\n                                               2\n                                                     \u2212n                   =\n                                                                              6\n                                                                                n(2n + 1)(n + 1).\n                      k =1",
+        "original_section_sha256": "9de900c73a01411a74ba25d60accd1b0db8d3b940cc5a81a0bf9ddb808425be4",
+        "source_pdf_page_range": [
+          71,
+          71
+        ],
+        "source_printed_page": 64,
+        "source_prompt": "1. Derive the following summation identities:\n\n  a)\n                                                   n\n                                               \u2211 1 = n;\n                                               k =1\n\n  b)\n                                         n\n                                                       1\n                                        \u2211 k = 2 n ( n + 1);\n                                        k =1\n\n  c)\n                                  n\n                                               1\n                                 \u2211 k2 = 6 n(2n + 1)(n + 1).\n                                 k =1",
+        "source_prompt_sha256": "2d6cae198bfc808b7db2cc099cd15213d2725589f281e017152e7a0445851537",
+        "source_rendered_page_sha256": "ba7c1d2f1a9f6a22cac353880b4647262868ecc16a95d54da0f1d45b5f25a7f2"
+      },
+      "Lecture 29 problem 1": {
+        "author_answer_pdf_page_range": [
+          187,
+          188
+        ],
+        "author_answer_raw": "1. The solution for xi is found after solving for x j with j < i. The explicit solution for xi is\ngiven by                                                                  !\n                                                              i \u22121\n                                            1\n                                       xi =         bi \u2212 \u2211 aij x j            .\n                                            aii               j =1\n\nThe solution for xi requires i multiplication-additions, and since this must be done for n\nsuch i0 s, we have\n                                                        n\n                                                                     1\n                                  op. counts = \u2211 i =                   n ( n + 1).\n                                                       i =1\n                                                                     2\n\f              PROBLEM SOLUTIONS AND MATLAB LEARNER TEMPLATES                                                               181",
+        "original_section_sha256": "c7b4d5d1d5c0d3261b4943b2b3f9d16b2127ec432edc30dd1d2ac291b15f1f61",
+        "source_pdf_page_range": [
+          73,
+          73
+        ],
+        "source_printed_page": 66,
+        "source_prompt": "1. Solve the following lower triangular system for xi in terms of x j , j < i:\n            \uf8eb                                                     \uf8f6\uf8eb        \uf8f6   \uf8eb        \uf8f6\n                 a11           0        \u00b7\u00b7\u00b7         0         0        x1           b1\n            \uf8ec a21            a22        \u00b7\u00b7\u00b7         0          0 \uf8f7 \uf8ec x2 \uf8f7 \uf8ec b2 \uf8f7\n            \uf8ec                                                     \uf8f7\uf8ec         \uf8f7 \uf8ec        \uf8f7\n            \uf8ec ..              ..                    ..         .. \uf8f7 \uf8ec .. \uf8f7 \uf8ec .. \uf8f7\n            \uf8ec                                                     \uf8f7\uf8ec         \uf8f7 \uf8ec        \uf8f7\n                                        ..                          \uf8ec . \uf8f7 = \uf8ec . \uf8f7.\n            \uf8ec .\n            \uf8ec                  .           .         .          . \uf8f7\n                                                                  \uf8f7\uf8ec         \uf8f7 \uf8ec        \uf8f7\n            \uf8ed a ( n \u22121)1   a ( n \u22121)2   \u00b7\u00b7\u00b7    a(n\u22121)(n\u22121)     0 \uf8f8 \uf8ed x n \u2212 1 \uf8f8 \uf8ed bn \u2212 1 \uf8f8\n            \uf8ec                                                     \uf8f7\uf8ec         \uf8f7 \uf8ec        \uf8f7\n\n                  an1        an2        \u00b7\u00b7\u00b7     a n ( n \u22121)   ann     xn          bn\n\nCount the total number of multiplication-additions required for a complete solution.",
+        "source_prompt_sha256": "b6a55a1d698cc7ba20f5b715c273265b066e66d6b3a6a33661cf4437ffadd744",
+        "source_rendered_page_sha256": "78059db54e697449725a192e10c6c77147943297a28aab6d58aece85e2c22759"
+      },
+      "Lecture 30 problem 1": {
+        "author_answer_pdf_page_range": [
+          188,
+          188
+        ],
+        "author_answer_raw": "1. The two largest eigenvalues are \u03bb1 = 1 and \u03bb2 = 1/2 with corresponding eigenvectors\ne1 and e2 . Suppose x0 = c1 e1 + c2 e2 + . . . . Then\n\n                                 p               p\n                     x p = c1 \u03bb1 e1 + c2 \u03bb2 e2 + \u00b7 \u00b7 \u00b7 = c1 e1 + (1/2) p c2 e2 + . . . .\n\nWe estimate that to converge to an error of less than 10\u22128 , we need to require\n\n                                                     (1/2) p \u2248 10\u22128 ,\n\nor p \u2248 8/ log10 2 \u2248 27.",
+        "original_section_sha256": "7b0406ebbea935d7672b3970fc9b26f63140947830d3c59f87a6d12d9c2dd8ff",
+        "source_pdf_page_range": [
+          75,
+          75
+        ],
+        "source_printed_page": 68,
+        "source_prompt": "1. The two largest (in absolute value) eigenvalues of an n-by-n matrix with real eigenval-\nues are \u03bb1 = 1 and \u03bb2 = 1/2. Give a rough estimate of how many iterations of the power\nmethod is required for convergence to an error of less than 10\u22128 .",
+        "source_prompt_sha256": "2521fc1014a6cec02245c45d5471e1b42e749d1179cb76bcbda42c70dbba347c",
+        "source_rendered_page_sha256": "9f8b05bd4c30f791bb68e8e78964d129c53337f13b9f850ab63932694642f4b5"
+      },
+      "Lecture 31 problem 1": {
+        "author_answer_pdf_page_range": [
+          188,
+          189
+        ],
+        "author_answer_raw": "1. We apply the power method to\n                                                                           !\n                                                                     \u22125  6\n                                                 A=                          .\n                                                                      5 \u22124\n\nThe assumed initial vector and first iteration is given by\n                                                 !                                      !\n                                             1                                       \u22125\n                                 x0 =                ,               x1 = Ax0 =           .\n                                             0                                        5\n\nContinuing,\n                        !            !                    !                                  !          !            !\n              \u22125  6           \u22125                     55                          \u22125  6             56           \u2212545\n       x2 =                              =                       ;       x3 =                               =          .\n               5 \u22124            5                 \u221245                              5 \u22124             44            455\n\nTwo more iterations give\n                 !           !                           !                                   !              !               !\n       \u22125  6          \u2212545                   5,455                              \u22125  6               5,455           \u221254,545\nx4 =                             =                           ;           x5 =                                   =             .\n        5 \u22124           455               \u22124,545                                  5 \u22124             \u22124,545             45,455\n\nThe dominant eigenvalue is approximated from\n\n                                 xT4 x5   \u2212504,135,950\n                        \u03bb1 \u2248      T\n                                        =              \u2248 \u22129.99991 \u2248 \u221210;\n                                 x4 x4     50,414,050\n\nand the corresponding eigenvector is approximated by x5 . Dividing by the second com-\nponent,                                                      !                       !                !\n                             \u221254,545/45,455                               \u22121.19998               \u22126/5\n                     v1 =                                            \u2248                   \u2248              .\n                                    1                                         1                    1\n\f              PROBLEM SOLUTIONS AND MATLAB LEARNER TEMPLATES                                   182",
+        "original_section_sha256": "90aa2b7622c88662760c87ccea0fef5d2649eeb320a65af4bd768beb3d372d33",
+        "source_pdf_page_range": [
+          77,
+          77
+        ],
+        "source_printed_page": 70,
+        "source_prompt": "1. Use the power method (without normalizing the vectors after each iteration) to deter-\nmine the dominant eigenvalue and corresponding eigenvector of the matrix\n                                               !\n                                         \u22125  6\n                                   A=            .\n                                          5 \u22124",
+        "source_prompt_sha256": "9367d263283d293f36b071543465c8ba6886f827c6e4dd675d453b1112f7d192",
+        "source_rendered_page_sha256": "78408c54c14c53e32e03cac5aa89b9859b53f466e4c47671ad83541bfca38cdf"
+      },
+      "Lecture 33 problem 1": {
+        "author_answer_pdf_page_range": [
+          189,
+          189
+        ],
+        "author_answer_raw": "1. We write down the algorithm to solve\n\n                     f ( x, y, z) = 0,      g( x, y, z) = 0,          h( x, y, z) = 0.\n\n   i. Solve the linear system for \u2206xn , \u2206yn and \u2206zn given by\n\n                                                            \u2206xn\n                                  \uf8eb                    \uf8f6\uf8eb         \uf8f6   \uf8eb\n                                                                      \uf8f6\n                                      fx   fy     fz              \u2212f\n                                  \uf8ed gx     gy    gz \uf8f8 \uf8ed \u2206yn \uf8f8 = \uf8ed \u2212 g \uf8f8 .\n                                  \uf8ec                 \uf8f7\uf8ec      \uf8f7 \uf8ec \uf8f7\n\n                                    hx     hy    hz     \u2206zn       \u2212h\n\n  ii. Advance the iterative solution, using\n\n                  xn+1 = xn + \u2206xn ,             yn+1 = yn + \u2206yn ,          zn+1 = zn + \u2206zn .",
+        "original_section_sha256": "8cc6e7c78ac21bb23e5a000bad21e8fd81ecfe46a4b4ca1af6fd8e72df5e1e99",
+        "source_pdf_page_range": [
+          82,
+          82
+        ],
+        "source_printed_page": 75,
+        "source_prompt": "1. The algorithm for solving the system of two equations and two unknowns,\n\n                               f ( x, y) = 0,      g( x, y) = 0,\n\nis given by the following two-step process.\n\n   i. Solve the linear system for \u2206xn and \u2206yn given by\n                                              !         !          !\n                                   fx    fy       \u2206xn           \u2212f\n                                                            =        .\n                                   gx    gy       \u2206yn           \u2212g\n\n  ii. Advance the iterative solution, using\n\n                            xn+1 = xn + \u2206xn ,           yn+1 = yn + \u2206yn .\n\n\nWrite down the corresponding algorithm for three equations and three unknowns.",
+        "source_prompt_sha256": "63de79ca488a2e1969e5e6c2f0befc714bbf2493cf031b2e74aff5d0a7016fed",
+        "source_rendered_page_sha256": "eeb6b70370ce799a1395e37f4dc80d586b6cd021bfc6cab2d5c32e8010f69a33"
+      },
+      "Lecture 34 problem 1": {
+        "author_answer_pdf_page_range": [
+          189,
+          190
+        ],
+        "author_answer_raw": "1. We solve\n                    \u03c3 (y \u2212 x ) = 0,        rx \u2212 y \u2212 xz = 0,             xy \u2212 \u03b2z = 0.\n\nBy inspection, the first fixed-point solution is ( x, y, z) = (0, 0, 0), and another two can be\nfound. The first equation yields x = y. Eliminating y from the second equation results in\nx (r \u2212 1 \u2212 z) = 0, with solutions x = 0 or z = r \u2212 1. The x = 0 solution corresponds to the\n\f              PROBLEM SOLUTIONS AND MATLAB LEARNER TEMPLATES                                                       183\n\nfirst fixed-point solution. Substituting y = x and z = r \u2212 1 into the third equation results\nin x2 = \u03b2(r \u2212 1). The square root results in the second and third fixed-point solutions.\nOur three solutions are\n                               q                q                             q                  q\n ( x, y, z) = (0, 0, 0),   (       \u03b2 (r \u2212 1),       \u03b2 (r \u2212 1), r \u2212 1),   (\u2212       \u03b2 (r \u2212 1), \u2212       \u03b2 (r \u2212 1), r \u2212 1).\n\nWhen r = 28, \u03c3 = 10 and \u03b2 = 8/3, the numerical values are\n\n            ( x, y, z) = (0, 0, 0),      (8.48528, 8.48528, 27),         (\u22128.48528, \u22128.48528, 27).",
+        "original_section_sha256": "7b9d331be0f412f5e3127e58abee2b90a7792ee59256349b593b0ffbbc796eff",
+        "source_pdf_page_range": [
+          84,
+          84
+        ],
+        "source_printed_page": 77,
+        "source_prompt": "1. The fixed-point solutions of the Lorenz equations satisfy\n\n                   \u03c3 (y \u2212 x ) = 0,    rx \u2212 y \u2212 xz = 0,     xy \u2212 \u03b2z = 0.\n\nFind analytically three fixed-point solutions for ( x, y, z) as a function of the parameters\n\u03c3, \u03b2 and r. What are the numerical values for the fixed points when r = 28, \u03c3 = 10 and\n\u03b2 = 8/3?",
+        "source_prompt_sha256": "ff0fa615df4010aefb811f4349b8bf03fa44a54ae813a222c49cd4489c21f6ac",
+        "source_rendered_page_sha256": "09354831890cba83048acbe87a942954b0da2fcca1679ec3dfef36a7b12e70a5"
+      },
+      "Lecture 36 problem 2": {
+        "author_answer_pdf_page_range": [
+          191,
+          192
+        ],
+        "author_answer_raw": "2. We have\n                                \u02c6 h                   \u02c6 h\n                                       f ( x ) dx =         ( a + bx + cx2 ) dx\n                                  0                    0\n                                                                                 h\n                                                               bx2   cx3\n                                                = ( ax +           +     )\n                                                                2     3 0\n                                                       bh2    ch3\n                                                = ah +      +\n                                                        2      3\n                                                         bh ch2\n                                                   \u0012              \u0013\n                                                = h a+       +      .\n                                                          2     3\n\nNow,\n                                               bh ch2\n                          f (h/2) = a +          +    ,              f 00 (h/2) = 2c.\n                                               2   4\nTherefore,\n                    \u02c6 h\n                                             bh ch2\n                                           \u0012        \u0013\n                          f ( x ) dx = h a +   +\n                     0                       2   3\n                                             bh ch2\n                                                         \u0012 2\n                                                               ch2\n                                        \u0012           \u0013              \u0013\n                                                          ch\n                                     = h a+    +      +h     \u2212\n                                             2   4         3    4\n                                             bh ch2\n                                        \u0012           \u0013    \u0012 2\u0013\n                                                          ch\n                                     = h a+    +      +h\n                                             2   4        12\n                                                            h3 00\n                                      = h f (h/2) +            f (h/2).\n                                                            24",
+        "original_section_sha256": "cfa7f3e07a0ed887e0d7ddc9b501d8581d242d42a5d97ab89405e6138f8a2d09",
+        "source_pdf_page_range": [
+          89,
+          89
+        ],
+        "source_printed_page": 82,
+        "source_prompt": "2. Let f ( x ) = a + bx + cx2 , where a, b and c are constants. Prove by explicit calculation\nthat                       \u02c6 h\n                                                            h3 00\n                                 f ( x ) dx = h f (h/2) +      f (h/2).\n                            0                               24",
+        "source_prompt_sha256": "723371f19de9cd64259bd0a3f2a936d05d8be224ad659dddb73d8bedfe0e9d1b",
+        "source_rendered_page_sha256": "15900ee738fcd1efd51ee61e30c7ae08fbc98e707885dd3e2d5879965f40abfd"
+      },
+      "Lecture 37 problem 1": {
+        "author_answer_pdf_page_range": [
+          192,
+          193
+        ],
+        "author_answer_raw": "1. We approximate\n                                                            f ( h ) \u2212 f (0)\n                                      f ( x ) \u2248 f (0) +                     x.\n                                                                    h\nThen\n                         \u02c6 h                 \u02c6 h\u0012\n                                                            f ( h ) \u2212 f (0)\n                                                                             \u0013\n                               f ( x ) dx =       f (0) +                   x dx\n                          0                   0                     h\n                                                                            \u0013 h\n                                                        f ( h ) \u2212 f (0) 2\n                                            \u0012\n                                          = f (0) x +                    x\n                                                               2h             0\n                                                      1\n                                          = f (0)h + ( f (h) \u2212 f (0)) h\n                                                      2\n                                            h\n                                          = ( f (0) + f (h)) .\n                                            2\n\f                     PROBLEM SOLUTIONS AND MATLAB LEARNER TEMPLATES                                             186",
+        "original_section_sha256": "f5d6e8391a0f6b9f8bb9be9e4a11b641d2a5cbf6789a7161c212565455568154",
+        "source_pdf_page_range": [
+          91,
+          91
+        ],
+        "source_printed_page": 84,
+        "source_prompt": "1. Derive the trapezoidal rule by approximating f ( x ) by the straight line connecting the\npoints (0, f (0)) and (h, f (h)):\n\n                                                        f ( h ) \u2212 f (0)\n                                    f ( x ) \u2248 f (0) +                   x.\n                                                                h",
+        "source_prompt_sha256": "e6bc442eccc6b7ee59001ed58334974455e14c6b10b87d0c139a9c1c1a01adba",
+        "source_rendered_page_sha256": "46d1a5ee885df4af4a5ea8bf6ff25d568f13565b8a8d3b19c7d273e5ebf0e111"
+      },
+      "Lecture 38 problem 1": {
+        "author_answer_pdf_page_range": [
+          193,
+          194
+        ],
+        "author_answer_raw": "1.\n\n\n\n\n     a) Let g( x ) = a + bx + cx2 . The equations that we want to solve for a, b and c are given\n        by\n\n                                               g (0) = a = f (0),\n                                               g(h) = a + hb + h2 c = f (h),\n                                              g(2h) = a + 2hb + 4h2 c = f (2h),\n\n        or in matrix form                 \uf8eb                   \uf8f6\uf8eb \uf8f6 \uf8eb              \uf8f6\n                                              1   0        0      a       f (0)\n                                          \uf8ed1      h        h2 \uf8f8 \uf8ed b \uf8f8 = \uf8ed f ( h ) \uf8f8 .\n                                          \uf8ec                   \uf8f7\uf8ec \uf8f7 \uf8ec              \uf8f7\n\n                                            1     2h      4h2     c      f (2h)\n\n        We form the augmented matrix and solve by Gaussian elimination:\n\n             \uf8eb                            \uf8f6       \uf8eb                                 \uf8f6\n                 1    0     0    f (0)                1   0     0         f (0)\n             \uf8ed1       h    h2    f ( h ) \uf8f8 \u2192 \uf8ed0           h    h2     f ( h ) \u2212 f (0) \uf8f8\n             \uf8ec                           \uf8f7   \uf8ec                                        \uf8f7\n\n               1      2h   4h2   f (2h)               0   2h   4h2 f (2h) \u2212 f (0)\n                                                                  \uf8eb                                             \uf8f6\n                                                                    1 0 0                     f (0)\n                                                                \u2192 \uf8ed0 h h2                 f ( h ) \u2212 f (0)       \uf8f8.\n                                                                  \uf8ec                                             \uf8f7\n\n                                                                     0   0   2h2     f (2h) \u2212 2 f (h) + f (0)\n\n        Backsubstitution gives\n\n             1                             \u0001\n         c=    2\n                   f (0) \u2212 2 f (h) + f (2h) ,\n            2h\u0012                                                  \u0013\n            1                      1                           \u0001      1                            \u0001\n         b=      f ( h ) \u2212 f (0) \u2212    f (2h) \u2212 2 f (h) + f (0)     =    \u22123 f (0) + 4 f (h) \u2212 f (2h) ,\n            h                      2                                 2h\n         a = f (0).\n\n\n\n\n     b) We approximate f ( x ) by the quadratic polynomial g( x ), that is,\n\n                                  1                                 1\n                                    \u22123 f (0) + 4 f (h) \u2212 f (2h) x + 2 f (0) \u2212 2 f (h) + f (2h) x2 .\n                                                               \u0001                              \u0001\n             f ( x ) \u2248 f (0) +\n                                 2h                                2h\n\f               PROBLEM SOLUTIONS AND MATLAB LEARNER TEMPLATES                                                       187\n\n        Then\n          \u02c6 2h                    \u02c6 2h \u0012\n                                                 1                             \u0001\n                   f ( x ) dx \u2248            f (0) +  \u22123 f (0) + 4 f (h) \u2212 f (2h) x\n           0                       0            2h\n                                                                             \u0013\n                                              1\n                                            + 2 f (0) \u2212 2 f (h) + f (2h) x2 dx\n                                                                        \u0001\n                                             2h\n               \u0012                                                                                                 \u0013 2h\n                        1                                     1\n                           \u22123 f (0) + 4 f (h) \u2212 f (2h) x2 + 2 f (0) \u2212 2 f (h) + f (2h) x3\n                                                      \u0001                               \u0001\n         =         f (0) x +\n                       4h                                   6h                                                       0\n                                                    \u0001 4h                            \u0001\n         = 2h f (0) + h \u22123 f (0) + 4 f (h) \u2212 f (2h) +      f (0) \u2212 2 f (h) + f (2h)\n                                                        3\n           h\n         = ( f (0) + 4 f (h) + f (2h)) .\n           3",
+        "original_section_sha256": "f17521a10a14e23990de57fc3233e7262bc4b6fce3bdbc23c4cb1296c9e5c0dc",
+        "source_pdf_page_range": [
+          93,
+          93
+        ],
+        "source_printed_page": 86,
+        "source_prompt": "1. Derive Simpson\u2019s rule by approximating f ( x ) by a quadratic polynomial connecting\nthe points (0, f (0)), (h, f (h)) and (2h, f (2h)).\n\n   a) Let g( x ) = a + bx + cx2 . Determine the values of a, b and c such that g( x ) passes\n      through the points (0, f (0)), (h, f (h)) and (2h, f (2h)).\n\n   b) Use f ( x ) \u2248 g( x ) to derive Simpson\u2019s rule.",
+        "source_prompt_sha256": "c0a090be24ab98de7e3d1aa14b2e0ef0a0c86e3277d1d42276c1fb711f9f4680",
+        "source_rendered_page_sha256": "021273472ec175b9f1d050fa852327548feb913d2852adf5819e4638cce68323"
+      },
+      "Lecture 39 problem 1": {
+        "author_answer_pdf_page_range": [
+          194,
+          194
+        ],
+        "author_answer_raw": "1. We have\n  \u02c6 b\n                       3h                                  3h\n        f ( x ) dx =      ( f0 + 3 f1 + 3 f2 + f3 ) +           ( f3 + 3 f4 + 3 f5 + f6 ) + . . .\n    a                   8                                   8\n                                         3h\n                                       +      ( f n \u22123 + 3 f n \u22122 + 3 f n \u22121 + f n )\n                                          8\n                       3h\n                     =    ( f 0 + 3 f 1 + 3 f 2 + 2 f 3 + 3 f 4 + 3 f 5 + 2 f 6 + \u00b7 \u00b7 \u00b7 + 3 f n \u22122 + 3 f n \u22121 + f n ) ,\n                        8\n\nwhere the first and last terms have a multiple of one, the terms with indices that have a\nremainder of one or two when divided by three have a multiple of three, the terms with\nindices that are a multiple of three have an index of two, and the entire sum is multiplied\nby 3h/8.",
+        "original_section_sha256": "c6f62989a806792167725d4871877bebd8d425e4a0a2c741d77551f48395f8a4",
+        "source_pdf_page_range": [
+          95,
+          95
+        ],
+        "source_printed_page": 88,
+        "source_prompt": "1. Simpson\u2019s 3/8 rule has elementary formula given by\n                    \u02c6 3h\n                                          3h\n                           f ( x ) dx =      ( f (0) + 3 f (h) + 3 f (2h) + f (3h)) .\n                      0                    8\n\nSuppose that f ( x ) is known at the equally spaced points a = x0 , x1 , . . . , xn = b, and n is\na multiple of three. Let f i = f ( xi ) and h = xi+1 \u2212 xi . Find the formula for the composite\nSimpson\u2019s 3/8 rule.",
+        "source_prompt_sha256": "26000c5e3064500e247f8ca9526034eec246d4677cb7efb7de19faacb735ccc6",
+        "source_rendered_page_sha256": "6eadaa8cd09b55324fbe5f7d4868e391a150e16676b3a75c42f3645d8416dd3f"
+      },
+      "Lecture 41 problem 1": {
+        "author_answer_pdf_page_range": [
+          195,
+          195
+        ],
+        "author_answer_raw": "1. For    0   f ( x ) dx with f ( x ) = x3 , we have\n\n                     h                   h4                 h                                5h4\n              S1 =     ( f (0) + f (h)) = ,       S2 =        ( f (0) + 2 f (h/2) + f (h)) =     .\n                     2                   2                  4                                16\n\nSince I = h4 /4, we have\n\n                                                  h4                           h4\n                              E1 = I \u2212 S1 = \u2212        ,      E2 = I \u2212 S2 = \u2212       ,\n                                                  4                            16\n\nand E1 = 4E2 .",
+        "original_section_sha256": "6b20b4922a21fba2917c0db45d9057efddfc114cd1e62d2c01f456abf03c57d0",
+        "source_pdf_page_range": [
+          99,
+          99
+        ],
+        "source_printed_page": 92,
+        "source_prompt": "1. Consider I =   0    f ( x ) dx with f ( x ) = x3 . Using the trapezoidal rule, compute S1 , S2 ,\nE1 and E2 and show that E1 = 4E2 .",
+        "source_prompt_sha256": "144878b9dda99bc33f1294f1f12fe24ecc51b96be3e361da6740e501a043e5ae",
+        "source_rendered_page_sha256": "f62c698720d431965b99041c330c3f20b6d3341a4b91b44836d45b5c52dca74f"
+      },
+      "Lecture 44 problem 1": {
+        "author_answer_pdf_page_range": [
+          197,
+          197
+        ],
+        "author_answer_raw": "1. We use\n\ng i ( x ) = a i ( x \u2212 x i ) 3 + bi ( x \u2212 x i ) 2 + c i ( x \u2212 x i ) + d i ,    for i = 0, . . . , n \u2212 1 and xi \u2264 x \u2264 xi+1 ,\n\nand the additional constraints given by g00 ( x0 ) = y00 and gn0 \u22121 ( xn ) = y0n . The two con-\nstraints yield the two additional equations given by\n\n                                         y00 = c0 ,\n                                         y0n = 3an\u22121 h2n\u22121 + 2bn\u22121 hn\u22121 + cn\u22121 .",
+        "original_section_sha256": "f64bf740a32c7febdcbd6d0ca78fc7d09bb98f83d7acd1310fc4e0a8f99b42ef",
+        "source_pdf_page_range": [
+          105,
+          105
+        ],
+        "source_printed_page": 98,
+        "source_prompt": "1. Let y = f ( x ) have known values ( x0 , y0 ), ( x1 , y1 ), . . . , ( xn , yn ), and define piecewise\ncubic polynomials by\n\ng i ( x ) = a i ( x \u2212 x i ) 3 + bi ( x \u2212 x i ) 2 + c i ( x \u2212 x i ) + d i ,   for i = 0 to n \u2212 1 and xi \u2264 x \u2264 xi+1 .\n\nSuppose that the endpoint slopes f 0 ( x0 ) = y00 and f 0 ( xn ) = y0n are known. From these\ntwo extra conditions, determine two extra constraints on the a, b and c coefficients.",
+        "source_prompt_sha256": "ac695cab6b2307381412949d9cff6ef688dcc6cb2bce7ba45a3d81d5270c02f9",
+        "source_rendered_page_sha256": "b283155fd455e4fccf9187bd6fd6aa5116c9ad504d755d919eda5437a198c432"
+      },
+      "Lecture 45 problem 1": {
+        "author_answer_pdf_page_range": [
+          197,
+          198
+        ],
+        "author_answer_raw": "1. The points to interpolate are (0, 0), (1, 1), (2, 1) and (3, 2). With hi = xi+1 \u2212 xi and\n\u03b7i = yi+1 \u2212 yi , we have\n\n                                        hi = 1,           \u03b70 = 1,        \u03b71 = 0,     \u03b72 = 1.\n\nThe not-a-knot condition yields the two equations\n\n                                      b0 \u2212 2b1 + b2 = 0,                 b1 \u2212 2b2 + b3 = 0.\n\nThe full matrix equation for the b-coefficients is then calculated to be\n                                    \uf8eb               \uf8f6\uf8eb \uf8f6 \uf8eb \uf8f6\n                                         \u22122\n                                         1    1   0    b0     0\n                                    \uf8ec               \uf8f7\uf8ec \uf8f7 \uf8ec \uf8f7\n                                    \uf8ec1/3 4/3 1/3  0 \uf8f7 \uf8ecb1 \uf8f7 \uf8ec\u22121\uf8f7\n                                    \uf8ec               \uf8f7\uf8ec \uf8f7 = \uf8ec \uf8f7.\n                                                    \uf8f8 \uf8edb2 \uf8f8 \uf8ed 1\uf8f8\n                                    \uf8ec 0  1/3 4/3 1/3\uf8f7 \uf8ec \uf8f7 \uf8ec \uf8f7\n                                    \uf8ed\n                                      0   1  \u22122   1    b3     0\n\nWe can use Matlab as a calculator to solve for b, and then find a, c and d:\n                             \uf8eb  \uf8f6\n                           \u22123/2                        \uf8eb \uf8f6                   \uf8eb           \uf8f6         \uf8eb \uf8f6\n                         \uf8ec      \uf8f7                       1                        13/6               0\n                         \uf8ec\u22121/2\uf8f7                      1\uf8ec \uf8f7\n                       b=\uf8ec      \uf8f7,                a = \uf8ed1\uf8f8 ,              c = \uf8ed 1/6 \uf8f8 ,         d = \uf8ed1\uf8f8 .\n                         \uf8ec                                                   \uf8ec     \uf8f7               \uf8ec \uf8f7\n                         \uf8ed 1/2\uf8f8\n                                \uf8f7                    3\n                                                        1                          1/6              1\n                            3/2\n\nThe three interpolating cubic polynomials are given by\n\n                                           1 3 3 2 13\n                                 g0 ( x ) =  x \u2212 x + x,\n                                           3      2      6\n                                           1           1           1\n                                 g1 ( x ) = ( x \u2212 1)3 \u2212 ( x \u2212 1)2 + ( x \u2212 1) + 1,\n                                           3           2           6\n                                           1           1           1\n                                 g2 ( x ) = ( x \u2212 2)3 + ( x \u2212 2)2 + ( x \u2212 2) + 1.\n                                           3           2           6\n\f                  PROBLEM SOLUTIONS AND MATLAB LEARNER TEMPLATES                                                  191\n\nIf fact, because of the not-a-knot condition, g0 = g1 = g2 . The points and the cubic spline\ninterpolant are plotted below.\n\n\n                        2\n\n                       1.8\n\n                       1.6\n\n                       1.4\n\n                       1.2\n\n                        1\n\n                       0.8\n\n                       0.6\n\n                       0.4\n\n                       0.2\n\n                        0\n                             0           0.5           1           1.5              2       2.5       3",
+        "original_section_sha256": "8b26156cd2bb1b47181e76110787cbd38995696d0dbb582a52c3584e84574f94",
+        "source_pdf_page_range": [
+          108,
+          108
+        ],
+        "source_printed_page": 101,
+        "source_prompt": "1. Consider the points (0, 0), (1, 1), (2, 1) and (3, 2). Using the not-a-knot condition,\ndetermine the four-by-four matrix equation for the b coefficients. Solve for the b\u2019s as well\nas the a\u2019s, c\u2019s and d\u2019s, and thus find the cubic spline interpolant. Plot your result. You\nmay use Matlab to assist in your algebra.",
+        "source_prompt_sha256": "0452daacb7a2a8a1fc8ebdd01441611e22a0e382f6a7f6796ac1cad98061c262",
+        "source_rendered_page_sha256": "f3f56471b5a42095f5027457a2476c3f59f6990ba8190f297c0a7c2a3b3efb42"
+      }
+    },
+    "chasnov-vector-2022": {
+      "Lecture 41 problem 1": {
+        "author_answer_pdf_page_range": [
+          170,
+          171
+        ],
+        "author_answer_raw": "1. Use cylindrical coordinates with the origin at the exact center of the cylinder, with the\nz-axis down the long symmetry axis. The flat top disk of the cylinder will be at z = l/2\nand the bottom disk of the cylinder will be at z = \u2212l/2. The lateral curved surface of the\ncylinder is at \u03c1 = a.\n   We have for the surface integral on the lateral surface,\n\n                                  \ud835\udc5f = a\ud835\udf0c\u02c6 + z \u02c6\n                                             \ud835\udc67,                  d\ud835\udc46 = \u02c6\n                                                                      \ud835\udf0cdS,\n\nand for the total surface area of the lateral surface, S = 2\u03c0al. Therefore,\n                                  \u0002                     \u0002\n                                          \ud835\udc5f \u00b7 d\ud835\udc46 = a            dS = 2\u03c0a2 l.\n                                      S                     S\n\nOn the top disk of the cylinder, we have\n\n                                          l\n                                 \ud835\udc5f = \u03c1\ud835\udf0c\u02c6 + \u02c6\ud835\udc67,                   d\ud835\udc46 = \ud835\udc67\u02c6 dS,\n                                          2\n\nand for the total surface area of the top disk, S = \u03c0a2 . Therefore,\n                                  \u0002                     \u0002\n                                                 l                     \u03c0a2 l\n                                        \ud835\udc5f \u00b7 d\ud835\udc46 =                dS =         .\n                                      S          2          S           2\n\nThe bottom disk of the cylinder will yield the same result, so that\n\n                                                                   \u03c0a2 l\n                                \ud835\udc5f \u00b7 d\ud835\udc46 = 2\u03c0a2 l + 2 \u00d7                    = 3\u03c0a2 l,\n                            S                                       2\n\nwhich is three times the volume of the cylinder.\n\f             APPENDIX C. PROBLEM AND PRACTICE QUIZ SOLUTIONS                                                  164",
+        "original_section_sha256": "1f77bc0ac28318fc0b57cd48436a0620375170fc898ca28c9e06802327b93005",
+        "source_pdf_page_range": [
+          100,
+          100
+        ],
+        "source_printed_page": 93,
+        "source_prompt": "1. Compute the surface integral of \ud835\udc5f = x\ud835\udc56 + y\ud835\udc57 + z\ud835\udc58 over a closed cylinder centered at the\norigin with radius a and length l.",
+        "source_prompt_sha256": "05d297acaba27c5ef8516847eec5e8d1341ea58928f093732e92e25a1067ff2a",
+        "source_visual_page_sha256": "7e575e27e6af481411e8540ccf58ef2192d5a802a50880d076553a4aea136146"
+      },
+      "Lecture 42 problem 1": {
+        "author_answer_pdf_page_range": [
+          171,
+          171
+        ],
+        "author_answer_raw": "1. To find the mass flux, we use\n                                                (\ufe03   (\ufe02 r )\ufe022 )\ufe03\n                                      \ud835\udc62(\ud835\udc5f ) = um 1 \u2212             \ud835\udc58.\n                                                        R\n\nWith d\ud835\udc46 = \ud835\udc58 r dr d\u03b8, the mass flux through a cross section of the pipe is given by\n                        \u0002                   \u0002 2\u03c0 \u0002 R                (\ufe03      (\ufe02 r )\ufe022 )\ufe03\n                                \u03c1\ud835\udc62 \u00b7 d\ud835\udc46 =                      \u03c1um 1 \u2212                    r dr d\u03b8\n                            S                   0      0                      R\n                                                               \u0002 1 (\ufe02         )\ufe02\n                                       = 2\u03c0R2 \u03c1um                       1 \u2212 s2 s ds\n                                                                0\n                                             1\n                                       =       \u03c0R2 \u03c1um .\n                                             2\n\nThis is one-half of what it would be if the entire fluid was moving with velocity um . Using\nthe formula for um , we have                \u0002\n                                                                    \u03c0GR4\n                                                    \u03c1\ud835\udc62 \u00b7 d\ud835\udc46 =            .\n                                                S                    8\u03bd\nThis result is called the Hagen-Poiseuille equation, which relates the pressure gradient to\nthe radius of the pipe for a fixed mass flux.",
+        "original_section_sha256": "e750aa44ead40b1b09eb2f6699de8e64c234a98ba13be1a97af99da858771eb7",
+        "source_pdf_page_range": [
+          102,
+          102
+        ],
+        "source_printed_page": 95,
+        "source_prompt": "1. Calculate the mass flux of a laminar fluid of density \u03c1, kinematic viscosity \u03bd and con-\nstant pressure gradient G passing through a cross section of a pipe of radius R. Choosing\nz as the symmetry axis for the pipe, the velocity of the fluid is given by\n                                            (\ufe03    (\ufe02 r )\ufe022 )\ufe03\n                                \ud835\udc62(\ud835\udc5f ) = um 1 \u2212                  \ud835\udc58,\n                                                       R\n\nwhere r is the radial coordinate in the cross section and\n\n                                                 GR2\n                                        um =\n                                                 4\u03bd\u03c1\n\nis the maximum velocity of the fluid in the center of the pipe.",
+        "source_prompt_sha256": "e85e32ae1f780435d175dc9eafe1093789a38ca7831f92f140b398110875be29",
+        "source_visual_page_sha256": "e4cb15c371a92f84f521e13faf16a552eb3470d8e72ef9e37c5244c5e3206f57"
+      },
+      "Lecture 43 problem 1": {
+        "author_answer_pdf_page_range": [
+          172,
+          173
+        ],
+        "author_answer_raw": "1. With \u03d5(\ud835\udc5f ) = x2 y + xy2 + z:\n\n  a) \u2207\u03d5 = (2xy + y2 )\ud835\udc56 + ( x2 + 2xy)\ud835\udc57 + \ud835\udc58\n                                                      \u0001\n  b) Using the gradient theorem,                          C \u2207\u03d5 \u00b7 d\ud835\udc5f = \u03d5 (1, 1, 1) \u2212 \u03d5 (0, 0, 0) = 3.\n\n  c) Integrating over the three directed line segments given by (1) (0, 0, 0) to (1, 0, 0); (2)\n      (1, 0, 0) to (1, 1, 0), and; (3) (1, 1, 0) to (1, 1, 1):\n                           \u0002                          \u0002                    \u0002                     \u0002\n                                   \u2207\u03d5 \u00b7 d\ud835\udc5f =                   \u2207\u03d5 \u00b7 d\ud835\udc5f +            \u2207\u03d5 \u00b7 d\ud835\udc5f +             \u2207\u03d5 \u00b7 d\ud835\udc5f\n                               C                          C1                   C2                    C3\n                                                               \u0002 1                    \u0002 1\n                                                    = 0+             (1 + 2y) dy +          dz\n                                                                0                      0\n                                                    = 3.\n\f              APPENDIX C. PROBLEM AND PRACTICE QUIZ SOLUTIONS                               166",
+        "original_section_sha256": "81c7bd277a62535058227dd75853197c0bddb2156114b37d8a3f0aaebe7879ff",
+        "source_pdf_page_range": [
+          106,
+          106
+        ],
+        "source_printed_page": 99,
+        "source_prompt": "1. Let \u03d5(\ud835\udc5f ) = x2 y + xy2 + z.\n\n  a) Compute \u2207\u03d5.\n                \u0001\n  b) Compute        C \u2207\u03d5 \u00b7 d\ud835\udc5f from (0, 0, 0) to (1, 1, 1) using the gradient theorem.\n                \u0001\n   c) Compute       C \u2207\u03d5 \u00b7 d\ud835\udc5f along the line segments (0, 0, 0) to (1, 0, 0) to (1, 1, 0) to (1, 1, 1).",
+        "source_prompt_sha256": "0094735559218f94fd317da5e3930a1b64863cfb226d5436a16966552276051e",
+        "source_visual_page_sha256": "150252423632d72bc568dfabd593c033c835d8a227649a76a134fb83ec85b056"
+      },
+      "Lecture 44 problem 1": {
+        "author_answer_pdf_page_range": [
+          173,
+          173
+        ],
+        "author_answer_raw": "1. With \ud835\udc62 = (2xy + z2 )\ud835\udc56 + (2yz + x2 )\ud835\udc57 + (2zx + y2 )\ud835\udc58:\n\n  a)\n                                  \u20d3                                         \u20d3\n                                  \u20d3\n                                  \u20d3   \ud835\udc56                  \ud835\udc57               \ud835\udc58  \u20d3\n                                                                            \u20d3\n                          \u2207 \u00d7 \ud835\udc62 = \u20d3 \u2202/\u2202x\n                                  \u20d3                                         \u20d3\n                                                       \u2202/\u2202y          \u2202/\u2202z \u20d3\n                                  \u20d3                                         \u20d3\n                                  \u20d32xy + z2           2yz + x2     2zx + y2 \u20d3\n                                  = (2y \u2212 2y)\ud835\udc56 + (2z \u2212 2z)\ud835\udc57 + (2x \u2212 2x )\ud835\udc58\n                                  = 0.\n\n\n  b) We need to satisfy\n\n                      \u2202\u03d5                         \u2202\u03d5                       \u2202\u03d5\n                         = 2xy + z2 ,               = 2yz + x2 ,             = 2zx + y2 .\n                      \u2202x                         \u2202y                       \u2202z\n\n       Integrate the first equation to get\n                                  \u0002\n                             \u03d5=       (2xy + z2 ) dx = x2 y + xz2 + f (y, z).\n\n       Take the derivative with respect to y and satisfy the second equation:\n\n                                      \u2202f                                \u2202f\n                             x2 +        = 2yz + x2          or            = 2yz.\n                                      \u2202y                                \u2202y\n\n       Integrate this equation for f to get\n                                             \u0002\n                                       f =       2yz dy = y2 z + g(z).\n\n\n       Take the derivative of \u03d5 = x2 y + xz2 + y2 z + g(z) with respect to z and satisfy the\n       last gradient equation:\n\n                         2xz + y2 + g\u2032 (z) = 2zx + y2              or        g\u2032 (z) = 0.\n\n       Therefore, g(z) = c where c is a constant, and \u03d5 = x2 y + y2 z + z2 x + c.",
+        "original_section_sha256": "fcfcbc6e51053cc4bb4aac6cb54d66e5cd07235bdb0790f01b87b0a2d109f30c",
+        "source_pdf_page_range": [
+          108,
+          108
+        ],
+        "source_printed_page": 101,
+        "source_prompt": "1. Let \ud835\udc62 = (2xy + z2 )\ud835\udc56 + (2yz + x2 )\ud835\udc57 + (2zx + y2 )\ud835\udc58.\n\n  a) Show that \ud835\udc62 is a conservative vector field.\n\n  b) Calculate the scalar field \u03d5 such that \ud835\udc62 = \u2207\u03d5.",
+        "source_prompt_sha256": "18416433d7d95edc04561a6a8f52fc08a7de4a86ac0369bd68409abc5bf88649",
+        "source_visual_page_sha256": "ca51f2612eb91ec1fe57118d8965e8b1570dfc667605415ab11a1212f6447269"
+      },
+      "Lecture 47 problem 1": {
+        "author_answer_pdf_page_range": [
+          175,
+          176
+        ],
+        "author_answer_raw": "1. With \ud835\udc62 = x2 y \ud835\udc56 + y2 z \ud835\udc57 + z2 x \ud835\udc58, we use \u2207 \u00b7 \ud835\udc62 = 2xy + 2yz + 2zx. We have for the\nleft-hand side of the divergence theorem,\n\u0002                              \u0002 L\u0002 L\u0002 L\n        (\u2207 \u00b7 \ud835\udc62) dV = 2                                     ( xy + yz + zx ) dx dy dz\n    V\n                               [\ufe040\u0002           0       0\n                                                      \u0002 L                   \u0002 L             \u0002 L        \u0002 L          \u0002 L            \u0002 L          \u0002 L        \u0002 L          ]\ufe04\n                                          L\n                       =2                     x dx                 y dy              dz +         dx         y dy         z dz +         x dx         dy         z dz\n                                      0                    0                    0            0          0            0              0            0          0\n\n                       = 2( L5 /4 + L5 /4 + L5 /4)\n                       = 3L5 /2.\n\nFor the right-hand side of the divergence theorem, the flux integral only has nonzero\n\f            APPENDIX C. PROBLEM AND PRACTICE QUIZ SOLUTIONS                                                                      169\n\ncontributions from the three sides located at x = L, y = L and z = L. The corresponding\nunit normal vectors are \ud835\udc56, \ud835\udc57 and \ud835\udc58, and the corresponding integrals are\n                             \u0002 L\u0002 L                              \u0002 L\u0002 L                               \u0002 L\u0002 L\n                                                 2                                  2\n                \ud835\udc62 \u00b7 d\ud835\udc46 =                        L y dy dz +                     L z dx dz +                         L2 x dx dy\n            S                  0        0                         0        0                              0     0\n                           = L /2 + L5 /2 + L5 /2\n                               5\n\n                           = 3L5 /2.",
+        "original_section_sha256": "6bc7557241627469af4371d8f7fe514d5dd60ea62a136e62dff4a9bee9689b35",
+        "source_pdf_page_range": [
+          115,
+          115
+        ],
+        "source_printed_page": 108,
+        "source_prompt": "1. Test the divergence theorem using \ud835\udc62 = x2 y \ud835\udc56 + y2 z \ud835\udc57 + z2 x \ud835\udc58 for a cube of side L lying\nin the first octant with a vertex at the origin.",
+        "source_prompt_sha256": "c236ae36221763b2217df2fa5f0776b526b9910e19c4c9cd1a5d40667db19f85",
+        "source_visual_page_sha256": "1bf668fe8ea33af09cab6893ceec5650cf46b4c6ab07b193a99d6e314988f4f2"
+      },
+      "Lecture 47 problem 2": {
+        "author_answer_pdf_page_range": [
+          175,
+          176
+        ],
+        "author_answer_raw": "2. With \ud835\udc5f = x\ud835\udc56 + y\ud835\udc57 + z\ud835\udc58, we have \u2207 \u00b7 \ud835\udc5f = 3. Therefore, from the divergence theorem we\nhave                           \u0002                      \u0002                             \u0002\n                                       \ud835\udc5f \u00b7 d\ud835\udc46 =               \u2207 \u00b7 \ud835\udc5f dV = 3                   dV = 3L3 .\n                                   S                      V                              V\n\nNote that the integral is equal to three times the volume of the cube and is independent\nof the placement and orientation of the coordinate system.",
+        "original_section_sha256": "6bc7557241627469af4371d8f7fe514d5dd60ea62a136e62dff4a9bee9689b35",
+        "source_pdf_page_range": [
+          115,
+          115
+        ],
+        "source_printed_page": 108,
+        "source_prompt": "2. Compute the flux integral of \ud835\udc5f = x\ud835\udc56 + y\ud835\udc57 + z\ud835\udc58 over a cube with side lengths equal to L\nby applying the divergence theorem to convert the flux integral into a volume integral.",
+        "source_prompt_sha256": "60eedc5179ffa56329c100aaac6986cdd91ff876c6a1d42cd65ed082ecf10548",
+        "source_visual_page_sha256": "1bf668fe8ea33af09cab6893ceec5650cf46b4c6ab07b193a99d6e314988f4f2"
+      },
+      "Lecture 48 problem 1": {
+        "author_answer_pdf_page_range": [
+          176,
+          178
+        ],
+        "author_answer_raw": "1. With \ud835\udc62 = \u02c6\n            \ud835\udc5f/r, we use spherical coordinates to compute\n\n                                                                 1 d         1\n                                                     \u2207\u00b7\ud835\udc62 =        2\n                                                                      (r ) = 2 .\n                                                                 r dr        r\n\nTherefore, for the left-hand side of the divergence theorem we have\n                              \u0002                                   \u0002 R (\ufe03            )\ufe03\n                                                                               1\n                                      (\u2207 \u00b7 \ud835\udc62) dV = 4\u03c0                                    r2 dr = 4\u03c0R.\n                                  V                                0           r2\n\nFor the right-hand side of the divergence theorem, we have for a sphere of radius R\ncentered at the origin, d\ud835\udc46 = \ud835\udc5f\u02c6 dS and\n\n                                                                1      4\u03c0R2\n                                            \ud835\udc62 \u00b7 d\ud835\udc46 =              dS =      = 4\u03c0R.\n                                       S                      S R       R",
+        "original_section_sha256": "96c4519dbd900f321bcbdbdfd56f78c03318bc41321b75aec2b18b0daf9055fe",
+        "source_pdf_page_range": [
+          117,
+          117
+        ],
+        "source_printed_page": 110,
+        "source_prompt": "1. Test the divergence theorem using \ud835\udc62 = \u02c6\n                                         \ud835\udc5f/r for a sphere of radius R centered at the\norigin.",
+        "source_prompt_sha256": "39653750bc6ab11b041e84623140ea53e1e9281e0430e6bf742d0cbe9e9601ae",
+        "source_visual_page_sha256": "c0e54b5a940bb6c12bbb52779f7881ed68a9a2f049f4729b49708060baef12f0"
+      },
+      "Lecture 48 problem 2": {
+        "author_answer_pdf_page_range": [
+          176,
+          178
+        ],
+        "author_answer_raw": "2. With \ud835\udc5f = x\ud835\udc56 + y\ud835\udc57 + z\ud835\udc58, we have \u2207 \u00b7 \ud835\udc5f = 3. Therefore, from the divergence theorem we\nhave              \u0002                    \u0002                           \u0002                         (\ufe03           )\ufe03\n                                                                                                  4\n                          \ud835\udc5f \u00b7 d\ud835\udc46 =              \u2207 \u00b7 \ud835\udc5f dV = 3               dV = 3                   \u03c0R3        = 4\u03c0R3 .\n                      S                     V                          V                          3\nNote that the integral is equal to three times the volume of the sphere and is independent\nof the placement and orientation of the coordinate system.",
+        "original_section_sha256": "96c4519dbd900f321bcbdbdfd56f78c03318bc41321b75aec2b18b0daf9055fe",
+        "source_pdf_page_range": [
+          117,
+          117
+        ],
+        "source_printed_page": 110,
+        "source_prompt": "2. Compute the flux integral of \ud835\udc5f = x\ud835\udc56 + y\ud835\udc57 + z\ud835\udc58 over a sphere of radius R by applying\nthe divergence theorem to convert the flux integral into a volume integral.",
+        "source_prompt_sha256": "8113134e02cff62cf38d03733c249b7741dbf1937ffbfcf75cd400151b162360",
+        "source_visual_page_sha256": "c0e54b5a940bb6c12bbb52779f7881ed68a9a2f049f4729b49708060baef12f0"
+      },
+      "Lecture 48 problem 3": {
+        "author_answer_pdf_page_range": [
+          176,
+          178
+        ],
+        "author_answer_raw": "3. We consider the velocity field given by\n\n                                                                \u039b( x\ud835\udc56 + y\ud835\udc57 + z\ud835\udc58 )\n                                        \ud835\udc62( x, y, z) =                                 .\n                                                               4\u03c0 ( x2 + y2 + z2 )3/2\n\f         APPENDIX C. PROBLEM AND PRACTICE QUIZ SOLUTIONS                                                                 170\n                                                                                            \u221a\ufe01\na) Using spherical coordinates, we have \ud835\udc5f = r\ud835\udc5f\u02c6 with r =                                         x2 + y2 + z2 . Therefore,\n\n                                                                     \u039b\ud835\udc5f\u02c6\n                                                        \ud835\udc62=               .\n                                                                    4\u03c0r2\n\n\n\nb) We compute \u2207 \u00b7 \ud835\udc62 for r \u0338= 0 using spherical coordinates:\n\n                                                                               \u039b\n                                                               (\ufe03        (\ufe03          )\ufe03)\ufe03\n                                                     1 \u2202\n                                     \u2207\u00b7\ud835\udc62 =                          r2                      = 0.\n                                                     r2 \u2202r                    4\u03c0r2\n\n\n\nc) We now consider the volume integral of \u2207 \u00b7 \ud835\udc62, i.e.,\n                                                       \u0002\n                                                               \u2207 \u00b7 \ud835\udc62 dV.\n                                                           V\n\n  If V does not contain the origin, then this volume integral is zero. If V contains the\n  origin, and since \u2207 \u00b7 \ud835\udc62 = 0 everywhere except at the origin, we need only integrate\n  over a small sphere of volume V \u2032 \u2282 V centered at the origin. We therefore have\n  from the divergence theorem\n                             \u0002                          \u0002\n                                     \u2207 \u00b7 \ud835\udc62 dV =                  \u2207 \u00b7 \ud835\udc62 dV =                  \ud835\udc62 \u00b7 d\ud835\udc46,\n                                 V                          V\u2032                          S\u2032\n\n  where the surface S\u2032 is now the surface of a sphere of radius R, say, centered at the\n  origin. Since d\ud835\udc46 = \u02c6\n                     \ud835\udc5fdS, we have\n\n                                                                 \u039b\n                                                  \ud835\udc62 \u00b7 d\ud835\udc46 =                          dS = \u039b,\n                                             S\u2032                 4\u03c0R2           S\u2032\n\n  since the surface area of the sphere is 4\u03c0R2 . Therefore,\n\n                                     \u0002\n                                                                \u23a7\n                                                                \u23a80,           (0, 0, 0) \u2208\n                                                                                        / V;\n                                             \u2207 \u00b7 \ud835\udc62 dV =\n                                         V                      \u23a9\u039b,           (0, 0, 0) \u2208 V.\n\n  For those of you familiar with the one-dimensional Dirac delta function, say from\n  my course Differential Equations for Engineers, what we have here is\n\n                                                     \u2207 \u00b7 \ud835\udc62 = \u039b\u03b4(\ud835\udc5f ),\n\n  where \u03b4(\ud835\udc5f ) is the three-dimensional Dirac delta function satisfying\n\n                                             \u03b4(\ud835\udc5f ) = 0,              when \ud835\udc5f \u0338= 0,\n\n  and                \u0002\n                             \u03b4(\ud835\udc5f ) dV = 1,                     provided the origin is in V.\n                         V\n\n  In Cartesian or in spherical coordinates, the three-dimensional Dirac delta function\n\f              APPENDIX C. PROBLEM AND PRACTICE QUIZ SOLUTIONS                                     171\n\n        centered at the origin may be written as\n\n                                                                                    1\n                                    \u03b4 (\ud835\udc5f ) = \u03b4 ( x ) \u03b4 ( y ) \u03b4 ( z ) =                  \u03b4 (r ),\n                                                                                   4\u03c0r2\n\n        where \u03b4( x ), \u03b4(y), \u03b4(z) and \u03b4(r ) are one-dimensional Dirac delta functions.",
+        "original_section_sha256": "96c4519dbd900f321bcbdbdfd56f78c03318bc41321b75aec2b18b0daf9055fe",
+        "source_pdf_page_range": [
+          117,
+          117
+        ],
+        "source_printed_page": 110,
+        "source_prompt": "3. With \u039b a constant, consider the velocity field of a fluid given by\n\n                                              \u039b( x\ud835\udc56 + y\ud835\udc57 + z\ud835\udc58 )\n                             \ud835\udc62( x, y, z) =                          .\n                                             4\u03c0 ( x2 + y2 + z2 )3/2\n\n  a) Using spherical coordinates, show that\n\n                                                        \u039b\ud835\udc5f\u02c6\n                                             \ud835\udc62(r ) =        .\n                                                       4\u03c0r2\n\n  b) Using spherical coordinates, show that \u2207 \u00b7 \ud835\udc62 = 0 provided r \u0338= 0.\n\n   c) Using the divergence theorem, show that\n                                         \u0002\n                                                 \u2207 \u00b7 \ud835\udc62 dV = \u039b,\n                                             V\n\n      provided that the volume V contains the origin, and is zero otherwise. You have\n      therefore shown that the divergence of the velocity field is given by\n\n                                             \u2207 \u00b7 \ud835\udc62 = \u039b\u03b4(\ud835\udc5f ),\n\n      where \u03b4(\ud835\udc5f ) is the three-dimensional Dirac delta function. This velocity field is called\n      a source flow.",
+        "source_prompt_sha256": "624fda428a8570c29afb0d771e2557fdca7fcf4b272ab993fbd317f548c2d1de",
+        "source_visual_page_sha256": "c0e54b5a940bb6c12bbb52779f7881ed68a9a2f049f4729b49708060baef12f0"
+      },
+      "Lecture 50 problem 1": {
+        "author_answer_pdf_page_range": [
+          179,
+          179
+        ],
+        "author_answer_raw": "1. With \ud835\udc62 = \u2212y\ud835\udc56 + x\ud835\udc57, we use \u2202u2 /\u2202x \u2212 \u2202u1 /\u2202y = 2. For a square of side L, we have for\nthe left-hand side of Green\u2019s theorem\n                          \u0002 (\ufe03           )\ufe03   \u0002\n                                \u2202u2  \u2202u\n                                    \u2212 1 dA = 2 dA = 2L2 .\n                           A    \u2202x    \u2202y        A\n\nWhen the square lies in the first quadrant with vertex at the origin, we have for the right-\nhand side of Green\u2019s theorem,\n                                          \u0002 L            \u0002 L               \u0002 0                      \u0002 0\n                  (u1 dx + u2 dy) =             0 dx +          L dy +              (\u2212 L) dx +            0 dy = 2L2 .\n              C                            0                0                  L                     L",
+        "original_section_sha256": "8bf1324d9f1a8cb6efe98e39dc4783960bc07fd51d5135d3bcee5ab92170fd2a",
+        "source_pdf_page_range": [
+          122,
+          122
+        ],
+        "source_printed_page": 115,
+        "source_prompt": "1. Test Green\u2019s theorem using \ud835\udc62 = \u2212y\ud835\udc56 + x\ud835\udc57 for a square of side L lying in the first\nquadrant with vertex at the origin.",
+        "source_prompt_sha256": "0da75359dacff60cfa2791be46378c1aa0d88a198f194f5db5af9a0686bfb2d9",
+        "source_visual_page_sha256": "367f4823ed2dfbb6c970cac4ce8d5d4de860a34c9ee8e69992c6655d26cded14"
+      },
+      "Lecture 50 problem 2": {
+        "author_answer_pdf_page_range": [
+          179,
+          179
+        ],
+        "author_answer_raw": "2. With \ud835\udc62 = \u2212y\ud835\udc56 + x\ud835\udc57, we use \u2202u2 /\u2202x \u2212 \u2202u1 /\u2202y = 2. For a circle of radius R, we have for\nthe left-hand side of Green\u2019s theorem,\n                              \u0002 (\ufe03                     )\ufe03              \u0002\n                                         \u2202u2  \u2202u\n                                             \u2212 1            dA = 2             dA = 2\u03c0R2 .\n                                 A       \u2202x   \u2202y                           A\n\nFor a circle of radius R centered at the origin, we change variables to x = R cos \u03b8 and\ny = R sin \u03b8. Then dx = \u2212 R sin \u03b8 d\u03b8 and dy = R cos \u03b8 d\u03b8, and we have for the right-hand\nside of Green\u2019s theorem,\n                                                                  \u0002 2\u03c0\n            (u1 dx + u2 dy) =            (\u2212y dx + x dy) =                ( R2 sin2 \u03b8 + R2 cos2 \u03b8 )d\u03b8 = 2\u03c0R2 .\n        C                            C                             0",
+        "original_section_sha256": "8bf1324d9f1a8cb6efe98e39dc4783960bc07fd51d5135d3bcee5ab92170fd2a",
+        "source_pdf_page_range": [
+          122,
+          122
+        ],
+        "source_printed_page": 115,
+        "source_prompt": "2. Test Green\u2019s theorem using \ud835\udc62 = \u2212y\ud835\udc56 + x\ud835\udc57 for a circle of radius R centered at the origin.",
+        "source_prompt_sha256": "69551b7d4ec42ea9d39b1911a747c2d0deafeb48d2e61d40aa493c38d57b4f03",
+        "source_visual_page_sha256": "367f4823ed2dfbb6c970cac4ce8d5d4de860a34c9ee8e69992c6655d26cded14"
+      },
+      "Lecture 51 problem 1": {
+        "author_answer_pdf_page_range": [
+          179,
+          182
+        ],
+        "author_answer_raw": "1. Let \ud835\udc62 = u1 ( x, y, z) \ud835\udc56 + u2 ( x, y, z) \ud835\udc57 + u3 ( x, y, z) \ud835\udc58. Then\n                            (\ufe03                   )\ufe03        (\ufe03                      )\ufe03        (\ufe03              )\ufe03\n                                 \u2202u3  \u2202u                        \u2202u1  \u2202u                           \u2202u2  \u2202u\n                   \u2207\u00d7\ud835\udc62 =             \u2212 2              \ud835\udc56+            \u2212 3                 \ud835\udc57+            \u2212 1         \ud835\udc58.\n                                 \u2202y    \u2202z                        \u2202z  \u2202x                           \u2202x   \u2202y\n\f                APPENDIX C. PROBLEM AND PRACTICE QUIZ SOLUTIONS                                                173\n\n     a) For an area lying in the y-z plane bounded by a curve C, the normal vector to the\n       area is \ud835\udc56. Therefore, Green\u2019s theorem is given by\n                                     \u0002 (\ufe03                  )\ufe03\n                                            \u2202u3  \u2202u\n                                                \u2212 2             dA =          (u2 dy + u3 dz);\n                                       A    \u2202y    \u2202z                      C\n\n\n     b) For an area lying in the z-x plane bounded by a curve C, the normal vector to the\n       area is \ud835\udc57. Therefore, Green\u2019s theorem is given by\n                                     \u0002 (\ufe03                  )\ufe03\n                                            \u2202u1  \u2202u\n                                                \u2212 3             dA =          (u3 dz + u1 dx );\n                                       A     \u2202z  \u2202x                       C\n\n\nThe correct orientation of the curves are determined by the right-hand rule, using a right-\nhanded coordinate system.",
+        "original_section_sha256": "0997e2ca276cb7cb7e3e4cf11b94a12ad8d0e3ab842792ece2711342e5a00d89",
+        "source_pdf_page_range": [
+          124,
+          124
+        ],
+        "source_printed_page": 117,
+        "source_prompt": "1. From Stokes\u2019 theorem, determine the form of Green\u2019s theorem for a curve lying in the\n\n  a) y-z plane;\n\n  b) z-x plane.",
+        "source_prompt_sha256": "fb22fb158ff0bd9ad129ff89eac4261b9a926bb57b24376332258a6cdfdbfcc1",
+        "source_visual_page_sha256": "7de2d8b68314e6e39fedeb0b8bd7aa21898c032b69489a55c60d77dec60a496e"
+      },
+      "Lecture 51 problem 2": {
+        "author_answer_pdf_page_range": [
+          179,
+          182
+        ],
+        "author_answer_raw": "2. We have \ud835\udc62 = \u2212y\ud835\udc56 + x\ud835\udc57. The right-hand side of Stokes\u2019 theorem was computed in an\nearlier problem on Green\u2019s theorem and we repeat the solution here. For a circle of radius\nR lying in the x-y plane with center at the origin, we change variables to x = R cos \u03d5 and\ny = R sin \u03d5. Then dx = \u2212 R sin \u03d5 d\u03d5 and dy = R cos \u03d5 d\u03d5, and we have for the right-hand\nside of Stokes\u2019 theorem,\n                                                                         \u0002 2\u03c0\n     \ud835\udc62 \u00b7 d\ud835\udc5f =       (u1 dx + u2 dy) =           (\u2212y dx + x dy) =                 ( R2 sin2 \u03d5 + R2 cos2 \u03d5)d\u03d5 = 2\u03c0R2 .\n C              C                           C                             0\n\nThe left-hand side of Stokes\u2019 theorem uses\n                                             \u20d3                               \u20d3\n                                             \u20d3 \ud835\udc56                \ud835\udc57         \ud835\udc58 \u20d3\u20d3\n                                             \u20d3\n                                     \u2207 \u00d7 \ud835\udc62 = \u20d3\u2202/\u2202x                       \u2202/\u2202z\u20d3 = 2\ud835\udc58;\n                                             \u20d3                               \u20d3\n                                                            \u2202/\u2202y\n                                             \u20d3                               \u20d3\n                                             \u20d3 \u2212y               x         0 \u20d3\n\n                  \ud835\udc5fR2 sin \u03b8 d\u03b8 d\u03d5, we have\nso that with d\ud835\udc46 = \u02c6\n                          \u0002                                \u0002 2\u03c0 \u0002 \u03c0/2\n                                                       2\n                                  (\u2207 \u00d7 \ud835\udc62) \u00b7 d\ud835\udc46 = 2R                           \ud835\udc58 \u00b7 \ud835\udc5f\u02c6 sin \u03b8 d\u03b8 d\u03d5.\n                              S                             0       0\n\nWith\n                                                                     \u02c6\n                                                \ud835\udc58 = cos \u03b8 \ud835\udc5f\u02c6 \u2212 sin \u03b8 \ud835\udf03,\n\nwe have\n                                                    \ud835\udc58 \u00b7 \ud835\udc5f\u02c6 = cos \u03b8;\n\nand\n                          \u0002                                \u0002 2\u03c0          \u0002 \u03c0/2\n                                  (\u2207 \u00d7 \ud835\udc62) \u00b7 d\ud835\udc46 = 2R2                d\u03d5           cos \u03b8 sin \u03b8 d\u03b8\n                              S                             0     0\n\n                                                  = 2\u03c0R2 sin2 \u03b8 \u20d30 = 2\u03c0R2 .\n                                                                \u20d3\u03c0/2\n\f            APPENDIX C. PROBLEM AND PRACTICE QUIZ SOLUTIONS                                                                      174",
+        "original_section_sha256": "0997e2ca276cb7cb7e3e4cf11b94a12ad8d0e3ab842792ece2711342e5a00d89",
+        "source_pdf_page_range": [
+          124,
+          124
+        ],
+        "source_printed_page": 117,
+        "source_prompt": "2. Test Stokes\u2019 theorem using \ud835\udc62 = \u2212y\ud835\udc56 + x\ud835\udc57 for a hemisphere of radius R with z > 0\nbounded by a circle of radius R lying in the x-y plane with center at the origin.",
+        "source_prompt_sha256": "091d5e2b23138922c707465fb4749224e481f8b85f4802394db737c61c813afc",
+        "source_visual_page_sha256": "7de2d8b68314e6e39fedeb0b8bd7aa21898c032b69489a55c60d77dec60a496e"
+      },
+      "Lecture 51 problem 3": {
+        "author_answer_pdf_page_range": [
+          179,
+          182
+        ],
+        "author_answer_raw": "3. We consider the two-dimensional velocity field given by\n\n                                                  \u0393           \u2212y\ud835\udc56 + x\ud835\udc57\n                                                         (\ufe03                    )\ufe03\n                                              \ud835\udc62=                                    .\n                                                 2\u03c0            x 2 + y2\n\n  a) Cylindrical coordinates are defined by\n\n            x = \u03c1 cos \u03d5,         y = \u03c1 sin \u03d5,          \ud835\udc56 = cos \u03d5\ud835\udf0c\u02c6 \u2212 sin \u03d5 \u02c6\n                                                                          \ud835\udf11,                       \ud835\udc57 = sin \u03d5\ud835\udf0c\u02c6 + cos \u03d5 \u02c6\n                                                                                                                      \ud835\udf11.\n\n     Substituting into \ud835\udc62, we obtain\n                                                                       \u0393\ud835\udf11\u02c6\n                                                          \ud835\udc62=               .\n                                                                       2\u03c0\u03c1\n\n  b) Let \ud835\udf14 = \u2207 \u00d7 \ud835\udc62. For \u03c1 \u0338= 0, our velocity field satisfies u\u03c1 = 0, u\u03d5 = \u0393/(2\u03c0\u03c1), uz = 0,\n     and we find using cylindrical coordinates,\n\n                                                                                                               \u0393\n                                            (\ufe03                                 )\ufe03            (\ufe03          (\ufe03        )\ufe03)\ufe03\n                                                 1 \u2202           1 \u2202u\u03c1                              1 \u2202\n                    \ud835\udf14 = \u2207 \u00d7 \ud835\udc62 = \ud835\udc58\u02c6                    (\u03c1u\u03d5 ) \u2212                      = \ud835\udc58\u02c6                                  = 0.\n                                                 \u03c1 \u2202\u03c1          \u03c1 \u2202\u03d5                               \u03c1 \u2202\u03c1        2\u03c0\n\n  c) We now consider a surface integral of the vorticity field over an area in the x-y plane\n     containing the origin, i.e.,                        \u0002\n                                                                  \ud835\udf14 \u00b7 \u02c6\ud835\udc58dS.\n                                                              S\n\n     Because \ud835\udf14 = 0 everywhere except at \u03c1 = 0, we can reduce this integral to be that\n     over a circle of radius R centered at the origin. Then applying Stokes\u2019 theorem,\n            \u0002                    \u0002                                                      \u0002 2\u03c0 (\ufe03\n                                                                                                     \u0393\ud835\udf11\u02c6\n                                                                                                              )\ufe03\n                    \ud835\udf14 \u00b7 \u02c6\ud835\udc58dS =           (\u2207 \u00d7 \ud835\udc62) \u00b7 \u02c6\ud835\udc58dS =              \ud835\udc62 \u00b7 d\ud835\udc5f =                                     \ud835\udf11Rd\u03d5 = \u0393.\n                                                                                                                   \u00b7 \u02c6\n                S                    S                             C                     0          2\u03c0R\n\n     Now \ud835\udf14 equals zero everywhere except at the origin, and the two-dimensional in-\n     tegral of its z-component over any area in the x-y plane containing the origin is\n     equal to \u0393. We can therefore identify the z-component of \ud835\udf14 with \u0393 times the two-\n     dimensional Dirac delta function, i.e.,\n\n                                                      \ud835\udf14 = \u0393\u03b4( x )\u03b4(y)\ud835\udc58,\n                                                                     \u02c6\n\n     where \u03b4( x ) and \u03b4(y) are one-dimensional Dirac delta functions. This vorticity field\n     is called a two-dimensional point vortex. The two-dimensional Dirac delta function,\n     here written in Cartesian coordinates, can also be written in cylindrical (or polar)\n     coordinates as\n                                                                         1\n                                                    \u03b4( x )\u03b4(y) =            \u03b4 ( \u03c1 ).\n                                                                        2\u03c0\u03c1\n\f                 APPENDIX C. PROBLEM AND PRACTICE QUIZ SOLUTIONS                                                                             175",
+        "original_section_sha256": "0997e2ca276cb7cb7e3e4cf11b94a12ad8d0e3ab842792ece2711342e5a00d89",
+        "source_pdf_page_range": [
+          124,
+          124
+        ],
+        "source_printed_page": 117,
+        "source_prompt": "3. Consider the two-dimensional velocity field of a fluid given by\n\n                                           \u0393        \u2212y\ud835\udc56 + x\ud835\udc57\n                                               (\ufe03               )\ufe03\n                               \ud835\udc62( x, y) =                            .\n                                          2\u03c0         x 2 + y2\n\n  a) Using cylindrical coordinates, show that\n\n                                                        \u0393\ud835\udf11\u02c6\n                                       \ud835\udc62(\u03c1, \u03d5, z) =         .\n                                                        2\u03c0\u03c1\n\n  b) The vorticity field of the fluid is defined as \ud835\udf14 = \u2207 \u00d7 \ud835\udc62. Using cylindrical coordi-\n     nates, show that \ud835\udf14 = 0 provided \u03c1 \u0338= 0.\n\n  c) Using Stokes\u2019 theorem, show that the surface integral of the vorticity field over an\n     area in the x-y plane containing the origin is equal to \u0393, and therefore that the\n     vorticity is given by \ud835\udf14 = \u0393\u03b4( x )\u03b4(y)\ud835\udc58,\n                                          \u02c6 where \u03b4( x ) and \u03b4(y) are one-dimensional\n     Dirac delta functions. This is the definition of a point vortex of strength \u0393.",
+        "source_prompt_sha256": "ee25ddc5e10dd1e37a8f317fc552f628ab5129a2409a0abb5e66fcf4830e2ca1",
+        "source_visual_page_sha256": "7de2d8b68314e6e39fedeb0b8bd7aa21898c032b69489a55c60d77dec60a496e"
+      }
+    },
+    "lebl-diffyqs-2026": {
+      "4.7.101": {
+        "active": 0,
+        "author_answer": "$\ny(x,t)\n=\n\\sin(x)\n\\bigl(\\sin(t) + \\cos(t)\\bigr)\n$",
+        "locator": "4.7.101",
+        "overlaps_active_json": "[]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "Solve\n\\begin{equation*}\n\\begin{array}{ll}\ny_{tt} = y_{xx}  & \\qquad \\text{for } \\; 0 < x < \\pi, t > 0,  \\\\\ny(0,t) = y(\\pi,t) = 0 & \\qquad \\text{for } \\; t > 0,  \\\\\ny(x,0) = \\sin(x) & \\qquad \\text{for } \\; 0 < x < \\pi , \\\\\ny_t(x,0) = \\sin(x) & \\qquad \\text{for } \\; 0 < x < \\pi .\n\\end{array}\n\\end{equation*}",
+        "source_end_line": 4785,
+        "source_start_line": 4767
+      },
+      "4.7.102": {
+        "active": 0,
+        "author_answer": "$y(x,t)\n=\n\\frac{1}{5 \\pi}\n\\sin (\\pi x)\n\\sin (5 \\pi t)\n+\n\\frac{1}{100 \\pi}\n\\sin(2\\pi x)\n\\sin(10\\pi t)$",
+        "locator": "4.7.102",
+        "overlaps_active_json": "[]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "Solve\n\\begin{equation*}\n\\begin{array}{ll}\ny_{tt} = 25 y_{xx} & \\qquad \\text{for } \\; 0 < x < 2 \\text{ and } t > 0,  \\\\\ny(0,t) = y(2,t) = 0 & \\qquad \\text{for } \\; t > 0, \\\\\ny(x,0) = 0 & \\qquad \\text{for } \\; 0 < x < 2 , \\\\\ny_t(x,0) = \\sin(\\pi x) + 0.1 \\sin(2\\pi x) & \\qquad \\text{for } \\; 0 < x < 2 .\n\\end{array}\n\\end{equation*}",
+        "source_end_line": 4808,
+        "source_start_line": 4787
+      },
+      "4.7.103": {
+        "active": 0,
+        "author_answer": "$\ny(x,t)\n=\n\\sum\\limits_{n=1}^\\infty\n\\frac{2{(-1)}^{n+1}}{n}\n\\sin(nx)\n\\cos( n \\sqrt{2}\\,t ) \n$",
+        "locator": "4.7.103",
+        "overlaps_active_json": "[]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "Solve\n\\begin{equation*}\n\\begin{array}{ll}\ny_{tt} = 2 y_{xx} & \\qquad \\text{for } \\; 0 < x < \\pi \\text{ and } t > 0,  \\\\\ny(0,t) = y(\\pi,t) = 0 & \\qquad \\text{for } \\; t > 0 , \\\\\ny(x,0) = x & \\qquad \\text{for } \\; 0 < x < \\pi , \\\\\ny_t(x,0) = 0 & \\qquad \\text{for } \\; 0 < x < \\pi .\n\\end{array}\n\\end{equation*}",
+        "source_end_line": 4856,
+        "source_start_line": 4823
+      },
+      "4.7.104": {
+        "active": 0,
+        "author_answer": "$y(x,t) = \\sin(2x)+t\\sin(x)$",
+        "locator": "4.7.104",
+        "overlaps_active_json": "[]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "What happens when $a=0$?  Find a solution to\n$y_{tt} = 0$, $y(0,t) = y(\\pi,t) = 0$,\n$y(x,0) = \\sin(2x)$,\n$y_t(x,0) = \\sin(x)$.",
+        "source_end_line": 4866,
+        "source_start_line": 4858
+      },
+      "4.7.3": {
+        "active": 0,
+        "author_answer": "",
+        "locator": "4.7.3",
+        "overlaps_active_json": "[]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "Solve\n\\begin{equation*}\n\\begin{array}{ll}\ny_{tt} = 9 y_{xx}  & \\qquad \\text{for } \\; 0 < x < 1 \\text{ and } t > 0,  \\\\\ny(0,t) = y(1,t) = 0 & \\qquad \\text{for } \\; t > 0 ,  \\\\\ny(x,0) = \\sin (3\\pi x) + \\frac{1}{4} \\sin (6 \\pi x) & \\qquad \\text{for } \\; 0 < x < 1 , \\\\\ny_t(x,0) = 0 & \\qquad \\text{for } \\; 0 < x < 1 .\n\\end{array}\n\\end{equation*}",
+        "source_end_line": 4710,
+        "source_start_line": 4700
+      },
+      "4.7.4": {
+        "active": 0,
+        "author_answer": "",
+        "locator": "4.7.4",
+        "overlaps_active_json": "[]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "Solve\n\\begin{equation*}\n\\begin{array}{ll}\ny_{tt} = 4 y_{xx} & \\qquad \\text{for } \\; 0 < x < 1 \\text{ and } t > 0, \\\\\ny(0,t) = y(1,t) = 0 & \\qquad \\text{for } \\; t > 0,  \\\\\ny(x,0) = \\sin (3\\pi x) + \\frac{1}{4} \\sin (6 \\pi x) & \\qquad \\text{for } \\; 0 < x < 1 , \\\\\ny_t(x,0) = \\sin (9 \\pi x) & \\qquad \\text{for } \\; 0 < x < 1 .\n\\end{array}\n\\end{equation*}",
+        "source_end_line": 4722,
+        "source_start_line": 4712
+      },
+      "4.7.5": {
+        "active": 0,
+        "author_answer": "",
+        "locator": "4.7.5",
+        "overlaps_active_json": "[]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "Derive the solution for a general plucked string of length $L$ and\nany constant $a$ (in the equation $y_{tt} = a^2 y_{xx}$), where we\nraise the string some distance $b$ at the midpoint and let go.",
+        "source_end_line": 4728,
+        "source_start_line": 4724
+      },
+      "4.7.6": {
+        "active": 0,
+        "author_answer": "",
+        "locator": "4.7.6",
+        "overlaps_active_json": "[]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "Imagine that a stringed musical instrument fell on the floor.  Suppose that\nthe length of the string is 1 and $a=1$.  When the musical instrument hit\nthe ground, the string was in rest position and hence $y(x,0) = 0$.  However,\nthe string was moving at some velocity at impact ($t=0$),\nsay $y_t(x,0) = -1$.  Find the\nsolution\n$y(x,t)$ for the shape of the string at time $t$.",
+        "source_end_line": 4739,
+        "source_start_line": 4731
+      },
+      "4.7.7": {
+        "active": 0,
+        "author_answer": "",
+        "locator": "4.7.7",
+        "overlaps_active_json": "[]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "Suppose that you have a vibrating string and that\nthere is air resistance proportional to the velocity.  That is, you have\n\\begin{equation*}\n\\begin{array}{ll}\ny_{tt} = a^2 y_{xx} - k y_t  & \\qquad \\text{for } \\; 0 < x < 1 \\text{ and } t > 0,  \\\\\ny(0,t) = y(1,t) = 0 & \\qquad \\text{for } \\; t > 0, \\\\\ny(x,0) = f(x) & \\qquad \\text{for } \\; 0 < x < 1 , \\\\\ny_t(x,0) = 0 & \\qquad \\text{for } \\; 0 < x < 1 .\n\\end{array}\n\\end{equation*}\nSuppose that $0 < k < 2 \\pi a$.\nDerive a series solution to the problem.  Any coefficients in the series\nshould be expressed as integrals of $f(x)$.",
+        "source_end_line": 4756,
+        "source_start_line": 4742
+      },
+      "4.7.8": {
+        "active": 0,
+        "author_answer": "",
+        "locator": "4.7.8",
+        "overlaps_active_json": "[]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "Suppose you touch the guitar string exactly in the middle to\nensure another condition $y(\\nicefrac{L}{2},t) = 0$ for all time.\nWhich multiples of the fundamental frequency $\\frac{\\pi a}{L}$\nshow up in the solution?",
+        "source_end_line": 4763,
+        "source_start_line": 4758
+      },
+      "4.8.101": {
+        "active": 0,
+        "author_answer": "$y(x,t)=\n\\frac{\\sin(2 \\pi (x-3 t))+\\sin(2 \\pi (3 t+x))}{2}\n+\n\\frac{\\cos(3 \\pi (x-3 t))-\\cos(3 \\pi (3 t+x))}{18\\pi}$",
+        "locator": "4.8.101",
+        "overlaps_active_json": "[]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "Using the d'Alembert solution solve $y_{tt} = 9y_{xx}$, $0 < x < 1$, $t >\n0$,\n$y(0,t) = y(1, t) = 0$, $y(x,0) = \\sin (2 \\pi x)$, and\n$y_t(x,0) = \\sin (3 \\pi x)$.",
+        "source_end_line": 5356,
+        "source_start_line": 5345
+      },
+      "4.8.102": {
+        "active": 0,
+        "author_answer": "a)\n$y(x,0.1) =\n\\begin{cases}\n                                                  \nx-x^2-0.04\n& \\text{if } \\; 0.2 \\leq x \\leq 0.8 \\\\\n                                                   \n0.6x\n& \\text{if } \\; x \\leq 0.2 \\\\\n                                                  \n0.6-0.6x\n& \\text{if } \\; x \\geq 0.8 \\\\\n\\end{cases}$\n\\\\\nb)\n$y(x,\\nicefrac{1}{2}) = -x+x^2$\n\\quad\nc)\n$y(x,1) = x-x^2$",
+        "locator": "4.8.102",
+        "overlaps_active_json": "[]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "Take $y_{tt} = 4y_{xx}$, $0 < x < 1$, $t > 0$,\n$y(0,t) = y(1, t) = 0$, $y(x,0) = x-x^2$, and\n$y_t(x,0) = 0$.  Using the d'Alembert solution find\nthe solution at\n\\begin{tasks}(3)\n\\task $t=0.1$,\n\\task $t=\\nicefrac{1}{2}$,\n\\task $t=1$.\n\\end{tasks}\nYou may have to split your answer up by cases.",
+        "source_end_line": 5390,
+        "source_start_line": 5358
+      },
+      "4.8.103": {
+        "active": 0,
+        "author_answer": "a) $y(1,1) = -\\nicefrac{1}{2}$\n\\quad\nb) $y(4,3) = 0$\n\\quad\nc) $y(3,9) = \\nicefrac{1}{2}$",
+        "locator": "4.8.103",
+        "overlaps_active_json": "[]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "Take $y_{tt} = 100y_{xx}$, $0 < x < 4$, $t > 0$,\n$y(0,t) = y(4, t) = 0$, $y(x,0) = F(x)$, and\n$y_t(x,0) = 0$.  Suppose that\n$F(0)=0$,\n$F(1)=2$,\n$F(2)=3$,\n$F(3)=1$.\nUsing the d'Alembert solution find\n\\begin{tasks}(3)\n\\task $y(1,1)$,\n\\task $y(4,3)$,\n\\task $y(3,9)$.\n\\end{tasks}",
+        "source_end_line": 5413,
+        "source_start_line": 5392
+      },
+      "4.8.2": {
+        "active": 0,
+        "author_answer": "",
+        "locator": "4.8.2",
+        "overlaps_active_json": "[]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "Using the d'Alembert solution solve $y_{tt} = 4y_{xx}$, $0 < x < \\pi$, $t >\n0$,\n$y(0,t) = y(\\pi, t) = 0$, $y(x,0) = \\sin x$, and\n$y_t(x,0) = \\sin x$.  Hint: Note that $\\sin x$ is the odd periodic extension of\n$y(x,0)$ and $y_t(x,0)$.",
+        "source_end_line": 5291,
+        "source_start_line": 5285
+      },
+      "4.8.3": {
+        "active": 0,
+        "author_answer": "",
+        "locator": "4.8.3",
+        "overlaps_active_json": "[]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "Using the d'Alembert solution solve $y_{tt} = 2y_{xx}$, $0 < x < 1$, $t > 0$,\n$y(0,t) = y(1, t) = 0$, $y(x,0) = \\sin^5 (\\pi x)$, and\n$y_t(x,0) = \\sin^3 (\\pi x)$.",
+        "source_end_line": 5297,
+        "source_start_line": 5293
+      },
+      "4.8.4": {
+        "active": 0,
+        "author_answer": "",
+        "locator": "4.8.4",
+        "overlaps_active_json": "[]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "Take\n$y_{tt} = 4y_{xx}$, $0 < x < \\pi$, $t > 0$,\n$y(0,t) = y(\\pi, t) = 0$, $y(x,0) = x(\\pi-x)$, and\n$y_t(x,0) = 0$.\n\\begin{tasks}\n\\task Solve using the d'Alembert formula.  Hint: You can use the sine series\nfor $y(x,0)$.\n\\task Find the solution as a function of $x$ for a fixed $t=0.5$, $t=1$, and\n$t=2$.  Do not use the sine series here.\n\\end{tasks}",
+        "source_end_line": 5310,
+        "source_start_line": 5299
+      },
+      "4.8.5": {
+        "active": 0,
+        "author_answer": "",
+        "locator": "4.8.5",
+        "overlaps_active_json": "[]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "Derive the d'Alembert solution for $y_{tt} = a^2 y_{xx}$, $0 < x < \\pi$, $t >\n0$,\n$y(0,t) = y(\\pi, t) = 0$, $y(x,0) = f(x)$, and\n$y_t(x,0) = 0$, using the Fourier series solution of the wave equation,\nby applying an appropriate trigonometric identity.\nHint: Do it first for a single term of the Fourier series solution,\nin particular do it when $y$ is\n$\\sin(n  x )\\cos(n a t )$.",
+        "source_end_line": 5321,
+        "source_start_line": 5312
+      },
+      "4.8.6": {
+        "active": 0,
+        "author_answer": "",
+        "locator": "4.8.6",
+        "overlaps_active_json": "[]",
+        "path": "ch-fourier-and-pde.tex",
+        "raw_prompt": "The d'Alembert solution still works if there are no boundary conditions and\nthe initial condition is defined on the whole real line.  Suppose that\n$y_{tt} = y_{xx}$ (for all $x$ on the real line and $t \\geq 0$),\n$y(x,0) = f(x)$, and\n$y_t(x,0) = 0$, where\n\\begin{equation*}\nf(x) =\n\\begin{cases}\n0 & \\text{if } \\; \\phantom{{-1} \\leq {} }x < -1, \\\\\nx+1 & \\text{if } \\; {-1} \\leq x < 0, \\\\\n-x+1 & \\text{if } \\; \\phantom{-}0 \\leq x < 1, \\\\\n0 & \\text{if } \\; \\phantom{-}1 \\leq x .\n\\end{cases}\n\\end{equation*}\nSolve using the d'Alembert solution. That is, write down a piecewise\ndefinition for the solution.  Then sketch the solution for $t=0$,\n$t=\\nicefrac{1}{2}$, $t=1$, and $t=2$.",
+        "source_end_line": 5341,
+        "source_start_line": 5323
+      }
+    }
+  },
+  "sources": {
+    "chasnov-numerical-2022": {
+      "author": "Jeffrey Robert Chasnov",
+      "copyright_notice": "Numerical Methods for Engineers\n\n      Lecture Notes for\n\n\n        Jeffrey R. Chasnov\n\f                     The Hong Kong University of Science and Technology\n                                  Department of Mathematics\n                                   Clear Water Bay, Kowloon\n                                          Hong Kong\n\n\n\n\n                        Copyright \u00a9 2020-2022 by Jeffrey Robert Chasnov\n\nThis work is licensed under the Creative Commons Attribution 3.0 Hong Kong License. To view\na copy of this license, visit http://creativecommons.org/licenses/by/3.0/hk/ or send a letter to\nCreative Commons, 171 Second Street, Suite 300, San Francisco, California, 94105, USA.\n\f",
+      "edition": "HKUST author lecture notes (2020\u20132022)",
+      "layout_text_sha256": "5ce2bc06100f9b738f3b5ed2b4fefb9ff134d648937b2d3d479890e2d1563f03",
+      "license": "https://creativecommons.org/licenses/by/3.0/hk/",
+      "pdf_sha256": "7e68e286bae0564e0dea3952e5ea04a2b982318d58f93faeb40923e714ddbeba",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/numerical-methods-for-engineers.pdf"
+    },
+    "chasnov-vector-2022": {
+      "author": "Jeffrey Robert Chasnov",
+      "copyright_notice": "Vector Calculus for Engineers\n\n     Lecture Notes for\n\n\n       Jeffrey R. Chasnov\n\f                     The Hong Kong University of Science and Technology\n                                  Department of Mathematics\n                                   Clear Water Bay, Kowloon\n                                          Hong Kong\n\n\n\n\n                        Copyright \u00a9 2019-2022 by Jeffrey Robert Chasnov\n\nThis work is licensed under the Creative Commons Attribution 3.0 Hong Kong License. To view\na copy of this license, visit http://creativecommons.org/licenses/by/3.0/hk/ or send a letter to\nCreative Commons, 171 Second Street, Suite 300, San Francisco, California, 94105, USA.\n\f",
+      "edition": "HKUST author lecture notes (2019\u20132022)",
+      "layout_text_sha256": "1954bdd3549c266907977dae0042d07b656709f1e1826b21307500d7e56f6e5d",
+      "license": "https://creativecommons.org/licenses/by/3.0/hk/",
+      "pdf_sha256": "7621fcfcd730c2b06f549b6ef8b79d0864aeb229086da597204321a47666f82e",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/vector-calculus-for-engineers.pdf"
+    },
+    "lebl-diffyqs-2026": {
+      "author": "Ji\u0159\u00ed Lebl",
+      "edition": "6.12 (December 11, 2026)",
+      "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_db_sha256": "4d37075e54f19edfbc023d1010b995b70f23750dff5d8fc8a03e40193ec9090c",
+      "url": "https://www.jirka.org/diffyqs/diffyqs.pdf"
+    }
+  }
+}

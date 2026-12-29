@@ -1,0 +1,1007 @@
+{
+  "active": false,
+  "counts": {
+    "author_key_parts_confirmed": 23,
+    "reviewed_numerical_parts": 23,
+    "source_units": 17,
+    "visual_text_extraction_discrepancy_resolved": 1,
+    "wrong_controls_refused": 23
+  },
+  "records": [
+    {
+      "active": false,
+      "author": "Jeffrey Robert Chasnov",
+      "author_answer_pdf_page_range": [
+        179,
+        179
+      ],
+      "author_answer_raw": "1. Use |en+1 | = 0.5|en | p .\n\n                                 Error\n Iteration #      p=1           p = 1.6         p=2\n       0             1             1              1\n       1            0.5           0.5            0.5\n       2           0.25          0.165          0.125\n       3           0.125        2.80e-02      7.81e-03\n       4          0.0625        1.64e-03      3.05e-05\n       5         3.13e-02       1.74e-05      4.66e-10",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact recurrence and independent closed exponent sum, published decimal values checked to stated precision; wrong recurrence control rejected.",
+      "locator": "Lecture 16 problem 1",
+      "operation": "error-convergence-table",
+      "pdf_sha256": "7e68e286bae0564e0dea3952e5ea04a2b982318d58f93faeb40923e714ddbeba",
+      "rights": "CC BY 3.0 Hong Kong",
+      "source_id": "chasnov-numerical-2022",
+      "source_pdf_page_range": [
+        45,
+        45
+      ],
+      "source_printed_page": 38,
+      "source_prompt": "1. Complete the table below. Assume |en+1 | = 0.5|en | p .\n\n                        Error\n Iteration #   p=1     p = 1.6    p=2\n      0          1        1         1\n      1         0.5      0.5       0.5\n      2\n      3\n      4\n      5",
+      "source_prompt_sha256": "58ac25030a27c6a68f419c6906edf81f01a1470ce60e55f8da89972e5f95db92",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/numerical-methods-for-engineers.pdf",
+      "task": {
+        "e_0": "1",
+        "iterations": "0 through5",
+        "p": [
+          "1",
+          "8/5",
+          "2"
+        ],
+        "recurrence": "e_(j+1)=e_j^p/2"
+      },
+      "verified_key": {
+        "columns": {
+          "1": [
+            "1",
+            "1/2",
+            "1/4",
+            "1/8",
+            "1/16",
+            "1/32"
+          ],
+          "2": [
+            "1",
+            "1/2",
+            "1/8",
+            "1/128",
+            "1/32768",
+            "1/2147483648"
+          ],
+          "8/5": [
+            "1",
+            "1/2",
+            "0.164938488847",
+            "0.0279695334665",
+            "0.00163555954591",
+            "1.74114997342e-5"
+          ]
+        }
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author": "Jeffrey Robert Chasnov",
+      "author_answer_pdf_page_range": [
+        179,
+        181
+      ],
+      "author_answer_raw": "1. We start with\n                                                        ( x n \u2212 x n \u22121 ) f ( x n )\n                                    x n +1 = x n \u2212                                 .\n                                                         f ( x n ) \u2212 f ( x n \u22121 )\n   a) Let en = r \u2212 xn . Then xn = r \u2212 en and xn\u22121 = r \u2212 en\u22121 , so that\n\n                                        x n \u2212 x n \u22121 = ( r \u2212 e n ) \u2212 ( r \u2212 e n \u22121 )\n                                                      = ( e n \u22121 \u2212 e n ).\n\f         PROBLEM SOLUTIONS AND MATLAB LEARNER TEMPLATES                                                          173\n\n   Subtract both sides of the secant method from r to obtain\n\n                                                           ( e n \u22121 \u2212 e n ) f ( r \u2212 e n )\n                                  e n +1 = e n +                                          .\n                                                         f ( r \u2212 e n ) \u2212 f ( r \u2212 e n \u22121 )\n\n\n\nb) We Taylor series f for small e, using f (r ) = 0, to obtain\n\n                                                        1\n                            f (r \u2212 en ) = \u2212en f 0 (r ) + en2 f 00 (r ) + . . . ,\n                                                        2\n                                                          1\n                         f (r \u2212 en\u22121 ) = \u2212en\u22121 f 0 (r ) + en2 \u22121 f 00 (r ) + . . . ,\n                                                          2\n\n   so that\n\n                                                               1\n        f (r \u2212 en ) \u2212 f (r \u2212 en\u22121 ) = (en\u22121 \u2212 en ) f 0 (r ) + (en2 \u2212 en2 \u22121 ) f 00 (r ) + . . .\n                                                      \u0012        2                                 \u0013\n                                                         0       1                  00\n                                    = ( e n \u22121 \u2212 e n ) f ( r ) \u2212 ( e n \u22121 + e n ) f ( r ) + . . . ,\n                                                                 2\n\n   and the secant method becomes\n\n                                                     \u2212en f 0 (r ) + 12 en2 f 00 (r ) + . . .\n                          e n +1 = e n +                                                     .\n                                                f 0 (r ) \u2212 21 (en\u22121 + en ) f 00 (r ) + . . .\n\n\n\nc) We rewrite the previous equation to obtain\n\n                                                                             f 00 (r )\n                                                                1 \u2212 12 en f 0 (r) + . . .\n                          en+1 == en \u2212 en                                                f 00 (r )\n                                                                                                     .\n                                                         1 \u2212 12 (en\u22121 + en ) f 0 (r) + . . .\n\n   We now Taylor series expand the denominator to obtain\n\n                                     1 f 00 (r )                                            f 00 (r )\n                              \u0012                                   \u0013\u0012                                         \u0013\n                                                                           1\n         e n +1 = e n \u2212 e n       1 \u2212 en 0       +...                   1 + ( e n \u22121 + e n ) 0        +...\n                                     2 f (r )                              2                 f (r )\n                     1 f 00 (r )\n               =\u2212                e n e n \u22121 + . . . ,\n                     2 f 0 (r )\n\n   or to leading order\n                                                         1 f 00 (r )\n                                       | e n +1 | =                  |en ||en\u22121 |.                                (1)\n                                                         2 f 0 (r )\n\n\nd) To determine the order of convergence, we look for a solution of the form\n\n                                  | e n +1 | = k | e n | p ,         | e n | = k | e n \u22121 | p .\n\n   Substitution into (1) results in\n\n                                                     2         k f 00 (r )\n                                   k p +1 | e n \u22121 | p =                   | e n \u22121 | p +1 .\n                                                               2 f 0 (r )\n\f            PROBLEM SOLUTIONS AND MATLAB LEARNER TEMPLATES                            174\n\n      Equating the power of en\u22121 results in\n\n                                            p2 = p + 1.\n\n      The rate of convergence of the secant method, given by p, is therefore the positive\n      root of the quadratic equation p2 \u2212 p \u2212 1 = 0, or\n                                            \u221a\n                                                5+1\n                                      p=            \u2248 1.618,\n                                                 2\n\n      which coincidentally is the famous irrational number that is called the golden ratio,\n      and goes by the symbol \u03a6.",
+      "author_key_confirmed": true,
+      "independent_certificate": "Independent exact substitution in the original recurrence and residual check.",
+      "locator": "Lecture 17 problem 1(a)",
+      "operation": "secant-error-recurrence",
+      "pdf_sha256": "7e68e286bae0564e0dea3952e5ea04a2b982318d58f93faeb40923e714ddbeba",
+      "rights": "CC BY 3.0 Hong Kong",
+      "source_id": "chasnov-numerical-2022",
+      "source_pdf_page_range": [
+        47,
+        47
+      ],
+      "source_printed_page": 40,
+      "source_prompt": "1. Take the following steps to determine the rate of convergence of the secant method,\ngiven by\n                                                  ( x n \u2212 x n \u22121 ) f ( x n )\n                              x n +1 = x n \u2212                                 .\n                                                   f ( x n ) \u2212 f ( x n \u22121 )\n  a) Let en = r \u2212 xn , and subtract both sides of the secant method from r to obtain\n\n                                                    ( e n \u22121 \u2212 e n ) f ( r \u2212 e n )\n                              e n +1 = e n +                                       .\n                                                  f ( r \u2212 e n ) \u2212 f ( r \u2212 e n \u22121 )\n\n  b) Taylor series expand f (r \u2212 en ) and f (r \u2212 en\u22121 ) for small e using f (r ) = 0. Obtain\n\n                                                \u2212en f 0 (r ) + 12 en2 f 00 (r ) + . . .\n                          e n +1 = e n +                                                .\n                                           f 0 (r ) \u2212 21 (en\u22121 + en ) f 00 (r ) + . . .\n\n  c) For small e, use the Taylor series expansion\n\n                                        1\n                                           = 1 + e + e2 + . . .\n                                       1\u2212e\n\n     to obtain\n                                                  1 f 00 (r )\n                                   | e n +1 | =               |en ||en\u22121 |.\n                                                  2 f 0 (r )\n\n  d) Try |en+1 | = k|en | p and |en | = k|en\u22121 | p to obtain the equation p2 = p + 1. Determine\n     p.",
+      "source_prompt_sha256": "8a0166872118fafdedf3029030c70ac37241862a3408d566c818336cecedb2b6",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/numerical-methods-for-engineers.pdf",
+      "task": {
+        "error": "e_n=r-x_n",
+        "method": "x_next=x_n-(x_n-x_prev)*f(x_n)/(f(x_n)-f(x_prev))"
+      },
+      "verified_key": {
+        "error_recurrence": "e_next=e_n+(e_prev-e_n)*f(r-e_n)/(f(r-e_n)-f(r-e_prev))"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author": "Jeffrey Robert Chasnov",
+      "author_answer_pdf_page_range": [
+        179,
+        181
+      ],
+      "author_answer_raw": "1. We start with\n                                                        ( x n \u2212 x n \u22121 ) f ( x n )\n                                    x n +1 = x n \u2212                                 .\n                                                         f ( x n ) \u2212 f ( x n \u22121 )\n   a) Let en = r \u2212 xn . Then xn = r \u2212 en and xn\u22121 = r \u2212 en\u22121 , so that\n\n                                        x n \u2212 x n \u22121 = ( r \u2212 e n ) \u2212 ( r \u2212 e n \u22121 )\n                                                      = ( e n \u22121 \u2212 e n ).\n\f         PROBLEM SOLUTIONS AND MATLAB LEARNER TEMPLATES                                                          173\n\n   Subtract both sides of the secant method from r to obtain\n\n                                                           ( e n \u22121 \u2212 e n ) f ( r \u2212 e n )\n                                  e n +1 = e n +                                          .\n                                                         f ( r \u2212 e n ) \u2212 f ( r \u2212 e n \u22121 )\n\n\n\nb) We Taylor series f for small e, using f (r ) = 0, to obtain\n\n                                                        1\n                            f (r \u2212 en ) = \u2212en f 0 (r ) + en2 f 00 (r ) + . . . ,\n                                                        2\n                                                          1\n                         f (r \u2212 en\u22121 ) = \u2212en\u22121 f 0 (r ) + en2 \u22121 f 00 (r ) + . . . ,\n                                                          2\n\n   so that\n\n                                                               1\n        f (r \u2212 en ) \u2212 f (r \u2212 en\u22121 ) = (en\u22121 \u2212 en ) f 0 (r ) + (en2 \u2212 en2 \u22121 ) f 00 (r ) + . . .\n                                                      \u0012        2                                 \u0013\n                                                         0       1                  00\n                                    = ( e n \u22121 \u2212 e n ) f ( r ) \u2212 ( e n \u22121 + e n ) f ( r ) + . . . ,\n                                                                 2\n\n   and the secant method becomes\n\n                                                     \u2212en f 0 (r ) + 12 en2 f 00 (r ) + . . .\n                          e n +1 = e n +                                                     .\n                                                f 0 (r ) \u2212 21 (en\u22121 + en ) f 00 (r ) + . . .\n\n\n\nc) We rewrite the previous equation to obtain\n\n                                                                             f 00 (r )\n                                                                1 \u2212 12 en f 0 (r) + . . .\n                          en+1 == en \u2212 en                                                f 00 (r )\n                                                                                                     .\n                                                         1 \u2212 12 (en\u22121 + en ) f 0 (r) + . . .\n\n   We now Taylor series expand the denominator to obtain\n\n                                     1 f 00 (r )                                            f 00 (r )\n                              \u0012                                   \u0013\u0012                                         \u0013\n                                                                           1\n         e n +1 = e n \u2212 e n       1 \u2212 en 0       +...                   1 + ( e n \u22121 + e n ) 0        +...\n                                     2 f (r )                              2                 f (r )\n                     1 f 00 (r )\n               =\u2212                e n e n \u22121 + . . . ,\n                     2 f 0 (r )\n\n   or to leading order\n                                                         1 f 00 (r )\n                                       | e n +1 | =                  |en ||en\u22121 |.                                (1)\n                                                         2 f 0 (r )\n\n\nd) To determine the order of convergence, we look for a solution of the form\n\n                                  | e n +1 | = k | e n | p ,         | e n | = k | e n \u22121 | p .\n\n   Substitution into (1) results in\n\n                                                     2         k f 00 (r )\n                                   k p +1 | e n \u22121 | p =                   | e n \u22121 | p +1 .\n                                                               2 f 0 (r )\n\f            PROBLEM SOLUTIONS AND MATLAB LEARNER TEMPLATES                            174\n\n      Equating the power of en\u22121 results in\n\n                                            p2 = p + 1.\n\n      The rate of convergence of the secant method, given by p, is therefore the positive\n      root of the quadratic equation p2 \u2212 p \u2212 1 = 0, or\n                                            \u221a\n                                                5+1\n                                      p=            \u2248 1.618,\n                                                 2\n\n      which coincidentally is the famous irrational number that is called the golden ratio,\n      and goes by the symbol \u03a6.",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact factored Taylor polynomial denominator and independent substituted secant recurrence; wrong denominator rejected.",
+      "locator": "Lecture 17 problem 1(b)",
+      "operation": "secant-taylor-recurrence",
+      "pdf_sha256": "7e68e286bae0564e0dea3952e5ea04a2b982318d58f93faeb40923e714ddbeba",
+      "rights": "CC BY 3.0 Hong Kong",
+      "source_id": "chasnov-numerical-2022",
+      "source_pdf_page_range": [
+        47,
+        47
+      ],
+      "source_printed_page": 40,
+      "source_prompt": "1. Take the following steps to determine the rate of convergence of the secant method,\ngiven by\n                                                  ( x n \u2212 x n \u22121 ) f ( x n )\n                              x n +1 = x n \u2212                                 .\n                                                   f ( x n ) \u2212 f ( x n \u22121 )\n  a) Let en = r \u2212 xn , and subtract both sides of the secant method from r to obtain\n\n                                                    ( e n \u22121 \u2212 e n ) f ( r \u2212 e n )\n                              e n +1 = e n +                                       .\n                                                  f ( r \u2212 e n ) \u2212 f ( r \u2212 e n \u22121 )\n\n  b) Taylor series expand f (r \u2212 en ) and f (r \u2212 en\u22121 ) for small e using f (r ) = 0. Obtain\n\n                                                \u2212en f 0 (r ) + 12 en2 f 00 (r ) + . . .\n                          e n +1 = e n +                                                .\n                                           f 0 (r ) \u2212 21 (en\u22121 + en ) f 00 (r ) + . . .\n\n  c) For small e, use the Taylor series expansion\n\n                                        1\n                                           = 1 + e + e2 + . . .\n                                       1\u2212e\n\n     to obtain\n                                                  1 f 00 (r )\n                                   | e n +1 | =               |en ||en\u22121 |.\n                                                  2 f 0 (r )\n\n  d) Try |en+1 | = k|en | p and |en | = k|en\u22121 | p to obtain the equation p2 = p + 1. Determine\n     p.",
+      "source_prompt_sha256": "8a0166872118fafdedf3029030c70ac37241862a3408d566c818336cecedb2b6",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/numerical-methods-for-engineers.pdf",
+      "task": {
+        "a0": "f'(r) != 0",
+        "a1": "f''(r)",
+        "errors": "small e_n,e_prev",
+        "f(r)": "0"
+      },
+      "verified_key": {
+        "F_approx": "-a0*e_n+a1*e_n^2/2",
+        "G_approx": "-a0*e_prev+a1*e_prev^2/2",
+        "error_recurrence": "e_next=e_n+(-a0*e_n+a1*e_n^2/2)/(a0-a1*(e_prev+e_n)/2)+higher terms"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author": "Jeffrey Robert Chasnov",
+      "author_answer_pdf_page_range": [
+        179,
+        181
+      ],
+      "author_answer_raw": "1. We start with\n                                                        ( x n \u2212 x n \u22121 ) f ( x n )\n                                    x n +1 = x n \u2212                                 .\n                                                         f ( x n ) \u2212 f ( x n \u22121 )\n   a) Let en = r \u2212 xn . Then xn = r \u2212 en and xn\u22121 = r \u2212 en\u22121 , so that\n\n                                        x n \u2212 x n \u22121 = ( r \u2212 e n ) \u2212 ( r \u2212 e n \u22121 )\n                                                      = ( e n \u22121 \u2212 e n ).\n\f         PROBLEM SOLUTIONS AND MATLAB LEARNER TEMPLATES                                                          173\n\n   Subtract both sides of the secant method from r to obtain\n\n                                                           ( e n \u22121 \u2212 e n ) f ( r \u2212 e n )\n                                  e n +1 = e n +                                          .\n                                                         f ( r \u2212 e n ) \u2212 f ( r \u2212 e n \u22121 )\n\n\n\nb) We Taylor series f for small e, using f (r ) = 0, to obtain\n\n                                                        1\n                            f (r \u2212 en ) = \u2212en f 0 (r ) + en2 f 00 (r ) + . . . ,\n                                                        2\n                                                          1\n                         f (r \u2212 en\u22121 ) = \u2212en\u22121 f 0 (r ) + en2 \u22121 f 00 (r ) + . . . ,\n                                                          2\n\n   so that\n\n                                                               1\n        f (r \u2212 en ) \u2212 f (r \u2212 en\u22121 ) = (en\u22121 \u2212 en ) f 0 (r ) + (en2 \u2212 en2 \u22121 ) f 00 (r ) + . . .\n                                                      \u0012        2                                 \u0013\n                                                         0       1                  00\n                                    = ( e n \u22121 \u2212 e n ) f ( r ) \u2212 ( e n \u22121 + e n ) f ( r ) + . . . ,\n                                                                 2\n\n   and the secant method becomes\n\n                                                     \u2212en f 0 (r ) + 12 en2 f 00 (r ) + . . .\n                          e n +1 = e n +                                                     .\n                                                f 0 (r ) \u2212 21 (en\u22121 + en ) f 00 (r ) + . . .\n\n\n\nc) We rewrite the previous equation to obtain\n\n                                                                             f 00 (r )\n                                                                1 \u2212 12 en f 0 (r) + . . .\n                          en+1 == en \u2212 en                                                f 00 (r )\n                                                                                                     .\n                                                         1 \u2212 12 (en\u22121 + en ) f 0 (r) + . . .\n\n   We now Taylor series expand the denominator to obtain\n\n                                     1 f 00 (r )                                            f 00 (r )\n                              \u0012                                   \u0013\u0012                                         \u0013\n                                                                           1\n         e n +1 = e n \u2212 e n       1 \u2212 en 0       +...                   1 + ( e n \u22121 + e n ) 0        +...\n                                     2 f (r )                              2                 f (r )\n                     1 f 00 (r )\n               =\u2212                e n e n \u22121 + . . . ,\n                     2 f 0 (r )\n\n   or to leading order\n                                                         1 f 00 (r )\n                                       | e n +1 | =                  |en ||en\u22121 |.                                (1)\n                                                         2 f 0 (r )\n\n\nd) To determine the order of convergence, we look for a solution of the form\n\n                                  | e n +1 | = k | e n | p ,         | e n | = k | e n \u22121 | p .\n\n   Substitution into (1) results in\n\n                                                     2         k f 00 (r )\n                                   k p +1 | e n \u22121 | p =                   | e n \u22121 | p +1 .\n                                                               2 f 0 (r )\n\f            PROBLEM SOLUTIONS AND MATLAB LEARNER TEMPLATES                            174\n\n      Equating the power of en\u22121 results in\n\n                                            p2 = p + 1.\n\n      The rate of convergence of the secant method, given by p, is therefore the positive\n      root of the quadratic equation p2 \u2212 p \u2212 1 = 0, or\n                                            \u221a\n                                                5+1\n                                      p=            \u2248 1.618,\n                                                 2\n\n      which coincidentally is the famous irrational number that is called the golden ratio,\n      and goes by the symbol \u03a6.",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact factored rational recurrence and independent scaled small-error coefficient limit; opposite sign rejected.",
+      "locator": "Lecture 17 problem 1(c)",
+      "operation": "secant-leading-error",
+      "pdf_sha256": "7e68e286bae0564e0dea3952e5ea04a2b982318d58f93faeb40923e714ddbeba",
+      "rights": "CC BY 3.0 Hong Kong",
+      "source_id": "chasnov-numerical-2022",
+      "source_pdf_page_range": [
+        47,
+        47
+      ],
+      "source_printed_page": 40,
+      "source_prompt": "1. Take the following steps to determine the rate of convergence of the secant method,\ngiven by\n                                                  ( x n \u2212 x n \u22121 ) f ( x n )\n                              x n +1 = x n \u2212                                 .\n                                                   f ( x n ) \u2212 f ( x n \u22121 )\n  a) Let en = r \u2212 xn , and subtract both sides of the secant method from r to obtain\n\n                                                    ( e n \u22121 \u2212 e n ) f ( r \u2212 e n )\n                              e n +1 = e n +                                       .\n                                                  f ( r \u2212 e n ) \u2212 f ( r \u2212 e n \u22121 )\n\n  b) Taylor series expand f (r \u2212 en ) and f (r \u2212 en\u22121 ) for small e using f (r ) = 0. Obtain\n\n                                                \u2212en f 0 (r ) + 12 en2 f 00 (r ) + . . .\n                          e n +1 = e n +                                                .\n                                           f 0 (r ) \u2212 21 (en\u22121 + en ) f 00 (r ) + . . .\n\n  c) For small e, use the Taylor series expansion\n\n                                        1\n                                           = 1 + e + e2 + . . .\n                                       1\u2212e\n\n     to obtain\n                                                  1 f 00 (r )\n                                   | e n +1 | =               |en ||en\u22121 |.\n                                                  2 f 0 (r )\n\n  d) Try |en+1 | = k|en | p and |en | = k|en\u22121 | p to obtain the equation p2 = p + 1. Determine\n     p.",
+      "source_prompt_sha256": "8a0166872118fafdedf3029030c70ac37241862a3408d566c818336cecedb2b6",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/numerical-methods-for-engineers.pdf",
+      "task": {
+        "a0": "f'(r) nonzero",
+        "a1": "f''(r)",
+        "errors": "small e_n,e_prev"
+      },
+      "verified_key": {
+        "absolute_leading_error": "abs(a1/(2*a0))*abs(e_n)*abs(e_prev)",
+        "signed_leading_error": "-a1*e_n*e_prev/(2*a0)",
+        "source_visual_confirmation": "Original typeset problem PDF page47 (printed40) and answer PDF page180 (printed173) show absolute bars; extracted layout text omitted them. Independent signed derivation confirms exact author key."
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author": "Jeffrey Robert Chasnov",
+      "author_answer_pdf_page_range": [
+        179,
+        181
+      ],
+      "author_answer_raw": "1. We start with\n                                                        ( x n \u2212 x n \u22121 ) f ( x n )\n                                    x n +1 = x n \u2212                                 .\n                                                         f ( x n ) \u2212 f ( x n \u22121 )\n   a) Let en = r \u2212 xn . Then xn = r \u2212 en and xn\u22121 = r \u2212 en\u22121 , so that\n\n                                        x n \u2212 x n \u22121 = ( r \u2212 e n ) \u2212 ( r \u2212 e n \u22121 )\n                                                      = ( e n \u22121 \u2212 e n ).\n\f         PROBLEM SOLUTIONS AND MATLAB LEARNER TEMPLATES                                                          173\n\n   Subtract both sides of the secant method from r to obtain\n\n                                                           ( e n \u22121 \u2212 e n ) f ( r \u2212 e n )\n                                  e n +1 = e n +                                          .\n                                                         f ( r \u2212 e n ) \u2212 f ( r \u2212 e n \u22121 )\n\n\n\nb) We Taylor series f for small e, using f (r ) = 0, to obtain\n\n                                                        1\n                            f (r \u2212 en ) = \u2212en f 0 (r ) + en2 f 00 (r ) + . . . ,\n                                                        2\n                                                          1\n                         f (r \u2212 en\u22121 ) = \u2212en\u22121 f 0 (r ) + en2 \u22121 f 00 (r ) + . . . ,\n                                                          2\n\n   so that\n\n                                                               1\n        f (r \u2212 en ) \u2212 f (r \u2212 en\u22121 ) = (en\u22121 \u2212 en ) f 0 (r ) + (en2 \u2212 en2 \u22121 ) f 00 (r ) + . . .\n                                                      \u0012        2                                 \u0013\n                                                         0       1                  00\n                                    = ( e n \u22121 \u2212 e n ) f ( r ) \u2212 ( e n \u22121 + e n ) f ( r ) + . . . ,\n                                                                 2\n\n   and the secant method becomes\n\n                                                     \u2212en f 0 (r ) + 12 en2 f 00 (r ) + . . .\n                          e n +1 = e n +                                                     .\n                                                f 0 (r ) \u2212 21 (en\u22121 + en ) f 00 (r ) + . . .\n\n\n\nc) We rewrite the previous equation to obtain\n\n                                                                             f 00 (r )\n                                                                1 \u2212 12 en f 0 (r) + . . .\n                          en+1 == en \u2212 en                                                f 00 (r )\n                                                                                                     .\n                                                         1 \u2212 12 (en\u22121 + en ) f 0 (r) + . . .\n\n   We now Taylor series expand the denominator to obtain\n\n                                     1 f 00 (r )                                            f 00 (r )\n                              \u0012                                   \u0013\u0012                                         \u0013\n                                                                           1\n         e n +1 = e n \u2212 e n       1 \u2212 en 0       +...                   1 + ( e n \u22121 + e n ) 0        +...\n                                     2 f (r )                              2                 f (r )\n                     1 f 00 (r )\n               =\u2212                e n e n \u22121 + . . . ,\n                     2 f 0 (r )\n\n   or to leading order\n                                                         1 f 00 (r )\n                                       | e n +1 | =                  |en ||en\u22121 |.                                (1)\n                                                         2 f 0 (r )\n\n\nd) To determine the order of convergence, we look for a solution of the form\n\n                                  | e n +1 | = k | e n | p ,         | e n | = k | e n \u22121 | p .\n\n   Substitution into (1) results in\n\n                                                     2         k f 00 (r )\n                                   k p +1 | e n \u22121 | p =                   | e n \u22121 | p +1 .\n                                                               2 f 0 (r )\n\f            PROBLEM SOLUTIONS AND MATLAB LEARNER TEMPLATES                            174\n\n      Equating the power of en\u22121 results in\n\n                                            p2 = p + 1.\n\n      The rate of convergence of the secant method, given by p, is therefore the positive\n      root of the quadratic equation p2 \u2212 p \u2212 1 = 0, or\n                                            \u221a\n                                                5+1\n                                      p=            \u2248 1.618,\n                                                 2\n\n      which coincidentally is the famous irrational number that is called the golden ratio,\n      and goes by the symbol \u03a6.",
+      "author_key_confirmed": true,
+      "independent_certificate": "Independently equate error powers p^2 and p+1; verify positive quadratic root and reject p=2.",
+      "locator": "Lecture 17 problem 1(d)",
+      "operation": "secant-convergence-order",
+      "pdf_sha256": "7e68e286bae0564e0dea3952e5ea04a2b982318d58f93faeb40923e714ddbeba",
+      "rights": "CC BY 3.0 Hong Kong",
+      "source_id": "chasnov-numerical-2022",
+      "source_pdf_page_range": [
+        47,
+        47
+      ],
+      "source_printed_page": 40,
+      "source_prompt": "1. Take the following steps to determine the rate of convergence of the secant method,\ngiven by\n                                                  ( x n \u2212 x n \u22121 ) f ( x n )\n                              x n +1 = x n \u2212                                 .\n                                                   f ( x n ) \u2212 f ( x n \u22121 )\n  a) Let en = r \u2212 xn , and subtract both sides of the secant method from r to obtain\n\n                                                    ( e n \u22121 \u2212 e n ) f ( r \u2212 e n )\n                              e n +1 = e n +                                       .\n                                                  f ( r \u2212 e n ) \u2212 f ( r \u2212 e n \u22121 )\n\n  b) Taylor series expand f (r \u2212 en ) and f (r \u2212 en\u22121 ) for small e using f (r ) = 0. Obtain\n\n                                                \u2212en f 0 (r ) + 12 en2 f 00 (r ) + . . .\n                          e n +1 = e n +                                                .\n                                           f 0 (r ) \u2212 21 (en\u22121 + en ) f 00 (r ) + . . .\n\n  c) For small e, use the Taylor series expansion\n\n                                        1\n                                           = 1 + e + e2 + . . .\n                                       1\u2212e\n\n     to obtain\n                                                  1 f 00 (r )\n                                   | e n +1 | =               |en ||en\u22121 |.\n                                                  2 f 0 (r )\n\n  d) Try |en+1 | = k|en | p and |en | = k|en\u22121 | p to obtain the equation p2 = p + 1. Determine\n     p.",
+      "source_prompt_sha256": "8a0166872118fafdedf3029030c70ac37241862a3408d566c818336cecedb2b6",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/numerical-methods-for-engineers.pdf",
+      "task": {
+        "ansatz": "abs(e_next)=K*abs(e_n)^p; abs(e_n)=K*abs(e_prev)^p",
+        "conditions": "simple root; nonzero leading quadratic coefficient",
+        "leading_law": "abs(e_next) proportional to abs(e_n)*abs(e_prev)"
+      },
+      "verified_key": {
+        "exponent_equation": "p^2=p+1",
+        "positive_order": "1/2 + sqrt(5)/2"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author": "Jeffrey Robert Chasnov",
+      "author_answer_pdf_page_range": [
+        181,
+        182
+      ],
+      "author_answer_raw": "1. We are looking for the four solutions to z4 = 1. Clearly, one and minus one are\nsolutions. Since i2 = (\u2212i )2 = \u22121, the four solutions, moving counterclockwise around\nthe unit circle, are evidently\n\n                        r1 = 1,   r2 = i,        r3 = \u22121,      r4 = \u2212i.\n\nTheir location on the unit circle in the complex plane is shown below.\n\f            PROBLEM SOLUTIONS AND MATLAB LEARNER TEMPLATES                      175",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact fourth powers and polynomial degree/factorization completeness; incorrect root rejected.",
+      "locator": "Lecture 18 problem 1",
+      "operation": "fourth-roots-unity",
+      "pdf_sha256": "7e68e286bae0564e0dea3952e5ea04a2b982318d58f93faeb40923e714ddbeba",
+      "rights": "CC BY 3.0 Hong Kong",
+      "source_id": "chasnov-numerical-2022",
+      "source_pdf_page_range": [
+        49,
+        49
+      ],
+      "source_printed_page": 42,
+      "source_prompt": "1. What are the four fourth roots of unity?",
+      "source_prompt_sha256": "796f8c036e38558a746a7414a046d294c94ea7392e7a790d7711561ef3533c66",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/numerical-methods-for-engineers.pdf",
+      "task": {
+        "equation": "z^4=1"
+      },
+      "verified_key": {
+        "roots": [
+          "1",
+          "I",
+          "-1",
+          "-I"
+        ]
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author": "Jeffrey Robert Chasnov",
+      "author_answer_pdf_page_range": [
+        187,
+        187
+      ],
+      "author_answer_raw": "1. Let TL be the time to compute recombination with L loci. We have\n\n                                                  TL = k3 L ,\n\nso that\n                                   TL+1 = k3 L+1 = 3k3 L = 3TL .\n\nIf L = 15 takes 10 sec, then the time for L = 16 is estimated to be 3 \u00d7 10 sec = 30 sec.",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact ratio 3^(16\u221215) and calibrated proportional constant; note scaling assumption.",
+      "locator": "Lecture 27 problem 1",
+      "operation": "exponential-operation-scaling",
+      "pdf_sha256": "7e68e286bae0564e0dea3952e5ea04a2b982318d58f93faeb40923e714ddbeba",
+      "rights": "CC BY 3.0 Hong Kong",
+      "source_id": "chasnov-numerical-2022",
+      "source_pdf_page_range": [
+        69,
+        69
+      ],
+      "source_printed_page": 62,
+      "source_prompt": "1. A genetic model of recombination is solved using a computational algorithm that scales\nlike O(3 L ), where L is the number of loci modeled. If it takes 10 sec to compute recombi-\nnation when L = 15, estimate how long it takes to compute recombination when L = 16.",
+      "source_prompt_sha256": "ad29b1d54422333734849e42b82905909e354e0cedad9d2e024cdcf86f356cfd",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/numerical-methods-for-engineers.pdf",
+      "task": {
+        "cost": "proportional to 3^L",
+        "given": "10 seconds at L=15",
+        "target": "L=16"
+      },
+      "verified_key": {
+        "estimated_seconds": "30"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author": "Jeffrey Robert Chasnov",
+      "author_answer_pdf_page_range": [
+        187,
+        187
+      ],
+      "author_answer_raw": "1.\n\n     a) The summation denoted as \u2211nk=1 1 is just the addition of n ones and is equal to n.\n\n     b) The simplest way to compute \u2211nk=1 k is to define this sum to be X, and to write X\n       twice as follows:\n\n                                   X = 1+          2          +       3       + . . .+ n\n                                   X = n + (n \u2212 1) + (n \u2212 2)+ . . .+ 1.\n\n       Adding these two equations yields 2X = n(n + 1), or X = n(n + 1)/2.\n\n     c) The trick to compute \u2211nk=1 k2 is to use the expansion (k \u2212 1)3 = k3 \u2212 3k2 + 3k \u2212 1,\n       and to write k3 \u2212 (k \u2212 1)3 = 3k2 \u2212 3k + 1. Since \u2211nk=1 k3 \u2212 (k \u2212 1)3 is what is called a\n       telescoping series (each new term cancels with part of the preceding term), we have\n\n                            n                                        n             n        n\n                           \u2211 k3 \u2212 (k \u2212 1)3 = n3 = 3 \u2211 k2 \u2212 3 \u2211 k + \u2211 1.\n                           k =1                                   k =1            k =1     k =1\n\n       Therefore,\n                       n           \u0012                                  \u0013\n                           1               3n(n + 1)                          1\n                      \u2211k =3 2           3\n                                       n +\n                                               2\n                                                     \u2212n                   =\n                                                                              6\n                                                                                n(2n + 1)(n + 1).\n                      k =1",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact symbolic sum and independent induction recurrence; constant corruption rejected.",
+      "locator": "Lecture 28 problem 1(a)",
+      "operation": "finite-summation-identity",
+      "pdf_sha256": "7e68e286bae0564e0dea3952e5ea04a2b982318d58f93faeb40923e714ddbeba",
+      "rights": "CC BY 3.0 Hong Kong",
+      "source_id": "chasnov-numerical-2022",
+      "source_pdf_page_range": [
+        71,
+        71
+      ],
+      "source_printed_page": 64,
+      "source_prompt": "1. Derive the following summation identities:\n\n  a)\n                                                   n\n                                               \u2211 1 = n;\n                                               k =1\n\n  b)\n                                         n\n                                                       1\n                                        \u2211 k = 2 n ( n + 1);\n                                        k =1\n\n  c)\n                                  n\n                                               1\n                                 \u2211 k2 = 6 n(2n + 1)(n + 1).\n                                 k =1",
+      "source_prompt_sha256": "2d6cae198bfc808b7db2cc099cd15213d2725589f281e017152e7a0445851537",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/numerical-methods-for-engineers.pdf",
+      "task": {
+        "sum": "sum_(k=1)^n k^0",
+        "task": "derive the given identity"
+      },
+      "verified_key": {
+        "closed_form": "n",
+        "proof": "base n=1 and first difference equals n^0"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author": "Jeffrey Robert Chasnov",
+      "author_answer_pdf_page_range": [
+        187,
+        187
+      ],
+      "author_answer_raw": "1.\n\n     a) The summation denoted as \u2211nk=1 1 is just the addition of n ones and is equal to n.\n\n     b) The simplest way to compute \u2211nk=1 k is to define this sum to be X, and to write X\n       twice as follows:\n\n                                   X = 1+          2          +       3       + . . .+ n\n                                   X = n + (n \u2212 1) + (n \u2212 2)+ . . .+ 1.\n\n       Adding these two equations yields 2X = n(n + 1), or X = n(n + 1)/2.\n\n     c) The trick to compute \u2211nk=1 k2 is to use the expansion (k \u2212 1)3 = k3 \u2212 3k2 + 3k \u2212 1,\n       and to write k3 \u2212 (k \u2212 1)3 = 3k2 \u2212 3k + 1. Since \u2211nk=1 k3 \u2212 (k \u2212 1)3 is what is called a\n       telescoping series (each new term cancels with part of the preceding term), we have\n\n                            n                                        n             n        n\n                           \u2211 k3 \u2212 (k \u2212 1)3 = n3 = 3 \u2211 k2 \u2212 3 \u2211 k + \u2211 1.\n                           k =1                                   k =1            k =1     k =1\n\n       Therefore,\n                       n           \u0012                                  \u0013\n                           1               3n(n + 1)                          1\n                      \u2211k =3 2           3\n                                       n +\n                                               2\n                                                     \u2212n                   =\n                                                                              6\n                                                                                n(2n + 1)(n + 1).\n                      k =1",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact symbolic sum and independent induction recurrence; constant corruption rejected.",
+      "locator": "Lecture 28 problem 1(b)",
+      "operation": "finite-summation-identity",
+      "pdf_sha256": "7e68e286bae0564e0dea3952e5ea04a2b982318d58f93faeb40923e714ddbeba",
+      "rights": "CC BY 3.0 Hong Kong",
+      "source_id": "chasnov-numerical-2022",
+      "source_pdf_page_range": [
+        71,
+        71
+      ],
+      "source_printed_page": 64,
+      "source_prompt": "1. Derive the following summation identities:\n\n  a)\n                                                   n\n                                               \u2211 1 = n;\n                                               k =1\n\n  b)\n                                         n\n                                                       1\n                                        \u2211 k = 2 n ( n + 1);\n                                        k =1\n\n  c)\n                                  n\n                                               1\n                                 \u2211 k2 = 6 n(2n + 1)(n + 1).\n                                 k =1",
+      "source_prompt_sha256": "2d6cae198bfc808b7db2cc099cd15213d2725589f281e017152e7a0445851537",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/numerical-methods-for-engineers.pdf",
+      "task": {
+        "sum": "sum_(k=1)^n k^1",
+        "task": "derive the given identity"
+      },
+      "verified_key": {
+        "closed_form": "n*(n + 1)/2",
+        "proof": "base n=1 and first difference equals n^1"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author": "Jeffrey Robert Chasnov",
+      "author_answer_pdf_page_range": [
+        187,
+        187
+      ],
+      "author_answer_raw": "1.\n\n     a) The summation denoted as \u2211nk=1 1 is just the addition of n ones and is equal to n.\n\n     b) The simplest way to compute \u2211nk=1 k is to define this sum to be X, and to write X\n       twice as follows:\n\n                                   X = 1+          2          +       3       + . . .+ n\n                                   X = n + (n \u2212 1) + (n \u2212 2)+ . . .+ 1.\n\n       Adding these two equations yields 2X = n(n + 1), or X = n(n + 1)/2.\n\n     c) The trick to compute \u2211nk=1 k2 is to use the expansion (k \u2212 1)3 = k3 \u2212 3k2 + 3k \u2212 1,\n       and to write k3 \u2212 (k \u2212 1)3 = 3k2 \u2212 3k + 1. Since \u2211nk=1 k3 \u2212 (k \u2212 1)3 is what is called a\n       telescoping series (each new term cancels with part of the preceding term), we have\n\n                            n                                        n             n        n\n                           \u2211 k3 \u2212 (k \u2212 1)3 = n3 = 3 \u2211 k2 \u2212 3 \u2211 k + \u2211 1.\n                           k =1                                   k =1            k =1     k =1\n\n       Therefore,\n                       n           \u0012                                  \u0013\n                           1               3n(n + 1)                          1\n                      \u2211k =3 2           3\n                                       n +\n                                               2\n                                                     \u2212n                   =\n                                                                              6\n                                                                                n(2n + 1)(n + 1).\n                      k =1",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact symbolic sum and independent induction recurrence; constant corruption rejected.",
+      "locator": "Lecture 28 problem 1(c)",
+      "operation": "finite-summation-identity",
+      "pdf_sha256": "7e68e286bae0564e0dea3952e5ea04a2b982318d58f93faeb40923e714ddbeba",
+      "rights": "CC BY 3.0 Hong Kong",
+      "source_id": "chasnov-numerical-2022",
+      "source_pdf_page_range": [
+        71,
+        71
+      ],
+      "source_printed_page": 64,
+      "source_prompt": "1. Derive the following summation identities:\n\n  a)\n                                                   n\n                                               \u2211 1 = n;\n                                               k =1\n\n  b)\n                                         n\n                                                       1\n                                        \u2211 k = 2 n ( n + 1);\n                                        k =1\n\n  c)\n                                  n\n                                               1\n                                 \u2211 k2 = 6 n(2n + 1)(n + 1).\n                                 k =1",
+      "source_prompt_sha256": "2d6cae198bfc808b7db2cc099cd15213d2725589f281e017152e7a0445851537",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/numerical-methods-for-engineers.pdf",
+      "task": {
+        "sum": "sum_(k=1)^n k^2",
+        "task": "derive the given identity"
+      },
+      "verified_key": {
+        "closed_form": "n*(n + 1)*(2*n + 1)/6",
+        "proof": "base n=1 and first difference equals n^2"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author": "Jeffrey Robert Chasnov",
+      "author_answer_pdf_page_range": [
+        187,
+        188
+      ],
+      "author_answer_raw": "1. The solution for xi is found after solving for x j with j < i. The explicit solution for xi is\ngiven by                                                                  !\n                                                              i \u22121\n                                            1\n                                       xi =         bi \u2212 \u2211 aij x j            .\n                                            aii               j =1\n\nThe solution for xi requires i multiplication-additions, and since this must be done for n\nsuch i0 s, we have\n                                                        n\n                                                                     1\n                                  op. counts = \u2211 i =                   n ( n + 1).\n                                                       i =1\n                                                                     2\n\f              PROBLEM SOLUTIONS AND MATLAB LEARNER TEMPLATES                                                               181",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact per-row recurrence and independently checked rational triangular system residual; operation summation verified.",
+      "locator": "Lecture 29 problem 1",
+      "operation": "forward-substitution-count",
+      "pdf_sha256": "7e68e286bae0564e0dea3952e5ea04a2b982318d58f93faeb40923e714ddbeba",
+      "rights": "CC BY 3.0 Hong Kong",
+      "source_id": "chasnov-numerical-2022",
+      "source_pdf_page_range": [
+        73,
+        73
+      ],
+      "source_printed_page": 66,
+      "source_prompt": "1. Solve the following lower triangular system for xi in terms of x j , j < i:\n            \uf8eb                                                     \uf8f6\uf8eb        \uf8f6   \uf8eb        \uf8f6\n                 a11           0        \u00b7\u00b7\u00b7         0         0        x1           b1\n            \uf8ec a21            a22        \u00b7\u00b7\u00b7         0          0 \uf8f7 \uf8ec x2 \uf8f7 \uf8ec b2 \uf8f7\n            \uf8ec                                                     \uf8f7\uf8ec         \uf8f7 \uf8ec        \uf8f7\n            \uf8ec ..              ..                    ..         .. \uf8f7 \uf8ec .. \uf8f7 \uf8ec .. \uf8f7\n            \uf8ec                                                     \uf8f7\uf8ec         \uf8f7 \uf8ec        \uf8f7\n                                        ..                          \uf8ec . \uf8f7 = \uf8ec . \uf8f7.\n            \uf8ec .\n            \uf8ec                  .           .         .          . \uf8f7\n                                                                  \uf8f7\uf8ec         \uf8f7 \uf8ec        \uf8f7\n            \uf8ed a ( n \u22121)1   a ( n \u22121)2   \u00b7\u00b7\u00b7    a(n\u22121)(n\u22121)     0 \uf8f8 \uf8ed x n \u2212 1 \uf8f8 \uf8ed bn \u2212 1 \uf8f8\n            \uf8ec                                                     \uf8f7\uf8ec         \uf8f7 \uf8ec        \uf8f7\n\n                  an1        an2        \u00b7\u00b7\u00b7     a n ( n \u22121)   ann     xn          bn\n\nCount the total number of multiplication-additions required for a complete solution.",
+      "source_prompt_sha256": "b6a55a1d698cc7ba20f5b715c273265b066e66d6b3a6a33661cf4437ffadd744",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/numerical-methods-for-engineers.pdf",
+      "task": {
+        "system": "n-by-n nonsingular lower triangular A*x=b",
+        "task": "row formula and operation count"
+      },
+      "verified_key": {
+        "addition_subtraction_count": "n*(n - 1)/2",
+        "formula": "x_i=(b_i-sum_(j=1)^(i-1) a_ij*x_j)/a_ii",
+        "multiply_division_count": "n*(n + 1)/2",
+        "scope": "Author counts the division as multiplication-equivalent; actual multiply-subtract pairs n(n-1)/2 plus n divisions."
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author": "Jeffrey Robert Chasnov",
+      "author_answer_pdf_page_range": [
+        188,
+        188
+      ],
+      "author_answer_raw": "1. The two largest eigenvalues are \u03bb1 = 1 and \u03bb2 = 1/2 with corresponding eigenvectors\ne1 and e2 . Suppose x0 = c1 e1 + c2 e2 + . . . . Then\n\n                                 p               p\n                     x p = c1 \u03bb1 e1 + c2 \u03bb2 e2 + \u00b7 \u00b7 \u00b7 = c1 e1 + (1/2) p c2 e2 + . . . .\n\nWe estimate that to converge to an error of less than 10\u22128 , we need to require\n\n                                                     (1/2) p \u2248 10\u22128 ,\n\nor p \u2248 8/ log10 2 \u2248 27.",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact threshold comparison at n=26 and 27 under ratio 1/2; incorrect smaller count rejected.",
+      "locator": "Lecture 30 problem 1",
+      "operation": "power-method-iteration-estimate",
+      "pdf_sha256": "7e68e286bae0564e0dea3952e5ea04a2b982318d58f93faeb40923e714ddbeba",
+      "rights": "CC BY 3.0 Hong Kong",
+      "source_id": "chasnov-numerical-2022",
+      "source_pdf_page_range": [
+        75,
+        75
+      ],
+      "source_printed_page": 68,
+      "source_prompt": "1. The two largest (in absolute value) eigenvalues of an n-by-n matrix with real eigenval-\nues are \u03bb1 = 1 and \u03bb2 = 1/2. Give a rough estimate of how many iterations of the power\nmethod is required for convergence to an error of less than 10\u22128 .",
+      "source_prompt_sha256": "2521fc1014a6cec02245c45d5471e1b42e749d1179cb76bcbda42c70dbba347c",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/numerical-methods-for-engineers.pdf",
+      "task": {
+        "initial": "assume nonzero dominant component and comparable coefficients",
+        "largest_eigenvalue": "1",
+        "second": "1/2",
+        "tolerance": "10^-8"
+      },
+      "verified_key": {
+        "estimate": "27 iterations",
+        "scope": "Asymptotic estimate under stated eigenvalue ratio, not uniform bound for arbitrary starting vector."
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author": "Jeffrey Robert Chasnov",
+      "author_answer_pdf_page_range": [
+        188,
+        189
+      ],
+      "author_answer_raw": "1. We apply the power method to\n                                                                           !\n                                                                     \u22125  6\n                                                 A=                          .\n                                                                      5 \u22124\n\nThe assumed initial vector and first iteration is given by\n                                                 !                                      !\n                                             1                                       \u22125\n                                 x0 =                ,               x1 = Ax0 =           .\n                                             0                                        5\n\nContinuing,\n                        !            !                    !                                  !          !            !\n              \u22125  6           \u22125                     55                          \u22125  6             56           \u2212545\n       x2 =                              =                       ;       x3 =                               =          .\n               5 \u22124            5                 \u221245                              5 \u22124             44            455\n\nTwo more iterations give\n                 !           !                           !                                   !              !               !\n       \u22125  6          \u2212545                   5,455                              \u22125  6               5,455           \u221254,545\nx4 =                             =                           ;           x5 =                                   =             .\n        5 \u22124           455               \u22124,545                                  5 \u22124             \u22124,545             45,455\n\nThe dominant eigenvalue is approximated from\n\n                                 xT4 x5   \u2212504,135,950\n                        \u03bb1 \u2248      T\n                                        =              \u2248 \u22129.99991 \u2248 \u221210;\n                                 x4 x4     50,414,050\n\nand the corresponding eigenvector is approximated by x5 . Dividing by the second com-\nponent,                                                      !                       !                !\n                             \u221254,545/45,455                               \u22121.19998               \u22126/5\n                     v1 =                                            \u2248                   \u2248              .\n                                    1                                         1                    1\n\f              PROBLEM SOLUTIONS AND MATLAB LEARNER TEMPLATES                                   182",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact repeated matrix multiplication and independent characteristic/eigenvector residual; wrong sign eigenvalue rejected.",
+      "locator": "Lecture 31 problem 1",
+      "operation": "power-method-dominant-eigenpair",
+      "pdf_sha256": "7e68e286bae0564e0dea3952e5ea04a2b982318d58f93faeb40923e714ddbeba",
+      "rights": "CC BY 3.0 Hong Kong",
+      "source_id": "chasnov-numerical-2022",
+      "source_pdf_page_range": [
+        77,
+        77
+      ],
+      "source_printed_page": 70,
+      "source_prompt": "1. Use the power method (without normalizing the vectors after each iteration) to deter-\nmine the dominant eigenvalue and corresponding eigenvector of the matrix\n                                               !\n                                         \u22125  6\n                                   A=            .\n                                          5 \u22124",
+      "source_prompt_sha256": "9367d263283d293f36b071543465c8ba6886f827c6e4dd675d453b1112f7d192",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/numerical-methods-for-engineers.pdf",
+      "task": {
+        "A": [
+          [
+            -5,
+            6
+          ],
+          [
+            5,
+            -4
+          ]
+        ],
+        "example_start": [
+          1,
+          0
+        ],
+        "normalizing": "no normalization during iteration"
+      },
+      "verified_key": {
+        "dominant_eigenvalue": "-10",
+        "eigenvector": [
+          "-6/5",
+          "1"
+        ],
+        "iterates": [
+          [
+            "-5",
+            "5"
+          ],
+          [
+            "55",
+            "-45"
+          ],
+          [
+            "-545",
+            "455"
+          ],
+          [
+            "5455",
+            "-4545"
+          ],
+          [
+            "-54545",
+            "45455"
+          ]
+        ],
+        "rayleigh_ratio": "-10082719/1008281"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author": "Jeffrey Robert Chasnov",
+      "author_answer_pdf_page_range": [
+        189,
+        189
+      ],
+      "author_answer_raw": "1. We write down the algorithm to solve\n\n                     f ( x, y, z) = 0,      g( x, y, z) = 0,          h( x, y, z) = 0.\n\n   i. Solve the linear system for \u2206xn , \u2206yn and \u2206zn given by\n\n                                                            \u2206xn\n                                  \uf8eb                    \uf8f6\uf8eb         \uf8f6   \uf8eb\n                                                                      \uf8f6\n                                      fx   fy     fz              \u2212f\n                                  \uf8ed gx     gy    gz \uf8f8 \uf8ed \u2206yn \uf8f8 = \uf8ed \u2212 g \uf8f8 .\n                                  \uf8ec                 \uf8f7\uf8ec      \uf8f7 \uf8ec \uf8f7\n\n                                    hx     hy    hz     \u2206zn       \u2212h\n\n  ii. Advance the iterative solution, using\n\n                  xn+1 = xn + \u2206xn ,             yn+1 = yn + \u2206yn ,          zn+1 = zn + \u2206zn .",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact multivariable first-order Taylor linearization; independent full-rank affine Newton solve recovers exact root, wrong update sign rejected.",
+      "locator": "Lecture 33 problem 1",
+      "operation": "three-variable-newton",
+      "pdf_sha256": "7e68e286bae0564e0dea3952e5ea04a2b982318d58f93faeb40923e714ddbeba",
+      "rights": "CC BY 3.0 Hong Kong",
+      "source_id": "chasnov-numerical-2022",
+      "source_pdf_page_range": [
+        82,
+        82
+      ],
+      "source_printed_page": 75,
+      "source_prompt": "1. The algorithm for solving the system of two equations and two unknowns,\n\n                               f ( x, y) = 0,      g( x, y) = 0,\n\nis given by the following two-step process.\n\n   i. Solve the linear system for \u2206xn and \u2206yn given by\n                                              !         !          !\n                                   fx    fy       \u2206xn           \u2212f\n                                                            =        .\n                                   gx    gy       \u2206yn           \u2212g\n\n  ii. Advance the iterative solution, using\n\n                            xn+1 = xn + \u2206xn ,           yn+1 = yn + \u2206yn .\n\n\nWrite down the corresponding algorithm for three equations and three unknowns.",
+      "source_prompt_sha256": "63de79ca488a2e1969e5e6c2f0befc714bbf2493cf031b2e74aff5d0a7016fed",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/numerical-methods-for-engineers.pdf",
+      "task": {
+        "equations": "f(x,y,z)=0,g(x,y,z)=0,h(x,y,z)=0"
+      },
+      "verified_key": {
+        "J": "3x3 matrix of partial derivatives of f,g,h",
+        "advance": "(x,y,z)_(n+1)=(x,y,z)_n+Delta",
+        "step": "J(x_n,y_n,z_n)*Delta=-(f,g,h)^T"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author": "Jeffrey Robert Chasnov",
+      "author_answer_pdf_page_range": [
+        189,
+        190
+      ],
+      "author_answer_raw": "1. We solve\n                    \u03c3 (y \u2212 x ) = 0,        rx \u2212 y \u2212 xz = 0,             xy \u2212 \u03b2z = 0.\n\nBy inspection, the first fixed-point solution is ( x, y, z) = (0, 0, 0), and another two can be\nfound. The first equation yields x = y. Eliminating y from the second equation results in\nx (r \u2212 1 \u2212 z) = 0, with solutions x = 0 or z = r \u2212 1. The x = 0 solution corresponds to the\n\f              PROBLEM SOLUTIONS AND MATLAB LEARNER TEMPLATES                                                       183\n\nfirst fixed-point solution. Substituting y = x and z = r \u2212 1 into the third equation results\nin x2 = \u03b2(r \u2212 1). The square root results in the second and third fixed-point solutions.\nOur three solutions are\n                               q                q                             q                  q\n ( x, y, z) = (0, 0, 0),   (       \u03b2 (r \u2212 1),       \u03b2 (r \u2212 1), r \u2212 1),   (\u2212       \u03b2 (r \u2212 1), \u2212       \u03b2 (r \u2212 1), r \u2212 1).\n\nWhen r = 28, \u03c3 = 10 and \u03b2 = 8/3, the numerical values are\n\n            ( x, y, z) = (0, 0, 0),      (8.48528, 8.48528, 27),         (\u22128.48528, \u22128.48528, 27).",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact elimination x=y then x=0 or z=r\u22121, independent substitution and complete three-root classification under r>1; wrong z rejected.",
+      "locator": "Lecture 34 problem 1",
+      "operation": "lorenz-fixed-points",
+      "pdf_sha256": "7e68e286bae0564e0dea3952e5ea04a2b982318d58f93faeb40923e714ddbeba",
+      "rights": "CC BY 3.0 Hong Kong",
+      "source_id": "chasnov-numerical-2022",
+      "source_pdf_page_range": [
+        84,
+        84
+      ],
+      "source_printed_page": 77,
+      "source_prompt": "1. The fixed-point solutions of the Lorenz equations satisfy\n\n                   \u03c3 (y \u2212 x ) = 0,    rx \u2212 y \u2212 xz = 0,     xy \u2212 \u03b2z = 0.\n\nFind analytically three fixed-point solutions for ( x, y, z) as a function of the parameters\n\u03c3, \u03b2 and r. What are the numerical values for the fixed points when r = 28, \u03c3 = 10 and\n\u03b2 = 8/3?",
+      "source_prompt_sha256": "ff0fa615df4010aefb811f4349b8bf03fa44a54ae813a222c49cd4489c21f6ac",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/numerical-methods-for-engineers.pdf",
+      "task": {
+        "equations": [
+          "sigma*(y-x)=0",
+          "r*x-y-x*z=0",
+          "x*y-beta*z=0"
+        ],
+        "numeric": {
+          "beta": "8/3",
+          "r": 28,
+          "sigma": 10
+        },
+        "positive_parameters": "sigma>0,beta>0; three distinct real roots when r>1"
+      },
+      "verified_key": {
+        "general_roots": [
+          [
+            "0",
+            "0",
+            "0"
+          ],
+          [
+            "sqrt(beta)*sqrt(r - 1)",
+            "sqrt(beta)*sqrt(r - 1)",
+            "r - 1"
+          ],
+          [
+            "-sqrt(beta)*sqrt(r - 1)",
+            "-sqrt(beta)*sqrt(r - 1)",
+            "r - 1"
+          ]
+        ],
+        "numeric_exact": [
+          [
+            "0",
+            "0",
+            "0"
+          ],
+          [
+            "6*sqrt(2)",
+            "6*sqrt(2)",
+            "27"
+          ],
+          [
+            "-6*sqrt(2)",
+            "-6*sqrt(2)",
+            "27"
+          ]
+        ]
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author": "Jeffrey Robert Chasnov",
+      "author_answer_pdf_page_range": [
+        191,
+        192
+      ],
+      "author_answer_raw": "2. We have\n                                \u02c6 h                   \u02c6 h\n                                       f ( x ) dx =         ( a + bx + cx2 ) dx\n                                  0                    0\n                                                                                 h\n                                                               bx2   cx3\n                                                = ( ax +           +     )\n                                                                2     3 0\n                                                       bh2    ch3\n                                                = ah +      +\n                                                        2      3\n                                                         bh ch2\n                                                   \u0012              \u0013\n                                                = h a+       +      .\n                                                          2     3\n\nNow,\n                                               bh ch2\n                          f (h/2) = a +          +    ,              f 00 (h/2) = 2c.\n                                               2   4\nTherefore,\n                    \u02c6 h\n                                             bh ch2\n                                           \u0012        \u0013\n                          f ( x ) dx = h a +   +\n                     0                       2   3\n                                             bh ch2\n                                                         \u0012 2\n                                                               ch2\n                                        \u0012           \u0013              \u0013\n                                                          ch\n                                     = h a+    +      +h     \u2212\n                                             2   4         3    4\n                                             bh ch2\n                                        \u0012           \u0013    \u0012 2\u0013\n                                                          ch\n                                     = h a+    +      +h\n                                             2   4        12\n                                                            h3 00\n                                      = h f (h/2) +            f (h/2).\n                                                            24",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact symbolic integration and independent polynomial midpoint residual; wrong coefficient rejected.",
+      "locator": "Lecture 36 problem 2",
+      "operation": "midpoint-quadratic-error",
+      "pdf_sha256": "7e68e286bae0564e0dea3952e5ea04a2b982318d58f93faeb40923e714ddbeba",
+      "rights": "CC BY 3.0 Hong Kong",
+      "source_id": "chasnov-numerical-2022",
+      "source_pdf_page_range": [
+        89,
+        89
+      ],
+      "source_printed_page": 82,
+      "source_prompt": "2. Let f ( x ) = a + bx + cx2 , where a, b and c are constants. Prove by explicit calculation\nthat                       \u02c6 h\n                                                            h3 00\n                                 f ( x ) dx = h f (h/2) +      f (h/2).\n                            0                               24",
+      "source_prompt_sha256": "723371f19de9cd64259bd0a3f2a936d05d8be224ad659dddb73d8bedfe0e9d1b",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/numerical-methods-for-engineers.pdf",
+      "task": {
+        "f": "a+b*x+c*x^2",
+        "interval": "[0,h]"
+      },
+      "verified_key": {
+        "identity": "integral_0^h f(x) dx = h*f(h/2)+h^3*f''(h/2)/24"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author": "Jeffrey Robert Chasnov",
+      "author_answer_pdf_page_range": [
+        192,
+        193
+      ],
+      "author_answer_raw": "1. We approximate\n                                                            f ( h ) \u2212 f (0)\n                                      f ( x ) \u2248 f (0) +                     x.\n                                                                    h\nThen\n                         \u02c6 h                 \u02c6 h\u0012\n                                                            f ( h ) \u2212 f (0)\n                                                                             \u0013\n                               f ( x ) dx =       f (0) +                   x dx\n                          0                   0                     h\n                                                                            \u0013 h\n                                                        f ( h ) \u2212 f (0) 2\n                                            \u0012\n                                          = f (0) x +                    x\n                                                               2h             0\n                                                      1\n                                          = f (0)h + ( f (h) \u2212 f (0)) h\n                                                      2\n                                            h\n                                          = ( f (0) + f (h)) .\n                                            2\n\f                     PROBLEM SOLUTIONS AND MATLAB LEARNER TEMPLATES                                             186",
+      "author_key_confirmed": true,
+      "independent_certificate": "Independent exact integrating interpolating line and endpoint checks; wrong weight rejected.",
+      "locator": "Lecture 37 problem 1",
+      "operation": "derive-trapezoidal-rule",
+      "pdf_sha256": "7e68e286bae0564e0dea3952e5ea04a2b982318d58f93faeb40923e714ddbeba",
+      "rights": "CC BY 3.0 Hong Kong",
+      "source_id": "chasnov-numerical-2022",
+      "source_pdf_page_range": [
+        91,
+        91
+      ],
+      "source_printed_page": 84,
+      "source_prompt": "1. Derive the trapezoidal rule by approximating f ( x ) by the straight line connecting the\npoints (0, f (0)) and (h, f (h)):\n\n                                                        f ( h ) \u2212 f (0)\n                                    f ( x ) \u2248 f (0) +                   x.\n                                                                h",
+      "source_prompt_sha256": "e6bc442eccc6b7ee59001ed58334974455e14c6b10b87d0c139a9c1c1a01adba",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/numerical-methods-for-engineers.pdf",
+      "task": {
+        "interpolating_line": "f0+(f1-f0)*x/h",
+        "interval": "[0,h]"
+      },
+      "verified_key": {
+        "rule": "h*(f0+f1)/2"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author": "Jeffrey Robert Chasnov",
+      "author_answer_pdf_page_range": [
+        193,
+        194
+      ],
+      "author_answer_raw": "1.\n\n\n\n\n     a) Let g( x ) = a + bx + cx2 . The equations that we want to solve for a, b and c are given\n        by\n\n                                               g (0) = a = f (0),\n                                               g(h) = a + hb + h2 c = f (h),\n                                              g(2h) = a + 2hb + 4h2 c = f (2h),\n\n        or in matrix form                 \uf8eb                   \uf8f6\uf8eb \uf8f6 \uf8eb              \uf8f6\n                                              1   0        0      a       f (0)\n                                          \uf8ed1      h        h2 \uf8f8 \uf8ed b \uf8f8 = \uf8ed f ( h ) \uf8f8 .\n                                          \uf8ec                   \uf8f7\uf8ec \uf8f7 \uf8ec              \uf8f7\n\n                                            1     2h      4h2     c      f (2h)\n\n        We form the augmented matrix and solve by Gaussian elimination:\n\n             \uf8eb                            \uf8f6       \uf8eb                                 \uf8f6\n                 1    0     0    f (0)                1   0     0         f (0)\n             \uf8ed1       h    h2    f ( h ) \uf8f8 \u2192 \uf8ed0           h    h2     f ( h ) \u2212 f (0) \uf8f8\n             \uf8ec                           \uf8f7   \uf8ec                                        \uf8f7\n\n               1      2h   4h2   f (2h)               0   2h   4h2 f (2h) \u2212 f (0)\n                                                                  \uf8eb                                             \uf8f6\n                                                                    1 0 0                     f (0)\n                                                                \u2192 \uf8ed0 h h2                 f ( h ) \u2212 f (0)       \uf8f8.\n                                                                  \uf8ec                                             \uf8f7\n\n                                                                     0   0   2h2     f (2h) \u2212 2 f (h) + f (0)\n\n        Backsubstitution gives\n\n             1                             \u0001\n         c=    2\n                   f (0) \u2212 2 f (h) + f (2h) ,\n            2h\u0012                                                  \u0013\n            1                      1                           \u0001      1                            \u0001\n         b=      f ( h ) \u2212 f (0) \u2212    f (2h) \u2212 2 f (h) + f (0)     =    \u22123 f (0) + 4 f (h) \u2212 f (2h) ,\n            h                      2                                 2h\n         a = f (0).\n\n\n\n\n     b) We approximate f ( x ) by the quadratic polynomial g( x ), that is,\n\n                                  1                                 1\n                                    \u22123 f (0) + 4 f (h) \u2212 f (2h) x + 2 f (0) \u2212 2 f (h) + f (2h) x2 .\n                                                               \u0001                              \u0001\n             f ( x ) \u2248 f (0) +\n                                 2h                                2h\n\f               PROBLEM SOLUTIONS AND MATLAB LEARNER TEMPLATES                                                       187\n\n        Then\n          \u02c6 2h                    \u02c6 2h \u0012\n                                                 1                             \u0001\n                   f ( x ) dx \u2248            f (0) +  \u22123 f (0) + 4 f (h) \u2212 f (2h) x\n           0                       0            2h\n                                                                             \u0013\n                                              1\n                                            + 2 f (0) \u2212 2 f (h) + f (2h) x2 dx\n                                                                        \u0001\n                                             2h\n               \u0012                                                                                                 \u0013 2h\n                        1                                     1\n                           \u22123 f (0) + 4 f (h) \u2212 f (2h) x2 + 2 f (0) \u2212 2 f (h) + f (2h) x3\n                                                      \u0001                               \u0001\n         =         f (0) x +\n                       4h                                   6h                                                       0\n                                                    \u0001 4h                            \u0001\n         = 2h f (0) + h \u22123 f (0) + 4 f (h) \u2212 f (2h) +      f (0) \u2212 2 f (h) + f (2h)\n                                                        3\n           h\n         = ( f (0) + 4 f (h) + f (2h)) .\n           3",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact Vandermonde solve and all three original interpolation residuals; perturbation rejected.",
+      "locator": "Lecture 38 problem 1(a)",
+      "operation": "simpson-quadratic-interpolant",
+      "pdf_sha256": "7e68e286bae0564e0dea3952e5ea04a2b982318d58f93faeb40923e714ddbeba",
+      "rights": "CC BY 3.0 Hong Kong",
+      "source_id": "chasnov-numerical-2022",
+      "source_pdf_page_range": [
+        93,
+        93
+      ],
+      "source_printed_page": 86,
+      "source_prompt": "1. Derive Simpson\u2019s rule by approximating f ( x ) by a quadratic polynomial connecting\nthe points (0, f (0)), (h, f (h)) and (2h, f (2h)).\n\n   a) Let g( x ) = a + bx + cx2 . Determine the values of a, b and c such that g( x ) passes\n      through the points (0, f (0)), (h, f (h)) and (2h, f (2h)).\n\n   b) Use f ( x ) \u2248 g( x ) to derive Simpson\u2019s rule.",
+      "source_prompt_sha256": "c0a090be24ab98de7e3d1aa14b2e0ef0a0c86e3277d1d42276c1fb711f9f4680",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/numerical-methods-for-engineers.pdf",
+      "task": {
+        "nodes": [
+          "0",
+          "h",
+          "2h"
+        ],
+        "polynomial": "a+b*x+c*x^2",
+        "values": [
+          "f0",
+          "f1",
+          "f2"
+        ]
+      },
+      "verified_key": {
+        "coefficients": {
+          "a": "f0",
+          "b": "-(3*f0 - 4*f1 + f2)/(2*h)",
+          "c": "(f0 - 2*f1 + f2)/(2*h**2)"
+        }
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author": "Jeffrey Robert Chasnov",
+      "author_answer_pdf_page_range": [
+        193,
+        194
+      ],
+      "author_answer_raw": "1.\n\n\n\n\n     a) Let g( x ) = a + bx + cx2 . The equations that we want to solve for a, b and c are given\n        by\n\n                                               g (0) = a = f (0),\n                                               g(h) = a + hb + h2 c = f (h),\n                                              g(2h) = a + 2hb + 4h2 c = f (2h),\n\n        or in matrix form                 \uf8eb                   \uf8f6\uf8eb \uf8f6 \uf8eb              \uf8f6\n                                              1   0        0      a       f (0)\n                                          \uf8ed1      h        h2 \uf8f8 \uf8ed b \uf8f8 = \uf8ed f ( h ) \uf8f8 .\n                                          \uf8ec                   \uf8f7\uf8ec \uf8f7 \uf8ec              \uf8f7\n\n                                            1     2h      4h2     c      f (2h)\n\n        We form the augmented matrix and solve by Gaussian elimination:\n\n             \uf8eb                            \uf8f6       \uf8eb                                 \uf8f6\n                 1    0     0    f (0)                1   0     0         f (0)\n             \uf8ed1       h    h2    f ( h ) \uf8f8 \u2192 \uf8ed0           h    h2     f ( h ) \u2212 f (0) \uf8f8\n             \uf8ec                           \uf8f7   \uf8ec                                        \uf8f7\n\n               1      2h   4h2   f (2h)               0   2h   4h2 f (2h) \u2212 f (0)\n                                                                  \uf8eb                                             \uf8f6\n                                                                    1 0 0                     f (0)\n                                                                \u2192 \uf8ed0 h h2                 f ( h ) \u2212 f (0)       \uf8f8.\n                                                                  \uf8ec                                             \uf8f7\n\n                                                                     0   0   2h2     f (2h) \u2212 2 f (h) + f (0)\n\n        Backsubstitution gives\n\n             1                             \u0001\n         c=    2\n                   f (0) \u2212 2 f (h) + f (2h) ,\n            2h\u0012                                                  \u0013\n            1                      1                           \u0001      1                            \u0001\n         b=      f ( h ) \u2212 f (0) \u2212    f (2h) \u2212 2 f (h) + f (0)     =    \u22123 f (0) + 4 f (h) \u2212 f (2h) ,\n            h                      2                                 2h\n         a = f (0).\n\n\n\n\n     b) We approximate f ( x ) by the quadratic polynomial g( x ), that is,\n\n                                  1                                 1\n                                    \u22123 f (0) + 4 f (h) \u2212 f (2h) x + 2 f (0) \u2212 2 f (h) + f (2h) x2 .\n                                                               \u0001                              \u0001\n             f ( x ) \u2248 f (0) +\n                                 2h                                2h\n\f               PROBLEM SOLUTIONS AND MATLAB LEARNER TEMPLATES                                                       187\n\n        Then\n          \u02c6 2h                    \u02c6 2h \u0012\n                                                 1                             \u0001\n                   f ( x ) dx \u2248            f (0) +  \u22123 f (0) + 4 f (h) \u2212 f (2h) x\n           0                       0            2h\n                                                                             \u0013\n                                              1\n                                            + 2 f (0) \u2212 2 f (h) + f (2h) x2 dx\n                                                                        \u0001\n                                             2h\n               \u0012                                                                                                 \u0013 2h\n                        1                                     1\n                           \u22123 f (0) + 4 f (h) \u2212 f (2h) x2 + 2 f (0) \u2212 2 f (h) + f (2h) x3\n                                                      \u0001                               \u0001\n         =         f (0) x +\n                       4h                                   6h                                                       0\n                                                    \u0001 4h                            \u0001\n         = 2h f (0) + h \u22123 f (0) + 4 f (h) \u2212 f (2h) +      f (0) \u2212 2 f (h) + f (2h)\n                                                        3\n           h\n         = ( f (0) + 4 f (h) + f (2h)) .\n           3",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact symbolic polynomial integration and independent equal-weight moment tests; wrong middle weight rejected.",
+      "locator": "Lecture 38 problem 1(b)",
+      "operation": "derive-simpson-rule",
+      "pdf_sha256": "7e68e286bae0564e0dea3952e5ea04a2b982318d58f93faeb40923e714ddbeba",
+      "rights": "CC BY 3.0 Hong Kong",
+      "source_id": "chasnov-numerical-2022",
+      "source_pdf_page_range": [
+        93,
+        93
+      ],
+      "source_printed_page": 86,
+      "source_prompt": "1. Derive Simpson\u2019s rule by approximating f ( x ) by a quadratic polynomial connecting\nthe points (0, f (0)), (h, f (h)) and (2h, f (2h)).\n\n   a) Let g( x ) = a + bx + cx2 . Determine the values of a, b and c such that g( x ) passes\n      through the points (0, f (0)), (h, f (h)) and (2h, f (2h)).\n\n   b) Use f ( x ) \u2248 g( x ) to derive Simpson\u2019s rule.",
+      "source_prompt_sha256": "c0a090be24ab98de7e3d1aa14b2e0ef0a0c86e3277d1d42276c1fb711f9f4680",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/numerical-methods-for-engineers.pdf",
+      "task": {
+        "quadratic_nodes": [
+          "0",
+          "h",
+          "2h"
+        ],
+        "values": [
+          "f0",
+          "f1",
+          "f2"
+        ]
+      },
+      "verified_key": {
+        "rule": "h*(f0+4*f1+f2)/3"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author": "Jeffrey Robert Chasnov",
+      "author_answer_pdf_page_range": [
+        194,
+        194
+      ],
+      "author_answer_raw": "1. We have\n  \u02c6 b\n                       3h                                  3h\n        f ( x ) dx =      ( f0 + 3 f1 + 3 f2 + f3 ) +           ( f3 + 3 f4 + 3 f5 + f6 ) + . . .\n    a                   8                                   8\n                                         3h\n                                       +      ( f n \u22123 + 3 f n \u22122 + 3 f n \u22121 + f n )\n                                          8\n                       3h\n                     =    ( f 0 + 3 f 1 + 3 f 2 + 2 f 3 + 3 f 4 + 3 f 5 + 2 f 6 + \u00b7 \u00b7 \u00b7 + 3 f n \u22122 + 3 f n \u22121 + f n ) ,\n                        8\n\nwhere the first and last terms have a multiple of one, the terms with indices that have a\nremainder of one or two when divided by three have a multiple of three, the terms with\nindices that are a multiple of three have an index of two, and the entire sum is multiplied\nby 3h/8.",
+      "author_key_confirmed": true,
+      "independent_certificate": "General endpoint/panel coefficient counting, independent exact cubic moment checks on 3,6,9,12 subintervals; wrong interior weight rejected.",
+      "locator": "Lecture 39 problem 1",
+      "operation": "composite-simpson-38",
+      "pdf_sha256": "7e68e286bae0564e0dea3952e5ea04a2b982318d58f93faeb40923e714ddbeba",
+      "rights": "CC BY 3.0 Hong Kong",
+      "source_id": "chasnov-numerical-2022",
+      "source_pdf_page_range": [
+        95,
+        95
+      ],
+      "source_printed_page": 88,
+      "source_prompt": "1. Simpson\u2019s 3/8 rule has elementary formula given by\n                    \u02c6 3h\n                                          3h\n                           f ( x ) dx =      ( f (0) + 3 f (h) + 3 f (2h) + f (3h)) .\n                      0                    8\n\nSuppose that f ( x ) is known at the equally spaced points a = x0 , x1 , . . . , xn = b, and n is\na multiple of three. Let f i = f ( xi ) and h = xi+1 \u2212 xi . Find the formula for the composite\nSimpson\u2019s 3/8 rule.",
+      "source_prompt_sha256": "26000c5e3064500e247f8ca9526034eec246d4677cb7efb7de19faacb735ccc6",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/numerical-methods-for-engineers.pdf",
+      "task": {
+        "n": "multiple of3",
+        "nodes": "x_i=a+i*h",
+        "panel_rule": "3h/8*(f0+3f1+3f2+f3)"
+      },
+      "verified_key": {
+        "composite": "3h/8*[f0+f_n+3*sum_(1<=i<n,i mod3!=0) f_i+2*sum_(1<=i<n,i mod3=0) f_i]"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author": "Jeffrey Robert Chasnov",
+      "author_answer_pdf_page_range": [
+        195,
+        195
+      ],
+      "author_answer_raw": "1. For    0   f ( x ) dx with f ( x ) = x3 , we have\n\n                     h                   h4                 h                                5h4\n              S1 =     ( f (0) + f (h)) = ,       S2 =        ( f (0) + 2 f (h/2) + f (h)) =     .\n                     2                   2                  4                                16\n\nSince I = h4 /4, we have\n\n                                                  h4                           h4\n                              E1 = I \u2212 S1 = \u2212        ,      E2 = I \u2212 S2 = \u2212       ,\n                                                  4                            16\n\nand E1 = 4E2 .",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact integral and independent two grid trapezoidal sums, error sign and ratio checked.",
+      "locator": "Lecture 41 problem 1",
+      "operation": "trapezoid-two-grid-error",
+      "pdf_sha256": "7e68e286bae0564e0dea3952e5ea04a2b982318d58f93faeb40923e714ddbeba",
+      "rights": "CC BY 3.0 Hong Kong",
+      "source_id": "chasnov-numerical-2022",
+      "source_pdf_page_range": [
+        99,
+        99
+      ],
+      "source_printed_page": 92,
+      "source_prompt": "1. Consider I =   0    f ( x ) dx with f ( x ) = x3 . Using the trapezoidal rule, compute S1 , S2 ,\nE1 and E2 and show that E1 = 4E2 .",
+      "source_prompt_sha256": "144878b9dda99bc33f1294f1f12fe24ecc51b96be3e361da6740e501a043e5ae",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/numerical-methods-for-engineers.pdf",
+      "task": {
+        "S1": "one trapezoid",
+        "S2": "two equal trapezoids",
+        "f": "x^3",
+        "interval": "[0,h]"
+      },
+      "verified_key": {
+        "E1": "-h**4/4",
+        "E2": "-h**4/16",
+        "I": "h**4/4",
+        "S1": "h**4/2",
+        "S2": "5*h**4/16",
+        "ratio": "4"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author": "Jeffrey Robert Chasnov",
+      "author_answer_pdf_page_range": [
+        197,
+        197
+      ],
+      "author_answer_raw": "1. We use\n\ng i ( x ) = a i ( x \u2212 x i ) 3 + bi ( x \u2212 x i ) 2 + c i ( x \u2212 x i ) + d i ,    for i = 0, . . . , n \u2212 1 and xi \u2264 x \u2264 xi+1 ,\n\nand the additional constraints given by g00 ( x0 ) = y00 and gn0 \u22121 ( xn ) = y0n . The two con-\nstraints yield the two additional equations given by\n\n                                         y00 = c0 ,\n                                         y0n = 3an\u22121 h2n\u22121 + 2bn\u22121 hn\u22121 + cn\u22121 .",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact differentiation of cubic and evaluation at endpoints; wrong derivative coefficient rejected.",
+      "locator": "Lecture 44 problem 1",
+      "operation": "clamped-spline-endpoint-constraints",
+      "pdf_sha256": "7e68e286bae0564e0dea3952e5ea04a2b982318d58f93faeb40923e714ddbeba",
+      "rights": "CC BY 3.0 Hong Kong",
+      "source_id": "chasnov-numerical-2022",
+      "source_pdf_page_range": [
+        105,
+        105
+      ],
+      "source_printed_page": 98,
+      "source_prompt": "1. Let y = f ( x ) have known values ( x0 , y0 ), ( x1 , y1 ), . . . , ( xn , yn ), and define piecewise\ncubic polynomials by\n\ng i ( x ) = a i ( x \u2212 x i ) 3 + bi ( x \u2212 x i ) 2 + c i ( x \u2212 x i ) + d i ,   for i = 0 to n \u2212 1 and xi \u2264 x \u2264 xi+1 .\n\nSuppose that the endpoint slopes f 0 ( x0 ) = y00 and f 0 ( xn ) = y0n are known. From these\ntwo extra conditions, determine two extra constraints on the a, b and c coefficients.",
+      "source_prompt_sha256": "ac695cab6b2307381412949d9cff6ef688dcc6cb2bce7ba45a3d81d5270c02f9",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/numerical-methods-for-engineers.pdf",
+      "task": {
+        "known": "endpoint derivatives y0prime,ynprime",
+        "piece": "g_i(x)=a_i*(x-x_i)^3+b_i*(x-x_i)^2+c_i*(x-x_i)+d_i"
+      },
+      "verified_key": {
+        "left": "y0prime=c0",
+        "right": "ynprime=3*a_(n-1)*h_(n-1)^2+2*b_(n-1)*h_(n-1)+c_(n-1)"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author": "Jeffrey Robert Chasnov",
+      "author_answer_pdf_page_range": [
+        197,
+        198
+      ],
+      "author_answer_raw": "1. The points to interpolate are (0, 0), (1, 1), (2, 1) and (3, 2). With hi = xi+1 \u2212 xi and\n\u03b7i = yi+1 \u2212 yi , we have\n\n                                        hi = 1,           \u03b70 = 1,        \u03b71 = 0,     \u03b72 = 1.\n\nThe not-a-knot condition yields the two equations\n\n                                      b0 \u2212 2b1 + b2 = 0,                 b1 \u2212 2b2 + b3 = 0.\n\nThe full matrix equation for the b-coefficients is then calculated to be\n                                    \uf8eb               \uf8f6\uf8eb \uf8f6 \uf8eb \uf8f6\n                                         \u22122\n                                         1    1   0    b0     0\n                                    \uf8ec               \uf8f7\uf8ec \uf8f7 \uf8ec \uf8f7\n                                    \uf8ec1/3 4/3 1/3  0 \uf8f7 \uf8ecb1 \uf8f7 \uf8ec\u22121\uf8f7\n                                    \uf8ec               \uf8f7\uf8ec \uf8f7 = \uf8ec \uf8f7.\n                                                    \uf8f8 \uf8edb2 \uf8f8 \uf8ed 1\uf8f8\n                                    \uf8ec 0  1/3 4/3 1/3\uf8f7 \uf8ec \uf8f7 \uf8ec \uf8f7\n                                    \uf8ed\n                                      0   1  \u22122   1    b3     0\n\nWe can use Matlab as a calculator to solve for b, and then find a, c and d:\n                             \uf8eb  \uf8f6\n                           \u22123/2                        \uf8eb \uf8f6                   \uf8eb           \uf8f6         \uf8eb \uf8f6\n                         \uf8ec      \uf8f7                       1                        13/6               0\n                         \uf8ec\u22121/2\uf8f7                      1\uf8ec \uf8f7\n                       b=\uf8ec      \uf8f7,                a = \uf8ed1\uf8f8 ,              c = \uf8ed 1/6 \uf8f8 ,         d = \uf8ed1\uf8f8 .\n                         \uf8ec                                                   \uf8ec     \uf8f7               \uf8ec \uf8f7\n                         \uf8ed 1/2\uf8f8\n                                \uf8f7                    3\n                                                        1                          1/6              1\n                            3/2\n\nThe three interpolating cubic polynomials are given by\n\n                                           1 3 3 2 13\n                                 g0 ( x ) =  x \u2212 x + x,\n                                           3      2      6\n                                           1           1           1\n                                 g1 ( x ) = ( x \u2212 1)3 \u2212 ( x \u2212 1)2 + ( x \u2212 1) + 1,\n                                           3           2           6\n                                           1           1           1\n                                 g2 ( x ) = ( x \u2212 2)3 + ( x \u2212 2)2 + ( x \u2212 2) + 1.\n                                           3           2           6\n\f                  PROBLEM SOLUTIONS AND MATLAB LEARNER TEMPLATES                                                  191\n\nIf fact, because of the not-a-knot condition, g0 = g1 = g2 . The points and the cubic spline\ninterpolant are plotted below.\n\n\n                        2\n\n                       1.8\n\n                       1.6\n\n                       1.4\n\n                       1.2\n\n                        1\n\n                       0.8\n\n                       0.6\n\n                       0.4\n\n                       0.2\n\n                        0\n                             0           0.5           1           1.5              2       2.5       3",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact independent spline matrix solve and global cubic interpolation, continuity through all derivative orders and both knot constraints; altered interpolant rejected.",
+      "locator": "Lecture 45 problem 1",
+      "operation": "not-a-knot-cubic-spline",
+      "pdf_sha256": "7e68e286bae0564e0dea3952e5ea04a2b982318d58f93faeb40923e714ddbeba",
+      "rights": "CC BY 3.0 Hong Kong",
+      "source_id": "chasnov-numerical-2022",
+      "source_pdf_page_range": [
+        108,
+        108
+      ],
+      "source_printed_page": 101,
+      "source_prompt": "1. Consider the points (0, 0), (1, 1), (2, 1) and (3, 2). Using the not-a-knot condition,\ndetermine the four-by-four matrix equation for the b coefficients. Solve for the b\u2019s as well\nas the a\u2019s, c\u2019s and d\u2019s, and thus find the cubic spline interpolant. Plot your result. You\nmay use Matlab to assist in your algebra.",
+      "source_prompt_sha256": "0452daacb7a2a8a1fc8ebdd01441611e22a0e382f6a7f6796ac1cad98061c262",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/numerical-methods-for-engineers.pdf",
+      "task": {
+        "boundary_condition": "not-a-knot",
+        "plot": "plot through four specified points",
+        "points": [
+          [
+            0,
+            0
+          ],
+          [
+            1,
+            1
+          ],
+          [
+            2,
+            1
+          ],
+          [
+            3,
+            2
+          ]
+        ]
+      },
+      "verified_key": {
+        "b": [
+          "-3/2",
+          "-1/2",
+          "1/2",
+          "3/2"
+        ],
+        "global_curve": "x**3/3 - 3*x**2/2 + 13*x/6",
+        "matrix_b": [
+          [
+            "1",
+            "-2",
+            "1",
+            "0"
+          ],
+          [
+            "1/3",
+            "4/3",
+            "1/3",
+            "0"
+          ],
+          [
+            "0",
+            "1/3",
+            "4/3",
+            "1/3"
+          ],
+          [
+            "0",
+            "1",
+            "-2",
+            "1"
+          ]
+        ],
+        "pieces": [
+          {
+            "a": "1/3",
+            "b": "-3/2",
+            "c": "13/6",
+            "d": "0",
+            "interval": [
+              0,
+              1
+            ]
+          },
+          {
+            "a": "1/3",
+            "b": "-1/2",
+            "c": "1/6",
+            "d": "1",
+            "interval": [
+              1,
+              2
+            ]
+          },
+          {
+            "a": "1/3",
+            "b": "1/2",
+            "c": "1/6",
+            "d": "1",
+            "interval": [
+              2,
+              3
+            ]
+          }
+        ],
+        "plot_instruction": "All three pieces equal this single cubic on [0,3]; plot it through the four specified points.",
+        "rhs": [
+          "0",
+          "-1",
+          "1",
+          "0"
+        ]
+      },
+      "wrong_key_control_refused": true
+    }
+  ],
+  "review_only": true,
+  "schema": 1,
+  "source_id": "chasnov-numerical-2022"
+}

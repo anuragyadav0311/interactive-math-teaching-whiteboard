@@ -19,7 +19,7 @@ primary links are retained:
   https://www.jirka.org/diffyqs/ . 466 pp, exact reviewed PDF SHA-256
   `1641e6219105402578b688d92a93cf202354c49f11135bc9a5180382fa2add7e`.
   51 initially imported; the subsequent digest-pinned reviewed corpus retains 169 v1
-  records, plus 43 and 114 optional indexed v2 parts (326 total).
+  records, plus 43, 114 and 23 optional indexed v2 parts (349 total).
 - *Guide to Cultivating Complex Analysis: Working the Complex Field*, version
   1.10, November 5, 2026, © 2019–2026 Jiří Lebl.
   Original: https://www.jirka.org/ca/ca.pdf ; rights/version page:
@@ -46,9 +46,9 @@ from other sources or the separate software in this collection.
 
 All adapted question and checked-key records derived from the exact
 *Notes on Diffy Qs* author work in the legacy and optional indexed corpus
-remain CC BY-SA 4.0 International (326 distinct full exercise-part records
+remain CC BY-SA 4.0 International (349 distinct full exercise-part records
 in the current optional index, including 169 in legacy v1). Together with
-the eight *Guide to Cultivating Complex Analysis* records, 334 indexed
+the eight *Guide to Cultivating Complex Analysis* records, 357 indexed
 Lebl-derived adaptations carry the separate rights above. See
 [INDEXED-V2.md](INDEXED-V2.md) for exact pack pins and counts.
 
@@ -64,3 +64,12 @@ reviewed exercise parts. Extracted source text and mathematical keys in
 that folder and its compiled pack are CC BY-SA 4.0; software proof
 scripts remain independent software. No rights are claimed in
 separately copyrighted third-party materials.
+
+The separate `engineering-author-68/` folder additionally redistributes 18
+exact author source units from the same Lebl commit and 23 independently
+checked wave-equation exercise parts in `reviewed-engineering-68.json`,
+under these same CC BY-SA4.0 terms. The other 45 parts in this mixed pack
+are Jeffrey Robert Chasnov adaptations under their original CC BY3.0 Hong
+Kong terms and are separately identified by source ID; this notice does not
+change their license or the software license. See the separate
+[pack rights and excerpt manifest](engineering-author-68/README.md).

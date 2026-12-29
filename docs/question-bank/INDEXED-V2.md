@@ -1,11 +1,13 @@
 # Versioned reviewed question library: indexed v2
 
 The existing v1 catalogue, compiler input and SHA pin remain exactly 544
-questions / 73 topics / 15 source works. This separate candidate contains
-722 verified records / 97 topics / 16 actual source works in v2:
+questions / 73 topics / 15 source works. This optional exact corpus contains
+790 verified records / 111 topics / 16 actual source works in v2:
 544 unchanged record objects plus the previous 64 independently reviewed
 exercise parts (43 Jiří Lebl, 21 Matthew Boelkins) and 114 additional
-independently reviewed Jiří Lebl exercise parts. This is not the entire
+independently reviewed Jiří Lebl exercise parts, plus 68 checked authored
+parts from Lebl wave equations and Jeffrey Robert Chasnov vector calculus
+and numerical methods. This is not the entire
 853-unit pending source inventory, a claim all textbooks were ingested, or
 a generated-question count. Raw pending material is never served.
 
@@ -47,15 +49,15 @@ is updated deliberately and separately, never automatically by the curator.
 - Exact new compiled `reviewed-engineering-114.json`:
   132,487 bytes, SHA-256
   `cf174a96c86795e694b5cb756ab98c18b033167bbcb2b8827100f73c3666a736`.
-- Current three-pack manifest revision
+- Previous three-pack manifest revision
   `6bc768e3bf9d37033a5b5c88fab6dfaa8a99b7b6c242464a095b30592631c189`.
-  Both previous pack bytes are unmodified. 722 unique complete exercise
+  Both previous pack bytes were unmodified. 722 unique complete exercise
   fingerprints, IDs and exact source-part locators across the sealed index.
 - 114 new original author parts from 87 distinct printed exercise units,
   including 43 supplied author key parts independently checked. 15 Easy,
   69 Standard, 30 Challenge; structural, not empirical student calibration.
-  Total 165 Easy, 346 Standard, 211 Challenge, across 97 topics and 16 works.
-- Added 89 engineering, 17 calculus and 8 linear-algebra parts. Current branch
+  At that stage: 165 Easy, 346 Standard, 211 Challenge, across 97 topics and 16 works.
+- Added 89 engineering, 17 calculus and 8 linear-algebra parts. Third-pack branch
   counts: calculus148, algebra61, linear algebra219, statistics53,
   proofs/discrete24, engineering217. Fifteen coherent new topics span matrix
   exponential/IVP, matrix powers, Taylor/radius/reindex, convolution,
@@ -165,11 +167,56 @@ and neither a hidden notes part nor external relationship is fetched. The
 existing 256-exclusion safety boundary is explicit; if reached, the teacher
 can clear prior history or use a narrower selection. No silent truncation.
 
+## Fourth independently certified source pack (68 parts)
+
+The exact additional data artifact `reviewed-engineering-68.json` is 89,011
+bytes, SHA-256 `9252d9981150058b754dc82c34b22ec27b03a7050da084e89eeab9ffe459d072`.
+Its four-pack manifest revision is
+`51f6420cc35794715530fb5a4533d4f622eb8bac28b17395eba734774098b464`.
+All original 544 + 64 + 114 record objects and pack bytes remain individually
+identical. The whole indexed optional corpus has **790** separately verified
+stored exercise parts, **111** topics, **16** actual source works. The legacy
+v1 endpoint still provides only 544 exact records, and the indexed flag
+still defaults off. Of the new 68 parts, 23 are exact Jiří Lebl exercises and
+45 are exact Jeffrey Robert Chasnov exercises (22 vector calculus and 23
+numerical methods) from 49 actual numbered source units. All source books
+already exist in the catalogue; no artificial new book count. 56 authored
+key parts were independently confirmed, and all 68 independent wrong-key
+controls refused; 10 Easy, 41 Standard and 17 Challenge, structural rather
+than empirically calibrated tiers. Resulting totals: Easy175, Standard387,
+Challenge228. Branch counts: engineering285, calculus148, algebra61, linear
+algebra219, statistics53, proofs/discrete24.
+
+Fourteen coherent new engineering topics cover finite/fixed string modes;
+Fourier vibrating strings; d'Alembert reflections/piecewise snapshots;
+conservative fields and gradients; flux/divergence; Green/Stokes; singular
+sources/vortices; root-method convergence; roots of unity; computational
+cost/sums; numerical matrix iteration; nonlinear systems; quadrature/error;
+and cubic splines. The original authored subpart contexts remain standalone,
+including data needed for the secant proof, reflected samples, piecewise
+wave solutions, exact cubic spline matrix and plot-ready function, and
+singular-domain scope. Where an original exercise states an identity to prove,
+the question retains that premise and the private key gives the checked proof.
+No generated variant is counted. No exact prior source unit overlap, repeated
+structured tasks or repeated normalized complete question text. Related
+source subparts that investigate different requested methods/targets remain
+explicitly distinct. Prior source coverage and raw pending inventory remain
+bounded; this is not all questions from these books or complete mathematics.
+
+The independently checked receipt inputs and 49-unit exact licensed excerpt
+fixture are in [engineering-author-68](engineering-author-68/README.md).
+Run `python docs/question-bank/build_engineering_wave_vector_numerical_pack.py --replay --out /new/regular/path.json`
+to recompute all three exact original receipts offline and regenerate the
+compiled artifact byte-for-byte. This pack is mixed licensed data: Lebl
+CC BY-SA 4.0 International and Chasnov CC BY 3.0 Hong Kong, identified by
+source ID and source/worksheet attribution. No protected textbook copying,
+whole PDFs, external provider, deployed service, or automated activation.
+
 ## Verification requirements
 
 Focused role/API, read-only seal tamper, stale/cross-topic cursor, full exact
-722 retrieval and second-set exclusions, source/answer-free page equivalence
-including all 97 topic x 3 tiers, wrong-source/wrong-key controls; client
+790 retrieval and second-set exclusions, source/answer-free page equivalence
+including all 111 topic x 3 tiers, wrong-source/wrong-key controls; client
 strict decoding, session revocation and cancellation; real compiled browser
 both v2 and v1/off modes, actual teacher/student and narrow UI, actual student
 and private review PDF content and rights. Full SQLite/PostgreSQL, frontend

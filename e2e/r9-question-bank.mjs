@@ -68,11 +68,11 @@ try{
   }else{
     const bank=dialog.getByRole('region',{name:'Source question bank'})
     await bank.getByLabel('Question bank topic').waitFor()
-    check('actual AI tools entry opens the source library first',await btn(dialog,'Question bank').getAttribute('aria-pressed')==='true'&&await bank.getByText(indexed?'722 stored':'544 stored',{exact:true}).count()===1)
+    check('actual AI tools entry opens the source library first',await btn(dialog,'Question bank').getAttribute('aria-pressed')==='true'&&await bank.getByText(indexed?'790 stored':'544 stored',{exact:true}).count()===1)
     if(indexed)check('indexed opening fetches compact metadata and topic pages only, not matching/source pages or legacy catalogue',teacher.requests.some(r=>r.path.endsWith('/question-bank/v2/topics'))&&teacher.requests.every(r=>!r.path.endsWith('/question-bank/v2/matching')&&!r.path.endsWith('/question-bank/v2/sources')&&!r.path.endsWith('/question-bank')))
     check('all six branches have actual authentic exercise coverage', (await bank.getByLabel('Question bank maths branch').locator('option').allTextContents()).filter(t=>/\([1-9][0-9]*\)$/.test(t)).length===6)
     const seeded=JSON.parse(readFileSync(new URL('../backend/app/assistance/question_bank_catalogue.json',import.meta.url),'utf8'))
-    if(indexed){for(const name of ['reviewed-author-64.json','reviewed-engineering-114.json']){const extra=JSON.parse(readFileSync(new URL('../backend/app/assistance/question_bank_packs/'+name,import.meta.url),'utf8'));seeded.questions.push(...extra.questions);seeded.topics.push(...extra.topics)}}
+    if(indexed){for(const name of ['reviewed-author-64.json','reviewed-engineering-114.json','reviewed-engineering-68.json']){const extra=JSON.parse(readFileSync(new URL('../backend/app/assistance/question_bank_packs/'+name,import.meta.url),'utf8'));seeded.questions.push(...extra.questions);seeded.topics.push(...extra.topics)}}
     const tiers=['Easy','Standard','Challenge']
     const branchLabels={'calculus':'Calculus','algebra':'Algebra & functions','linear-algebra':'Linear algebra & geometry','statistics':'Probability & statistics','proofs':'Proofs & discrete maths','engineering':'Engineering mathematics'}
     const options=await bank.getByLabel('Question bank maths branch').locator('option').allTextContents()
@@ -122,7 +122,10 @@ try{
     const imported=bank.getByRole('region',{name:'Imported source books'})
     await imported.locator('article').first().waitFor()
     if(indexed)check('source library is loaded only on explicit expansion via bounded indexed source page',teacher.requests.some(r=>r.path.endsWith('/question-bank/v2/sources')&&r.method==='GET'&&!r.body))
-    const johnsonArticle=imported.locator('article').filter({hasText:'Fundamentals of Electrical Engineering I'});check('engineering source library exposes seven actual author titles and separate per-title counts',await imported.locator('article').count()===7&&await imported.getByText('19 stored',{exact:true}).count()===1&&await imported.getByText('16 stored',{exact:true}).count()===2&&await johnsonArticle.getByText('16 stored',{exact:true}).count()===1&&await johnsonArticle.getByText(/Don H. Johnson/).count()===1&&await imported.getByText('8 stored',{exact:true}).count()===2&&await imported.getByText('10 stored',{exact:true}).count()===1&&await imported.getByText(indexed?'140 stored':'51 stored',{exact:true}).count()===1)
+    const books=[['Differential Equations for Engineers',19],['Matrix Algebra for Engineers',16],['Fundamentals of Electrical Engineering I',16],['Numerical Methods for Engineers',indexed?31:8],['Vector Calculus for Engineers',indexed?32:10],['Guide to Cultivating Complex Analysis',8],['Notes on Diffy Qs: Differential Equations for Engineers',indexed?163:51]]
+    const bookChecks=[]
+    for(const [title,count] of books){const article=imported.locator('article').filter({has:p.getByText(title,{exact:true})});bookChecks.push(await article.count()===1&&await article.getByText(count+' stored',{exact:true}).count()===1)}
+    const johnsonArticle=imported.locator('article').filter({hasText:'Fundamentals of Electrical Engineering I'});check('engineering source library exposes seven actual author titles and separate exact per-title counts',await imported.locator('article').count()===7&&bookChecks.every(Boolean)&&await johnsonArticle.getByText(/Don H. Johnson/).count()===1,{books,bookChecks})
     await bank.getByText('Reference books (metadata only)',{exact:true}).click()
     const references=bank.getByRole('region',{name:'Engineering reference books'})
     check('metadata-only standard references are clearly excluded from imported count',await references.locator('article').count()===10&&await references.getByText('Reference only — permission required',{exact:true}).count()===10)
@@ -277,6 +280,45 @@ try{
       check('three source-grounded calculus radius questions retrieve without AI or templates',series.questions.length===3&&series.questions.every(q=>q.source.author==='Jiří Lebl'&&q.answer.some(t=>t.startsWith('Radius of convergence:'))))
       await bank.getByText(/3 of 10 stored exercises retrieved/).waitFor()
       await btn(bank,'Allow previously retrieved exercises').click()
+      // The fourth compiled pack is exactly 68 verified authored parts, no
+      // arbitrary pending/AI rows. Exercise three materially distinct source
+      // and presentation paths (long piecewise key, distributions, spline).
+      await bank.getByLabel('Question bank maths branch').selectOption('engineering')
+      await bank.getByLabel('Question bank topic').selectOption('eng-dalembert-reflections')
+      await bank.getByLabel('Question bank difficulty').selectOption('Challenge')
+      i=teacher.receipts.length;await btn(bank,'Retrieve stored questions').click()
+      const waves=await until(()=>teacher.receipts[i],'authored wave and dAlembert problems')
+      check('four actual wave problems retrieve exact private piecewise and sketch keys',waves.questions.length===4&&waves.questions.every(q=>q.source.author==='Jiří Lebl')&&waves.questions.some(q=>q.id==='lebl-diffyqs-4-8-4-b'&&q.answer.length===9)&&waves.questions.some(q=>q.id==='lebl-diffyqs-4-8-6'&&q.answer.some(t=>t.includes('vertices:'))))
+      await bank.getByText(/4 of 10 stored exercises retrieved/).waitFor()
+      check('private wave keys are hidden before explicit review',await bank.getByLabel('Private checked answer').count()===0)
+      await btn(bank,'Show private answer key').click()
+      dl=p.waitForEvent('download');await btn(bank,'Export private teacher review PDF').click();fp=join(evidence,'indexed-68-wave-teacher.pdf');await (await dl).saveAs(fp);pdf=execFileSync('pdftotext',[fp,'-'],{encoding:'utf8'}).replace(/\s+/g,' ')
+      check('wave PDF teacher key contains nine-piece result and sketch vertices with CC BY-SA',pdf.includes('PRIVATE TEACHER KEY')&&pdf.includes('CC BY-SA 4.0')&&pdf.includes('vertices:')&&pdf.includes('t=2: y ='))
+      await btn(bank,'Preview student worksheet').click();dl=p.waitForEvent('download');await btn(p,'Download student worksheet PDF').click();fp=join(evidence,'indexed-68-wave-student.pdf');await (await dl).saveAs(fp);pdf=execFileSync('pdftotext',[fp,'-'],{encoding:'utf8'}).replace(/\s+/g,' ')
+      check('wave student PDF retains exercise premises and attribution without teacher-only vertices or answers',pdf.includes('Jiri Lebl')&&pdf.includes('Sketch the solution')&&!pdf.includes('PRIVATE TEACHER KEY')&&!pdf.includes('vertices:')&&!pdf.includes('t=2: y ='))
+      await btn(p,'Back to teacher review').click();await btn(bank,'Allow previously retrieved exercises').click()
+      await bank.getByLabel('Question bank topic').selectOption('eng-singular-vector-fields')
+      await bank.getByLabel('Question bank difficulty').selectOption('Challenge')
+      i=teacher.receipts.length;await btn(bank,'Retrieve stored questions').click()
+      const vector=await until(()=>teacher.receipts[i],'authored vector distribution exercises')
+      check('three Chasnov singular-field tasks retain exact private distribution and punctured-domain reasoning',vector.questions.length===3&&vector.questions.every(q=>q.source.author==='Jeffrey Robert Chasnov')&&vector.questions.some(q=>q.answer.some(t=>t.includes('Lambda*delta_3(position)')))&&vector.questions.some(q=>q.answer.some(t=>t.includes('Gamma*delta(x)*delta(y)'))))
+      await bank.getByText(/3 of 10 stored exercises retrieved/).waitFor();await btn(bank,'Show private answer key').click()
+      dl=p.waitForEvent('download');await btn(bank,'Export private teacher review PDF').click();fp=join(evidence,'indexed-68-vector-teacher.pdf');await (await dl).saveAs(fp);pdf=execFileSync('pdftotext',[fp,'-'],{encoding:'utf8'}).replace(/\s+/g,' ')
+      check('vector teacher PDF includes checked singular-source and vortex keys and CC BY attribution',pdf.includes('PRIVATE TEACHER KEY')&&pdf.includes('CC BY 3.0 HK')&&pdf.includes('Lambda*delta_3(position)')&&pdf.includes('Gamma*delta(x)*delta(y)'))
+      await btn(bank,'Preview student worksheet').click();dl=p.waitForEvent('download');await btn(p,'Download student worksheet PDF').click();fp=join(evidence,'indexed-68-vector-student.pdf');await (await dl).saveAs(fp);pdf=execFileSync('pdftotext',[fp,'-'],{encoding:'utf8'}).replace(/\s+/g,' ')
+      check('vector student PDF retains author and singular exercise scope without distribution keys',pdf.includes('Jeffrey Robert Chasnov')&&pdf.includes('singular at the origin')&&!pdf.includes('PRIVATE TEACHER KEY')&&!pdf.includes('Lambda*delta_3(position)')&&!pdf.includes('Gamma*delta(x)*delta(y)'))
+      await btn(p,'Back to teacher review').click();await btn(bank,'Allow previously retrieved exercises').click()
+      await bank.getByLabel('Question bank topic').selectOption('eng-cubic-splines')
+      await bank.getByLabel('Question bank difficulty').selectOption('Challenge')
+      i=teacher.receipts.length;await btn(bank,'Retrieve stored questions').click()
+      const spline=await until(()=>teacher.receipts[i],'authored not-a-knot spline')
+      check('actual numerical spline task is standalone and exact answer has 4x4 system and plot-ready cubic',spline.questions.length===1&&spline.questions[0].id==='chasnov-numerical-l45-1'&&spline.questions[0].question.join(' ').includes('(3, 2)')&&spline.questions[0].answer.some(t=>t.includes('x^3/3 - 3*x^2/2 + 13*x/6')))
+      await bank.getByText(/1 of 10 stored exercises retrieved/).waitFor();await btn(bank,'Show private answer key').click()
+      dl=p.waitForEvent('download');await btn(bank,'Export private teacher review PDF').click();fp=join(evidence,'indexed-68-spline-teacher.pdf');await (await dl).saveAs(fp);pdf=execFileSync('pdftotext',[fp,'-'],{encoding:'utf8'}).replace(/\s+/g,' ')
+      check('spline teacher PDF includes exact matrix solution and plot-ready cubic',pdf.includes('PRIVATE TEACHER KEY')&&pdf.includes('CC BY 3.0 HK')&&pdf.includes('b vector:')&&pdf.includes('Plot y=x^3/3'))
+      await btn(bank,'Preview student worksheet').click();dl=p.waitForEvent('download');await btn(p,'Download student worksheet PDF').click();fp=join(evidence,'indexed-68-spline-student.pdf');await (await dl).saveAs(fp);pdf=execFileSync('pdftotext',[fp,'-'],{encoding:'utf8'}).replace(/\s+/g,' ')
+      check('spline student PDF contains real author task and no matrix result or private curve',pdf.includes('Jeffrey Robert Chasnov')&&pdf.includes('not-a-knot')&&!pdf.includes('PRIVATE TEACHER KEY')&&!pdf.includes('b vector:')&&!pdf.includes('Plot y=x^3/3'))
+      await btn(p,'Back to teacher review').click();await btn(bank,'Allow previously retrieved exercises').click()
     }
     const baselinePosts=teacher.requests.filter(r=>r.method==='POST'&&bankRequest(r.path)).length
     const baselineReceipts=teacher.receipts.length

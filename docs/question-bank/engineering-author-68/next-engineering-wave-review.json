@@ -1,0 +1,840 @@
+{
+  "activated": false,
+  "counts": {
+    "author_key_parts_confirmed": 11,
+    "reviewed_wave_parts": 23,
+    "source_units": 18,
+    "wrong_key_controls_refused": 23
+  },
+  "records": [
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Exact original finite-mode decomposition, PDE and both endpoint residuals, both initial conditions; separate d\u2019Alembert identity when requested. Wrong displacement rejected.",
+      "locator": "4.7.3",
+      "operation": "finite-wave-solution",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 4710,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-fourier-and-pde.tex",
+      "source_prompt": "Solve\n\\begin{equation*}\n\\begin{array}{ll}\ny_{tt} = 9 y_{xx}  & \\qquad \\text{for } \\; 0 < x < 1 \\text{ and } t > 0,  \\\\\ny(0,t) = y(1,t) = 0 & \\qquad \\text{for } \\; t > 0 ,  \\\\\ny(x,0) = \\sin (3\\pi x) + \\frac{1}{4} \\sin (6 \\pi x) & \\qquad \\text{for } \\; 0 < x < 1 , \\\\\ny_t(x,0) = 0 & \\qquad \\text{for } \\; 0 < x < 1 .\n\\end{array}\n\\end{equation*}",
+      "source_prompt_sha256": "63488412fe9ebfc9e605b5681749a4b8f57e6837e52e09bddf19e54841c9f800",
+      "source_start_line": 4700,
+      "task": {
+        "L": "1",
+        "boundary": "zero displacement both ends",
+        "initial": "sin(3*pi*x) + sin(6*pi*x)/4",
+        "initial_velocity": "0",
+        "method": "separated modes",
+        "speed": "3"
+      },
+      "verified_key": {
+        "solution": "sin(3*pi*x)*cos(9*pi*t) + sin(6*pi*x)*cos(18*pi*t)/4"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Exact original finite-mode decomposition, PDE and both endpoint residuals, both initial conditions; separate d\u2019Alembert identity when requested. Wrong displacement rejected.",
+      "locator": "4.7.4",
+      "operation": "finite-wave-solution",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 4722,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-fourier-and-pde.tex",
+      "source_prompt": "Solve\n\\begin{equation*}\n\\begin{array}{ll}\ny_{tt} = 4 y_{xx} & \\qquad \\text{for } \\; 0 < x < 1 \\text{ and } t > 0, \\\\\ny(0,t) = y(1,t) = 0 & \\qquad \\text{for } \\; t > 0,  \\\\\ny(x,0) = \\sin (3\\pi x) + \\frac{1}{4} \\sin (6 \\pi x) & \\qquad \\text{for } \\; 0 < x < 1 , \\\\\ny_t(x,0) = \\sin (9 \\pi x) & \\qquad \\text{for } \\; 0 < x < 1 .\n\\end{array}\n\\end{equation*}",
+      "source_prompt_sha256": "1e4cc288c665c519b83513b09151d74a5f3a5902ec3bfc6a1792689b39311500",
+      "source_start_line": 4712,
+      "task": {
+        "L": "1",
+        "boundary": "zero displacement both ends",
+        "initial": "sin(3*pi*x) + sin(6*pi*x)/4",
+        "initial_velocity": "sin(9*pi*x)",
+        "method": "separated modes",
+        "speed": "2"
+      },
+      "verified_key": {
+        "solution": "sin(18*pi*t)*sin(9*pi*x)/(18*pi) + sin(3*pi*x)*cos(6*pi*t) + sin(6*pi*x)*cos(12*pi*t)/4"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "$\ny(x,t)\n=\n\\sin(x)\n\\bigl(\\sin(t) + \\cos(t)\\bigr)\n$",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact original finite-mode decomposition, PDE and both endpoint residuals, both initial conditions; separate d\u2019Alembert identity when requested. Wrong displacement rejected.",
+      "locator": "4.7.101",
+      "operation": "finite-wave-solution",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 4785,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-fourier-and-pde.tex",
+      "source_prompt": "Solve\n\\begin{equation*}\n\\begin{array}{ll}\ny_{tt} = y_{xx}  & \\qquad \\text{for } \\; 0 < x < \\pi, t > 0,  \\\\\ny(0,t) = y(\\pi,t) = 0 & \\qquad \\text{for } \\; t > 0,  \\\\\ny(x,0) = \\sin(x) & \\qquad \\text{for } \\; 0 < x < \\pi , \\\\\ny_t(x,0) = \\sin(x) & \\qquad \\text{for } \\; 0 < x < \\pi .\n\\end{array}\n\\end{equation*}",
+      "source_prompt_sha256": "a8290becb3a63ba6afd9b97e6916a25ddbcd2afdb0eea85d2c8752efefd398f1",
+      "source_start_line": 4767,
+      "task": {
+        "L": "pi",
+        "boundary": "zero displacement both ends",
+        "initial": "sin(x)",
+        "initial_velocity": "sin(x)",
+        "method": "separated modes",
+        "speed": "1"
+      },
+      "verified_key": {
+        "solution": "sin(t)*sin(x) + sin(x)*cos(t)"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "$y(x,t)\n=\n\\frac{1}{5 \\pi}\n\\sin (\\pi x)\n\\sin (5 \\pi t)\n+\n\\frac{1}{100 \\pi}\n\\sin(2\\pi x)\n\\sin(10\\pi t)$",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact original finite-mode decomposition, PDE and both endpoint residuals, both initial conditions; separate d\u2019Alembert identity when requested. Wrong displacement rejected.",
+      "locator": "4.7.102",
+      "operation": "finite-wave-solution",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 4808,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-fourier-and-pde.tex",
+      "source_prompt": "Solve\n\\begin{equation*}\n\\begin{array}{ll}\ny_{tt} = 25 y_{xx} & \\qquad \\text{for } \\; 0 < x < 2 \\text{ and } t > 0,  \\\\\ny(0,t) = y(2,t) = 0 & \\qquad \\text{for } \\; t > 0, \\\\\ny(x,0) = 0 & \\qquad \\text{for } \\; 0 < x < 2 , \\\\\ny_t(x,0) = \\sin(\\pi x) + 0.1 \\sin(2\\pi x) & \\qquad \\text{for } \\; 0 < x < 2 .\n\\end{array}\n\\end{equation*}",
+      "source_prompt_sha256": "353a478e3592d424cde45d1097662988cbe8cd1de578cfe3076db71931d538d7",
+      "source_start_line": 4787,
+      "task": {
+        "L": "2",
+        "boundary": "zero displacement both ends",
+        "initial": "0",
+        "initial_velocity": "sin(pi*x) + sin(2*pi*x)/10",
+        "method": "separated modes",
+        "speed": "5"
+      },
+      "verified_key": {
+        "solution": "sin(5*pi*t)*sin(pi*x)/(5*pi) + sin(10*pi*t)*sin(2*pi*x)/(100*pi)"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Exact original finite-mode decomposition, PDE and both endpoint residuals, both initial conditions; separate d\u2019Alembert identity when requested. Wrong displacement rejected.",
+      "locator": "4.8.2",
+      "operation": "finite-wave-solution",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 5291,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-fourier-and-pde.tex",
+      "source_prompt": "Using the d'Alembert solution solve $y_{tt} = 4y_{xx}$, $0 < x < \\pi$, $t >\n0$,\n$y(0,t) = y(\\pi, t) = 0$, $y(x,0) = \\sin x$, and\n$y_t(x,0) = \\sin x$.  Hint: Note that $\\sin x$ is the odd periodic extension of\n$y(x,0)$ and $y_t(x,0)$.",
+      "source_prompt_sha256": "fb6007b1f0932f5405c8cfcf08d94e8f6fd2aeb75f86dfa231268955ccd1b112",
+      "source_start_line": 5285,
+      "task": {
+        "L": "pi",
+        "boundary": "zero displacement both ends",
+        "initial": "sin(x)",
+        "initial_velocity": "sin(x)",
+        "method": "d'Alembert",
+        "speed": "2"
+      },
+      "verified_key": {
+        "solution": "sin(2*t)*sin(x)/2 + sin(x)*cos(2*t)"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Exact original finite-mode decomposition, PDE and both endpoint residuals, both initial conditions; separate d\u2019Alembert identity when requested. Wrong displacement rejected.",
+      "locator": "4.8.3",
+      "operation": "finite-wave-solution",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 5297,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-fourier-and-pde.tex",
+      "source_prompt": "Using the d'Alembert solution solve $y_{tt} = 2y_{xx}$, $0 < x < 1$, $t > 0$,\n$y(0,t) = y(1, t) = 0$, $y(x,0) = \\sin^5 (\\pi x)$, and\n$y_t(x,0) = \\sin^3 (\\pi x)$.",
+      "source_prompt_sha256": "59678db74cd9b7fcbc78d4cc3cb7d9fd7adce2446577270a61fca704d32bd74d",
+      "source_start_line": 5293,
+      "task": {
+        "L": "1",
+        "boundary": "zero displacement both ends",
+        "initial": "sin(pi*x)**5",
+        "initial_velocity": "sin(pi*x)**3",
+        "method": "d'Alembert",
+        "speed": "sqrt(2)"
+      },
+      "verified_key": {
+        "solution": "3*sqrt(2)*sin(pi*x)*sin(sqrt(2)*pi*t)/(8*pi) + 5*sin(pi*x)*cos(sqrt(2)*pi*t)/8 - sqrt(2)*sin(3*pi*x)*sin(3*sqrt(2)*pi*t)/(24*pi) - 5*sin(3*pi*x)*cos(3*sqrt(2)*pi*t)/16 + sin(5*pi*x)*cos(5*sqrt(2)*pi*t)/16"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "$y(x,t)=\n\\frac{\\sin(2 \\pi (x-3 t))+\\sin(2 \\pi (3 t+x))}{2}\n+\n\\frac{\\cos(3 \\pi (x-3 t))-\\cos(3 \\pi (3 t+x))}{18\\pi}$",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact original finite-mode decomposition, PDE and both endpoint residuals, both initial conditions; separate d\u2019Alembert identity when requested. Wrong displacement rejected.",
+      "locator": "4.8.101",
+      "operation": "finite-wave-solution",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 5356,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-fourier-and-pde.tex",
+      "source_prompt": "Using the d'Alembert solution solve $y_{tt} = 9y_{xx}$, $0 < x < 1$, $t >\n0$,\n$y(0,t) = y(1, t) = 0$, $y(x,0) = \\sin (2 \\pi x)$, and\n$y_t(x,0) = \\sin (3 \\pi x)$.",
+      "source_prompt_sha256": "b28ab94d776b4c13c9ddfc43352a224b9a38549348b776e1fbc8fa59c84a9919",
+      "source_start_line": 5345,
+      "task": {
+        "L": "1",
+        "boundary": "zero displacement both ends",
+        "initial": "sin(2*pi*x)",
+        "initial_velocity": "sin(3*pi*x)",
+        "method": "d'Alembert",
+        "speed": "3"
+      },
+      "verified_key": {
+        "solution": "sin(9*pi*t)*sin(3*pi*x)/(9*pi) + sin(2*pi*x)*cos(6*pi*t)"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "$\ny(x,t)\n=\n\\sum\\limits_{n=1}^\\infty\n\\frac{2{(-1)}^{n+1}}{n}\n\\sin(nx)\n\\cos( n \\sqrt{2}\\,t ) \n$",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact sine projection/norm, original per-mode PDE and boundary/initial residual; wrong coefficient rejected. Appropriate weak/interior Fourier limit.",
+      "locator": "4.7.103",
+      "operation": "wave-sine-series",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 4856,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-fourier-and-pde.tex",
+      "source_prompt": "Solve\n\\begin{equation*}\n\\begin{array}{ll}\ny_{tt} = 2 y_{xx} & \\qquad \\text{for } \\; 0 < x < \\pi \\text{ and } t > 0,  \\\\\ny(0,t) = y(\\pi,t) = 0 & \\qquad \\text{for } \\; t > 0 , \\\\\ny(x,0) = x & \\qquad \\text{for } \\; 0 < x < \\pi , \\\\\ny_t(x,0) = 0 & \\qquad \\text{for } \\; 0 < x < \\pi .\n\\end{array}\n\\end{equation*}",
+      "source_prompt_sha256": "38e4a97c79d1dda1462d02181162f272dddd83fc4b2e951e1eb29f95c1bd0d81",
+      "source_start_line": 4823,
+      "task": {
+        "L": "pi",
+        "boundary": "zero displacement both ends",
+        "initial": "x",
+        "initial_velocity": "0",
+        "speed": "sqrt(2)"
+      },
+      "verified_key": {
+        "a_n": "2*(-1)**(n + 1)/n",
+        "scope": "Initial interior Fourier limit; endpoint discontinuity at x=pi.",
+        "solution": "sum_(n>=1) a_n*sin(n*x)*cos(n*sqrt(2)*t)"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Exact two-interval triangular sine projection and normalized modal residual, zero initial velocity, absolute coefficient decay; wrong coefficient rejected.",
+      "locator": "4.7.5",
+      "operation": "plucked-string-wave",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 4728,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-fourier-and-pde.tex",
+      "source_prompt": "Derive the solution for a general plucked string of length $L$ and\nany constant $a$ (in the equation $y_{tt} = a^2 y_{xx}$), where we\nraise the string some distance $b$ at the midpoint and let go.",
+      "source_prompt_sha256": "ae4f8f65baa561ce54851f9d35b0725f5d5c19fb01aaa7b4065c9ee19e6fe6ae",
+      "source_start_line": 4724,
+      "task": {
+        "L": "L>0",
+        "boundary": "zero displacement both ends",
+        "initial": "2*b*x/L for 0<=x<=L/2; 2*b*(L-x)/L for L/2<=x<=L",
+        "initial_velocity": "0",
+        "speed": "a>0"
+      },
+      "verified_key": {
+        "a_n": "8*b*sin(n*pi/2)/(n^2*pi^2)",
+        "solution": "sum_(n>=1) a_n*sin(n*pi*x/L)*cos(n*pi*a*t/L)"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Exact sine projection of constant velocity and independent modal PDE/boundary/initial checks; wrong coefficient rejected.",
+      "locator": "4.7.6",
+      "operation": "wave-impact-velocity",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 4739,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-fourier-and-pde.tex",
+      "source_prompt": "Imagine that a stringed musical instrument fell on the floor.  Suppose that\nthe length of the string is 1 and $a=1$.  When the musical instrument hit\nthe ground, the string was in rest position and hence $y(x,0) = 0$.  However,\nthe string was moving at some velocity at impact ($t=0$),\nsay $y_t(x,0) = -1$.  Find the\nsolution\n$y(x,t)$ for the shape of the string at time $t$.",
+      "source_prompt_sha256": "af86f8bb5e2765e38ac5a2bfd274fc4e15245a130229ba4000b7e119aa8e7f55",
+      "source_start_line": 4731,
+      "task": {
+        "L": "1",
+        "boundary": "zero displacement both ends",
+        "initial": "0",
+        "initial_velocity": "-1 in interior",
+        "speed": "1"
+      },
+      "verified_key": {
+        "b_n": "(2*(-1)**n - 2)/(pi*n)",
+        "scope": "Interior initial velocity limit; boundary endpoints fixed.",
+        "solution": "sum_(n>=1) (b_n/(n*pi))*sin(n*pi*x)*sin(n*pi*t)"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "$y(x,t) = \\sin(2x)+t\\sin(x)$",
+      "author_key_confirmed": true,
+      "independent_certificate": "Direct time ODE solution, both original boundary and initial conditions; wrong initial velocity rejected.",
+      "locator": "4.7.104",
+      "operation": "zero-wave-speed",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 4866,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-fourier-and-pde.tex",
+      "source_prompt": "What happens when $a=0$?  Find a solution to\n$y_{tt} = 0$, $y(0,t) = y(\\pi,t) = 0$,\n$y(x,0) = \\sin(2x)$,\n$y_t(x,0) = \\sin(x)$.",
+      "source_prompt_sha256": "ea26a719514ae91240bdb6d4cc0097646e5d21b24504060f5e8a891146f8011a",
+      "source_start_line": 4858,
+      "task": {
+        "L": "pi",
+        "boundary": "zero displacement both ends",
+        "equation": "y_tt=0",
+        "initial": "sin(2*x)",
+        "initial_velocity": "sin(x)"
+      },
+      "verified_key": {
+        "solution": "t*sin(x) + sin(2*x)"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Exact damped time-mode ODE, spatial boundary and both initial identities; assumptions ensure every frequency real; wrong initial derivative rejected.",
+      "locator": "4.7.7",
+      "operation": "damped-wave-series",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 4756,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-fourier-and-pde.tex",
+      "source_prompt": "Suppose that you have a vibrating string and that\nthere is air resistance proportional to the velocity.  That is, you have\n\\begin{equation*}\n\\begin{array}{ll}\ny_{tt} = a^2 y_{xx} - k y_t  & \\qquad \\text{for } \\; 0 < x < 1 \\text{ and } t > 0,  \\\\\ny(0,t) = y(1,t) = 0 & \\qquad \\text{for } \\; t > 0, \\\\\ny(x,0) = f(x) & \\qquad \\text{for } \\; 0 < x < 1 , \\\\\ny_t(x,0) = 0 & \\qquad \\text{for } \\; 0 < x < 1 .\n\\end{array}\n\\end{equation*}\nSuppose that $0 < k < 2 \\pi a$.\nDerive a series solution to the problem.  Any coefficients in the series\nshould be expressed as integrals of $f(x)$.",
+      "source_prompt_sha256": "7f623181c186556a8d37cd9b40b7d3d7e11134c7746b7277322fa95d1f8992b5",
+      "source_start_line": 4742,
+      "task": {
+        "L": "1",
+        "boundary": "zero displacement both ends",
+        "damping": "0 < k < 2*pi*a",
+        "initial": "f(x)",
+        "initial_velocity": "0",
+        "speed": "a>0"
+      },
+      "verified_key": {
+        "a_n": "2*integral_0^1 f(x)*sin(n*pi*x) dx",
+        "omega_n": "sqrt((a*n*pi)^2-k^2/4)",
+        "solution": "sum_(n>=1) a_n*sin(n*pi*x)*exp(-k*t/2)*(cos(omega_n*t)+k*sin(omega_n*t)/(2*omega_n))"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Exact midpoint value sin(n*pi/2), symbolic parity identities and distinct time modes; odd mode control nonzero.",
+      "locator": "4.7.8",
+      "operation": "midpoint-node-modes",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 4763,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-fourier-and-pde.tex",
+      "source_prompt": "Suppose you touch the guitar string exactly in the middle to\nensure another condition $y(\\nicefrac{L}{2},t) = 0$ for all time.\nWhich multiples of the fundamental frequency $\\frac{\\pi a}{L}$\nshow up in the solution?",
+      "source_prompt_sha256": "f9d6cde99ec2ad20efaf3cf808ab91098ab8bdfee7723fbde4ac20a2cb9ed3ef",
+      "source_start_line": 4758,
+      "task": {
+        "base_frequency": "pi*a/L",
+        "midpoint": "L/2 pinned to zero displacement at all times"
+      },
+      "verified_key": {
+        "allowed_modes": "n=2,4,6,...; even multiples of pi*a/L"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "a)\n$y(x,0.1) =\n\\begin{cases}\n                                                  \nx-x^2-0.04\n& \\text{if } \\; 0.2 \\leq x \\leq 0.8 \\\\\n                                                   \n0.6x\n& \\text{if } \\; x \\leq 0.2 \\\\\n                                                  \n0.6-0.6x\n& \\text{if } \\; x \\geq 0.8 \\\\\n\\end{cases}$\n\\\\\nb)\n$y(x,\\nicefrac{1}{2}) = -x+x^2$\n\\quad\nc)\n$y(x,1) = x-x^2$",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact odd periodic reflection intervals, direct original traveling-wave evaluation and endpoint/continuity proof; wrong branch rejected.",
+      "locator": "4.8.102(a)",
+      "operation": "dalembert-snapshot",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 5390,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-fourier-and-pde.tex",
+      "source_prompt": "Take $y_{tt} = 4y_{xx}$, $0 < x < 1$, $t > 0$,\n$y(0,t) = y(1, t) = 0$, $y(x,0) = x-x^2$, and\n$y_t(x,0) = 0$.  Using the d'Alembert solution find\nthe solution at\n\\begin{tasks}(3)\n\\task $t=0.1$,\n\\task $t=\\nicefrac{1}{2}$,\n\\task $t=1$.\n\\end{tasks}\nYou may have to split your answer up by cases.",
+      "source_prompt_sha256": "0e39588ac340a3a6950512ad8a143bddbcb2b05f33e6993f14c351471ff2bb17",
+      "source_start_line": 5358,
+      "task": {
+        "L": "1",
+        "initial": "x-x^2",
+        "initial_velocity": "0",
+        "speed": "2",
+        "time": "1/10"
+      },
+      "verified_key": {
+        "piecewise": [
+          {
+            "value": "3*x/5",
+            "x_interval": "0 <= x <= 1/5"
+          },
+          {
+            "value": "-x**2 + x - 1/25",
+            "x_interval": "1/5 <= x <= 4/5"
+          },
+          {
+            "value": "3/5 - 3*x/5",
+            "x_interval": "4/5 <= x <= 1"
+          }
+        ]
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "a)\n$y(x,0.1) =\n\\begin{cases}\n                                                  \nx-x^2-0.04\n& \\text{if } \\; 0.2 \\leq x \\leq 0.8 \\\\\n                                                   \n0.6x\n& \\text{if } \\; x \\leq 0.2 \\\\\n                                                  \n0.6-0.6x\n& \\text{if } \\; x \\geq 0.8 \\\\\n\\end{cases}$\n\\\\\nb)\n$y(x,\\nicefrac{1}{2}) = -x+x^2$\n\\quad\nc)\n$y(x,1) = x-x^2$",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact odd periodic reflection intervals, direct original traveling-wave evaluation and endpoint/continuity proof; wrong branch rejected.",
+      "locator": "4.8.102(b)",
+      "operation": "dalembert-snapshot",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 5390,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-fourier-and-pde.tex",
+      "source_prompt": "Take $y_{tt} = 4y_{xx}$, $0 < x < 1$, $t > 0$,\n$y(0,t) = y(1, t) = 0$, $y(x,0) = x-x^2$, and\n$y_t(x,0) = 0$.  Using the d'Alembert solution find\nthe solution at\n\\begin{tasks}(3)\n\\task $t=0.1$,\n\\task $t=\\nicefrac{1}{2}$,\n\\task $t=1$.\n\\end{tasks}\nYou may have to split your answer up by cases.",
+      "source_prompt_sha256": "0e39588ac340a3a6950512ad8a143bddbcb2b05f33e6993f14c351471ff2bb17",
+      "source_start_line": 5358,
+      "task": {
+        "L": "1",
+        "initial": "x-x^2",
+        "initial_velocity": "0",
+        "speed": "2",
+        "time": "1/2"
+      },
+      "verified_key": {
+        "piecewise": [
+          {
+            "value": "x**2 - x",
+            "x_interval": "0 <= x <= 1"
+          }
+        ]
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "a)\n$y(x,0.1) =\n\\begin{cases}\n                                                  \nx-x^2-0.04\n& \\text{if } \\; 0.2 \\leq x \\leq 0.8 \\\\\n                                                   \n0.6x\n& \\text{if } \\; x \\leq 0.2 \\\\\n                                                  \n0.6-0.6x\n& \\text{if } \\; x \\geq 0.8 \\\\\n\\end{cases}$\n\\\\\nb)\n$y(x,\\nicefrac{1}{2}) = -x+x^2$\n\\quad\nc)\n$y(x,1) = x-x^2$",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact odd periodic reflection intervals, direct original traveling-wave evaluation and endpoint/continuity proof; wrong branch rejected.",
+      "locator": "4.8.102(c)",
+      "operation": "dalembert-snapshot",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 5390,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-fourier-and-pde.tex",
+      "source_prompt": "Take $y_{tt} = 4y_{xx}$, $0 < x < 1$, $t > 0$,\n$y(0,t) = y(1, t) = 0$, $y(x,0) = x-x^2$, and\n$y_t(x,0) = 0$.  Using the d'Alembert solution find\nthe solution at\n\\begin{tasks}(3)\n\\task $t=0.1$,\n\\task $t=\\nicefrac{1}{2}$,\n\\task $t=1$.\n\\end{tasks}\nYou may have to split your answer up by cases.",
+      "source_prompt_sha256": "0e39588ac340a3a6950512ad8a143bddbcb2b05f33e6993f14c351471ff2bb17",
+      "source_start_line": 5358,
+      "task": {
+        "L": "1",
+        "initial": "x-x^2",
+        "initial_velocity": "0",
+        "speed": "2",
+        "time": "1"
+      },
+      "verified_key": {
+        "piecewise": [
+          {
+            "value": "-x**2 + x",
+            "x_interval": "0 <= x <= 1"
+          }
+        ]
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "a) $y(1,1) = -\\nicefrac{1}{2}$\n\\quad\nb) $y(4,3) = 0$\n\\quad\nc) $y(3,9) = \\nicefrac{1}{2}$",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact odd reflection modulo period8 with original integer samples and zero endpoint; wrong average rejected.",
+      "locator": "4.8.103(a)",
+      "operation": "dalembert-tabulated-evaluation",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 5413,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-fourier-and-pde.tex",
+      "source_prompt": "Take $y_{tt} = 100y_{xx}$, $0 < x < 4$, $t > 0$,\n$y(0,t) = y(4, t) = 0$, $y(x,0) = F(x)$, and\n$y_t(x,0) = 0$.  Suppose that\n$F(0)=0$,\n$F(1)=2$,\n$F(2)=3$,\n$F(3)=1$.\nUsing the d'Alembert solution find\n\\begin{tasks}(3)\n\\task $y(1,1)$,\n\\task $y(4,3)$,\n\\task $y(3,9)$.\n\\end{tasks}",
+      "source_prompt_sha256": "31044f03e467167dc2a11ec531890a76caabf0506ed7254fa5f080d072b0e23e",
+      "source_start_line": 5392,
+      "task": {
+        "L": "4",
+        "fixed_end_at_4": 0,
+        "initial_samples": {
+          "0": 0,
+          "1": 2,
+          "2": 3,
+          "3": 1
+        },
+        "initial_velocity": "0",
+        "speed": "10",
+        "t": 1,
+        "x": 1
+      },
+      "verified_key": {
+        "reflected_samples": [
+          -2,
+          1
+        ],
+        "value": "-1/2"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "a) $y(1,1) = -\\nicefrac{1}{2}$\n\\quad\nb) $y(4,3) = 0$\n\\quad\nc) $y(3,9) = \\nicefrac{1}{2}$",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact odd reflection modulo period8 with original integer samples and zero endpoint; wrong average rejected.",
+      "locator": "4.8.103(b)",
+      "operation": "dalembert-tabulated-evaluation",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 5413,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-fourier-and-pde.tex",
+      "source_prompt": "Take $y_{tt} = 100y_{xx}$, $0 < x < 4$, $t > 0$,\n$y(0,t) = y(4, t) = 0$, $y(x,0) = F(x)$, and\n$y_t(x,0) = 0$.  Suppose that\n$F(0)=0$,\n$F(1)=2$,\n$F(2)=3$,\n$F(3)=1$.\nUsing the d'Alembert solution find\n\\begin{tasks}(3)\n\\task $y(1,1)$,\n\\task $y(4,3)$,\n\\task $y(3,9)$.\n\\end{tasks}",
+      "source_prompt_sha256": "31044f03e467167dc2a11ec531890a76caabf0506ed7254fa5f080d072b0e23e",
+      "source_start_line": 5392,
+      "task": {
+        "L": "4",
+        "fixed_end_at_4": 0,
+        "initial_samples": {
+          "0": 0,
+          "1": 2,
+          "2": 3,
+          "3": 1
+        },
+        "initial_velocity": "0",
+        "speed": "10",
+        "t": 3,
+        "x": 4
+      },
+      "verified_key": {
+        "reflected_samples": [
+          -3,
+          3
+        ],
+        "value": "0"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "a) $y(1,1) = -\\nicefrac{1}{2}$\n\\quad\nb) $y(4,3) = 0$\n\\quad\nc) $y(3,9) = \\nicefrac{1}{2}$",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact odd reflection modulo period8 with original integer samples and zero endpoint; wrong average rejected.",
+      "locator": "4.8.103(c)",
+      "operation": "dalembert-tabulated-evaluation",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 5413,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-fourier-and-pde.tex",
+      "source_prompt": "Take $y_{tt} = 100y_{xx}$, $0 < x < 4$, $t > 0$,\n$y(0,t) = y(4, t) = 0$, $y(x,0) = F(x)$, and\n$y_t(x,0) = 0$.  Suppose that\n$F(0)=0$,\n$F(1)=2$,\n$F(2)=3$,\n$F(3)=1$.\nUsing the d'Alembert solution find\n\\begin{tasks}(3)\n\\task $y(1,1)$,\n\\task $y(4,3)$,\n\\task $y(3,9)$.\n\\end{tasks}",
+      "source_prompt_sha256": "31044f03e467167dc2a11ec531890a76caabf0506ed7254fa5f080d072b0e23e",
+      "source_start_line": 5392,
+      "task": {
+        "L": "4",
+        "fixed_end_at_4": 0,
+        "initial_samples": {
+          "0": 0,
+          "1": 2,
+          "2": 3,
+          "3": 1
+        },
+        "initial_velocity": "0",
+        "speed": "10",
+        "t": 9,
+        "x": 3
+      },
+      "verified_key": {
+        "reflected_samples": [
+          2,
+          -1
+        ],
+        "value": "1/2"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Exact traveling-wave PDE, odd periodic endpoint cancellation, initial displacement and zero velocity. Incorrect added displacement rejected.",
+      "locator": "4.8.4(a)",
+      "operation": "dalembert-periodic-formula",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 5310,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-fourier-and-pde.tex",
+      "source_prompt": "Take\n$y_{tt} = 4y_{xx}$, $0 < x < \\pi$, $t > 0$,\n$y(0,t) = y(\\pi, t) = 0$, $y(x,0) = x(\\pi-x)$, and\n$y_t(x,0) = 0$.\n\\begin{tasks}\n\\task Solve using the d'Alembert formula.  Hint: You can use the sine series\nfor $y(x,0)$.\n\\task Find the solution as a function of $x$ for a fixed $t=0.5$, $t=1$, and\n$t=2$.  Do not use the sine series here.\n\\end{tasks}",
+      "source_prompt_sha256": "e1f4792851c7d52491c3684c28d869a3f3d130a9dd519015a0e49b28c646ebbb",
+      "source_start_line": 5299,
+      "task": {
+        "L": "pi",
+        "boundary": "zero displacement both ends",
+        "initial": "x*(pi-x)",
+        "initial_velocity": "0",
+        "speed": "2"
+      },
+      "verified_key": {
+        "odd_extension": "F(z)=z*(pi-z) on [0,pi]; F(-z)=-F(z), period 2*pi",
+        "solution": "y(x,t)=(F(x-2*t)+F(x+2*t))/2"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Exact transition partitions, polynomial reflection, each interval independently sampled and continuity/both endpoint checks; wrong branch rejected.",
+      "locator": "4.8.4(b)",
+      "operation": "dalembert-three-snapshots",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 5310,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-fourier-and-pde.tex",
+      "source_prompt": "Take\n$y_{tt} = 4y_{xx}$, $0 < x < \\pi$, $t > 0$,\n$y(0,t) = y(\\pi, t) = 0$, $y(x,0) = x(\\pi-x)$, and\n$y_t(x,0) = 0$.\n\\begin{tasks}\n\\task Solve using the d'Alembert formula.  Hint: You can use the sine series\nfor $y(x,0)$.\n\\task Find the solution as a function of $x$ for a fixed $t=0.5$, $t=1$, and\n$t=2$.  Do not use the sine series here.\n\\end{tasks}",
+      "source_prompt_sha256": "e1f4792851c7d52491c3684c28d869a3f3d130a9dd519015a0e49b28c646ebbb",
+      "source_start_line": 5299,
+      "task": {
+        "L": "pi",
+        "initial": "x*(pi-x)",
+        "initial_velocity": "0",
+        "speed": "2",
+        "times": [
+          "1/2",
+          "1",
+          "2"
+        ]
+      },
+      "verified_key": {
+        "piecewise_by_time": {
+          "1": [
+            {
+              "value": "-4*x + pi*x",
+              "x_interval": "0 <= x <= -2 + pi"
+            },
+            {
+              "value": "x**2 - pi*x - 4*pi + 4 + pi**2",
+              "x_interval": "-2 + pi <= x <= 2"
+            },
+            {
+              "value": "-pi*x + 4*x - 4*pi + pi**2",
+              "x_interval": "2 <= x <= pi"
+            }
+          ],
+          "1/2": [
+            {
+              "value": "-2*x + pi*x",
+              "x_interval": "0 <= x <= 1"
+            },
+            {
+              "value": "-x**2 + pi*x - 1",
+              "x_interval": "1 <= x <= -1 + pi"
+            },
+            {
+              "value": "-pi*x + 2*x - 2*pi + pi**2",
+              "x_interval": "-1 + pi <= x <= pi"
+            }
+          ],
+          "2": [
+            {
+              "value": "-3*pi*x + 8*x",
+              "x_interval": "0 <= x <= 4 - pi"
+            },
+            {
+              "value": "x**2 - pi*x - 8*pi + pi**2 + 16",
+              "x_interval": "4 - pi <= x <= -4 + 2*pi"
+            },
+            {
+              "value": "-8*x + 3*pi*x - 3*pi**2 + 8*pi",
+              "x_interval": "-4 + 2*pi <= x <= pi"
+            }
+          ]
+        }
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Exact trigonometric identity for every positive integer mode then Fourier linearity (pointwise where convergent/weak otherwise); wrong minus identity rejected.",
+      "locator": "4.8.5",
+      "operation": "derive-dalembert",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 5321,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-fourier-and-pde.tex",
+      "source_prompt": "Derive the d'Alembert solution for $y_{tt} = a^2 y_{xx}$, $0 < x < \\pi$, $t >\n0$,\n$y(0,t) = y(\\pi, t) = 0$, $y(x,0) = f(x)$, and\n$y_t(x,0) = 0$, using the Fourier series solution of the wave equation,\nby applying an appropriate trigonometric identity.\nHint: Do it first for a single term of the Fourier series solution,\nin particular do it when $y$ is\n$\\sin(n  x )\\cos(n a t )$.",
+      "source_prompt_sha256": "410766e65a892c4ddafc1c381ab686725bbdd3bd441830de3e21b47118826fce",
+      "source_start_line": 5312,
+      "task": {
+        "L": "pi",
+        "boundary": "zero displacement both ends",
+        "initial": "f(x)",
+        "initial_velocity": "0",
+        "speed": "a>0"
+      },
+      "verified_key": {
+        "single_mode_identity": "sin(n*x)*cos(n*a*t)=[sin(n*(x-a*t))+sin(n*(x+a*t))]/2",
+        "solution": "y=(F(x-a*t)+F(x+a*t))/2, F the odd 2*pi-periodic extension of f"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "independent_certificate": "Exact d\u2019Alembert traveling triangle composition, all reflection breakpoints and independent midpoint interpolation/initial values. Weak wave solution at corners; incorrect segment offset rejected.",
+      "locator": "4.8.6",
+      "operation": "dalembert-triangular-pulse",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "source_end_line": 5341,
+      "source_id": "lebl-diffyqs-2026",
+      "source_path": "ch-fourier-and-pde.tex",
+      "source_prompt": "The d'Alembert solution still works if there are no boundary conditions and\nthe initial condition is defined on the whole real line.  Suppose that\n$y_{tt} = y_{xx}$ (for all $x$ on the real line and $t \\geq 0$),\n$y(x,0) = f(x)$, and\n$y_t(x,0) = 0$, where\n\\begin{equation*}\nf(x) =\n\\begin{cases}\n0 & \\text{if } \\; \\phantom{{-1} \\leq {} }x < -1, \\\\\nx+1 & \\text{if } \\; {-1} \\leq x < 0, \\\\\n-x+1 & \\text{if } \\; \\phantom{-}0 \\leq x < 1, \\\\\n0 & \\text{if } \\; \\phantom{-}1 \\leq x .\n\\end{cases}\n\\end{equation*}\nSolve using the d'Alembert solution. That is, write down a piecewise\ndefinition for the solution.  Then sketch the solution for $t=0$,\n$t=\\nicefrac{1}{2}$, $t=1$, and $t=2$.",
+      "source_prompt_sha256": "e717436e0fd91efbdbf8039883f30a22406eac4d8cee9af683278e42706e0675",
+      "source_start_line": 5323,
+      "task": {
+        "domain": "whole real line",
+        "initial": "F(x)=max(0,1-|x|)",
+        "initial_velocity": "0",
+        "sketch_times": [
+          "0",
+          "1/2",
+          "1",
+          "2"
+        ],
+        "speed": "1"
+      },
+      "verified_key": {
+        "piecewise_definition": "F(z)=0 for |z|>=1; F(z)=1+z for -1<=z<=0; F(z)=1-z for 0<=z<=1; y(x,t)=[F(x-t)+F(x+t)]/2",
+        "sketch_instruction": "Connect listed vertices with straight segments; zero outside the extreme vertices.",
+        "sketch_vertices_by_time": {
+          "0": [
+            [
+              "-1",
+              "0"
+            ],
+            [
+              "0",
+              "1"
+            ],
+            [
+              "1",
+              "0"
+            ]
+          ],
+          "1": [
+            [
+              "-2",
+              "0"
+            ],
+            [
+              "-1",
+              "1/2"
+            ],
+            [
+              "0",
+              "0"
+            ],
+            [
+              "1",
+              "1/2"
+            ],
+            [
+              "2",
+              "0"
+            ]
+          ],
+          "1/2": [
+            [
+              "-3/2",
+              "0"
+            ],
+            [
+              "-1/2",
+              "1/2"
+            ],
+            [
+              "1/2",
+              "1/2"
+            ],
+            [
+              "3/2",
+              "0"
+            ]
+          ],
+          "2": [
+            [
+              "-3",
+              "0"
+            ],
+            [
+              "-2",
+              "1/2"
+            ],
+            [
+              "-1",
+              "0"
+            ],
+            [
+              "1",
+              "0"
+            ],
+            [
+              "2",
+              "1/2"
+            ],
+            [
+              "3",
+              "0"
+            ]
+          ]
+        }
+      },
+      "wrong_key_control_refused": true
+    }
+  ],
+  "review_only": true,
+  "schema": 1,
+  "source": "Lebl Notes on Diffy Qs 6.12 exact author source, CC BY-SA4"
+}
