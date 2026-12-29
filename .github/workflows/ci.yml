@@ -257,6 +257,11 @@ jobs:
           CHROME_PATH: /usr/bin/google-chrome
         run: node e2e/r9-f2-quartic.mjs
 
+      - name: Verify private AI inspector responsive scroll and keyboard in Chrome
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: node e2e/r9-f3-inspector-layout.mjs
+
       - name: Install the lockfile-selected managed WebKit
         working-directory: frontend
         env:
@@ -267,6 +272,11 @@ jobs:
           PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/inkplot-playwright
           M8_E2E_FRONTEND: preview
         run: node e2e/run-webkit.mjs
+      - name: Verify private AI inspector responsive scroll and keyboard in managed WebKit
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/inkplot-playwright
+          INKPLOT_F3_ENGINE: webkit
+        run: node e2e/r9-f3-inspector-layout.mjs
 
   production-proxy:
     name: Production proxy (Nginx, FastAPI, PostgreSQL)

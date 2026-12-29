@@ -492,7 +492,7 @@ export default function MathAssistWorkspace(props:Props){
           <label>Angle units (if applicable)<select aria-label="Angle units" value={form.angles} onChange={e=>patch({angles:e.target.value as WorkspaceForm['angles']})}><option value="">Not specified</option><option value="radians">Radians</option><option value="degrees">Degrees (requires conversion)</option></select></label>
           {form.operation==='create_graph'?<p className="workspace-inspector-note">Give the orientation explicitly: y=f(x), x=f(y) or z=f(x,y), with matching variables.</p>:null}
           {form.operation==='solve_and_graph'?<label>Graph representation<select aria-label="Graph representation" value={choice} onChange={e=>{retire();setChoice(e.target.value as 'residual'|'two_curves')}}><option value="residual">Residual: left − right</option><option value="two_curves">Both sides as separate curves</option></select></label>:null}
-          {correction?<label>Teacher comment (optional)<textarea value={teacherComment} disabled={busy} onChange={e=>setTeacherComment(e.target.value)} maxLength={160} rows={2}/></label>:null}
+          {correction?<label>Teacher comment (optional)<textarea className="assist-teacher-comment" value={teacherComment} disabled={busy} onChange={e=>setTeacherComment(e.target.value)} maxLength={160} rows={2}/></label>:null}
           {!ready?<button className="workspace-inspector-action is-primary" disabled={busy} onClick={()=>void prepare()}>{correction?'Review corrected reading':prepared?'Retry interpretation':'Review interpretation'}</button>:null}
           {correction?<button className="workspace-inspector-action" disabled={busy} onClick={()=>{retire();setForm(initialForm(capabilities));requestAnimationFrame(()=>textarea.current?.focus())}}>Discard correction and start again</button>:null}
         </section>:null}
@@ -522,7 +522,7 @@ export default function MathAssistWorkspace(props:Props){
         {(recheckInterrupted||!busy&&!correction&&currentReview&&['ambiguous','disagreement'].includes(currentReview.disposition))?<button className="workspace-inspector-action is-primary" onClick={()=>{retire();requestAnimationFrame(()=>textarea.current?.focus())}}>Start new private review</button>:null}
         {capabilities.recheck&&!busy&&!correction&&!recheckInterrupted&&latestSnapshot()?<section className="assist-reading" aria-label="Private recheck options">
           <h3>Review or recheck</h3><p className="workspace-inspector-note">Choose a separate private source, calculation or graph check. A disagreement or unsupported check is unconfirmed; no classroom object changes or publication.</p>
-          <label>Teacher comment (optional)<textarea value={teacherComment} onChange={e=>setTeacherComment(e.target.value)} maxLength={160} rows={2}/></label>
+          <label>Teacher comment (optional)<textarea className="assist-teacher-comment" value={teacherComment} onChange={e=>setTeacherComment(e.target.value)} maxLength={160} rows={2}/></label>
           <p className="workspace-inspector-note">Your comment is a private note, never an instruction that can override mathematical evidence.</p><div className="assist-actions">
             <button className="workspace-inspector-action" onClick={startCorrection}>Check my reading</button>
             {calculationRecheckAllowed?<button className="workspace-inspector-action" onClick={()=>void recheck('calculation')}>Check calculation</button>:null}

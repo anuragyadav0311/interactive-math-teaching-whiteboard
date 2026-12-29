@@ -57,7 +57,117 @@
 .assist-native-preview{display:grid;gap:6px;min-width:0;width:100%;overflow:hidden}
 .assist-native-preview>.workspace-inspector-action{justify-self:start}
 
-.workspace-inspector-frame:has(.assist-workspace)>.workspace-inspector-head{position:sticky;inset-block-start:0;z-index:2;background:var(--surface);padding-block:4px}
+/* AI only: the bounded native rail is the sizing parent, not the scroller.
+ * Keep the title, close button and tabs in normal flow above one scrolling
+ * content panel. A sticky header inside the old outer scroller covered
+ * keyboard-focused controls and scrolled the tabs out of reach. */
+.whiteboard .workspace-inspector[data-open='true']:has(.assist-workspace):not([hidden]),
+.whiteboard .excalidraw--mobile.excalidraw .App-bottom-bar .workspace-inspector[data-open='true']:has(.assist-workspace):not([hidden]) {
+  display:flex;
+  flex-direction:column;
+  min-block-size:0;
+  min-inline-size:0;
+  overflow:clip;
+}
+.whiteboard .excalidraw:not(.excalidraw--mobile) .App-menu_top__left:has(.assist-workspace) {
+  max-inline-size:min(336px,42cqw);
+}
+.whiteboard .App-menu_top__left .workspace-inspector:has(.assist-workspace) {
+  inline-size:min(336px,42cqw);
+}
+/* Preserve any independently exposed drawing section rather than masking it
+ * behind the AI header. It can still scroll if the available rail is short. */
+.workspace-inspector:has(.assist-workspace)>.workspace-drawing-properties:not(:empty) {
+  flex:0 1 auto;
+  min-block-size:0;
+  max-block-size:min(22cqh,180px);
+  overflow:auto;
+  overscroll-behavior:contain;
+}
+.workspace-inspector:has(.assist-workspace)>.workspace-object-properties {
+  display:flex;
+  flex-direction:column;
+  flex:1 1 auto;
+  min-block-size:0;
+  min-inline-size:0;
+}
+.workspace-inspector-frame:has(.assist-workspace) {
+  flex:1 1 auto;
+  min-block-size:0;
+  min-inline-size:0;
+  padding:10px 0 0;
+  gap:6px;
+  overflow:clip;
+}
+.workspace-inspector-frame:has(.assist-workspace)>.workspace-inspector-head {
+  position:static;
+  flex:none;
+  margin-inline:12px;
+  padding-block:2px;
+}
+.workspace-inspector-frame:has(.assist-workspace)>.workspace-inspector-tabs {
+  flex:none;
+  margin-inline:12px;
+}
+.workspace-inspector-frame:has(.assist-workspace)>.workspace-inspector-panel {
+  flex:1 1 auto;
+  min-block-size:0;
+  min-inline-size:0;
+  padding:4px 12px 12px;
+  overflow-y:auto;
+  overflow-x:hidden;
+  overscroll-behavior:contain;
+  scrollbar-gutter:stable;
+  scrollbar-width:thin;
+  scrollbar-color:var(--border-strong) transparent;
+  scroll-padding-block:8px 12px;
+}
+.workspace-inspector-frame:has(.assist-workspace)>.workspace-inspector-panel>* {
+  flex:none;
+  min-inline-size:0;
+}
+.workspace-inspector-frame:has(.assist-workspace) .assist-workspace .workspace-inspector-action {
+  min-inline-size:0;
+  max-inline-size:100%;
+  overflow-wrap:anywhere;
+}
+.workspace-inspector-frame:has(.assist-workspace) .assist-workspace .assist-actions {
+  gap:8px;
+}
+.workspace-inspector-frame:has(.assist-workspace) .assist-workspace .assist-actions>button {
+  flex:1 1 120px;
+  min-inline-size:0;
+}
+.workspace-inspector-frame:has(.assist-workspace) .assist-workspace .assist-reading,
+.workspace-inspector-frame:has(.assist-workspace) .assist-workspace .assist-answer {
+  gap:8px;
+}
+.workspace-inspector-frame:has(.assist-workspace) .assist-workspace .assist-reading .workspace-inspector-note,
+.workspace-inspector-frame:has(.assist-workspace) .assist-workspace .assist-answer .workspace-inspector-note {
+  font-size:var(--text-base);
+  line-height:1.45;
+}
+.workspace-inspector-frame:has(.assist-workspace) .assist-workspace .assist-check {
+  min-inline-size:0;
+  overflow-wrap:anywhere;
+}
+/* The comment is prose, not formula input. The pinned editor otherwise
+ * gives textarea text the formula-like no-wrap behavior and hides its start. */
+.assist-workspace textarea.assist-teacher-comment {
+  font-family:inherit;
+  font-size:var(--text-base);
+  font-weight:400;
+  line-height:1.5;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  word-break:normal;
+  min-height:64px;
+}
+.workspace-inspector-frame:has(.assist-workspace) .assist-workspace .assist-privacy,
+.workspace-inspector-frame:has(.assist-workspace) .assist-workspace .assist-hub-status {
+  font-size:var(--text-base);
+  line-height:1.5;
+}
 /* Owner-approved Y mask, pinned to AiToolsMark by a test. Keep the ordinary inspector/icon bundle unchanged. */
 .workspace-inspector-frame:has(.assist-workspace) .workspace-inspector-glyph svg{display:none}
 .workspace-inspector-frame:has(.assist-workspace) .workspace-inspector-glyph::before{content:"";width:17px;height:17px;background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.0 20.25h5M3.25 20.25 7.75 5.25H10.5L14.9 20.25M10.8 20.25h4.9M7.75 5.25l4.5 15M5.15 14.25h5.3'/%3E%3Cpath d='M17.25 5.25c1.6.28 3.5.28 5.25 0M18.75 5.5v14.5M21.75 5.5v14.5M17.25 20.25c1.6-.28 3.5-.28 5.25 0'/%3E%3C/svg%3E") center/contain no-repeat}

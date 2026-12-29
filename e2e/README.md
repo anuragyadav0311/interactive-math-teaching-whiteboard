@@ -262,3 +262,17 @@ independent calculation/graph recheck, private worksheet PDF, separately
 confirmed graph and native text answer below it, cold reader/owner restore
 and public board PDF. Also checks a quartic with no real roots and higher
 degree refusal. Evidence is synthetic only (`INKPLOT_F2_EVIDENCE`).
+
+### M9 F3: private AI inspector responsive layout
+
+`node e2e/r9-f3-inspector-layout.mjs` exercises the actual compiled private
+workspace across 1440×900, 1024×720, 390×844, 320×740 and effective
+720×450 zoom-reflow viewport dimensions in both light and dark themes.
+It checks the independently scrolling content surface, stationary header
+and tabs, real hit tests and keyboard navigation, native desktop board
+zoom controls, no horizontal control overflow, and wrapped teacher comments
+after solving the reported quartic and building its private graph. Use
+`INKPLOT_F3_ENGINE=webkit` with the pinned managed WebKit installation
+(DPR2; macOS uses Option-Tab for full control traversal). Local screenshot
+and geometry evidence is selected by `INKPLOT_F3_EVIDENCE`; all data is
+synthetic. These are browser checks, not physical Safari certification.
