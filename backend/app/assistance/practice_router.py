@@ -148,6 +148,21 @@ async def question_bank_select(room_id:str,request:Request,credential:HTTPAuthor
 async def question_bank_availability(room_id:str,request:Request,credential:HTTPAuthorizationCredentials|None=Depends(bearer_scheme)):
     return await _legacy_bank_post(room_id,request,credential,count_only=True)
 
+@router.get('/rooms/{room_id}/assistance/v1/question-bank/examples',include_in_schema=False)
+async def question_bank_examples(room_id:str,request:Request,credential:HTTPAuthorizationCredentials|None=Depends(bearer_scheme)):
+    try:
+        initial=await run_in_threadpool(_auth,room_id,credential,start=True)
+        if not question_bank.enabled():raise unavailable()
+        query=question_bank_indexed.parse_page(request.query_params.multi_items(),'examples')
+        result=await run_in_threadpool(question_bank.examples_page,query)
+        if not question_bank.enabled() or await run_in_threadpool(_auth,room_id,credential,start=True)!=initial:
+            raise AssistanceError(403,'ASSISTANCE_AUTHORITY_CHANGED','Private access changed.')
+        return JSONResponse(result,headers=_PRIVATE_HEADERS)
+    except HTTPException as error:return _http(error)
+    except AssistanceError as error:return _error(error.status,error.code,error.message)
+    except SQLAlchemyError:return _error(503,'ASSISTANCE_UNAVAILABLE','Private practice is unavailable.')
+    except (ValueError,ValidationError,UnicodeError,RecursionError,ClientDisconnect):return _error(422,'ASSISTANCE_INVALID_REQUEST','Invalid question bank example request.')
+
 # V2 is a separate default-off contract. The current v1 path remains unchanged
 # for existing clients and the original generator.
 async def _indexed_bank(room_id, request, credential, kind, *, selecting=False,count_only=False):

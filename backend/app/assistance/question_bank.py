@@ -111,6 +111,20 @@ def catalogue():
         "matching":[{"id":q["id"],"topic":q["topic"],"expressions":list(q["match_expressions"])} for q in questions.values()]}
 
 
+def examples_page(query):
+    """Explicitly requested, answer-free complete premises for local review.
+    The original catalogue/legacy matching shape remains unchanged."""
+    topics,sources,questions,_=_index()
+    if query.revision!=REVISION:raise AssistanceError(409,"QUESTION_BANK_CHANGED","The question bank changed. Reopen the library.")
+    ids=sorted(i for i,q in questions.items() if query.topic is None or q["topic"]==query.topic)
+    if (query.topic is not None and query.topic not in topics) or (query.after and query.after not in ids):
+        raise AssistanceError(422,"QUESTION_BANK_INVALID_FILTER","Choose a known topic and page.")
+    ids=[i for i in ids if i>query.after];rows=[]
+    for i in ids[:query.limit]:
+        q=questions[i];source=sources[q["source_id"]];rows.append({"id":i,"topic":q["topic"],"tier":q["tier"],"expressions":q["match_expressions"],"question":q["question"],"source":{"title":source["title"],"author":source["author"],"edition":source["edition"],"locator":q["locator"]}})
+    return {"schema_version":1,"revision":REVISION,"examples":rows,"next":rows[-1]["id"] if len(ids)>query.limit else None}
+
+
 def _eligible(query:Query):
     topics,sources,questions,pools=_index()
     if query.revision!=REVISION:

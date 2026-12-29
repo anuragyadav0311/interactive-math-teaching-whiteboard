@@ -63,7 +63,7 @@ class Page:
 
 def parse_page(items, kind):
     """Use the raw multimap to reject duplicate and unknown query parameters."""
-    filters = {'topics': {'branch'}, 'sources': set(), 'matching': {'topic'}}
+    filters = {'topics': {'branch'}, 'sources': set(), 'matching': {'topic'},'examples': {'topic'}}
     if kind not in filters:
         raise ValueError()
     values = {}
@@ -76,7 +76,7 @@ def parse_page(items, kind):
     raw_limit = values.get('limit', '100')
     branch = values.get('branch')
     topic = values.get('topic')
-    max_limit = MAX_MATCH_PAGE if kind == 'matching' else 100
+    max_limit = MAX_MATCH_PAGE if kind in ('matching','examples') else 100
     if (not HEX.fullmatch(revision) or ('after' in values and not slug(after))
         or not re.fullmatch(r'[1-9][0-9]{0,2}', raw_limit)
         or not 1 <= int(raw_limit) <= max_limit
@@ -183,6 +183,8 @@ def page(kind, query):
                 result = store.source_page(query.revision, query.after, query.limit)
             elif kind == 'matching':
                 result = store.matching_page(query.revision, query.after, query.limit, query.topic)
+            elif kind == 'examples':
+                result = store.examples_page(query.revision, query.after, query.limit, query.topic)
             else:
                 raise ValueError()
             return {'schema_version': 2, **result}

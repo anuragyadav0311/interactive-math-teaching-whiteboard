@@ -1,5 +1,6 @@
 import {describe,it,expect} from 'vitest'
-import {decodeBankCatalogue,decodeBankSelection,matchLocalExcerpt,type BankCatalogue,type BankSelection} from './questionBankClient.ts'
+import {decodeBankCatalogue,decodeBankSelection,suggestBankTopics,type BankCatalogue,type BankSelection} from './questionBankClient.ts'
+import {matchReviewedExamples,type ReviewedExample} from './bankExampleMatching.ts'
 import {bankStudentProjection,bankTeacherProjection} from './questionBankPublication.ts'
 const revision='a'.repeat(64)
 const catalogue:BankCatalogue={schema_version:1,revision,count:2,sources:1,branches:[
@@ -54,11 +55,13 @@ describe('direct source bank contract',()=>{
     const saStudent=JSON.stringify(bankStudentProjection(sa));expect(saStudent).toContain('Jiri Lebl');expect(saStudent).toContain('CC BY-SA 4.0 International');expect(saStudent).toContain('https://creativecommons.org/licenses/by-sa/4.0/');expect(saStudent).not.toContain('PRIVATE_ANSWER_CANARY')
   })
   it('requires complete literal formulas locally; an answer or substring does not exclude',()=>{
-    expect(matchLocalExcerpt(catalogue,'Differentiate: x^13\nSolve: x^2 - 12*x + 27 = 0').ids).toEqual(['source-first','source-second'])
-    expect(matchLocalExcerpt(catalogue,'x^130\n2*x^13\n0').ids).toEqual([])
-    expect(matchLocalExcerpt(catalogue,'x^2-12*x+27\n0').ids).toEqual([])
-    expect(matchLocalExcerpt(catalogue,'Solving a quadratic equation').topics).toEqual(['quadratic-equations'])
-    expect(matchLocalExcerpt(catalogue,'Solving a quadratic equation').ids).toEqual([])
+    const rows:ReviewedExample[]=[{...catalogue.matching[0],tier:'Easy',question:['Differentiate with respect to x.','x^13']},{...catalogue.matching[1],tier:'Easy',question:['Solve over the real numbers.','x^2-12*x+27 = 0']}]
+    const candidates=(text:string)=>matchReviewedExamples(rows,text).map(q=>q.id)
+    expect(candidates('Differentiate: x^13\nSolve: x^2 - 12*x + 27 = 0')).toEqual(['source-first','source-second'])
+    expect(candidates('x^130\n2*x^13\n0')).toEqual([])
+    expect(candidates('x^2-12*x+27\n0')).toEqual([])
+    expect(suggestBankTopics(catalogue,'Solving a quadratic equation')).toEqual(['quadratic-equations'])
+    expect(candidates('Solving a quadratic equation')).toEqual([])
   })
   it('constructs a separate student projection with attribution but no key or private editorial note',()=>{
     const student=JSON.stringify(bankStudentProjection(value)),teacher=JSON.stringify(bankTeacherProjection(value))

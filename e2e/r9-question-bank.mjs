@@ -16,20 +16,32 @@ const until=async(fn,label,ms=30000)=>{const end=performance.now()+ms;while(perf
 const btn=(p,name)=>p.getByRole('button',{name,exact:true})
 // Owned, real deflated PPTX fixture. No external content, no disk input.
 // Embedded note/relationship canaries must never be read or contacted.
-const localPptx=()=>execFileSync('python3',['-c',`from zipfile import ZipFile,ZIP_DEFLATED
+const localPptx=(mode='standard')=>execFileSync('python3',['-c',`from zipfile import ZipFile,ZIP_DEFLATED
 from io import BytesIO
 import sys
+mode=sys.argv[1]
 b=BytesIO()
 with ZipFile(b,"w",ZIP_DEFLATED) as z:
  z.writestr("[Content_Types].xml", '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/><Override PartName="/ppt/slides/slide1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/></Types>')
  z.writestr("_rels/.rels", '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/></Relationships>')
  z.writestr("ppt/presentation.xml", '<p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><p:sldIdLst><p:sldId id="256" r:id="rId1"/></p:sldIdLst></p:presentation>')
  z.writestr("ppt/_rels/presentation.xml.rels", '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide1.xml"/></Relationships>')
- z.writestr("ppt/slides/slide1.xml", '<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><p:cSld><p:spTree><p:sp><p:txBody><a:p><a:r><a:t>PRIVATE PPTX CANARY</a:t></a:r></a:p><a:p><a:r><a:t>Quadratic equation</a:t></a:r></a:p><a:p><a:r><a:t>Solve: x^2 - </a:t></a:r><a:r><a:t>12*x + 27 = 0</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>')
+ if mode!='picture':
+  z.writestr("ppt/slides/slide1.xml", '<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><p:cSld><p:spTree><p:sp><p:txBody><a:p><a:r><a:t>PRIVATE PPTX CANARY</a:t></a:r></a:p><a:p><a:r><a:t>Quadratic equation</a:t></a:r></a:p><a:p><a:r><a:t>Solve: x^2 - </a:t></a:r><a:r><a:t>12*x + 27 = 0</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>')
+ ns='xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"'
+ def slide(n,body): z.writestr('ppt/slides/slide'+str(n)+'.xml','<p:sld '+ns+'><p:cSld><p:spTree>'+body+'</p:spTree></p:cSld></p:sld>')
+ def text(t): return '<p:txBody><a:p><a:r><a:t>'+t+'</a:t></a:r></a:p></p:txBody>'
+ if mode=='picture': slide(1,'<p:pic/>')
+ if mode=='partial':
+  slide(2,'<p:pic/>')
+  slide(3,text('PRIVATE OMML CONTEXT MUST NOT MATCH')+'<m:oMath><m:r><m:t>x^13</m:t></m:r></m:oMath>')
+  slide(4,text('Differentiate: x¹³'))
+ if mode=='truncated':
+  slide(2,text('x'*16000));slide(3,text('TRUNCATED_LATER_EXAMPLE'))
  z.writestr("ppt/notesSlides/notesSlide1.xml", '<notes>PRIVATE NOTES CANARY</notes>')
  z.writestr("ppt/slides/_rels/slide1.xml.rels", '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId2" Target="https://never-contact.example.invalid/pptx" TargetMode="External"/></Relationships>')
 sys.stdout.buffer.write(b.getvalue())
-`])
+`,mode])
 process.env.VITE_INKPLOT_ASSISTANCE_UI='1'
 try{
   const env=stack.backendEnv.bind(stack);stack.backendEnv=()=>({...env(),ASSISTANCE_CORE:'1',ASSISTANCE_EXACT:'1',ASSISTANCE_CHECKED:'1',ASSISTANCE_PLOT:'1',ASSISTANCE_RECHECK:'1',ASSISTANCE_PLACE:'1',ASSISTANCE_HOSTED:'0',ASSISTANCE_IMAGE:'0',ASSISTANCE_INK:'1',ASSISTANCE_PRACTICE:'1',ASSISTANCE_QUESTION_BANK:on?'1':'0',ASSISTANCE_QUESTION_BANK_INDEXED:indexed?'1':'0'})
@@ -69,7 +81,7 @@ try{
     const bank=dialog.getByRole('region',{name:'Source question bank'})
     await bank.getByLabel('Question bank topic').waitFor()
     check('actual AI tools entry opens the source library first',await btn(dialog,'Question bank').getAttribute('aria-pressed')==='true'&&await bank.getByText(indexed?'876 stored':'544 stored',{exact:true}).count()===1)
-    if(indexed)check('indexed opening fetches compact metadata and topic pages only, not matching/source pages or legacy catalogue',teacher.requests.some(r=>r.path.endsWith('/question-bank/v2/topics'))&&teacher.requests.every(r=>!r.path.endsWith('/question-bank/v2/matching')&&!r.path.endsWith('/question-bank/v2/sources')&&!r.path.endsWith('/question-bank')))
+    if(indexed)check('indexed opening fetches compact metadata and topic pages only, not matching/source pages or legacy catalogue',teacher.requests.some(r=>r.path.endsWith('/question-bank/v2/topics'))&&teacher.requests.every(r=>!r.path.endsWith('/question-bank/v2/matching')&&!r.path.endsWith('/question-bank/v2/examples')&&!r.path.endsWith('/question-bank/v2/sources')&&!r.path.endsWith('/question-bank')))
     if(indexed){
       // Initial previous generator choice is Algebra Easy 5. Engineering
       // Challenge 10 must never carry it across indiscriminately.
@@ -407,15 +419,16 @@ try{
       // exact subpart instruction: a sibling source task is not equivalent.
       const exactSubpart=seeded.questions.find(q=>q.id==='levin-discrete-seq-recurrence-10a')
       await bank.getByText('Exclude examples you already taught (optional)',{exact:true}).click()
-      await bank.getByLabel('Local slide text').fill('PRIVATE DISTINCT EXCERPT\n'+exactSubpart.question.join('\n'))
-      const beforeDistinctScan=teacher.requests.filter(r=>r.path.endsWith('/question-bank/v2/matching')).length
-      await btn(bank,'Review and exclude literal matches').click()
-      await bank.getByText(/1 exact exercise match excluded locally/).waitFor()
-      check('actual new authored full subpart matches only one, never transmits excerpt',await bank.getByText(/1 exact exercise match excluded locally/).count()===1&&teacher.requests.filter(r=>r.path.endsWith('/question-bank/v2/matching')).length-beforeDistinctScan===Math.ceil(seeded.questions.length/128)&&!JSON.stringify(teacher.requests).includes('PRIVATE DISTINCT EXCERPT'))
+      await bank.getByLabel('Local slide text').fill('PRIVATE DISTINCT EXCERPT\n\n'+exactSubpart.question.join('\n'))
+      const beforeDistinctScan=teacher.requests.filter(r=>r.path.endsWith('/question-bank/v2/examples')).length
+      await btn(bank,'Review exact example matches').click()
+      await bank.getByText(/1 exact text candidate for inspection/).waitFor()
+      const candidate=bank.getByRole('checkbox',{name:'Exclude example '+exactSubpart.id,exact:true})
+      check('actual authored full subpart matches one exact unselected candidate, never transmits excerpt',await candidate.count()===1&&!(await candidate.isChecked())&&teacher.requests.filter(r=>r.path.endsWith('/question-bank/v2/examples')).length-beforeDistinctScan===Math.ceil(seeded.questions.length/128)&&!JSON.stringify(teacher.requests).includes('PRIVATE DISTINCT EXCERPT'))
+      await candidate.check();await btn(bank,'Apply selected exclusions (1)').click();await bank.getByText(/1 selected exact example excluded/).waitFor()
       await btn(bank,'Clear excerpt').click()
       await bank.getByText('Exclude examples you already taught (optional)',{exact:true}).click()
     }
-    const baselineMatchingPages=teacher.requests.filter(r=>r.path.endsWith('/question-bank/v2/matching')).length
     const baselinePosts=teacher.requests.filter(r=>r.method==='POST'&&bankRequest(r.path)).length
     const baselineReceipts=teacher.receipts.length
     await bank.getByLabel('Question bank maths branch').selectOption('calculus')
@@ -431,17 +444,53 @@ try{
     await btn(bank,'Read slide text on this device').click()
     await bank.getByText(/Unable to read this file locally/).waitFor()
     check('malformed PPTX fails locally without replacing the excerpt',await bank.getByLabel('Local slide text').inputValue()==='')
+    const input=bank.getByLabel('Choose PowerPoint locally'),chooseDeck=async(mode)=>{await input.setInputFiles({name:'PRIVATE-DECK-'+mode+'.pptx',mimeType:'application/vnd.openxmlformats-officedocument.presentationml.presentation',buffer:localPptx(mode)});await btn(bank,'Read slide text on this device').click()}
+    await chooseDeck('picture');await bank.getByText(/Read 1 slide part locally/).waitFor()
+    check('actual picture-only slide explicitly unsupported, no editable formula or candidate',await bank.getByText(/1 pictures; 0 mathematical PowerPoint objects; 1 slides without readable text/).count()===1&&await bank.getByLabel('Local slide text').inputValue()===''&&await btn(bank,'Review exact example matches').isDisabled())
+    await chooseDeck('truncated');await bank.getByText(/Read 3 slide parts locally/).waitFor()
+    check('truncation preserves complete preceding slide and omits later partial examples',await bank.getByText(/excerpt limit was reached/).count()===1&&await bank.getByText(/2 text slides omitted/).count()===1&&!(await bank.getByLabel('Local slide text').inputValue()).includes('TRUNCATED_LATER_EXAMPLE'))
+    await chooseDeck('partial');await bank.getByText(/Read 4 slide parts locally/).waitFor()
+    const partial=await bank.getByLabel('Local slide text').inputValue()
+    check('actual partial deck keeps separate complete text slides, flags picture/Office Math unsupported and omits its premise',partial.includes('\n\nDifferentiate: x¹³')&&!partial.includes('PRIVATE OMML')&&await bank.getByText(/1 pictures; 1 mathematical PowerPoint objects; 1 slides without readable text/).count()===1&&await bank.getByText(/1 text slides omitted/).count()===1)
+    await btn(bank,'Review exact example matches').click();await bank.getByText(/2 exact text candidates for inspection/).waitFor()
+    const powerCandidate=bank.getByRole('checkbox',{name:/Exclude example thompson-1914/}),quadraticCandidate=bank.getByRole('checkbox',{name:'Exclude example wentworth-1904-72-01',exact:true})
+    check('actual partial deck candidates are unchecked and no exclusions applied automatically',!(await powerCandidate.isChecked())&&!(await quadraticCandidate.isChecked())&&await bank.getByText(/^9 eligible remaining after exclusions/).count()===1)
+    await quadraticCandidate.check();await btn(bank,'Apply selected exclusions (1)').click();await bank.getByText(/^8 eligible remaining after exclusions/).waitFor()
+    check('teacher explicitly selects only one of two candidates for current pool, no automatic power exclusion',await bank.getByText(/1 selected exact example excluded/).count()===1&&!(await powerCandidate.isChecked()))
+    await bank.getByLabel('Question bank maths branch').selectOption('calculus');await bank.getByLabel('Question bank topic').selectOption('powers');await bank.getByLabel('Question bank difficulty').selectOption('Easy');await bank.getByText(/^1 eligible remaining after exclusions/).waitFor()
+    check('switching to a different topic/tier does not carry across an unrelated exclusion',await bank.getByText(/0 taught examples excluded in this pool/).count()===1)
+    await bank.getByLabel('Question bank maths branch').selectOption('algebra');await bank.getByLabel('Question bank topic').selectOption('quadratic-equations');await bank.getByLabel('Question bank difficulty').selectOption('Easy');await bank.getByText(/^8 eligible remaining after exclusions/).waitFor()
+    await quadraticCandidate.uncheck();await btn(bank,'Apply selected exclusions (0)').click();await bank.getByText(/^9 eligible remaining after exclusions/).waitFor()
+    check('manual uncheck and reapply restores candidate inclusion in its exact pool',!(await quadraticCandidate.isChecked()))
+    await btn(bank,'Clear excerpt').click()
+    if(indexed){
+      let page2Resolve,releasePage2,callCount=0;const page2=new Promise(r=>{page2Resolve=r}),holdPage2=new Promise(r=>{releasePage2=r})
+      await p.route(u=>u.pathname.endsWith('/question-bank/v2/examples'),async route=>{callCount++;if(callCount===2){page2Resolve();await holdPage2;try{await route.continue()}catch{/* locally cancelled */}}else await route.continue()})
+      await bank.getByLabel('Local slide text').fill('Differentiate: x^13');await btn(bank,'Review exact example matches').click();await page2
+      try{await btn(bank,'Cancel matching').click()}finally{releasePage2()}
+      await bank.getByText('Matching cancelled. No partial exclusions applied.',{exact:true}).waitFor();await p.unrouteAll({behavior:'wait'})
+      check('actual cancellation at context page two leaves no candidate or applied selection',callCount===2&&await bank.getByRole('region',{name:'Inspect exact example candidates'}).count()===0)
+      await btn(bank,'Clear excerpt').click()
+      let revisionPages=0;await p.route(u=>u.pathname.endsWith('/question-bank/v2/examples'),async route=>{revisionPages++;if(revisionPages===7)await route.fulfill({status:409,contentType:'application/json',body:JSON.stringify({detail:{code:'QUESTION_BANK_CHANGED',message:'The question bank changed. Reopen the library.'}})});else await route.continue()})
+      await bank.getByLabel('Local slide text').fill('Differentiate: x^13');await btn(bank,'Review exact example matches').click();await bank.getByText('Question bank access changed or the requested revision is unavailable. Reopen the library.',{exact:true}).waitFor();await p.unrouteAll({behavior:'wait'})
+      check('actual changed revision at seventh page retires entire candidate scan and earlier catalogue',revisionPages===7&&await bank.getByRole('region',{name:'Inspect exact example candidates'}).count()===0&&await bank.getByLabel('Question bank topic').count()===0)
+      await btn(dialog,'Close').click();await btn(p,'AI tools').click();await btn(p,'Practice questions').click();await bank.getByLabel('Question bank topic').waitFor();await bank.getByLabel('Question bank maths branch').selectOption('algebra');await bank.getByLabel('Question bank topic').selectOption('quadratic-equations');await bank.getByLabel('Question bank difficulty').selectOption('Easy');await bank.getByLabel('Question bank count').selectOption('5');await bank.getByText('Exclude examples you already taught (optional)',{exact:true}).click()
+    }
+    const examplesPath=indexed?'/question-bank/v2/examples':'/question-bank/examples',baselineExamplePages=teacher.requests.filter(r=>r.path.endsWith(examplesPath)).length
     await bank.getByLabel('Choose PowerPoint locally').setInputFiles({name:'Synthetic-class.pptx',mimeType:'application/vnd.openxmlformats-officedocument.presentationml.presentation',buffer:localPptx()})
     check('selecting a file does not read or apply content before explicit action',await bank.getByLabel('Local slide text').inputValue()==='')
     await btn(bank,'Read slide text on this device').click()
     await bank.getByText(/Read 1 slide part locally/).waitFor()
     const excerpt=await bank.getByLabel('Local slide text').inputValue()
     check('real deflated PPTX reassembles split text runs and ignores notes/relationship URLs',excerpt==='PRIVATE PPTX CANARY\nQuadratic equation\nSolve: x^2 - 12*x + 27 = 0'&&!excerpt.includes('PRIVATE NOTES')&&!excerpt.includes('never-contact'))
-    check('reader presents editable excerpt first and does not silently exclude',await bank.getByText(/exact exercise match excluded locally/).count()===0)
-    await btn(bank,'Review and exclude literal matches').click()
-    await bank.getByText(/1 exact exercise match excluded locally/).waitFor()
-    if(indexed)check('actual local PPT matching streams all bounded answer-free pages with no excerpt query or body',teacher.requests.filter(r=>r.path.endsWith('/question-bank/v2/matching')).length-baselineMatchingPages===Math.ceil(seeded.questions.length/128)&&teacher.requests.filter(r=>r.path.endsWith('/question-bank/v2/matching')).every(r=>r.method==='GET'&&!r.body&&!r.search.includes('PRIVATE')))
-    check('local PowerPoint exact exercise matching excludes one reviewed source ID',await bank.getByText(/1 exact exercise match excluded locally/).count()===1)
+    check('reader presents editable excerpt first and does not silently exclude',await bank.getByRole('region',{name:'Inspect exact example candidates'}).count()===0)
+    await btn(bank,'Review exact example matches').click();await bank.getByText(/1 exact text candidate for inspection/).waitFor()
+    check('actual local PPT matching streams all bounded answer-free pages with no excerpt query or body',teacher.requests.filter(r=>r.path.endsWith(examplesPath)).length-baselineExamplePages===Math.ceil(seeded.questions.length/128)&&teacher.requests.filter(r=>r.path.endsWith(examplesPath)).every(r=>r.method==='GET'&&!r.body&&!r.search.includes('PRIVATE')))
+    const exact=bank.getByRole('checkbox',{name:'Exclude example wentworth-1904-72-01',exact:true});assert(!(await exact.isChecked()));await exact.check();await btn(bank,'Apply selected exclusions (1)').click();await bank.getByText(/^8 eligible remaining after exclusions/).waitFor()
+    check('local PowerPoint exact exercise matching excludes only explicitly selected reviewed source ID',await bank.getByText(/1 selected exact example excluded/).count()===1)
+    await btn(bank,'Review exact example matches').click();await bank.getByText(/1 exact text candidate for inspection/).waitFor();await bank.getByText(/^9 eligible remaining after exclusions/).waitFor()
+    check('repeated review retires previous exclusion and requires fresh manual selection',!(await exact.isChecked()))
+    await exact.check();await btn(bank,'Apply selected exclusions (1)').click();await bank.getByText(/^8 eligible remaining after exclusions/).waitFor()
     check('local topic suggestions can be reviewed without any request',await btn(bank,'Use Quadratic equations').count()===1)
     await btn(bank,'Use Quadratic equations').click()
     check('reviewed matching topic updates teacher filter',await bank.getByLabel('Question bank topic').inputValue()==='quadratic-equations')
@@ -453,7 +502,7 @@ try{
     const first=await until(()=>teacher.receipts[baselineReceipts],'first bank receipt')
     check('five actual stored questions are returned with original citation and no generated practice job',first.questions.length===5&&first.available===8&&first.questions.every(q=>q.id.startsWith('wentworth-1904-72-')&&q.id!=='wentworth-1904-72-01')&&teacher.requests.every(r=>!(r.method==='POST'&&r.path.endsWith('/assistance/v1/practice'))))
     const sent=JSON.parse(teacher.requests.filter(r=>r.method==='POST'&&bankRequest(r.path))[baselinePosts].body)
-    check('teacher excerpt is never transmitted: only exact excluded source id and filters',JSON.stringify(sent.exclude_ids)==='["wentworth-1904-72-01"]'&&!JSON.stringify(teacher.requests).includes('PRIVATE PPTX CANARY')&&!JSON.stringify(teacher.requests).includes('PRIVATE NOTES CANARY')&&!JSON.stringify(teacher.requests).includes('never-contact.example.invalid'))
+    check('teacher excerpt is never transmitted: only exact excluded source id and filters',JSON.stringify(sent.exclude_ids)==='["wentworth-1904-72-01"]'&&!JSON.stringify(teacher.requests).includes('PRIVATE PPTX CANARY')&&!JSON.stringify(teacher.requests).includes('PRIVATE NOTES CANARY')&&!JSON.stringify(teacher.requests).includes('PRIVATE-DECK-')&&!JSON.stringify(teacher.requests).includes('PRIVATE OMML')&&!JSON.stringify(teacher.requests).includes('never-contact.example.invalid'))
     await btn(bank,'Show private answer key').click()
     check('teacher explicitly reveals five independently stored keys',await bank.getByLabel('Private checked answer').count()===5)
     await btn(bank,'Preview student worksheet').click()

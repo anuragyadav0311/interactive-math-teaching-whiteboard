@@ -123,26 +123,31 @@ export async function readLocalPptxParts(raw:Uint8Array):Promise<{index:number;x
   }
   return result
 }
-export type LocalSlideExcerpt={slides:number;paragraphs:number;excerpt:string;truncated:boolean}
+export type LocalSlideExcerpt={slides:number;paragraphs:number;excerpt:string;truncated:boolean;pictures:number;mathObjects:number;slidesWithoutText:number;slidesWithUnsupported:number;omittedTextSlides:number;unsafeLines:number}
 export async function readLocalPptx(file:File):Promise<LocalSlideExcerpt>{
   requireValue(/\.pptx$/i.test(file.name)&&file.size>0&&file.size<=PPTX_FILE_LIMIT,
     'Choose a .pptx file up to 12 MiB. Older .ppt files, PDF and images are not read.')
-  const parts=await readLocalPptxParts(new Uint8Array(await file.arrayBuffer())),lines:string[]=[]
-  let textBytes=0,paragraphs=0,truncated=false
+  const parts=await readLocalPptxParts(new Uint8Array(await file.arrayBuffer())),blocks:string[]=[]
+  let textBytes=0,paragraphs=0,truncated=false,pictures=0,mathObjects=0,slidesWithoutText=0,slidesWithUnsupported=0,omittedTextSlides=0,unsafeLines=0
   for(const part of parts){
     const doc=new DOMParser().parseFromString(part.xml,'application/xml'),root=doc.documentElement
     requireValue(root.localName==='sld'&&[P,strictP].includes(root.namespaceURI??'')&&doc.getElementsByTagName('parsererror').length===0,'Unreadable PowerPoint slide XML.')
     const drawing=root.namespaceURI===P?A:strictA
+    const mathNS=['http://schemas.openxmlformats.org/officeDocument/2006/math','http://purl.oclc.org/ooxml/officeDocument/math']
+    const pictureCount=doc.getElementsByTagNameNS(root.namespaceURI,'pic').length
+    const mathCount=mathNS.reduce((n,ns)=>n+doc.getElementsByTagNameNS(ns,'oMath').length,0)
+    pictures+=pictureCount;mathObjects+=mathCount
+    if(pictureCount||mathCount)slidesWithUnsupported++
+    const lines:string[]=[],unsafeBefore=unsafeLines
     const paragraphsOnSlide=Array.from(doc.getElementsByTagNameNS(drawing,'p')).filter(p=>{
       const parent=p.parentElement
       return parent?.localName==='txBody'&&[drawing,root.namespaceURI].includes(parent.namespaceURI)
     })
     const addLine=(rawLine:string)=>{
-      const text=Array.from(rawLine,c=>forbiddenCode(c)?' ':c).join('').trim()
+      const text=rawLine.trim()
       if(!text)return
-      paragraphs++
-      if(textBytes+text.length+(lines.length?1:0)>TEXT_LIMIT){truncated=true;return}
-      textBytes+=text.length+(lines.length?1:0);lines.push(text)
+      if(Array.from(text).some(forbiddenCode)){unsafeLines++;return}
+      lines.push(text)
     }
     for(const paragraph of paragraphsOnSlide){
       // Only DrawingML shape/table text. Ignore relationships, notes, embedded
@@ -157,7 +162,14 @@ export async function readLocalPptx(file:File):Promise<LocalSlideExcerpt>{
       }
       addLine(line)
     }
+    if(!lines.length){slidesWithoutText++;continue}
+    if(pictureCount||mathCount||unsafeLines!==unsafeBefore){omittedTextSlides++;continue}
+    // A slide is an indivisible block: never expose a truncated premise or
+    // combine equation sides/conditions across slide boundaries. Retain only
+    // whole preceding blocks once the excerpt budget is reached.
+    const block=lines.join('\n'),size=block.length+(blocks.length?2:0)
+    if(truncated||textBytes+size>TEXT_LIMIT){truncated=true;omittedTextSlides++;continue}
+    textBytes+=size;paragraphs+=lines.length;blocks.push(block)
   }
-  requireValue(lines.length>0,'No selectable slide text was found. Images, equations stored as graphics and notes are not read; paste complete formulas instead.')
-  return {slides:parts.length,paragraphs,excerpt:lines.join('\n'),truncated}
+  return {slides:parts.length,paragraphs,excerpt:blocks.join('\n\n'),truncated,pictures,mathObjects,slidesWithoutText,slidesWithUnsupported,omittedTextSlides,unsafeLines}
 }

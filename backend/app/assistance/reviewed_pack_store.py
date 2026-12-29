@@ -186,6 +186,18 @@ class Store:
         rows=self.db.execute('SELECT id,topic,match_json FROM q WHERE id>?'+extra+' ORDER BY id LIMIT ?',args).fetchall()
         # No question key, original answer, private teacher excerpt or full source text.
         return {'revision':revision,'matching':[{'id':i,'topic':t,'expressions':decode(e)} for i,t,e in rows[:limit]],'next':rows[limit-1][0] if len(rows)>limit else None}
+    def examples_page(self,revision,after='',limit=MAX_MATCH_PAGE,topic=None):
+        self._revision(revision);need((not after or slug(after)) and type(limit) is int and 1<=limit<=MAX_MATCH_PAGE and (topic is None or slug(topic)),'Invalid reviewed example context page')
+        extra=' AND topic=?' if topic else '';args=[after]+([topic] if topic else [])+[limit+1]
+        if topic:need(self.db.execute('SELECT 1 FROM topic WHERE id=?',(topic,)).fetchone(),'Unknown example topic')
+        if after:need(self.db.execute('SELECT 1 FROM q WHERE id=?'+extra,args[:-1]).fetchone(),'Unknown scoped example cursor')
+        rows=self.db.execute('SELECT id,topic,tier,match_json,doc,source_id FROM q WHERE id>?'+extra+' ORDER BY id LIMIT ?',args).fetchall();examples=[]
+        # Only reviewed question premise and source locator are exposed. No
+        # checked key, verification, editorial answer note or teacher material.
+        for i,t,tier,e,doc,sid in rows[:limit]:
+            q=decode(doc);source=decode(self.db.execute('SELECT doc FROM source WHERE id=?',(sid,)).fetchone()[0])
+            examples.append({'id':i,'topic':t,'tier':tier,'expressions':decode(e),'question':q['question'],'source':{k:source[k] for k in ('title','author','edition')}|{'locator':q['locator']}})
+        return {'revision':revision,'examples':examples,'next':rows[limit-1][0] if len(rows)>limit else None}
     def _eligible(self,revision,topic,tier,excluded=()):
         self._revision(revision);need(slug(topic) and tier in TIERS and isinstance(excluded,(list,tuple)) and len(excluded)<=MAX_EXCLUDE and all(slug(i) for i in excluded) and len(set(excluded))==len(excluded),'Invalid reviewed retrieval query')
         need(self.db.execute('SELECT 1 FROM topic WHERE id=?',(topic,)).fetchone(),'Unknown reviewed topic')

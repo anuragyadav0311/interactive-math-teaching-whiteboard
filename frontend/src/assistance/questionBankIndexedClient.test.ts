@@ -1,7 +1,8 @@
 import {afterEach,describe,expect,it,vi} from 'vitest'
 import {ApiError,apiRequest} from '../services/api.ts'
 import {clearStoredAuthToken,setStoredAuthToken} from '../services/session.ts'
-import {bankAccessInvalidated,decodeIndexedMetadata,decodeIndexedPage,decodeIndexedSelection,questionBankCatalogue,indexedSourceSummary,matchIndexedLocalExcerpt,retrieveBank,type BankCatalogue,type BankMatch} from './questionBankClient.ts'
+import {bankAccessInvalidated,decodeIndexedMetadata,decodeIndexedPage,decodeIndexedSelection,questionBankCatalogue,indexedSourceSummary,retrieveBank,type BankCatalogue,type BankMatch} from './questionBankClient.ts'
+import {reviewBankExamples} from './bankExampleClient.ts'
 import {practiceFeatures} from './practiceClient.ts'
 import {bankStudentProjection} from './questionBankPublication.ts'
 vi.mock('../services/api.ts',async load=>({...await load<typeof import('../services/api.ts')>(),apiRequest:vi.fn()}))
@@ -13,6 +14,7 @@ const cat:BankCatalogue={schema_version:2,revision,count:129,sources:1,branches,
 const source={title:'Historical calculus',author:'Author',edition:'1914',rights:'Public domain',url:'https://www.gutenberg.org/files/33283/33283-src/33283-src.htm'}
 const sourceRow={id:'source',count:129,branches:Object.fromEntries(branches.map(b=>[b.id,b.count])),source}
 const matches=Array.from({length:129},(_,i)=>({id:'source-'+String(i).padStart(3,'0'),topic:'powers',expressions:[`x^${i+3}`]}))
+const examples=matches.map(m=>({...m,tier:'Easy',question:['Differentiate with respect to x.',m.expressions[0]],source:{title:source.title,author:source.author,edition:source.edition,locator:'Exercise 1'}}))
 const page=(kind:string,rows:unknown[],next:string|null=null)=>({schema_version:2,revision,[kind]:rows,next})
 const selection={schema_version:2,revision,topic:'powers',tier:'Easy',requested:1,available:129,questions:[{id:'source-000',topic:'powers',tier:'Easy',question:['Differentiate x^3.'],answer:['PRIVATE_KEY'],verification:'Exact',review_note:'',locator:'Exercise 1',source}]}
 const query={revision,topic:'powers',tier:'Easy' as const,count:1,exclude_ids:[]}
@@ -46,22 +48,36 @@ describe('default-off indexed source-bank transport',()=>{
     expect(api.mock.calls.every(([url])=>!url.includes('matching')&&!url.includes('sources'))).toBe(true)
     api.mockResolvedValueOnce(page('sources',[sourceRow]))
     expect(await indexedSourceSummary(room,value)).toEqual([sourceRow])
-    api.mockResolvedValueOnce(page('matching',matches.slice(0,128),matches[127].id)).mockResolvedValueOnce(page('matching',matches.slice(128)))
+    api.mockResolvedValueOnce(page('examples',examples.slice(0,128),examples[127].id)).mockResolvedValueOnce(page('examples',examples.slice(128))).mockResolvedValueOnce(meta)
     const progress:number[]=[]
-    const result=await matchIndexedLocalExcerpt(room,value,'PRIVATE_TEACHER_TEXT\nx^131',undefined,seen=>progress.push(seen))
-    expect(result.ids).toEqual(['source-128']);expect(progress).toEqual([128,129])
+    const result=await reviewBankExamples(room,value,'PRIVATE_TEACHER_TEXT\nDifferentiate: x^131',undefined,seen=>progress.push(seen))
+    expect(result.candidates.map(row=>row.id)).toEqual(['source-128']);expect(progress).toEqual([128,129])
     expect(JSON.stringify(api.mock.calls)).not.toContain('PRIVATE_TEACHER_TEXT')
-    const scans=api.mock.calls.filter(([url])=>url.includes('/matching?'))
+    const scans=api.mock.calls.filter(([url])=>url.includes('/examples?'))
     expect(scans).toHaveLength(2);expect(scans.every(([,opts])=>!opts?.body)).toBe(true)
   })
   it('does not resolve partial matches if the scan is cancelled or a final page is incomplete',async()=>{
     setStoredAuthToken('synthetic-indexed-owner')
     const api=vi.mocked(apiRequest),ctrl=new AbortController()
-    api.mockResolvedValueOnce(page('matching',matches.slice(0,128),matches[127].id))
-    await expect(matchIndexedLocalExcerpt(room,cat,'x^3',ctrl.signal,()=>ctrl.abort())).rejects.toThrow()
-    expect(api.mock.calls).toHaveLength(1)
-    api.mockResolvedValueOnce(page('matching',matches.slice(0,128),null))
-    await expect(matchIndexedLocalExcerpt(room,cat,'x^3')).rejects.toThrow()
+    api.mockResolvedValueOnce(page('examples',examples.slice(0,128),examples[127].id)).mockResolvedValueOnce(page('examples',examples.slice(128)))
+    await expect(reviewBankExamples(room,cat,'x^3',ctrl.signal,seen=>{if(seen===129)ctrl.abort()})).rejects.toThrow()
+    expect(api.mock.calls).toHaveLength(2)
+    api.mockResolvedValueOnce(page('examples',examples.slice(0,128),null))
+    await expect(reviewBankExamples(room,cat,'x^3')).rejects.toThrow()
+  })
+  it('rejects a revision change specifically at page seven, auth logout, mismatched tier and extra answer content',async()=>{
+    setStoredAuthToken('synthetic-indexed-owner');const api=vi.mocked(apiRequest)
+    const many=Array.from({length:876},(_,i)=>({id:'source-'+String(i).padStart(4,'0'),topic:'powers',tier:'Easy',expressions:[`x^${i+3}`],question:['Differentiate with respect to x.',`x^${i+3}`],source:{title:source.title,author:source.author,edition:source.edition,locator:'Exercise 1'}}))
+    const large:BankCatalogue={...cat,count:876,topics:[{...topic,counts:{Easy:876,Standard:0,Challenge:0}}]}
+    for(let i=0;i<6;i++)api.mockResolvedValueOnce(page('examples',many.slice(i*128,(i+1)*128),many[(i+1)*128-1].id))
+    api.mockResolvedValueOnce({...page('examples',many.slice(768)),revision:'b'.repeat(64)})
+    await expect(reviewBankExamples(room,large,'x^3')).rejects.toThrow();expect(api.mock.calls).toHaveLength(7)
+    api.mockReset();api.mockResolvedValueOnce(page('examples',examples.slice(0,128),examples[127].id)).mockResolvedValueOnce(page('examples',examples.slice(128)))
+    await expect(reviewBankExamples(room,cat,'x^3',undefined,seen=>{if(seen===129)clearStoredAuthToken()})).rejects.toThrow();expect(api.mock.calls).toHaveLength(2)
+    setStoredAuthToken('synthetic-indexed-owner');api.mockReset();api.mockResolvedValueOnce(page('examples',[{...examples[0],answer:'LEAK'}]))
+    await expect(reviewBankExamples(room,cat,'x^3')).rejects.toThrow()
+    api.mockReset();api.mockResolvedValueOnce(page('examples',examples.slice(0,128),examples[127].id)).mockResolvedValueOnce(page('examples',[{...examples[128],tier:'Challenge'}]))
+    await expect(reviewBankExamples(room,cat,'x^3')).rejects.toThrow()
   })
   it('checks exact per-question topic/tier and no duplicate/excluded IDs without eagerly downloading all IDs',async()=>{
     const receipt=decodeIndexedSelection(selection,query,cat)

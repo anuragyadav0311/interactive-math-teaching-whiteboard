@@ -100,7 +100,6 @@ const validIndexedSource=(r:unknown):r is BankSourceSummary=>{
   if(!exact(r,['id','count','branches','source'])||!slug(r.id)||!indexedCount(r.count,1)||!exact(r.branches,expectedBranches)||!safeSource(r.source))return false
   const by=r.branches;return expectedBranches.every(k=>indexedCount(by[k]))&&expectedBranches.reduce((n,k)=>n+Number(by[k]),0)===r.count
 }
-const validIndexedMatch=(r:unknown,topics:ReadonlySet<string>):r is BankMatch=>exact(r,['id','topic','expressions'])&&slug(r.id)&&slug(r.topic)&&topics.has(r.topic)&&lines(r.expressions,4)
 type Paged<T>={rows:T[];next:string|null}
 export function decodeIndexedPage<T extends {id:string}>(value:unknown,kind:IndexedPageKind,revision:string,after:string,limit:number,valid:(v:unknown)=>v is T):Paged<T>{
   if(!exact(value,['schema_version','revision',kind,'next'])||value.schema_version!==2||value.revision!==revision||!Array.isArray(value[kind]))return bad()
@@ -196,9 +195,7 @@ export async function retrieveBank(room:string,catalogue:BankCatalogue,topic:str
   return indexed?decodeIndexedSelection(value,query,catalogue):decodeBankSelection(value,query,catalogue)
 }
 
-/** Optional literal teacher-excerpt matching only. Words remain in this tab.
- * A short scalar RHS is never an exclusion. This is not OCR or semantic similarity. */
-const normalize=(s:string)=>s.normalize('NFKC').replace(/[−–]/g,'-').replace(/[×·]/g,'*').replace(/\*\*/g,'^').replace(/\s+/g,'')
+// Related topic label/keyword suggestions only; never exact exclusions.
 const topicKeywords:Readonly<Record<string,readonly string[]>>={
   'eng-numerical-ode':['euler method','heun method','runge-kutta','rk4','numerical ode'],'eng-boundary-eigen':['spatial eigenvalue','boundary eigenvalue','dirichlet','neumann','periodic boundary'],'eng-optimization':['least squares','least-squares','normal equations','pipe flow','optimization'],
   'eng-ode-general':['homogeneous ode','fundamental solution','wronskian'],'eng-complex-cr':['cauchy-riemann','complex differentiability','holomorphic'],'eng-complex-laurent':['laurent series','annulus of convergence'],'eng-complex-residues':['residue theorem','contour integration'],'eng-first-order':['separable ode','first-order differential equation','integrating factor'],'eng-characteristic':['characteristic equation','characteristic root'],'eng-second-order':['second-order differential equation','initial value problem','particular solution'],'eng-laplace':['laplace transform','inverse laplace'],'eng-fourier':['fourier series','square wave'],'eng-pde':['partial differential equation','diffusion equation','heat equation'],'eng-vector-calculus':['gradient','divergence','curl','laplacian'],'eng-matrix-operations':['matrix inverse','matrix multiplication','lu decomposition'],'eng-eigen':['eigenvalue','eigenvector'],'eng-root-finding':['bisection','newton method','secant method'],'eng-interpolation':['interpolation','gauss-legendre','quadrature'],
@@ -239,39 +236,7 @@ const topicKeywords:Readonly<Record<string,readonly string[]>>={
   'combinatorial-counting':['permutations and combinations','combinatorial counting'],'combinatorial-parity':['parity','odd sum','even sum']
 }
 const hasTopicWords=(plain:string,phrase:string)=>plain.includes(phrase.toLowerCase())
-export function matchLocalExcerpt(catalogue:BankCatalogue,source:string):{ids:string[];topics:string[]} {
-  const input=source.slice(0,16000),plain=input.toLowerCase()
-  // One complete formula per line (or semicolon-separated). No substring
-  // matching: a different coefficient, exponent or surrounding expression
-  // must not be excluded just because it contains a reviewed expression.
-  const chunks=new Set(input.split(/[;\n]/).flatMap(line=>[normalize(line),normalize(line.replace(/^\s*(?:differentiate|solve|integrate|simplify|example)\s*[:.-]?\s*/i,''))]).filter(Boolean))
-  const ids=catalogue.matching.filter(row=>{
-    const e=row.expressions
-    const topic=catalogue.topics.find(t=>t.id===row.topic)
-    const pairs=topic?.id==='quadratic-equations'||topic?.id==='rational-equations'?e.length===2?[e.join('=')]:[]:
-      topic?.id==='linear-systems'||topic?.id==='linear-systems-fractions'?e.length===4?[e[0]+'='+e[1],e[2]+'='+e[3]]:[]:e
-    const found=(formula:string)=>{
-      const q=normalize(formula)
-      return q.length>=3&&/[A-Za-z]/.test(q)&&chunks.has(q)
-    }
-    return pairs.length>0&&pairs.every(found)
-  }).map(row=>row.id)
-  const topics=catalogue.topics.filter(t=>hasTopicWords(plain,t.title)||topicKeywords[t.id]?.some(keyword=>hasTopicWords(plain,keyword))||catalogue.matching.some(r=>r.topic===t.id&&ids.includes(r.id))).map(t=>t.id)
-  return {ids,topics}
-}
-
-/** Fetch only bounded answer-free rows when the teacher explicitly opts into
- * matching. The teacher's source text never enters a request; only revision
- * and cursor do. An aborted or failed scan produces no partial exclusions. */
-export async function matchIndexedLocalExcerpt(room:string,catalogue:BankCatalogue,source:string,signal?:AbortSignal,onProgress?:(seen:number,total:number)=>void){
-  if(catalogue.schema_version!==2)return bad()
-  const topics=new Set(catalogue.topics.map(t=>t.id)),ids=new Set<string>(),suggested=new Set<string>()
-  const valid=(v:unknown):v is BankMatch=>validIndexedMatch(v,topics)
-  await scanPages(room,'matching',catalogue.revision,catalogue.count,128,valid,(rows,seen)=>{
-    const matches=matchLocalExcerpt({...catalogue,matching:rows},source)
-    for(const id of matches.ids)ids.add(id)
-    for(const topic of matches.topics)suggested.add(topic)
-    onProgress?.(seen,catalogue.count)
-  },signal)
-  return {ids:[...ids],topics:catalogue.topics.filter(t=>suggested.has(t.id)).map(t=>t.id)}
+export function suggestBankTopics(catalogue:BankCatalogue,source:string,exactTopics:ReadonlySet<string>=new Set()):string[]{
+  const plain=source.slice(0,16000).toLowerCase()
+  return catalogue.topics.filter(t=>hasTopicWords(plain,t.title)||topicKeywords[t.id]?.some(keyword=>hasTopicWords(plain,keyword))||exactTopics.has(t.id)).map(t=>t.id)
 }

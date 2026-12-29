@@ -1,58 +1,61 @@
 import {useEffect,useEffectEvent,useRef,useState} from 'react'
 import {Icon} from '../components/ui/Icon.tsx'
 import {getSessionGeneration,isSessionCurrent} from '../services/session.ts'
-import {bankAccessInvalidated,questionBankCatalogue,questionBankCurrentRevision,indexedSourceSummary,retrieveBank,availableBank,matchLocalExcerpt,matchIndexedLocalExcerpt,bankTiers,type BankCatalogue,type BankSelection,type BankTier} from './questionBankClient.ts'
+import {bankAccessInvalidated,questionBankCatalogue,questionBankCurrentRevision,indexedSourceSummary,retrieveBank,availableBank,bankTiers,type BankCatalogue,type BankSelection,type BankTier} from './questionBankClient.ts'
 import {downloadStudentWorksheet,downloadTeacherKey} from './practicePublicationPdf.ts'
 import {bankStudentProjection,bankTeacherProjection} from './questionBankPublication.ts'
 import {PPTX_FILE_LIMIT,readLocalPptx} from './localPptx.ts'
 import StudentWorksheetPreview from './StudentWorksheetPreview.tsx'
 import type {BankHandoffRequest} from './practiceCurriculumSelection.ts'
 import {engineeringReferences} from './engineeringReferences.ts'
+import {reviewBankExamples,type BankExampleReview} from './bankExampleClient.ts'
+import {MAX_POOL_EXCLUSIONS,poolIds,poolExclusions,recordPool,replacePool,reviewedPools,sameBankIdentity,type PoolHistory,type BankIdentity} from './bankExclusions.ts'
 
 const msg=(e:unknown)=>e instanceof Error?e.message:'The reviewed library is unavailable.'
 const chooseTier=(t:BankCatalogue['topics'][number]|undefined):BankTier=>bankTiers.find(k=>(t?.counts[k]??0)>0)??'Easy'
-export type BankRecall={revision:string;branch:string;topic:string;tier:BankTier;count:number;seen:ReadonlySet<string>;matching:{ids:string[];topics:string[]}|null}
+export type BankRecall={identity:BankIdentity;branch:string;topic:string;tier:BankTier;count:number;seen:PoolHistory;matched:PoolHistory}
 export default function QuestionBankPanel({roomId,indexed=false,onFallback,getRecall,onRecall}:{roomId:string;indexed?:boolean;onFallback:(request?:BankHandoffRequest)=>void;getRecall?:()=>BankRecall|null;onRecall?:(value:BankRecall|null)=>void}){
   const generation=useRef(getSessionGeneration()),alive=useRef(true),run=useRef(0),operation=useRef(false)
   const resultRef=useRef<BankSelection|null>(null)
   const [catalogue,setCatalogue]=useState<BankCatalogue|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false)
   const [branch,setBranch]=useState('calculus'),[topic,setTopic]=useState(''),[tier,setTier]=useState<BankTier>('Easy'),[n,setN]=useState(5)
-  const [result,setResult]=useState<BankSelection|null>(null),[seen,setSeen]=useState<ReadonlySet<string>>(()=>new Set())
+  const [result,setResult]=useState<BankSelection|null>(null),[seen,setSeen]=useState<PoolHistory>(()=>new Map()),[matched,setMatched]=useState<PoolHistory>(()=>new Map())
   const [eligibility,setEligibility]=useState<{key:string;count:number}|null>(null)
   const [showAnswers,setShowAnswers]=useState(false),[student,setStudent]=useState(false)
   const [slides,setSlides]=useState<File|null>(null),[slideStatus,setSlideStatus]=useState(''),slideInput=useRef<HTMLInputElement|null>(null)
-  const [excerpt,setExcerpt]=useState(''),[matching,setMatching]=useState<{ids:string[];topics:string[]}|null>(null)
+  const [excerpt,setExcerpt]=useState(''),[review,setReview]=useState<BankExampleReview|null>(null),[chosen,setChosen]=useState<ReadonlySet<string>>(()=>new Set())
   const matchAbort=useRef<AbortController|null>(null),sourceAbort=useRef<AbortController|null>(null)
   const [matchStatus,setMatchStatus]=useState(''),[scanning,setScanning]=useState(false),[sourceStatus,setSourceStatus]=useState('')
   const current=()=>alive.current&&isSessionCurrent(generation.current)
-  const remember=(patch:Partial<Omit<BankRecall,'revision'>>={})=>{
-    if(catalogue)onRecall?.({revision:catalogue.revision,branch,topic,tier,count:n,seen,matching,...patch})
+  const remember=(patch:Partial<Omit<BankRecall,'identity'>>={})=>{
+    if(catalogue)onRecall?.({identity:{roomId,generation:generation.current,version:catalogue.schema_version,revision:catalogue.revision},branch,topic,tier,count:n,seen,matched,...patch})
   }
+  const resetMatches=()=>{setReview(null);setChosen(new Set());setMatched(new Map());remember({matched:new Map()});setMatchStatus('')}
   const clear=()=>{run.current++;resultRef.current=null;setResult(null);setShowAnswers(false);setStudent(false)}
   const invalidate=()=>{
-    clear();onRecall?.(null);matchAbort.current?.abort();sourceAbort.current?.abort();setCatalogue(null);setMatching(null);setSeen(new Set());setSourceStatus('');setMatchStatus('');setScanning(false);setBusy(false)
+    clear();onRecall?.(null);matchAbort.current?.abort();sourceAbort.current?.abort();setCatalogue(null);setReview(null);setChosen(new Set());setSeen(new Map());setMatched(new Map());setSourceStatus('');setMatchStatus('');setScanning(false);setBusy(false)
     setError('Question bank access changed or the requested revision is unavailable. Reopen the library.')
   }
   useEffect(()=>{
     alive.current=true;const ctrl=new AbortController()
     void questionBankCatalogue(roomId,ctrl.signal,indexed).then(value=>{
       if(!alive.current||ctrl.signal.aborted||!isSessionCurrent(generation.current))return
-      const prior=getRecall?.(),restored=prior?.revision===value.revision&&value.topics.some(t=>t.id===prior.topic&&t.branch===prior.branch)?prior:null
+      const identity={roomId,generation:generation.current,version:value.schema_version,revision:value.revision},prior=getRecall?.(),restored=prior&&sameBankIdentity(prior.identity,identity)&&value.topics.some(t=>t.id===prior.topic&&t.branch===prior.branch)?prior:null
       const first=value.topics.find(t=>t.branch==='calculus')??value.topics[0]
-      const next:BankRecall=restored??{revision:value.revision,branch:first?.branch??'calculus',topic:first?.id??'',tier:chooseTier(first),count:5,seen:new Set(),matching:null}
-      setCatalogue(value);setBranch(next.branch);setTopic(next.topic);setTier(next.tier);setN(next.count);setSeen(next.seen);setMatching(next.matching)
+      const next:BankRecall=restored??{identity,branch:first?.branch??'calculus',topic:first?.id??'',tier:chooseTier(first),count:5,seen:new Map(),matched:new Map()}
+      setCatalogue(value);setBranch(next.branch);setTopic(next.topic);setTier(next.tier);setN(next.count);setSeen(next.seen);setMatched(next.matched)
       onRecall?.(next)
     }).catch(e=>{if(alive.current&&!ctrl.signal.aborted&&isSessionCurrent(generation.current))setError(msg(e))})
     const retire=()=>{alive.current=false;run.current++;resultRef.current=null}
     return()=>{ctrl.abort();matchAbort.current?.abort();sourceAbort.current?.abort();retire()}
   },[roomId,indexed,getRecall,onRecall])
   const selected=catalogue?.topics.find(t=>t.id===topic)
-  const excluded=new Set([...seen,...(matching?.ids??[])])
+  const seenHere=poolIds(seen,topic,tier),matchedHere=poolIds(matched,topic,tier),excluded=poolExclusions(seen,matched,topic,tier)
   const stored=selected?.counts[tier]??0
   const key=JSON.stringify([catalogue?.revision,topic,tier,[...excluded].sort()])
   const eligible=excluded.size===0||stored===0?stored:eligibility?.key===key?eligibility.count:null
   const checkEligibility=useEffectEvent((captured:string,signal:AbortSignal)=>{
-    if(!catalogue||!selected||!stored||!excluded.size||excluded.size>256||!current()||captured!==key)return
+    if(!catalogue||!selected||!stored||!excluded.size||excluded.size>MAX_POOL_EXCLUSIONS||!current()||captured!==key)return
     void availableBank(roomId,catalogue,topic,tier,n,[...excluded],signal).then(count=>{
       if(current()&&!signal.aborted)setEligibility({key:captured,count})
     }).catch(e=>{if(current()&&!signal.aborted){if(bankAccessInvalidated(e))invalidate();else setError(msg(e))}})
@@ -63,12 +66,12 @@ export default function QuestionBankPanel({roomId,indexed=false,onFallback,getRe
     // The key binds the exact immutable revision, topic, tier and exclusion set.
   },[roomId,key])
   const fetchSet=async()=>{
-    if(!catalogue||!selected||operation.current||!current()||excluded.size>256)return
+    if(!catalogue||!selected||operation.current||!current()||excluded.size>MAX_POOL_EXCLUSIONS)return
     operation.current=true;clear();const marker=run.current;setBusy(true);setError('')
     try{
       const v=await retrieveBank(roomId,catalogue,topic,tier,n,[...excluded])
       if(!current()||marker!==run.current)return
-      resultRef.current=v;setResult(v);const nextSeen=new Set([...seen,...v.questions.map(q=>q.id)]);setSeen(nextSeen);remember({seen:nextSeen})
+      resultRef.current=v;setResult(v);const nextSeen=recordPool(seen,topic,tier,v.questions.map(q=>q.id));setSeen(nextSeen);remember({seen:nextSeen})
     }catch(e){if(current()&&marker===run.current){if(bankAccessInvalidated(e))invalidate();else setError(msg(e))}}
     finally{operation.current=false;if(current()&&marker===run.current)setBusy(false)}
   }
@@ -92,9 +95,9 @@ export default function QuestionBankPanel({roomId,indexed=false,onFallback,getRe
     try{
       const v=await readLocalPptx(slides)
       if(!current()||marker!==run.current)return
-      setExcerpt(v.excerpt);setMatching(null);remember({matching:null});setSlides(null);setMatchStatus('')
+      setExcerpt(v.excerpt);resetMatches();setSlides(null)
       if(slideInput.current)slideInput.current.value=''
-      setSlideStatus(`Read ${v.slides} slide part${v.slides===1?'':'s'} locally. Review the extracted text below before excluding matches.`+(v.truncated?' The excerpt limit was reached; review or paste the remaining examples separately.':''))
+      setSlideStatus(`Read ${v.slides} slide part${v.slides===1?'':'s'} locally. ${v.paragraphs} text paragraphs from complete readable blocks. ${v.pictures} pictures; ${v.mathObjects} mathematical PowerPoint objects; ${v.slidesWithoutText} slides without readable text; ${v.omittedTextSlides} text slides omitted. `+(v.excerpt?'Review extracted text and confirm selected matches.':'No complete selectable example text was retained. Paste complete examples manually.')+(v.truncated?' The excerpt limit was reached; paste omitted complete examples separately.':'')+(v.unsafeLines?' Unsafe text was omitted with its complete slide.':''))
     }catch(e){if(current()&&marker===run.current)setSlideStatus('Unable to read this file locally. '+msg(e))}
     finally{operation.current=false;if(current()&&marker===run.current)setBusy(false)}
   }
@@ -112,19 +115,24 @@ export default function QuestionBankPanel({roomId,indexed=false,onFallback,getRe
   }
   const reviewExcerpt=async()=>{
     if(!catalogue||!excerpt.trim()||operation.current||!current())return
-    clear();setMatching(null);remember({matching:null});setMatchStatus('')
-    if(!indexed){const match=matchLocalExcerpt(catalogue,excerpt);setMatching(match);remember({matching:match});return}
+    clear();resetMatches()
     const ctrl=new AbortController(),marker=run.current;matchAbort.current=ctrl;operation.current=true;setBusy(true);setScanning(true)
     try{
-      const result=await matchIndexedLocalExcerpt(roomId,catalogue,excerpt,ctrl.signal,(seen,total)=>{
+      const result=await reviewBankExamples(roomId,catalogue,excerpt,ctrl.signal,(seen,total)=>{
         if(current()&&!ctrl.signal.aborted&&marker===run.current)setMatchStatus(`Reviewing ${seen} of ${total} stored exercises locally…`)
       })
       if(!current()||ctrl.signal.aborted||marker!==run.current)return
-      setMatching(result);remember({matching:result});setMatchStatus('')
+      setReview(result);setChosen(new Set());setMatchStatus('Review complete. No examples are excluded until you explicitly apply selected matches.')
     }catch(e){if(current()&&marker===run.current){if(!ctrl.signal.aborted&&bankAccessInvalidated(e))invalidate();else setMatchStatus(ctrl.signal.aborted?'Matching cancelled. No partial exclusions applied.':msg(e))}}
     finally{if(matchAbort.current===ctrl){matchAbort.current=null;operation.current=false;if(current()&&marker===run.current){setBusy(false);setScanning(false)}}}
   }
-  const clearExcerpt=()=>{setExcerpt('');setMatching(null);remember({matching:null});setSlides(null);setSlideStatus('');setMatchStatus('');if(slideInput.current)slideInput.current.value='';clear()}
+  const applyMatches=()=>{
+    if(!review||busy||!current())return
+    const next=reviewedPools(review.candidates,chosen);setMatched(next);remember({matched:next});clear()
+    setMatchStatus(`${chosen.size} selected exact example${chosen.size===1?'':'s'} excluded in their own topic and difficulty pools.`)
+  }
+  const clearMatchedPool=()=>{const next=replacePool(matched,topic,tier,new Set());setMatched(next);remember({matched:next});setChosen(old=>new Set([...old].filter(id=>!matchedHere.has(id)&&!review?.candidates.some(c=>c.id===id&&c.topic===topic&&c.tier===tier))));clear()}
+  const clearExcerpt=()=>{setExcerpt('');resetMatches();setSlides(null);setSlideStatus('');if(slideInput.current)slideInput.current.value='';clear()}
   const changeBranch=(value:string)=>{clear();setBranch(value);const first=catalogue?.topics.find(t=>t.branch===value);setTopic(first?.id??'');setTier(chooseTier(first));remember({branch:value,topic:first?.id??'',tier:chooseTier(first)})}
   const changeTopic=(value:string)=>{clear();setTopic(value);const nextTier=chooseTier(catalogue?.topics.find(t=>t.id===value));setTier(nextTier);remember({topic:value,tier:nextTier})}
   const toGenerator=async()=>{
@@ -158,26 +166,28 @@ export default function QuestionBankPanel({roomId,indexed=false,onFallback,getRe
       {branch==='engineering'?<details className="bank-reference-only"><summary>Reference books (metadata only)</summary><p className="muted-copy">Metadata only; these titles have not supplied stored exercises. Commercial books require explicit reuse permission. New open sources still need exercise-level verification.</p><section className="bank-source-list" aria-label="Engineering reference books">{engineeringReferences.map(r=><article key={r.title+r.author+r.edition} className="practice-reference-record"><strong>{r.title}</strong><small>{r.author} · {r.edition}</small><p>{r.status}</p><a href={r.url} target="_blank" rel="noopener noreferrer">Book reference</a></article>)}</section></details>:null}
     </details>:null}
     <details className="practice-library bank-match"><summary>Exclude examples you already taught (optional)</summary>
-      <p className="muted-copy">Choose a PowerPoint file or paste complete formulas, one per line. Everything stays in this tab; only selected stored-question IDs are sent. Review the text before excluding any matches. The reader does not recognize images, math graphics or equivalent formulas.</p>
+      <p className="muted-copy">Choose a PowerPoint file or paste complete examples. Separate examples with a blank line; include all ordered equations, bounds and conditions. Everything stays in this tab; only explicitly selected question IDs for the current topic and difficulty are sent. Exact literal text is not a mathematical equivalence search.</p>
       <div className="bank-slide-picker"><label>Optional PowerPoint (.pptx)
         <input ref={slideInput} aria-label="Choose PowerPoint locally" type="file" accept=".pptx" disabled={busy} onChange={e=>{
           const chosen=e.currentTarget.files?.[0]??null
-          setSlides(null);setSlideStatus('')
+          setSlides(null);setSlideStatus('');resetMatches();clear()
           if(chosen){if(!/\.pptx$/i.test(chosen.name)||chosen.size<=0||chosen.size>PPTX_FILE_LIMIT){setSlideStatus('Choose a .pptx file up to 12 MiB.');e.currentTarget.value=''}else setSlides(chosen)}
         }}/>
       </label><button type="button" className="btn btn-secondary" disabled={busy||!slides} onClick={()=>void readSlides()}>Read slide text on this device</button>
-      <small className="muted-copy">12 MiB maximum. Selectable text only; hidden slide parts may be included. This replaces the local excerpt, never uploads the file or follows links.</small></div>
+      <small className="muted-copy">12 MiB maximum. Selectable text only; picture/math-object slides are not read and are reported separately. Hidden slide parts may be included. No upload, file name transmission or links followed.</small></div>
       {slideStatus?<p role="status">{slideStatus}</p>:null}
-      <label>Local slide text<textarea value={excerpt} maxLength={16000} rows={3} disabled={busy} onChange={e=>{setExcerpt(e.target.value);setMatching(null);remember({matching:null});setMatchStatus('');clear()}} placeholder="e.g. x^2 - 12*x + 27 = 0"/></label>
-      <div className="practice-actions"><button type="button" className="btn btn-secondary" disabled={busy||!excerpt.trim()} onClick={()=>void reviewExcerpt()}>Review and exclude literal matches</button>{scanning?<button type="button" className="btn btn-secondary" onClick={()=>matchAbort.current?.abort()}>Cancel matching</button>:null}<button type="button" className="btn btn-secondary" disabled={busy||(!excerpt&&!slides&&!slideStatus&&!matching)} onClick={clearExcerpt}>Clear excerpt</button></div>
-      {matchStatus?<p role="status">{matchStatus}</p>:null}{matching?<><p role="status">{matching.ids.length} exact exercise match{matching.ids.length===1?'':'es'} excluded locally.</p>
-      {matching.topics.length?<div className="bank-topic-suggestions"><small>Possible matching topics (teacher review required)</small>
-      {matching.topics.map(id=>{const t=catalogue.topics.find(row=>row.id===id);return t?<button type="button" className="btn btn-secondary" key={id} disabled={busy} onClick={()=>{clear();setBranch(t.branch);setTopic(t.id);setTier(chooseTier(t));remember({branch:t.branch,topic:t.id,tier:chooseTier(t)})}}>Use {t.title}</button>:null})}</div>:null}</>:null}
+      <label>Local slide text<textarea value={excerpt} maxLength={16000} rows={3} disabled={busy} onPaste={e=>{const target=e.currentTarget,text=e.clipboardData.getData('text/plain');if(target.value.length-(target.selectionEnd-target.selectionStart)+text.length>16000){e.preventDefault();resetMatches();clear();setMatchStatus('Pasted text exceeds the local excerpt limit. Paste shorter complete examples; no exclusions were applied.')}}} onChange={e=>{setExcerpt(e.target.value);resetMatches();clear()}} placeholder="e.g. x^2 - 12*x + 27 = 0"/></label>
+      <div className="practice-actions"><button type="button" className="btn btn-secondary" disabled={busy||!excerpt.trim()} onClick={()=>void reviewExcerpt()}>Review exact example matches</button>{scanning?<button type="button" className="btn btn-secondary" onClick={()=>matchAbort.current?.abort()}>Cancel matching</button>:null}<button type="button" className="btn btn-secondary" disabled={busy||(!excerpt&&!slides&&!slideStatus&&!review&&!matched.size)} onClick={clearExcerpt}>Clear excerpt</button></div>
+      {matchStatus?<p role="status">{matchStatus}</p>:null}{review?<><p role="status">{review.candidates.length} exact text candidate{review.candidates.length===1?'':'s'} for inspection. Related topics are suggestions only.</p>
+      {review.candidates.length?<section className="bank-source-list" aria-label="Inspect exact example candidates">{review.candidates.map(candidate=><article className="practice-reference-record" key={candidate.id}><label><input type="checkbox" aria-label={'Exclude example '+candidate.id} disabled={busy} checked={chosen.has(candidate.id)} onChange={e=>{const checked=e.target.checked;setChosen(old=>{const next=new Set(old);if(checked)next.add(candidate.id);else next.delete(candidate.id);return next})}}/><strong>{catalogue.topics.find(t=>t.id===candidate.topic)?.title} · {candidate.tier}</strong></label><small>{candidate.kind==='complete-context'?'Complete premise match':candidate.kind==='ordered-system'?'Complete ordered system match':'Exact formula match'} · {candidate.id}</small><details><summary>Inspect complete question before excluding</summary>{candidate.source?<small>{candidate.source.title} · {candidate.source.author} · {candidate.source.edition} · {candidate.source.locator}</small>:null}{candidate.question.map((line,i)=><p key={i}>{line}</p>)}</details></article>)}</section>:null}
+      <button type="button" className="btn btn-secondary" disabled={busy} onClick={applyMatches}>Apply selected exclusions ({chosen.size})</button>
+      {review.topics.length?<div className="bank-topic-suggestions"><small>Possible related topics (teacher review required, never excluded automatically)</small>
+      {review.topics.map(id=>{const t=catalogue.topics.find(row=>row.id===id);return t?<button type="button" className="btn btn-secondary" key={id} disabled={busy} onClick={()=>{clear();setBranch(t.branch);setTopic(t.id);setTier(chooseTier(t));remember({branch:t.branch,topic:t.id,tier:chooseTier(t)})}}>Use {t.title}</button>:null})}</div>:null}</>:null}
     </details>
-    <button type="button" className="btn btn-primary practice-curriculum-generate" disabled={busy||!selected||!available||eligible===0||excluded.size>256} onClick={()=>void fetchSet()}><Icon name="practiceStudy"/><span>{busy?'Retrieving private questions…':'Retrieve stored questions'}</span></button>
-    <div className="practice-actions"><button type="button" className="btn btn-secondary" disabled={busy} onClick={()=>void toGenerator()}>Generate original variants instead</button>{seen.size?<button type="button" className="btn btn-secondary" disabled={busy} onClick={()=>{setSeen(new Set());remember({seen:new Set()});clear()}}>Allow previously retrieved exercises</button>:null}</div>
-    <p className="muted-copy">Stored and generated worksheets are separate. No other tier is substituted and the generator is never used automatically. Repeated retrieval skips exercises already retrieved in this private practice session.</p>
-    {excluded.size>256?<p role="alert">This session reached the exclusion cap. Clear prior retrieval history before selecting more.</p>:null}
+    <button type="button" className="btn btn-primary practice-curriculum-generate" disabled={busy||!selected||!available||eligible===0||excluded.size>MAX_POOL_EXCLUSIONS} onClick={()=>void fetchSet()}><Icon name="practiceStudy"/><span>{busy?'Retrieving private questions…':'Retrieve stored questions'}</span></button>
+    <div className="practice-actions"><button type="button" className="btn btn-secondary" disabled={busy} onClick={()=>void toGenerator()}>Generate original variants instead</button>{seenHere.size?<button type="button" className="btn btn-secondary" disabled={busy} onClick={()=>{const next=replacePool(seen,topic,tier,new Set());setSeen(next);remember({seen:next});clear()}}>Allow previously retrieved exercises</button>:null}{matchedHere.size?<button type="button" className="btn btn-secondary" disabled={busy} onClick={clearMatchedPool}>Clear taught exclusions for this topic and difficulty</button>:null}</div>
+    <p className="muted-copy">Stored and generated worksheets are separate. No other tier is substituted and the generator is never used automatically. Repeated retrieval skips exercises already retrieved in this selected topic and difficulty. {seenHere.size} retrieved; {matchedHere.size} taught examples excluded in this pool.</p>
+    {excluded.size>MAX_POOL_EXCLUSIONS?<p role="alert">This topic and difficulty exceeds the 256-item per-request exclusion limit. Clear only relevant retrieval history or taught exclusions, or choose another topic. Nothing was silently omitted.</p>:null}
     {result?<section aria-label="Private retrieved exercises" className="bank-results"><div className="practice-summary"><strong role="status">{result.questions.length} of {result.requested} stored exercises retrieved</strong><span>{result.available} eligible before retrieval</span></div>
       {result.questions.length<result.requested?<p className="assist-note">Fewer distinct stored exercises are available at this selection. Try another difficulty or choose the existing original-question generator explicitly.</p>:null}
       {result.questions.length?<><div className="practice-actions"><button type="button" className="btn btn-secondary" onClick={()=>setShowAnswers(v=>!v)}>{showAnswers?'Hide private answer key':'Show private answer key'}</button><button type="button" className="btn btn-primary" onClick={()=>{setShowAnswers(false);setStudent(true)}}>Preview student worksheet</button><button type="button" className="btn btn-secondary" disabled={busy} onClick={()=>void file(true)}>Export private teacher review PDF</button></div>
