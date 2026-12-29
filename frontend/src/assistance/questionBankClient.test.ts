@@ -19,6 +19,14 @@ describe('direct source bank contract',()=>{
     expect(()=>decodeBankSelection(value,{...q,exclude_ids:['source-first']},catalogue)).toThrow()
     expect(()=>decodeBankSelection({...value,questions:[{...value.questions[0],source:{...value.questions[0].source,url:'https://example.invalid/'}}]},q,catalogue)).toThrow()
   })
+  it('accepts the two reviewed eleven-line matrix prompts without broadening the private answer bound',()=>{
+    const make=(question:string[],answer=value.questions[0].answer)=>({...value,questions:[{...value.questions[0],question,answer}]})
+    const matrixPrompt=['Perform the indicated matrix operation.','A =','[ 1, 1, 1 ]','[ 1, 2, 3 ]','[ 1, 3, 4 ]','B =','[ 2, 0, 0 ]','[ 0, 3, 0 ]','[ 0, 0, 4 ]','Compute A*B if defined.','B shown here is the original diagonal D.']
+    expect(decodeBankSelection(make(matrixPrompt),q,catalogue).questions[0].question).toEqual(matrixPrompt)
+    expect(decodeBankSelection(make([...matrixPrompt,'One extra bounded instruction.']),q,catalogue).questions[0].question).toHaveLength(12)
+    expect(()=>decodeBankSelection(make([...matrixPrompt,'line 12','line 13']),q,catalogue)).toThrow()
+    expect(()=>decodeBankSelection(make(matrixPrompt,Array(11).fill('Private answer line')),q,catalogue)).toThrow()
+  })
   it('validates optional exact source counts and exact licensed engineering sources without accepting arbitrary links',()=>{
     const rights='CC BY 3.0 Hong Kong; adapted question, independently prepared key; https://creativecommons.org/licenses/by/3.0/hk/'
     const source={title:'Differential Equations for Engineers',author:'Jeffrey Robert Chasnov',edition:'HKUST author notes 2019-2022',rights,url:'https://www.math.hkust.edu.hk/~machas/differential-equations-for-engineers.pdf'}

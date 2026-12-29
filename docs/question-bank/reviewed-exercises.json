@@ -563,6 +563,48 @@
       "branch": "engineering",
       "title": "Discrete-time filter output",
       "description": "Compute exact sequence and sinusoidal outputs from finite filters and stated inputs."
+    },
+    {
+      "branch": "linear-algebra",
+      "description": "Determinants of small numeric matrices across the foundational source tasks.",
+      "id": "bulk-determinants-foundation",
+      "title": "Exact determinants of order one to four"
+    },
+    {
+      "branch": "linear-algebra",
+      "description": "Exact inverses and singularity with identity residual.",
+      "id": "bulk-linear-inverse",
+      "title": "Matrix inverses"
+    },
+    {
+      "branch": "linear-algebra",
+      "description": "Recover a linear map from standard basis images and evaluate it.",
+      "id": "bulk-linear-mapping",
+      "title": "Linear maps and standard basis"
+    },
+    {
+      "branch": "linear-algebra",
+      "description": "Exact scaled sums and products, dimensions and undefined operations.",
+      "id": "bulk-linear-matrix-arith",
+      "title": "Vector and matrix arithmetic"
+    },
+    {
+      "branch": "linear-algebra",
+      "description": "Exact reduced echelon forms and pivot ranks.",
+      "id": "bulk-linear-rref",
+      "title": "Row reduction and rank"
+    },
+    {
+      "branch": "linear-algebra",
+      "description": "Euclidean norm and exact normalized direction vectors.",
+      "id": "bulk-vector-norm",
+      "title": "Vector magnitude and unit vectors"
+    },
+    {
+      "branch": "linear-algebra",
+      "description": "Exact inner products and projection with residual orthogonality.",
+      "id": "bulk-vector-projection",
+      "title": "Orthogonal vector projection"
     }
   ],
   "questions": [
@@ -9397,6 +9439,2212 @@
       ],
       "positive": [],
       "note": ""
+    },
+    {
+      "expected": [
+        "(53)^(1/2)"
+      ],
+      "expressions": [
+        "magnitude",
+        "7;2"
+      ],
+      "id": "lebl-diffyqs-a-1-4-a",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.1.4(a), author source ap-linear-algebra.tex lines 863-882",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-vector-norm",
+      "variables": []
+    },
+    {
+      "expected": [
+        "(14)^(1/2)"
+      ],
+      "expressions": [
+        "magnitude",
+        "-2;3;1"
+      ],
+      "id": "lebl-diffyqs-a-1-4-b",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.1.4(b), author source ap-linear-algebra.tex lines 863-882",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-vector-norm",
+      "variables": []
+    },
+    {
+      "expected": [
+        "(26)^(1/2)"
+      ],
+      "expressions": [
+        "magnitude",
+        "1;3;-4"
+      ],
+      "id": "lebl-diffyqs-a-1-4-c",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.1.4(c), author source ap-linear-algebra.tex lines 863-882",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-vector-norm",
+      "variables": []
+    },
+    {
+      "expected": [
+        "9;-5"
+      ],
+      "expressions": [
+        "linear-combination",
+        "1",
+        "2;3",
+        "1",
+        "7;-8"
+      ],
+      "id": "lebl-diffyqs-a-1-5-a",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.1.5(a), author source ap-linear-algebra.tex lines 884-951",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-matrix-arith",
+      "variables": []
+    },
+    {
+      "expected": [
+        "-8;7"
+      ],
+      "expressions": [
+        "linear-combination",
+        "1",
+        "-2;3",
+        "-1",
+        "6;-4"
+      ],
+      "id": "lebl-diffyqs-a-1-5-b",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.1.5(b), author source ap-linear-algebra.tex lines 884-951",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-matrix-arith",
+      "variables": []
+    },
+    {
+      "expected": [
+        "3;-2"
+      ],
+      "expressions": [
+        "linear-combination",
+        "-1",
+        "-3;2"
+      ],
+      "id": "lebl-diffyqs-a-1-5-c",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.1.5(c), author source ap-linear-algebra.tex lines 884-951",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-linear-matrix-arith",
+      "variables": []
+    },
+    {
+      "expected": [
+        "-4;20"
+      ],
+      "expressions": [
+        "linear-combination",
+        "4",
+        "-1;5"
+      ],
+      "id": "lebl-diffyqs-a-1-5-d",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.1.5(d), author source ap-linear-algebra.tex lines 884-951",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-linear-matrix-arith",
+      "variables": []
+    },
+    {
+      "expected": [
+        "5;9"
+      ],
+      "expressions": [
+        "linear-combination",
+        "5",
+        "1;0",
+        "9",
+        "0;1"
+      ],
+      "id": "lebl-diffyqs-a-1-5-e",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.1.5(e), author source ap-linear-algebra.tex lines 884-951",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-matrix-arith",
+      "variables": []
+    },
+    {
+      "expected": [
+        "-3;-22"
+      ],
+      "expressions": [
+        "linear-combination",
+        "3",
+        "1;-8",
+        "-2",
+        "3;-1"
+      ],
+      "id": "lebl-diffyqs-a-1-5-f",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.1.5(f), author source ap-linear-algebra.tex lines 884-951",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-matrix-arith",
+      "variables": []
+    },
+    {
+      "expected": [
+        "1/((10)^(1/2));-3/((10)^(1/2))"
+      ],
+      "expressions": [
+        "unit",
+        "1;-3"
+      ],
+      "id": "lebl-diffyqs-a-1-6-a",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.1.6(a), author source ap-linear-algebra.tex lines 953-972",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-vector-norm",
+      "variables": []
+    },
+    {
+      "expected": [
+        "2/((6)^(1/2));1/((6)^(1/2));-1/((6)^(1/2))"
+      ],
+      "expressions": [
+        "unit",
+        "2;1;-1"
+      ],
+      "id": "lebl-diffyqs-a-1-6-b",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.1.6(b), author source ap-linear-algebra.tex lines 953-972",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-vector-norm",
+      "variables": []
+    },
+    {
+      "expected": [
+        "3/((14)^(1/2));1/((14)^(1/2));-2/((14)^(1/2))"
+      ],
+      "expressions": [
+        "unit",
+        "3;1;-2"
+      ],
+      "id": "lebl-diffyqs-a-1-6-c",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.1.6(c), author source ap-linear-algebra.tex lines 953-972",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-vector-norm",
+      "variables": []
+    },
+    {
+      "expected": [
+        "0"
+      ],
+      "expressions": [
+        "scaled-norm",
+        "4",
+        "0"
+      ],
+      "id": "lebl-diffyqs-a-1-9-a",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.1.9(a), author source ap-linear-algebra.tex lines 984-1000",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-vector-norm",
+      "variables": []
+    },
+    {
+      "expected": [
+        "12"
+      ],
+      "expressions": [
+        "scaled-norm",
+        "4",
+        "3"
+      ],
+      "id": "lebl-diffyqs-a-1-9-b",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.1.9(b), author source ap-linear-algebra.tex lines 984-1000",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-vector-norm",
+      "variables": []
+    },
+    {
+      "expected": [
+        "4"
+      ],
+      "expressions": [
+        "scaled-norm",
+        "4",
+        "-1"
+      ],
+      "id": "lebl-diffyqs-a-1-9-c",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.1.9(c), author source ap-linear-algebra.tex lines 984-1000",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-vector-norm",
+      "variables": []
+    },
+    {
+      "expected": [
+        "16"
+      ],
+      "expressions": [
+        "scaled-norm",
+        "4",
+        "-4"
+      ],
+      "id": "lebl-diffyqs-a-1-9-d",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.1.9(d), author source ap-linear-algebra.tex lines 984-1000",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-vector-norm",
+      "variables": []
+    },
+    {
+      "expected": [
+        "8"
+      ],
+      "expressions": [
+        "scaled-norm",
+        "4",
+        "2"
+      ],
+      "id": "lebl-diffyqs-a-1-9-e",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.1.9(e), author source ap-linear-algebra.tex lines 984-1000",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-vector-norm",
+      "variables": []
+    },
+    {
+      "expected": [
+        "5;2"
+      ],
+      "expressions": [
+        "mapping",
+        "2,3;-1,3",
+        "1;1"
+      ],
+      "id": "lebl-diffyqs-a-1-10-a",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.1.10(a), author source ap-linear-algebra.tex lines 1002-1014",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-mapping",
+      "variables": []
+    },
+    {
+      "expected": [
+        "4;-2"
+      ],
+      "expressions": [
+        "mapping",
+        "2,3;-1,3",
+        "2;0"
+      ],
+      "id": "lebl-diffyqs-a-1-10-b",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.1.10(b), author source ap-linear-algebra.tex lines 1002-1014",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-mapping",
+      "variables": []
+    },
+    {
+      "expected": [
+        "1;-5"
+      ],
+      "expressions": [
+        "mapping",
+        "2,3;-1,3",
+        "2;-1"
+      ],
+      "id": "lebl-diffyqs-a-1-10-c",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.1.10(c), author source ap-linear-algebra.tex lines 1002-1014",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-mapping",
+      "variables": []
+    },
+    {
+      "expected": [
+        "2,3,5;1,4,6"
+      ],
+      "expressions": [
+        "basis-matrix",
+        "2;1",
+        "3;4",
+        "5;6"
+      ],
+      "id": "lebl-diffyqs-a-1-11",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.1.11, author source ap-linear-algebra.tex lines 1016-1021",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-mapping",
+      "variables": []
+    },
+    {
+      "expected": [
+        "(10)^(1/2)"
+      ],
+      "expressions": [
+        "magnitude",
+        "1;3"
+      ],
+      "id": "lebl-diffyqs-a-1-101-a",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.1.101(a), author source ap-linear-algebra.tex lines 1041-1065",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-vector-norm",
+      "variables": []
+    },
+    {
+      "expected": [
+        "(14)^(1/2)"
+      ],
+      "expressions": [
+        "magnitude",
+        "2;3;-1"
+      ],
+      "id": "lebl-diffyqs-a-1-101-b",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.1.101(b), author source ap-linear-algebra.tex lines 1041-1065",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-vector-norm",
+      "variables": []
+    },
+    {
+      "expected": [
+        "(9)^(1/2)"
+      ],
+      "expressions": [
+        "magnitude",
+        "-2;1;-2"
+      ],
+      "id": "lebl-diffyqs-a-1-101-c",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.1.101(c), author source ap-linear-algebra.tex lines 1041-1065",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-vector-norm",
+      "variables": []
+    },
+    {
+      "expected": [
+        "-1/((2)^(1/2));1/((2)^(1/2))"
+      ],
+      "expressions": [
+        "unit",
+        "-1;1"
+      ],
+      "id": "lebl-diffyqs-a-1-102-a",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.1.102(a), author source ap-linear-algebra.tex lines 1067-1101",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-vector-norm",
+      "variables": []
+    },
+    {
+      "expected": [
+        "1/((6)^(1/2));-1/((6)^(1/2));2/((6)^(1/2))"
+      ],
+      "expressions": [
+        "unit",
+        "1;-1;2"
+      ],
+      "id": "lebl-diffyqs-a-1-102-b",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.1.102(b), author source ap-linear-algebra.tex lines 1067-1101",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-vector-norm",
+      "variables": []
+    },
+    {
+      "expected": [
+        "2/((33)^(1/2));-5/((33)^(1/2));2/((33)^(1/2))"
+      ],
+      "expressions": [
+        "unit",
+        "2;-5;2"
+      ],
+      "id": "lebl-diffyqs-a-1-102-c",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.1.102(c), author source ap-linear-algebra.tex lines 1067-1101",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-vector-norm",
+      "variables": []
+    },
+    {
+      "expected": [
+        "9;-2"
+      ],
+      "expressions": [
+        "linear-combination",
+        "1",
+        "3;1",
+        "1",
+        "6;-3"
+      ],
+      "id": "lebl-diffyqs-a-1-103-a",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.1.103(a), author source ap-linear-algebra.tex lines 1103-1196",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-matrix-arith",
+      "variables": []
+    },
+    {
+      "expected": [
+        "-3;3"
+      ],
+      "expressions": [
+        "linear-combination",
+        "1",
+        "-1;2",
+        "-1",
+        "2;-1"
+      ],
+      "id": "lebl-diffyqs-a-1-103-b",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.1.103(b), author source ap-linear-algebra.tex lines 1103-1196",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-matrix-arith",
+      "variables": []
+    },
+    {
+      "expected": [
+        "5;-3"
+      ],
+      "expressions": [
+        "linear-combination",
+        "-1",
+        "-5;3"
+      ],
+      "id": "lebl-diffyqs-a-1-103-c",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.1.103(c), author source ap-linear-algebra.tex lines 1103-1196",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-linear-matrix-arith",
+      "variables": []
+    },
+    {
+      "expected": [
+        "-4;8"
+      ],
+      "expressions": [
+        "linear-combination",
+        "2",
+        "-2;4"
+      ],
+      "id": "lebl-diffyqs-a-1-103-d",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.1.103(d), author source ap-linear-algebra.tex lines 1103-1196",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-linear-matrix-arith",
+      "variables": []
+    },
+    {
+      "expected": [
+        "3;7"
+      ],
+      "expressions": [
+        "linear-combination",
+        "3",
+        "1;0",
+        "7",
+        "0;1"
+      ],
+      "id": "lebl-diffyqs-a-1-103-e",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.1.103(e), author source ap-linear-algebra.tex lines 1103-1196",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-matrix-arith",
+      "variables": []
+    },
+    {
+      "expected": [
+        "-8;0"
+      ],
+      "expressions": [
+        "linear-combination",
+        "2",
+        "2;-3",
+        "-6",
+        "2;-1"
+      ],
+      "id": "lebl-diffyqs-a-1-103-f",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.1.103(f), author source ap-linear-algebra.tex lines 1103-1196",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-matrix-arith",
+      "variables": []
+    },
+    {
+      "expected": [
+        "20"
+      ],
+      "expressions": [
+        "scaled-norm",
+        "5",
+        "4"
+      ],
+      "id": "lebl-diffyqs-a-1-104-a",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.1.104(a), author source ap-linear-algebra.tex lines 1198-1213",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-vector-norm",
+      "variables": []
+    },
+    {
+      "expected": [
+        "10"
+      ],
+      "expressions": [
+        "scaled-norm",
+        "5",
+        "-2"
+      ],
+      "id": "lebl-diffyqs-a-1-104-b",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.1.104(b), author source ap-linear-algebra.tex lines 1198-1213",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-vector-norm",
+      "variables": []
+    },
+    {
+      "expected": [
+        "20"
+      ],
+      "expressions": [
+        "scaled-norm",
+        "5",
+        "-4"
+      ],
+      "id": "lebl-diffyqs-a-1-104-c",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.1.104(c), author source ap-linear-algebra.tex lines 1198-1213",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-vector-norm",
+      "variables": []
+    },
+    {
+      "expected": [
+        "3;-1"
+      ],
+      "expressions": [
+        "mapping",
+        "1,2;-1,0",
+        "1;1"
+      ],
+      "id": "lebl-diffyqs-a-1-105-a",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.1.105(a), author source ap-linear-algebra.tex lines 1215-1230",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-mapping",
+      "variables": []
+    },
+    {
+      "expected": [
+        "4;0"
+      ],
+      "expressions": [
+        "mapping",
+        "1,2;-1,0",
+        "0;2"
+      ],
+      "id": "lebl-diffyqs-a-1-105-b",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.1.105(b), author source ap-linear-algebra.tex lines 1215-1230",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-mapping",
+      "variables": []
+    },
+    {
+      "expected": [
+        "-1;-1"
+      ],
+      "expressions": [
+        "mapping",
+        "1,2;-1,0",
+        "1;-1"
+      ],
+      "id": "lebl-diffyqs-a-1-105-c",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.1.105(c), author source ap-linear-algebra.tex lines 1215-1230",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-mapping",
+      "variables": []
+    },
+    {
+      "expected": [
+        "2,4,5;13,11,4"
+      ],
+      "expressions": [
+        "linear-combination",
+        "1",
+        "-1,2,2;5,8,-1",
+        "1",
+        "3,2,3;8,3,5"
+      ],
+      "id": "lebl-diffyqs-a-2-1-a",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.2.1(a), author source ap-linear-algebra.tex lines 2454-2480",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-matrix-arith",
+      "variables": []
+    },
+    {
+      "expected": [
+        "3,-6,1;5,4,1;6,1,2"
+      ],
+      "expressions": [
+        "linear-combination",
+        "1",
+        "1,2,4;2,3,1;0,5,1",
+        "1",
+        "2,-8,-3;3,1,0;6,-4,1"
+      ],
+      "id": "lebl-diffyqs-a-2-1-b",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.2.1(b), author source ap-linear-algebra.tex lines 2454-2480",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-matrix-arith",
+      "variables": []
+    },
+    {
+      "expected": [
+        "6,39;-12,36"
+      ],
+      "expressions": [
+        "linear-combination",
+        "3",
+        "0,3;-2,2",
+        "6",
+        "1,5;-1,5"
+      ],
+      "id": "lebl-diffyqs-a-2-2-a",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.2.2(a), author source ap-linear-algebra.tex lines 2482-2508",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-matrix-arith",
+      "variables": []
+    },
+    {
+      "expected": [
+        "-12,5;-5,-2"
+      ],
+      "expressions": [
+        "linear-combination",
+        "2",
+        "-3,1;2,2",
+        "-3",
+        "2,-1;3,2"
+      ],
+      "id": "lebl-diffyqs-a-2-2-b",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.2.2(b), author source ap-linear-algebra.tex lines 2482-2508",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-matrix-arith",
+      "variables": []
+    },
+    {
+      "expected": [
+        "13,7,1,-7;17,0,11,0;79,19,31,-19"
+      ],
+      "expressions": [
+        "product",
+        "-1,2;3,1;5,8",
+        "3,-1,3,1;8,3,2,-3"
+      ],
+      "id": "lebl-diffyqs-a-2-3-a",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.2.3(a), author source ap-linear-algebra.tex lines 2510-2557",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-matrix-arith",
+      "variables": []
+    },
+    {
+      "expected": [
+        "7,4,16,5;8,10,9,20;5,0,10,7"
+      ],
+      "expressions": [
+        "product",
+        "1,2,3;3,1,1;1,0,3",
+        "2,3,1,7;1,2,3,-1;1,-1,3,0"
+      ],
+      "id": "lebl-diffyqs-a-2-3-b",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.2.3(b), author source ap-linear-algebra.tex lines 2510-2557",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-matrix-arith",
+      "variables": []
+    },
+    {
+      "expected": [
+        "42,70;31,62;32,62"
+      ],
+      "expressions": [
+        "product",
+        "4,1,6,3;5,6,5,0;4,6,6,0",
+        "2,5;1,2;3,5;5,6"
+      ],
+      "id": "lebl-diffyqs-a-2-3-c",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.2.3(c), author source ap-linear-algebra.tex lines 2510-2557",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-matrix-arith",
+      "variables": []
+    },
+    {
+      "expected": [
+        "27,18;11,4"
+      ],
+      "expressions": [
+        "product",
+        "1,1,4;0,5,1",
+        "2,2;1,0;6,4"
+      ],
+      "id": "lebl-diffyqs-a-2-3-d",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.2.3(d), author source ap-linear-algebra.tex lines 2510-2557",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-matrix-arith",
+      "variables": []
+    },
+    {
+      "expected": [
+        "-1/3"
+      ],
+      "expressions": [
+        "inverse",
+        "-3"
+      ],
+      "id": "lebl-diffyqs-a-2-4-a",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.2.4(a), author source ap-linear-algebra.tex lines 2559-2582",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-inverse",
+      "variables": []
+    },
+    {
+      "expected": [
+        "0,1;-1,0"
+      ],
+      "expressions": [
+        "inverse",
+        "0,-1;1,0"
+      ],
+      "id": "lebl-diffyqs-a-2-4-b",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.2.4(b), author source ap-linear-algebra.tex lines 2559-2582",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-inverse",
+      "variables": []
+    },
+    {
+      "expected": [
+        "-3,4;1,-1"
+      ],
+      "expressions": [
+        "inverse",
+        "1,4;1,3"
+      ],
+      "id": "lebl-diffyqs-a-2-4-c",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.2.4(c), author source ap-linear-algebra.tex lines 2559-2582",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-inverse",
+      "variables": []
+    },
+    {
+      "expected": [
+        "2/3,-1/3;-1/6,1/3"
+      ],
+      "expressions": [
+        "inverse",
+        "2,2;1,4"
+      ],
+      "id": "lebl-diffyqs-a-2-4-d",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.2.4(d), author source ap-linear-algebra.tex lines 2559-2582",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-inverse",
+      "variables": []
+    },
+    {
+      "expected": [
+        "-1/2,0;0,1"
+      ],
+      "expressions": [
+        "inverse",
+        "-2,0;0,1"
+      ],
+      "id": "lebl-diffyqs-a-2-5-a",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.2.5(a), author source ap-linear-algebra.tex lines 2584-2606",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-inverse",
+      "variables": []
+    },
+    {
+      "expected": [
+        "1/3,0,0;0,-1/2,0;0,0,1"
+      ],
+      "expressions": [
+        "inverse",
+        "3,0,0;0,-2,0;0,0,1"
+      ],
+      "id": "lebl-diffyqs-a-2-5-b",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.2.5(b), author source ap-linear-algebra.tex lines 2584-2606",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-linear-inverse",
+      "variables": []
+    },
+    {
+      "expected": [
+        "7,4,4;2,3,4"
+      ],
+      "expressions": [
+        "linear-combination",
+        "1",
+        "2,1,0;1,1,-1",
+        "1",
+        "5,3,4;1,2,5"
+      ],
+      "id": "lebl-diffyqs-a-2-101-a",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.2.101(a), author source ap-linear-algebra.tex lines 2610-2648",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-matrix-arith",
+      "variables": []
+    },
+    {
+      "expected": [
+        "5,-3,0;13,10,6;-1,3,1"
+      ],
+      "expressions": [
+        "linear-combination",
+        "1",
+        "6,-2,3;7,3,3;8,-1,2",
+        "1",
+        "-1,-1,-3;6,7,3;-9,4,-1"
+      ],
+      "id": "lebl-diffyqs-a-2-101-b",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.2.101(b), author source ap-linear-algebra.tex lines 2610-2648",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-matrix-arith",
+      "variables": []
+    },
+    {
+      "expected": [
+        "-1,13;9,14"
+      ],
+      "expressions": [
+        "linear-combination",
+        "2",
+        "1,2;3,4",
+        "3",
+        "-1,3;1,2"
+      ],
+      "id": "lebl-diffyqs-a-2-102-a",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.2.102(a), author source ap-linear-algebra.tex lines 2650-2687",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-matrix-arith",
+      "variables": []
+    },
+    {
+      "expected": [
+        "2,-5;5,5"
+      ],
+      "expressions": [
+        "linear-combination",
+        "3",
+        "2,-1;1,3",
+        "-2",
+        "2,1;-1,2"
+      ],
+      "id": "lebl-diffyqs-a-2-102-b",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.2.102(b), author source ap-linear-algebra.tex lines 2650-2687",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-matrix-arith",
+      "variables": []
+    },
+    {
+      "expected": [
+        "22,31;42,44"
+      ],
+      "expressions": [
+        "product",
+        "2,1,4;3,4,4",
+        "2,4;6,3;3,5"
+      ],
+      "id": "lebl-diffyqs-a-2-103-a",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.2.103(a), author source ap-linear-algebra.tex lines 2689-2760",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-matrix-arith",
+      "variables": []
+    },
+    {
+      "expected": [
+        "18,18,12;6,0,8;34,48,-2"
+      ],
+      "expressions": [
+        "product",
+        "0,3,3;2,-2,1;3,5,-2",
+        "6,6,2;4,6,0;2,0,4"
+      ],
+      "id": "lebl-diffyqs-a-2-103-b",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.2.103(b), author source ap-linear-algebra.tex lines 2689-2760",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-matrix-arith",
+      "variables": []
+    },
+    {
+      "expected": [
+        "11,12,36,14;-2,4,5,-2;13,38,20,28"
+      ],
+      "expressions": [
+        "product",
+        "3,4,1;2,-1,0;4,-1,5",
+        "0,2,5,0;2,0,5,2;3,6,1,6"
+      ],
+      "id": "lebl-diffyqs-a-2-103-c",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.2.103(c), author source ap-linear-algebra.tex lines 2689-2760",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-matrix-arith",
+      "variables": []
+    },
+    {
+      "expected": [
+        "-2,-12;3,24;1,9"
+      ],
+      "expressions": [
+        "product",
+        "-2,-2;5,3;2,1",
+        "0,3;1,3"
+      ],
+      "id": "lebl-diffyqs-a-2-103-d",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.2.103(d), author source ap-linear-algebra.tex lines 2689-2760",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-matrix-arith",
+      "variables": []
+    },
+    {
+      "expected": [
+        "1/2"
+      ],
+      "expressions": [
+        "inverse",
+        "2"
+      ],
+      "id": "lebl-diffyqs-a-2-104-a",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.2.104(a), author source ap-linear-algebra.tex lines 2762-2806",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-inverse",
+      "variables": []
+    },
+    {
+      "expected": [
+        "0,1;1,0"
+      ],
+      "expressions": [
+        "inverse",
+        "0,1;1,0"
+      ],
+      "id": "lebl-diffyqs-a-2-104-b",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.2.104(b), author source ap-linear-algebra.tex lines 2762-2806",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-inverse",
+      "variables": []
+    },
+    {
+      "expected": [
+        "-5,2;3,-1"
+      ],
+      "expressions": [
+        "inverse",
+        "1,2;3,5"
+      ],
+      "id": "lebl-diffyqs-a-2-104-c",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.2.104(c), author source ap-linear-algebra.tex lines 2762-2806",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-inverse",
+      "variables": []
+    },
+    {
+      "expected": [
+        "1/2,-1/4;-1/2,1/2"
+      ],
+      "expressions": [
+        "inverse",
+        "4,2;4,4"
+      ],
+      "id": "lebl-diffyqs-a-2-104-d",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.2.104(d), author source ap-linear-algebra.tex lines 2762-2806",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-inverse",
+      "variables": []
+    },
+    {
+      "expected": [
+        "1/2,0;0,1/3"
+      ],
+      "expressions": [
+        "inverse",
+        "2,0;0,3"
+      ],
+      "id": "lebl-diffyqs-a-2-105-a",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.2.105(a), author source ap-linear-algebra.tex lines 2808-2849",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-inverse",
+      "variables": []
+    },
+    {
+      "expected": [
+        "1/4,0,0;0,1/5,0;0,0,-1"
+      ],
+      "expressions": [
+        "inverse",
+        "4,0,0;0,5,0;0,0,-1"
+      ],
+      "id": "lebl-diffyqs-a-2-105-b",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.2.105(b), author source ap-linear-algebra.tex lines 2808-2849",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-linear-inverse",
+      "variables": []
+    },
+    {
+      "expected": [
+        "1,0,-2;0,1,1"
+      ],
+      "expressions": [
+        "rref",
+        "1,3,1;0,1,1"
+      ],
+      "id": "lebl-diffyqs-a-3-1-a",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.3.1(a), author source ap-linear-algebra.tex lines 4067-4115",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-rref",
+      "variables": []
+    },
+    {
+      "expected": [
+        "1,0;0,1"
+      ],
+      "expressions": [
+        "rref",
+        "3,3;6,-3"
+      ],
+      "id": "lebl-diffyqs-a-3-1-b",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.3.1(b), author source ap-linear-algebra.tex lines 4067-4115",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-rref",
+      "variables": []
+    },
+    {
+      "expected": [
+        "1,0;0,1"
+      ],
+      "expressions": [
+        "rref",
+        "3,6;-2,-3"
+      ],
+      "id": "lebl-diffyqs-a-3-1-c",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.3.1(c), author source ap-linear-algebra.tex lines 4067-4115",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-rref",
+      "variables": []
+    },
+    {
+      "expected": [
+        "1,1,0,1;0,0,1,1/7"
+      ],
+      "expressions": [
+        "rref",
+        "6,6,7,7;1,1,0,1"
+      ],
+      "id": "lebl-diffyqs-a-3-1-d",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.3.1(d), author source ap-linear-algebra.tex lines 4067-4115",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-rref",
+      "variables": []
+    },
+    {
+      "expected": [
+        "1,0,0,-1/2;0,1,0,13/6;0,0,1,-1"
+      ],
+      "expressions": [
+        "rref",
+        "9,3,0,2;8,6,3,6;7,9,7,9"
+      ],
+      "id": "lebl-diffyqs-a-3-1-e",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.3.1(e), author source ap-linear-algebra.tex lines 4067-4115",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-linear-rref",
+      "variables": []
+    },
+    {
+      "expected": [
+        "1,0,0,-1/6;0,1,0,7/3;0,0,1,-5/3"
+      ],
+      "expressions": [
+        "rref",
+        "2,1,3,-3;6,0,0,-1;-2,4,4,3"
+      ],
+      "id": "lebl-diffyqs-a-3-1-f",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.3.1(f), author source ap-linear-algebra.tex lines 4067-4115",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-linear-rref",
+      "variables": []
+    },
+    {
+      "expected": [
+        "1,0,11/6;0,1,-1;0,0,0"
+      ],
+      "expressions": [
+        "rref",
+        "6,6,5;0,-2,2;6,5,6"
+      ],
+      "id": "lebl-diffyqs-a-3-1-g",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.3.1(g), author source ap-linear-algebra.tex lines 4067-4115",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-linear-rref",
+      "variables": []
+    },
+    {
+      "expected": [
+        "1,0,-1/2,1;0,1,0,-1/2;0,0,0,0"
+      ],
+      "expressions": [
+        "rref",
+        "0,2,0,-1;6,6,-3,3;6,2,-3,5"
+      ],
+      "id": "lebl-diffyqs-a-3-1-h",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.3.1(h), author source ap-linear-algebra.tex lines 4067-4115",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-linear-rref",
+      "variables": []
+    },
+    {
+      "expected": [
+        "1,0,0;0,0,1;0,1,0"
+      ],
+      "expressions": [
+        "inverse",
+        "1,0,0;0,0,1;0,1,0"
+      ],
+      "id": "lebl-diffyqs-a-3-2-a",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.3.2(a), author source ap-linear-algebra.tex lines 4118-4140",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-linear-inverse",
+      "variables": []
+    },
+    {
+      "expected": [
+        "1,-1/2,-1/2;0,1/2,-1/2;0,0,1"
+      ],
+      "expressions": [
+        "inverse",
+        "1,1,1;0,2,1;0,0,1"
+      ],
+      "id": "lebl-diffyqs-a-3-2-b",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.3.2(b), author source ap-linear-algebra.tex lines 4118-4140",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-linear-inverse",
+      "variables": []
+    },
+    {
+      "expected": [
+        "-1/3,2/3,1/3;-1/3,1/6,5/6;2/3,-1/3,-2/3"
+      ],
+      "expressions": [
+        "inverse",
+        "1,2,3;2,0,1;0,2,1"
+      ],
+      "id": "lebl-diffyqs-a-3-2-c",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.3.2(c), author source ap-linear-algebra.tex lines 4118-4140",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-linear-inverse",
+      "variables": []
+    },
+    {
+      "expected": [
+        "2"
+      ],
+      "expressions": [
+        "rank",
+        "6,3,5;1,4,1;7,7,6"
+      ],
+      "id": "lebl-diffyqs-a-3-5-a",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.3.5(a), author source ap-linear-algebra.tex lines 4190-4212",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-rref",
+      "variables": []
+    },
+    {
+      "expected": [
+        "3"
+      ],
+      "expressions": [
+        "rank",
+        "5,-2,-1;3,0,6;2,4,5"
+      ],
+      "id": "lebl-diffyqs-a-3-5-b",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.3.5(b), author source ap-linear-algebra.tex lines 4190-4212",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-rref",
+      "variables": []
+    },
+    {
+      "expected": [
+        "1"
+      ],
+      "expressions": [
+        "rank",
+        "1,2,3;-1,-2,-3;2,4,6"
+      ],
+      "id": "lebl-diffyqs-a-3-5-c",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.3.5(c), author source ap-linear-algebra.tex lines 4190-4212",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-rref",
+      "variables": []
+    },
+    {
+      "expected": [
+        "1,0,1;0,1,0"
+      ],
+      "expressions": [
+        "rref",
+        "1,0,1;0,1,0"
+      ],
+      "id": "lebl-diffyqs-a-3-101-a",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.3.101(a), author source ap-linear-algebra.tex lines 4250-4334",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-rref",
+      "variables": []
+    },
+    {
+      "expected": [
+        "1,0;0,1"
+      ],
+      "expressions": [
+        "rref",
+        "1,2;3,4"
+      ],
+      "id": "lebl-diffyqs-a-3-101-b",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.3.101(b), author source ap-linear-algebra.tex lines 4250-4334",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-rref",
+      "variables": []
+    },
+    {
+      "expected": [
+        "1,1;0,0"
+      ],
+      "expressions": [
+        "rref",
+        "1,1;-2,-2"
+      ],
+      "id": "lebl-diffyqs-a-3-101-c",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.3.101(c), author source ap-linear-algebra.tex lines 4250-4334",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-rref",
+      "variables": []
+    },
+    {
+      "expected": [
+        "1,0,0;0,1,-1/3;0,0,0"
+      ],
+      "expressions": [
+        "rref",
+        "1,-3,1;4,6,-2;-2,6,-2"
+      ],
+      "id": "lebl-diffyqs-a-3-101-d",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.3.101(d), author source ap-linear-algebra.tex lines 4250-4334",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-linear-rref",
+      "variables": []
+    },
+    {
+      "expected": [
+        "1,0,0,77/15;0,1,0,-2/15;0,0,1,-8/5"
+      ],
+      "expressions": [
+        "rref",
+        "2,2,5,2;1,-2,4,-1;0,3,1,-2"
+      ],
+      "id": "lebl-diffyqs-a-3-101-e",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.3.101(e), author source ap-linear-algebra.tex lines 4250-4334",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-linear-rref",
+      "variables": []
+    },
+    {
+      "expected": [
+        "1,0,-1/2,0;0,1,1/2,1/2;0,0,0,0"
+      ],
+      "expressions": [
+        "rref",
+        "-2,6,4,3;6,0,-3,0;4,2,-1,1"
+      ],
+      "id": "lebl-diffyqs-a-3-101-f",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.3.101(f), author source ap-linear-algebra.tex lines 4250-4334",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-linear-rref",
+      "variables": []
+    },
+    {
+      "expected": [
+        "0,0,0,0;0,0,0,0"
+      ],
+      "expressions": [
+        "rref",
+        "0,0,0,0;0,0,0,0"
+      ],
+      "id": "lebl-diffyqs-a-3-101-g",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.3.101(g), author source ap-linear-algebra.tex lines 4250-4334",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-rref",
+      "variables": []
+    },
+    {
+      "expected": [
+        "1,2,3,0;0,0,0,1"
+      ],
+      "expressions": [
+        "rref",
+        "1,2,3,3;1,2,3,5"
+      ],
+      "id": "lebl-diffyqs-a-3-101-h",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.3.101(h), author source ap-linear-algebra.tex lines 4250-4334",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-rref",
+      "variables": []
+    },
+    {
+      "expected": [
+        "0,-1,0;1,0,0;0,0,1"
+      ],
+      "expressions": [
+        "inverse",
+        "0,1,0;-1,0,0;0,0,1"
+      ],
+      "id": "lebl-diffyqs-a-3-102-a",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.3.102(a), author source ap-linear-algebra.tex lines 4336-4377",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-linear-inverse",
+      "variables": []
+    },
+    {
+      "expected": [
+        "0,0,1;0,1,-1;1,-1,0"
+      ],
+      "expressions": [
+        "inverse",
+        "1,1,1;1,1,0;1,0,0"
+      ],
+      "id": "lebl-diffyqs-a-3-102-b",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.3.102(b), author source ap-linear-algebra.tex lines 4336-4377",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-linear-inverse",
+      "variables": []
+    },
+    {
+      "expected": [
+        "5/2,1,-3;-1,-1/2,3/2;-1,0,1"
+      ],
+      "expressions": [
+        "inverse",
+        "2,4,0;2,2,3;2,4,1"
+      ],
+      "id": "lebl-diffyqs-a-3-102-c",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.3.102(c), author source ap-linear-algebra.tex lines 4336-4377",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-linear-inverse",
+      "variables": []
+    },
+    {
+      "expected": [
+        "3"
+      ],
+      "expressions": [
+        "rank",
+        "7,-1,6;7,7,7;7,6,2"
+      ],
+      "id": "lebl-diffyqs-a-3-105-a",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.3.105(a), author source ap-linear-algebra.tex lines 4440-4465",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-rref",
+      "variables": []
+    },
+    {
+      "expected": [
+        "1"
+      ],
+      "expressions": [
+        "rank",
+        "1,1,1;1,1,1;2,2,2"
+      ],
+      "id": "lebl-diffyqs-a-3-105-b",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.3.105(b), author source ap-linear-algebra.tex lines 4440-4465",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-rref",
+      "variables": []
+    },
+    {
+      "expected": [
+        "2"
+      ],
+      "expressions": [
+        "rank",
+        "0,3,-1;6,3,1;4,7,-1"
+      ],
+      "id": "lebl-diffyqs-a-3-105-c",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.3.105(c), author source ap-linear-algebra.tex lines 4440-4465",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-rref",
+      "variables": []
+    },
+    {
+      "expected": [
+        "1/3;1/3;-1/3"
+      ],
+      "expressions": [
+        "projection",
+        "1;1;-1",
+        "1;0;0"
+      ],
+      "id": "lebl-diffyqs-a-5-4-a",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.5.4(a), author source ap-linear-algebra.tex lines 6021-6028",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-vector-projection",
+      "variables": []
+    },
+    {
+      "expected": [
+        "0;0;0"
+      ],
+      "expressions": [
+        "projection",
+        "1;1;-1",
+        "1;2;3"
+      ],
+      "id": "lebl-diffyqs-a-5-4-b",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.5.4(b), author source ap-linear-algebra.tex lines 6021-6028",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-vector-projection",
+      "variables": []
+    },
+    {
+      "expected": [
+        "0;0;0"
+      ],
+      "expressions": [
+        "projection",
+        "1;1;-1",
+        "1;-1;0"
+      ],
+      "id": "lebl-diffyqs-a-5-4-c",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.5.4(c), author source ap-linear-algebra.tex lines 6021-6028",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-vector-projection",
+      "variables": []
+    },
+    {
+      "expected": [
+        "-1/2;0;1/2"
+      ],
+      "expressions": [
+        "projection",
+        "1;0;-1",
+        "0;2;1"
+      ],
+      "id": "lebl-diffyqs-a-5-104-a",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.5.104(a), author source ap-linear-algebra.tex lines 6100-6112",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-vector-projection",
+      "variables": []
+    },
+    {
+      "expected": [
+        "0;0;0"
+      ],
+      "expressions": [
+        "projection",
+        "1;0;-1",
+        "1;0;1"
+      ],
+      "id": "lebl-diffyqs-a-5-104-b",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.5.104(b), author source ap-linear-algebra.tex lines 6100-6112",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-vector-projection",
+      "variables": []
+    },
+    {
+      "expected": [
+        "2;0;-2"
+      ],
+      "expressions": [
+        "projection",
+        "1;0;-1",
+        "4;-1;0"
+      ],
+      "id": "lebl-diffyqs-a-5-104-c",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.5.104(c), author source ap-linear-algebra.tex lines 6100-6112",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-vector-projection",
+      "variables": []
+    },
+    {
+      "expected": [
+        "3"
+      ],
+      "expressions": [
+        "determinant",
+        "3"
+      ],
+      "id": "lebl-diffyqs-a-6-1-a",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.6.1(a), author source ap-linear-algebra.tex lines 6656-6706",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-determinants-foundation",
+      "variables": []
+    },
+    {
+      "expected": [
+        "-5"
+      ],
+      "expressions": [
+        "determinant",
+        "1,3;2,1"
+      ],
+      "id": "lebl-diffyqs-a-6-1-b",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.6.1(b), author source ap-linear-algebra.tex lines 6656-6706",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-determinants-foundation",
+      "variables": []
+    },
+    {
+      "expected": [
+        "0"
+      ],
+      "expressions": [
+        "determinant",
+        "2,1;4,2"
+      ],
+      "id": "lebl-diffyqs-a-6-1-c",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.6.1(c), author source ap-linear-algebra.tex lines 6656-6706",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-determinants-foundation",
+      "variables": []
+    },
+    {
+      "expected": [
+        "24"
+      ],
+      "expressions": [
+        "determinant",
+        "1,2,3;0,4,5;0,0,6"
+      ],
+      "id": "lebl-diffyqs-a-6-1-d",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.6.1(d), author source ap-linear-algebra.tex lines 6656-6706",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-determinants-foundation",
+      "variables": []
+    },
+    {
+      "expected": [
+        "12"
+      ],
+      "expressions": [
+        "determinant",
+        "2,1,0;-2,7,-3;0,2,0"
+      ],
+      "id": "lebl-diffyqs-a-6-1-e",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.6.1(e), author source ap-linear-algebra.tex lines 6656-6706",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-determinants-foundation",
+      "variables": []
+    },
+    {
+      "expected": [
+        "85"
+      ],
+      "expressions": [
+        "determinant",
+        "2,1,3;8,6,3;7,9,7"
+      ],
+      "id": "lebl-diffyqs-a-6-1-f",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.6.1(f), author source ap-linear-algebra.tex lines 6656-6706",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-determinants-foundation",
+      "variables": []
+    },
+    {
+      "expected": [
+        "84"
+      ],
+      "expressions": [
+        "determinant",
+        "0,2,5,7;0,0,2,-3;3,4,5,7;0,0,2,4"
+      ],
+      "id": "lebl-diffyqs-a-6-1-g",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.6.1(g), author source ap-linear-algebra.tex lines 6656-6706",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-determinants-foundation",
+      "variables": []
+    },
+    {
+      "expected": [
+        "-3"
+      ],
+      "expressions": [
+        "determinant",
+        "0,1,2,0;1,1,-1,2;1,1,2,1;2,-1,-2,3"
+      ],
+      "id": "lebl-diffyqs-a-6-1-h",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.6.1(h), author source ap-linear-algebra.tex lines 6656-6706",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-determinants-foundation",
+      "variables": []
+    },
+    {
+      "expected": [
+        "-2"
+      ],
+      "expressions": [
+        "determinant",
+        "-2"
+      ],
+      "id": "lebl-diffyqs-a-6-101-a",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.6.101(a), author source ap-linear-algebra.tex lines 6798-6859",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-determinants-foundation",
+      "variables": []
+    },
+    {
+      "expected": [
+        "8"
+      ],
+      "expressions": [
+        "determinant",
+        "2,-2;1,3"
+      ],
+      "id": "lebl-diffyqs-a-6-101-b",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.6.101(b), author source ap-linear-algebra.tex lines 6798-6859",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-determinants-foundation",
+      "variables": []
+    },
+    {
+      "expected": [
+        "0"
+      ],
+      "expressions": [
+        "determinant",
+        "2,2;2,2"
+      ],
+      "id": "lebl-diffyqs-a-6-101-c",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.6.101(c), author source ap-linear-algebra.tex lines 6798-6859",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-determinants-foundation",
+      "variables": []
+    },
+    {
+      "expected": [
+        "-6"
+      ],
+      "expressions": [
+        "determinant",
+        "2,9,-11;0,-1,5;0,0,3"
+      ],
+      "id": "lebl-diffyqs-a-6-101-d",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.6.101(d), author source ap-linear-algebra.tex lines 6798-6859",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-determinants-foundation",
+      "variables": []
+    },
+    {
+      "expected": [
+        "-3"
+      ],
+      "expressions": [
+        "determinant",
+        "2,1,0;-2,7,3;1,1,0"
+      ],
+      "id": "lebl-diffyqs-a-6-101-e",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.6.101(e), author source ap-linear-algebra.tex lines 6798-6859",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-determinants-foundation",
+      "variables": []
+    },
+    {
+      "expected": [
+        "28"
+      ],
+      "expressions": [
+        "determinant",
+        "5,1,3;4,1,1;4,5,1"
+      ],
+      "id": "lebl-diffyqs-a-6-101-f",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.6.101(f), author source ap-linear-algebra.tex lines 6798-6859",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-determinants-foundation",
+      "variables": []
+    },
+    {
+      "expected": [
+        "16"
+      ],
+      "expressions": [
+        "determinant",
+        "3,2,5,7;0,0,2,0;0,4,5,0;2,1,2,4"
+      ],
+      "id": "lebl-diffyqs-a-6-101-g",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.6.101(g), author source ap-linear-algebra.tex lines 6798-6859",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-determinants-foundation",
+      "variables": []
+    },
+    {
+      "expected": [
+        "-24"
+      ],
+      "expressions": [
+        "determinant",
+        "0,2,1,0;1,2,-3,4;5,6,-7,8;1,2,3,-2"
+      ],
+      "id": "lebl-diffyqs-a-6-101-h",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise A.6.101(h), author source ap-linear-algebra.tex lines 6798-6859",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-determinants-foundation",
+      "variables": []
+    },
+    {
+      "expected": [
+        "-15"
+      ],
+      "expressions": [
+        "determinant",
+        "1,1,1;2,3,-5;1,-1,0"
+      ],
+      "id": "lebl-diffyqs-3-2-101",
+      "kind": "bulk-linear-exact",
+      "locator": "Exercise 3.2.101, author source ch-systems.tex lines 1482-1492",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-determinants-foundation",
+      "variables": []
     }
   ]
 }

@@ -1,0 +1,712 @@
+{
+  "license_policy": "CC BY-SA 4.0 only; pending review; no serving",
+  "schema": 1,
+  "sources": [
+    {
+      "author": "Jiří Lebl",
+      "commit": "27b9e725d757eb61dccb38dcb7e1a3cbe7250799",
+      "directory": "diffyqs-source",
+      "edition": "6th edition, version 6.12 (2026), exact author source",
+      "files": [
+        {
+          "bytes": 467,
+          "git_blob": "7b9de07f1aec1a7b017bfba67b3b0c7b89c52d33",
+          "path": "LICENSE.md",
+          "sha256": "682fedaab34d7d47962da7276284e608f43881c07c3c887cb66368688748c13d"
+        },
+        {
+          "bytes": 160462,
+          "git_blob": "7d66854a651c212c11cddc5755a435f12be4b744",
+          "path": "ap-linear-algebra.tex",
+          "sha256": "3986dc9943e47b5c5b20229b1dee38e56e899e966fc07650b38c3d64eac60bc3"
+        },
+        {
+          "bytes": 51489,
+          "git_blob": "93f5ebfb39b509f0016987a8213e78264d03b074",
+          "path": "ch-eigenvalue-probs.tex",
+          "sha256": "afb0b19185ef64befefee9f81f6bd77721002d07ff36e005f85693cb3daf5bc3"
+        },
+        {
+          "bytes": 139688,
+          "git_blob": "60ce73c1d49ca73db1165350e275d94c8330fbf5",
+          "path": "ch-first-order-ode.tex",
+          "sha256": "9c6e4b33d968387e9ba130fd05d0420cdb585824b0a12c53d8f49b525d69285f"
+        },
+        {
+          "bytes": 215976,
+          "git_blob": "1686b683538b265db57cdc9b47800bfdd1342124",
+          "path": "ch-fourier-and-pde.tex",
+          "sha256": "fcce47005322e875420f3916ba54878aee4b7df575a7c69fadd829ef2bd9b58a"
+        },
+        {
+          "bytes": 111537,
+          "git_blob": "36f209a08c44dac855ecb5b17c1a33e674d4e6a6",
+          "path": "ch-higher-order-ode.tex",
+          "sha256": "725b8ba714abd5b695a81c7259efde1e795ba790f41cb7fee46d2a86c3573ec9"
+        },
+        {
+          "bytes": 42106,
+          "git_blob": "41e4f6149f3a400097dd32011271539c5fd343f4",
+          "path": "ch-intro.tex",
+          "sha256": "2f42f24447a62bba3d09fcbf611640ba7aa12ed26d1d257e70389f77a88ed6f3"
+        },
+        {
+          "bytes": 79813,
+          "git_blob": "0d061b9307cf218bbbe044282de1b8261a8388e0",
+          "path": "ch-laplace.tex",
+          "sha256": "4b36a67aa9cf4f1b4a4cbd830521269b200818efb56afdba4574e648e372b3ac"
+        },
+        {
+          "bytes": 108432,
+          "git_blob": "4973601ca2d67a549445677cf5dcd99391b0ed75",
+          "path": "ch-nonlin-systems.tex",
+          "sha256": "cd0d388247f21e02e993d060e53e5c36354c149433d6d7c85820d12a93df54e1"
+        },
+        {
+          "bytes": 59358,
+          "git_blob": "5af6fea45009c9044a47056d5c6b78a2d1dac01a",
+          "path": "ch-power-ser.tex",
+          "sha256": "329566950053838297b5478be5d1919851f63c663d3a00dbdba2b889acaa55ff"
+        },
+        {
+          "bytes": 207509,
+          "git_blob": "9e833e867704ddb59e7c5ca2474fb706c445651a",
+          "path": "ch-systems.tex",
+          "sha256": "78c4bc2b98c28a340b424f4192b3e2fc2483c0a99f5b61a124a6711b406fda69"
+        },
+        {
+          "bytes": 15629,
+          "git_blob": "c06202884901eb36aa1dd4408fb3798a23006608",
+          "path": "diffyqs.tex",
+          "sha256": "a5eab70fdcbb4138c7a316a7d4d6fce00c5d35475d0ab776501538a57f5c3372"
+        }
+      ],
+      "id": "lebl-diffyqs-2026",
+      "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "license_evidence": "Exact LICENSE.md and diffyqs.tex, dual licensing author chooses CC BY-SA option only",
+      "original_url": "https://www.jirka.org/diffyqs/",
+      "repo": "jirilebl/diffyqs",
+      "title": "Notes on Diffy Qs: Differential Equations for Engineers"
+    },
+    {
+      "author": "Matthew Boelkins",
+      "commit": "7a1df88a01aee7e55922bff1513ca2019c0e5af5",
+      "directory": "active-calculus-static",
+      "edition": "Second edition, 2025, pinned official author repository",
+      "files": [
+        {
+          "bytes": 5033,
+          "git_blob": "fb5160b2f32f176ba3226cc11b15897522bee861",
+          "path": "source/bookinfo.xml",
+          "sha256": "caebaebde2d435ec12ce24ac1aa0f871ed76561fa5fc5582e810c2539c07d223"
+        },
+        {
+          "bytes": 1113,
+          "git_blob": "82aaf2723874ea45fb2793ee6d3a7008144e12dc",
+          "path": "source/colophon.xml",
+          "sha256": "560c63cb7696cd2e7a0413d0d19f5f0c74d1a2db4f1a896d9a56c99326f12713"
+        },
+        {
+          "bytes": 22091,
+          "git_blob": "a5e0c244996281d815ad1289a2a902c8b74df03e",
+          "path": "source/exercises/ez-1-1.xml",
+          "sha256": "b042c2c3fd80bec6168b5c5b58ca3151cca6f241bdb158cb795702c55869b5f3"
+        },
+        {
+          "bytes": 32053,
+          "git_blob": "3612a4f64895fdb8a866d2c8bbfd7a9eaf144b2d",
+          "path": "source/exercises/ez-1-2.xml",
+          "sha256": "8491b182154243366d5373ef63059aac41b5d641aef321bc475f4bf6eadf4477"
+        },
+        {
+          "bytes": 36464,
+          "git_blob": "747767344a781fea81ccf769fe0f103b3f94c7f4",
+          "path": "source/exercises/ez-1-3.xml",
+          "sha256": "bd3032597186976ef2b549272d27724ac41e0ec6b3a83415e1320354cf489c9d"
+        },
+        {
+          "bytes": 32081,
+          "git_blob": "619db948494613bfda9c7e2f0c94b54bfad956e2",
+          "path": "source/exercises/ez-1-4.xml",
+          "sha256": "ee801d87e0dfc7c179115ec04d4318499ea90c25b0f552ffe482f705a4e68e52"
+        },
+        {
+          "bytes": 18512,
+          "git_blob": "f61c55022f9498bb8c391537e1f0977c321778a2",
+          "path": "source/exercises/ez-1-5.xml",
+          "sha256": "7e2d438d33a19524e6e82369257859bbd79fa4d8d6286f3ec57f6fc5577d5486"
+        },
+        {
+          "bytes": 25914,
+          "git_blob": "fa02ba26acf04ca72a31d49eeb6b0ab27bae351c",
+          "path": "source/exercises/ez-1-6.xml",
+          "sha256": "1e47df4c6120a691f5d406e20925cc447407393f557500495e05cde9fc8fef77"
+        },
+        {
+          "bytes": 29942,
+          "git_blob": "d9383d4b5c22728e9d0d21b30b995cbfcb9662fb",
+          "path": "source/exercises/ez-1-7.xml",
+          "sha256": "212b089cd86675763f427422c6ebe557dd9856283c0cb3f7a431514f3db648ed"
+        },
+        {
+          "bytes": 16834,
+          "git_blob": "eab7b0094ec2d0c6f38994bc2ceb2ecab559c4e4",
+          "path": "source/exercises/ez-1-8.xml",
+          "sha256": "d61e315a8ba12b50f18d6926b85aeb6245d6d8291bd0243ed3f063195aaa9813"
+        },
+        {
+          "bytes": 20857,
+          "git_blob": "c8fc56837a613fa830417047ccd276393a899873",
+          "path": "source/exercises/ez-2-1.xml",
+          "sha256": "5df7c3787458e24912e833a7365fc0b9bd08f06073516051f0f2d8049116eba0"
+        },
+        {
+          "bytes": 17848,
+          "git_blob": "9883be1b5503a279a22d65700c51a47fe5aa106c",
+          "path": "source/exercises/ez-2-2.xml",
+          "sha256": "91a853eef2ba017dde41eb563b1db7fe94816795a02fb8ce7ecde915e1cba1ba"
+        },
+        {
+          "bytes": 27514,
+          "git_blob": "ce81609e8a64a69ad050f095bcac01f478eb35de",
+          "path": "source/exercises/ez-2-3.xml",
+          "sha256": "14425c2219d6bc5649ddc5a64e9ef0a3e9243567ff2520376a2404c267f976c9"
+        },
+        {
+          "bytes": 12513,
+          "git_blob": "be61d14c23e2bf3ce4679a71e73fffb7c45f7dc0",
+          "path": "source/exercises/ez-2-4.xml",
+          "sha256": "c164b519a8704264dd44f2a4138d9a3a40d3fc34c7af8cee1af56980bc398c28"
+        },
+        {
+          "bytes": 18721,
+          "git_blob": "f7e8b840be673960bc7bc8f1a3c4561ceb6caa8e",
+          "path": "source/exercises/ez-2-5.xml",
+          "sha256": "1cf765bea45cbc916147cd62250ab8cd15aa6c115ce961642c5e84424b539daa"
+        },
+        {
+          "bytes": 15990,
+          "git_blob": "444073777dd19fd1e0c84a6c910ffce8ac2c475c",
+          "path": "source/exercises/ez-2-6.xml",
+          "sha256": "84a1573f79b5263b0d6e17234b0ee1da33f28ffdba2ef64b71cb2c6387320ee5"
+        },
+        {
+          "bytes": 13744,
+          "git_blob": "91146b6cf3799012a36af8c8a7458683be7d85b6",
+          "path": "source/exercises/ez-2-7.xml",
+          "sha256": "4d49ce86ba752f4e2d3e14b0d9389dfef82700dddec05fd565a597729540b665"
+        },
+        {
+          "bytes": 14207,
+          "git_blob": "db04a7fd9dff35af250a56fee89e5aff88d96145",
+          "path": "source/exercises/ez-3-1.xml",
+          "sha256": "35f99b47a29d49672cda0786bf6f3795d956dec29e3aab6f894ff7be54c62d52"
+        },
+        {
+          "bytes": 17440,
+          "git_blob": "5fb166c753bb827f2f1249802859a46d0e1977c6",
+          "path": "source/exercises/ez-3-2.xml",
+          "sha256": "4e9a33ff7687c6fbf8b2f5eb334f6573ba5345b51e82b6a6c86dee6cccb427bd"
+        },
+        {
+          "bytes": 27230,
+          "git_blob": "b1e43a327af053400c68b42ae3e75e7db347ddfb",
+          "path": "source/exercises/ez-3-3.xml",
+          "sha256": "618dd6c628034ffd65cc28108c6d5eced4ec44a54564f822d23372e6010be47f"
+        },
+        {
+          "bytes": 20137,
+          "git_blob": "633b725852f5071ac5f42f2d873ee4fd5626d854",
+          "path": "source/exercises/ez-3-4.xml",
+          "sha256": "0f5f82a9c5786fe8c3a8abd0210bff2e4366800ac42aa4619a4c80c82a3ad183"
+        },
+        {
+          "bytes": 27218,
+          "git_blob": "b74e582c078fc6facf03674ecf461f9d0e9f95a2",
+          "path": "source/exercises/ez-3-5.xml",
+          "sha256": "6de6a2e0b4b97d0131c1d6782db173ef6ad94512dcd62b89b9fecc8e22272178"
+        },
+        {
+          "bytes": 19895,
+          "git_blob": "9143f577affd8de5b4ebe2c0ce59476af3c131f8",
+          "path": "source/exercises/ez-3-6.xml",
+          "sha256": "d10cf7a1096f9fb715a9df71663351ae4d3e5779e6143ee9f5866fbd204646f4"
+        },
+        {
+          "bytes": 24960,
+          "git_blob": "cdb34b36695adea9aec4c2fc8b16a65f4d28ee70",
+          "path": "source/exercises/ez-4-1.xml",
+          "sha256": "6b419b67bda1d60eccb9668735124c72cf1efb37e38ba67dc82bd7515e534232"
+        },
+        {
+          "bytes": 24806,
+          "git_blob": "1847e03cf8df3490d9acf5f8d62122646adc8007",
+          "path": "source/exercises/ez-4-2.xml",
+          "sha256": "f284f642b8c2a86c8ff6722014f6913207ff269fc1c242ac60cf786db76442a5"
+        },
+        {
+          "bytes": 28440,
+          "git_blob": "f516e075727908d07398ce1a820a906434e6397b",
+          "path": "source/exercises/ez-4-3.xml",
+          "sha256": "cc30035a447b225a0cd11247aa2c6131a5f06dd14e33ab3b178e7cde71c47ba6"
+        },
+        {
+          "bytes": 34583,
+          "git_blob": "c9d86a5c0ed082e1e4e41ac910cb763cebe66b8f",
+          "path": "source/exercises/ez-4-4.xml",
+          "sha256": "aa51c06bd9634283fab480258f22f261dd5509ec945c9e10f589a6e754c4672d"
+        },
+        {
+          "bytes": 33727,
+          "git_blob": "4fda57956f3ee29a633114fda1cb7db10629ff01",
+          "path": "source/exercises/ez-5-1.xml",
+          "sha256": "4a94188d10fd36b933bd2efce7f87181f96606d95dbf8bb955f3a79f492011dd"
+        },
+        {
+          "bytes": 32083,
+          "git_blob": "51b62247deb3582ed47b51f42c8df4decd0ed2ef",
+          "path": "source/exercises/ez-5-2.xml",
+          "sha256": "46a3f00abc1bde30070c64bc045bda70de6f20092082522f86b9799a31c7fdd0"
+        },
+        {
+          "bytes": 26978,
+          "git_blob": "fadb3ef7a64ec1588aa9b2712628085090942570",
+          "path": "source/exercises/ez-5-3.xml",
+          "sha256": "f72ec24a9e9de0da85559f10a575ff192b49ddd0cd8d2895729e2dea5ad2ddb9"
+        },
+        {
+          "bytes": 22109,
+          "git_blob": "7df93c75bac863c2372d482623f34723226b696b",
+          "path": "source/exercises/ez-5-4.xml",
+          "sha256": "7e87eb51d9171b9dff21cb239116f8f195c417d196026a4565f931da63e727a2"
+        },
+        {
+          "bytes": 20636,
+          "git_blob": "79efb836a825ad5c547e97a7e6b55a57dfd73f72",
+          "path": "source/exercises/ez-5-5.xml",
+          "sha256": "09678649e2545b936347bcdb61758c817dac0c4b04159567dd6740d66ade712b"
+        },
+        {
+          "bytes": 17626,
+          "git_blob": "d454d826288120615cf6ae2d47083b7a7de807c1",
+          "path": "source/exercises/ez-5-6.xml",
+          "sha256": "eb63d0a22c7745b5579ddcaf345bf3d55c6b482521d299844455e5f1d3a62b71"
+        },
+        {
+          "bytes": 20853,
+          "git_blob": "4eedf2e3daf886836313ff76d93ceb5c46fc6816",
+          "path": "source/exercises/ez-6-1.xml",
+          "sha256": "02c3ce97656b9b47ddcb2684a6649ea31dcd72df931244b73c82c45633d8f3c8"
+        },
+        {
+          "bytes": 25850,
+          "git_blob": "2a641aeab7b630b2528d0c0605a2e1278ac37029",
+          "path": "source/exercises/ez-6-2.xml",
+          "sha256": "30e5d21df687394676b1a5f01680375143979c65773b041479534b4adfa0d795"
+        },
+        {
+          "bytes": 22798,
+          "git_blob": "0f31bd240382bc86ce0483b246d3c958b1a91e47",
+          "path": "source/exercises/ez-6-3.xml",
+          "sha256": "ca81b97f0346eb77a88012cc9efdd76c9ae83382dbbe7c83904f55b29f9270d3"
+        },
+        {
+          "bytes": 18612,
+          "git_blob": "81bab6b76672ef6318f3240ee4621946f27c4aac",
+          "path": "source/exercises/ez-6-4.xml",
+          "sha256": "c62d3c38b3240ca68a59f72dd2a08a5c2825446ad5334b81d89f6edc199b7a71"
+        },
+        {
+          "bytes": 18533,
+          "git_blob": "0aa6378cdcc84cbdba1a397c1bd928701bfa245b",
+          "path": "source/exercises/ez-6-5.xml",
+          "sha256": "22fba993e241a2622d7d1f8bd0b0e5661d609354a15ec1ced26f4a60535345f5"
+        },
+        {
+          "bytes": 23029,
+          "git_blob": "84505b7620bd9c209fe0d3361d0aa1f9143608dd",
+          "path": "source/exercises/ez-7-1.xml",
+          "sha256": "babc731b215e692afc51e42068d3a4538e899e3834de1ffbdbf66b34426085fc"
+        },
+        {
+          "bytes": 33135,
+          "git_blob": "bfd26931c7518343c5d079c74720d939a5e1a2ab",
+          "path": "source/exercises/ez-7-2.xml",
+          "sha256": "499b1341200bbe4c1e268f743650e0c7821eafafe7734a286f84ef80bb3568c7"
+        },
+        {
+          "bytes": 35517,
+          "git_blob": "1843c81f9471c2ea4221c2c1153c39927025b284",
+          "path": "source/exercises/ez-7-3.xml",
+          "sha256": "9ecc6797e0cf1e799a8f34319406dd6cce5c0dc1d8346bd59b10b340dcb61146"
+        },
+        {
+          "bytes": 23895,
+          "git_blob": "baad1b95f4037f06f47853ae8dded529ddd11113",
+          "path": "source/exercises/ez-7-4.xml",
+          "sha256": "680af4d1cf97c2da23451fb2963271428c53af207dc150496f50fa4a14f5afe4"
+        },
+        {
+          "bytes": 25717,
+          "git_blob": "6bd2a145dd4568622e9c3e383a118547f89bbc28",
+          "path": "source/exercises/ez-7-5.xml",
+          "sha256": "163a81fd857962b8a040007e9eaeb03b2d57c75a7ecd484e0131cc8cecf52075"
+        },
+        {
+          "bytes": 15937,
+          "git_blob": "01777be7defb5808d1761f028e80227ee841b134",
+          "path": "source/exercises/ez-7-6.xml",
+          "sha256": "e95d9e61a3fcf1e461c4d2e2b65b6065a20f947c6dfc9dd4a888a354dda1d538"
+        },
+        {
+          "bytes": 49951,
+          "git_blob": "9a5dd0be423c8e8fea9acc480a683bb9e5593306",
+          "path": "source/exercises/ez-8-1.xml",
+          "sha256": "cc07b3710caec368006c544c1dafa795d014ed0a99fdde67ed4ad9f10f43bebf"
+        },
+        {
+          "bytes": 19997,
+          "git_blob": "7d98998355b989da4010e15f5da94568bd804cbb",
+          "path": "source/exercises/ez-8-2.xml",
+          "sha256": "ddc3cd2747cbaf582118a2b317b38c27f02db08b70281cedc705d4a1b4cf19d9"
+        },
+        {
+          "bytes": 25063,
+          "git_blob": "bf385567e57ce468f5bb9c2713cb1f93c1808203",
+          "path": "source/exercises/ez-8-3.xml",
+          "sha256": "dd4bc97ab56a5a3dc5bc923d6abf13b4d52ac37193f0213789743889fcf7b3e5"
+        },
+        {
+          "bytes": 13838,
+          "git_blob": "aed0d287ff857f5e532e92f43c5184667b05efb2",
+          "path": "source/exercises/ez-8-4.xml",
+          "sha256": "3638edca6fe0423ca3a1d28418c8e1edb2dae28c3df2010cb78477bb143c6911"
+        },
+        {
+          "bytes": 18984,
+          "git_blob": "64f0f259c06a684d9980dda5ec66a235630fc559",
+          "path": "source/exercises/ez-8-5.xml",
+          "sha256": "65d4c944fcae09613ee66bd3086ff6d9ebd4a10d3043fee4b945d8c795e9847e"
+        },
+        {
+          "bytes": 6549,
+          "git_blob": "59715d4dc35fe01641bd00b0ec59e544dc8103d7",
+          "path": "source/exercises/ez-8-6.xml",
+          "sha256": "274b8a373dd858c5a717a457973db82c39ded9f4a2632b0b9c0d3eb3348f8418"
+        },
+        {
+          "bytes": 2193,
+          "git_blob": "ad764031eb1bdefeae13100e199fad0bbb652bc0",
+          "path": "source/exercises/ez-8-7.xml",
+          "sha256": "f031a954a3d6d71d69bb4b5b3067a70d5124768024b480cc1ab62f3afa6fb3d5"
+        },
+        {
+          "bytes": 2024,
+          "git_blob": "5e45c3ce4ebc7de137a08ec5771d013a205f4ab2",
+          "path": "source/main.ptx",
+          "sha256": "7cbd8b9b9ccaefd815127eea4c5722c741184ca7e0c4d53a4460f9f2e5e0c4c9"
+        },
+        {
+          "bytes": 14098,
+          "git_blob": "e3bbf5c1cf5896ccbc0f52a65e8609618ec80f06",
+          "path": "source/sec-1-1-vel.xml",
+          "sha256": "c6f59b734295d6a5c0a01d9c132cfbeda74ddbc7dcc0bcefbcfa7bb445e3ccc0"
+        },
+        {
+          "bytes": 27832,
+          "git_blob": "0e1b5541f78dbf08253c60b636f84c77922612e1",
+          "path": "source/sec-1-2-lim.xml",
+          "sha256": "4ac13e6a39f82ffbbea462cff01c3f2c21706c9262698bb9de834d2dd444bf0c"
+        },
+        {
+          "bytes": 20308,
+          "git_blob": "2c2e66878fa28ac863ad76a45735b5549092851a",
+          "path": "source/sec-1-3-derivative-pt.xml",
+          "sha256": "acb694136f2c19e5b48d95a2526d62260a8fe6af0f3bc52e8b52aafdd154f4c9"
+        },
+        {
+          "bytes": 13631,
+          "git_blob": "2679fc0da6cee548146d36b40d4bfa0485e12d23",
+          "path": "source/sec-1-4-derivative-fxn.xml",
+          "sha256": "af3ed5e725adfda366345e385854c7803d3f554d32494491c541f1eed1b638ed"
+        },
+        {
+          "bytes": 21607,
+          "git_blob": "9d84e53db40e9661da57c432d8181a1f57fb946f",
+          "path": "source/sec-1-5-units.xml",
+          "sha256": "3d76b832fd6bef75dfddfec5cb771267a60c9ebb083272c477eb5f865e1d651d"
+        },
+        {
+          "bytes": 23743,
+          "git_blob": "b9db3a0b602d43b136d33c1020bfaf6844fd8501",
+          "path": "source/sec-1-6-second-d.xml",
+          "sha256": "a63f2579cf1d69b0b87690b055f8d108931b474910c3611ece82f59b18dd68a0"
+        },
+        {
+          "bytes": 22556,
+          "git_blob": "93f787f809a6cbcc030cac4bb2db3f738c471518",
+          "path": "source/sec-1-7-lim-cont-diff.xml",
+          "sha256": "b18c50ba55344e50d993a1e8c720e7df20b1e2ad40e7ecb93103c12f42167140"
+        },
+        {
+          "bytes": 15777,
+          "git_blob": "665f0bcc1aa8fa0144a9ef9387bed43095efa0b3",
+          "path": "source/sec-1-8-tan-line-approx.xml",
+          "sha256": "19f462b6001f70b3d3372f14d3848a230366f65c20a8428ad453609ebf83ebc4"
+        },
+        {
+          "bytes": 17317,
+          "git_blob": "fcb376bc7411012fbe15818eeb6e59a6c63e0a5a",
+          "path": "source/sec-2-1-elem-rules.xml",
+          "sha256": "ed8bc616dbfa24ad45605335b3042646a55f158e73f8d7423aae73f0e028a6fc"
+        },
+        {
+          "bytes": 6632,
+          "git_blob": "e1a366a3b55fee498e8d55059471b55cb00e103e",
+          "path": "source/sec-2-2-sin-cos.xml",
+          "sha256": "d8d777dfdb11453fd728ade2bd66cf880ec3f4da9dcecc872a95e7f595f72786"
+        },
+        {
+          "bytes": 21191,
+          "git_blob": "0bbb4fd4d10d9e15d1417044a1aab17f07d78891",
+          "path": "source/sec-2-3-prod-quot.xml",
+          "sha256": "e2341c7529e38d66156a218f86d60aa4f7fb0698ead0e7a9bbce40d3596da759"
+        },
+        {
+          "bytes": 9512,
+          "git_blob": "176fd31cd0c39af0b4df4dbaaabc4585b0e87109",
+          "path": "source/sec-2-4-other-trig.xml",
+          "sha256": "65347f3f73b9a23b40be9fa7ccd91c499df404bb9fb9b2eeab8900b07d42e259"
+        },
+        {
+          "bytes": 20800,
+          "git_blob": "e0063232c70445c1d2b016de172570b5211985b9",
+          "path": "source/sec-2-5-chain.xml",
+          "sha256": "960bc3f751336379de8678d31160cc632548d3a14aaa1a82b2739211ff88e770"
+        },
+        {
+          "bytes": 22663,
+          "git_blob": "821db8368f1d087c02d947604d4fb32b4ade5a08",
+          "path": "source/sec-2-6-inverse.xml",
+          "sha256": "208171faf03c534099eeca2252d7de431ccb4be03185a76d279aa5f88231f237"
+        },
+        {
+          "bytes": 16465,
+          "git_blob": "fa45226899ee10406291b3fea9641a7cf85820ef",
+          "path": "source/sec-2-7-implicit.xml",
+          "sha256": "8f67c194d37d25f751191ff471f84c2cdd6a609cafb08e82143fdec5bf6392f1"
+        },
+        {
+          "bytes": 18500,
+          "git_blob": "ef62b98ba79225a305fc4753b7f9e32fcb8c3ae6",
+          "path": "source/sec-3-1-rel-rates.xml",
+          "sha256": "499fe46ceb3d1d448f0e033a0b1b42f743709ab3c3c757b901cb1d5a006fd496"
+        },
+        {
+          "bytes": 25028,
+          "git_blob": "1f3ecf0049f3653dfdcd354f0925cad9c51fd31d",
+          "path": "source/sec-3-2-LHR.xml",
+          "sha256": "0b3e7ca505f89ced7e302e842144e32bdc9a8631957e0fc9d515bbdbb6092042"
+        },
+        {
+          "bytes": 28687,
+          "git_blob": "d34ff097e4d7caeb62b72045e58b5542252ddf31",
+          "path": "source/sec-3-3-tests.xml",
+          "sha256": "e259fa4b856b2e8f59e152622e94cc4ae2cf0bb1bcb5c668af0fe79bc01d365a"
+        },
+        {
+          "bytes": 14868,
+          "git_blob": "a56e3cc800998bfddb3c008e4572066c93258e9b",
+          "path": "source/sec-3-4-families.xml",
+          "sha256": "81b0afc4672f462db226103befc372f2e63f93a1e4b2696fd524da285e17e071"
+        },
+        {
+          "bytes": 18572,
+          "git_blob": "382d8e7d7dea40c9cdd4728e11b4a35e081a48fb",
+          "path": "source/sec-3-5-optimization.xml",
+          "sha256": "716110309fbc414aa49e61637a53c168338c3d34385805d8fe5b92e2cbc262c3"
+        },
+        {
+          "bytes": 9707,
+          "git_blob": "c78784fbb4a0c12ade3df99aeb32073761a81bff",
+          "path": "source/sec-3-6-applied-opt.xml",
+          "sha256": "3b0d92350e313a10994dae2ed2751f3814b4967346bea936472df99849d6e458"
+        },
+        {
+          "bytes": 21414,
+          "git_blob": "7692ea4084b04af6feceab7196489422c7ff087c",
+          "path": "source/sec-4-1-velocity-distance.xml",
+          "sha256": "f0770d03cd38bb05c2538939bd0b2fe4a95267007a36f5ea8d329be6b0a1e392"
+        },
+        {
+          "bytes": 21516,
+          "git_blob": "7303135e3cde1fecec97ec4225d0160835801e55",
+          "path": "source/sec-4-2-Riemann.xml",
+          "sha256": "d3f6cfc75f06392692a9ca23b4663b79e9ef3185936d1f262f80d52005a2ac1a"
+        },
+        {
+          "bytes": 25611,
+          "git_blob": "e62a48b10afe4ff4e486884118a76daa463b5061",
+          "path": "source/sec-4-3-definite-integral.xml",
+          "sha256": "dfdf303226400257e21134ac1d2d16507d1fc084381cc37722a4e41358e0d11a"
+        },
+        {
+          "bytes": 27971,
+          "git_blob": "a8c1ac0e88bb099a18307fca7fac02a88e305485",
+          "path": "source/sec-4-4-FTC.xml",
+          "sha256": "be58acc3fb1e79776ddfd6483d8f481b6847f49fb8ccd4795080eb8ac70fc7e7"
+        },
+        {
+          "bytes": 18967,
+          "git_blob": "b94d86f674f19b887c52436f181a3cf0d9f798cd",
+          "path": "source/sec-5-1-antid-graphs.xml",
+          "sha256": "36418eb6c7483d103ed47ff456b717cb9fcb07e2334c35963ae9c55b1fe9dd88"
+        },
+        {
+          "bytes": 21180,
+          "git_blob": "da7f683409021bff2e912ca863908783fcdbe216",
+          "path": "source/sec-5-2-FTC2.xml",
+          "sha256": "aef1558cf71934ceeaa3fac4906f8d8d9c01de30a2826177dd1853b965e64b4b"
+        },
+        {
+          "bytes": 20558,
+          "git_blob": "9902484bc3a8761ede5cb82bd3e99723468a6e45",
+          "path": "source/sec-5-3-substitution.xml",
+          "sha256": "57454b6cc7df3d2a61b15634a7a371108bb88560686fd819ffeae06af7a85c4c"
+        },
+        {
+          "bytes": 21543,
+          "git_blob": "3aa3e67fe7078e8932217ac5503be958b5540907",
+          "path": "source/sec-5-4-parts.xml",
+          "sha256": "3a3f7c8d801865f433bd7affe28ea3712afba807b603daa82f82283f4813303c"
+        },
+        {
+          "bytes": 21243,
+          "git_blob": "f1709b77952f86589981b0992346d90351a33ddf",
+          "path": "source/sec-5-5-other-opt.xml",
+          "sha256": "6561007c9407e7e115f10efc20fab394596ad6df74498cb3234a0ae8020dbc97"
+        },
+        {
+          "bytes": 31991,
+          "git_blob": "1b5c1ef6e5ce91279bb536030c7f073a826f5c25",
+          "path": "source/sec-5-6-num-int.xml",
+          "sha256": "17d77aac7cd29d8fc508c9411cccf9fc82586f9d2933c0f6ae35d9a61cb6177b"
+        },
+        {
+          "bytes": 20575,
+          "git_blob": "dbc2adca35d24967af74a4a07cb2c30c45fed602",
+          "path": "source/sec-6-1-area.xml",
+          "sha256": "4cdc7e0e60de08ed49746e5dd9512e88431efd7ea138385f0da4d85193797221"
+        },
+        {
+          "bytes": 19372,
+          "git_blob": "16088df360db58cf9c2648b7b283643f7c4aaf3a",
+          "path": "source/sec-6-2-volume.xml",
+          "sha256": "62cbe2bc052347ad65a9cf26d15a5b2caacf84d7177cf95ae210bfaa33c25763"
+        },
+        {
+          "bytes": 18716,
+          "git_blob": "107b02327408e95672d6617001afcc1b72eba4ed",
+          "path": "source/sec-6-3-mass.xml",
+          "sha256": "e6c016659a0ea5181a95082010f229649e5dd0d0f376c6b0c183dc2ec102805f"
+        },
+        {
+          "bytes": 25668,
+          "git_blob": "bde03a999f82a892325f7f276bc8e37198d072cd",
+          "path": "source/sec-6-4-physics.xml",
+          "sha256": "1c616f96946af4ec27a31d592d1a5adc31d7fe610754ce71021e15e1ccc91702"
+        },
+        {
+          "bytes": 15083,
+          "git_blob": "7357aef3e9cbec642b88fb7a664a5595f10d7d54",
+          "path": "source/sec-6-5-improper.xml",
+          "sha256": "7ec47652b982d24cf34acb001be72c85a0b1c7cfa6c8f2ce5ed56f7f26139b42"
+        },
+        {
+          "bytes": 15466,
+          "git_blob": "1031a727d99304a5390c0fe21987d7599590bdd3",
+          "path": "source/sec-7-1-diff-eq-intro.xml",
+          "sha256": "d12f03d0740e75fe2d0153a3c729bec920c547904edd04ba174fbb1ef92162c0"
+        },
+        {
+          "bytes": 13446,
+          "git_blob": "a448f65b23b0eb43204ab6af39f704b2585acfb7",
+          "path": "source/sec-7-2-qualitative.xml",
+          "sha256": "3a74e7f2fbc51f35b84d33a2cdb7bcc7cc44d36ccb9efa362a588aedb7c2c194"
+        },
+        {
+          "bytes": 20782,
+          "git_blob": "7e5044d05b3a84f67873e9fc82244e5c56cca869",
+          "path": "source/sec-7-3-euler.xml",
+          "sha256": "530e3c57b06e0c5df9f19eb5e953e135b133d773f9260cefc44107eee28313e6"
+        },
+        {
+          "bytes": 12663,
+          "git_blob": "207f4003e69af89a3ed6ec81e04246fe04a3bb9a",
+          "path": "source/sec-7-4-separable.xml",
+          "sha256": "7a2d7b614ca94478600cf0bc321e032191bebd555c210452ca6e91b3b945b765"
+        },
+        {
+          "bytes": 14664,
+          "git_blob": "ccc0446ea27e6caa1d1e3203e4063d09057e9831",
+          "path": "source/sec-7-5-modeling.xml",
+          "sha256": "6559f0b7e311d5a7f94c2b767413cf86c4692a8e880f3161bcfb295561dd1861"
+        },
+        {
+          "bytes": 17638,
+          "git_blob": "989c1b73339646947ca2ece57c784366f7baa794",
+          "path": "source/sec-7-6-logistic.xml",
+          "sha256": "03b130359afef344800b5b2d278c17d08e62b4373086b44b3774b599a96cae64"
+        },
+        {
+          "bytes": 13988,
+          "git_blob": "d9d0874b83e1aeb377e2ce15a47ac008e02734b1",
+          "path": "source/sec-8-1-linear-poly.xml",
+          "sha256": "03e9fe65b9f708405d076a29d35ed32518ef970b0c3ec924bb32249242c2b8ae"
+        },
+        {
+          "bytes": 30373,
+          "git_blob": "8b227e7efa4776abce7ec143800678e91016e266",
+          "path": "source/sec-8-2-taylor-poly.xml",
+          "sha256": "947b655d3ddf9c567e05a378e0d00397419adc1d779dc8b95c9c1255923d2710"
+        },
+        {
+          "bytes": 24912,
+          "git_blob": "122182e806a4a4fefff17cbffa99d534725921a6",
+          "path": "source/sec-8-3-geometric.xml",
+          "sha256": "56123a05427012e93b985db68d42e809da133c79143163920c2bf9e6d17ec15b"
+        },
+        {
+          "bytes": 38565,
+          "git_blob": "e5f8badef37da4aca923560abd589ee4dab13394",
+          "path": "source/sec-8-4-taylor-series.xml",
+          "sha256": "0a3ce81f0665ffc97bcb6569c087acdc5a58d47ebc767d0d345bc3058c232b37"
+        },
+        {
+          "bytes": 20244,
+          "git_blob": "c9a7dd70a5f653bb98c1c5a76da9f99d1b83daed",
+          "path": "source/sec-8-5-finding-using-taylor-series.xml",
+          "sha256": "97aa82b65170f43a360660857ea8176c0f33ce251a339866ae284180183a5633"
+        },
+        {
+          "bytes": 28280,
+          "git_blob": "0ad82e573877331450cccbbe648bb31f69fcd4de",
+          "path": "source/sec-8-6-accuracy-of-approx.xml",
+          "sha256": "88c9c535fd97fa418f3a42148f7cb6f5bd76f8e1b77b2c3a7dc10835fa1444bb"
+        },
+        {
+          "bytes": 17414,
+          "git_blob": "e552ae0c49a81617534c434c03c27eff319d5a69",
+          "path": "source/sec-8-7-series-and-DEs.xml",
+          "sha256": "7a3d018c4da28f85683fdc6ce3e4cc7418a79bb6b7369e606b1bc77f80bb9186"
+        }
+      ],
+      "id": "boelkins-active-calculus-2e-2025",
+      "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "license_evidence": "https://activecalculus.org/single/frontmatter-3.html and exact copyright/edition source/bookinfo.xml; linked author repository https://activecalculus.org/acs/",
+      "original_url": "https://activecalculus.org/single/",
+      "repo": "active-calculus/active-calculus-single-mbx",
+      "title": "Active Calculus Single Variable"
+    }
+  ]
+}

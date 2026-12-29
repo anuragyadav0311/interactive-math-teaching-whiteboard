@@ -67,7 +67,7 @@ try{
   }else{
     const bank=dialog.getByRole('region',{name:'Source question bank'})
     await bank.getByLabel('Question bank topic').waitFor()
-    check('actual AI tools entry opens the source library first',await btn(dialog,'Question bank').getAttribute('aria-pressed')==='true'&&await bank.getByText('426 stored',{exact:true}).count()===1)
+    check('actual AI tools entry opens the source library first',await btn(dialog,'Question bank').getAttribute('aria-pressed')==='true'&&await bank.getByText('544 stored',{exact:true}).count()===1)
     check('all six branches have actual authentic exercise coverage', (await bank.getByLabel('Question bank maths branch').locator('option').allTextContents()).filter(t=>/\([1-9][0-9]*\)$/.test(t)).length===6)
     const seeded=JSON.parse(readFileSync(new URL('../backend/app/assistance/question_bank_catalogue.json',import.meta.url),'utf8'))
     const tiers=['Easy','Standard','Challenge']
@@ -184,6 +184,25 @@ try{
       check('actual checked direct authored source for '+topic,candidate.questions.length===Math.min(5,candidate.available)&&!!selected&&selected.answer.join(' ').includes(answer)&&selected.source.author==='Don H. Johnson')
       await bank.getByText(/\d+ of .* stored exercises retrieved/).waitFor();await btn(bank,'Allow previously retrieved exercises').click()
     }
+    // Old author 11-line matrix prompts were valid stored data but rejected by
+    // the previous 10-line client bound. Retrieve the entire original pool.
+    await bank.getByLabel('Question bank maths branch').selectOption('engineering')
+    await bank.getByLabel('Question bank topic').selectOption('eng-matrix-operations');await bank.getByLabel('Question bank difficulty').selectOption('Standard');await bank.getByLabel('Question bank count').selectOption('10')
+    const matrixIdx=teacher.receipts.length;await btn(bank,'Retrieve stored questions').click()
+    const originalMatrix=await until(()=>teacher.receipts[matrixIdx],'existing matrix receipt')
+    check('actual original eleven-line Chasnov matrix records both retrieve and are decoded',originalMatrix.questions.length===5&&['chasnov-matrix-l2-3-ad','chasnov-matrix-l2-3-da'].every(id=>originalMatrix.questions.some(q=>q.id===id&&q.question.length===11)))
+    await bank.getByText(/5 of 10 stored exercises retrieved/).waitFor();await btn(bank,'Show private answer key').click()
+    check('previously rejected original matrix questions retain exact teacher keys',await bank.getByLabel('Private checked answer').count()===5)
+    await btn(bank,'Preview student worksheet').click();const md=p.waitForEvent('download');await btn(p,'Download student worksheet PDF').click();const mp=join(evidence,'original-matrix-student.pdf');await (await md).saveAs(mp);const mt=execFileSync('pdftotext',[mp,'-'],{encoding:'utf8'})
+    check('actual original matrix student export includes both operations without answers',mt.includes('Compute A*B')&&mt.includes('Compute B*A')&&!mt.includes('PRIVATE TEACHER KEY'));await btn(p,'Back to teacher review').click();await btn(bank,'Allow previously retrieved exercises').click()
+    await bank.getByLabel('Question bank maths branch').selectOption('linear-algebra');await bank.getByLabel('Question bank topic').selectOption('bulk-linear-mapping');await bank.getByLabel('Question bank difficulty').selectOption('Standard')
+    const bulkIdx=teacher.receipts.length;await btn(bank,'Retrieve stored questions').click();const directBulk=await until(()=>teacher.receipts[bulkIdx],'bulk exact source receipt')
+    check('all seven direct authored standard-basis task keys retrieved without a generator',directBulk.questions.length===7&&directBulk.questions.every(q=>q.id.startsWith('lebl-diffyqs-a-1-')&&q.source.author==='Jiří Lebl'&&q.source.rights.startsWith('CC BY-SA 4.0')&&q.answer.length>0))
+    await bank.getByText(/7 of 10 stored exercises retrieved/).waitFor();await btn(bank,'Show private answer key').click();check('all bulk answer keys require explicit teacher reveal',await bank.getByLabel('Private checked answer').count()===7)
+    const bd=p.waitForEvent('download');await btn(bank,'Export private teacher review PDF').click();const bp=join(evidence,'bulk-lebl-private-teacher.pdf');await (await bd).saveAs(bp);const bt=execFileSync('pdftotext',[bp,'-'],{encoding:'utf8'})
+    check('actual bulk teacher PDF preserves source license and private key',bt.includes('PRIVATE TEACHER KEY')&&bt.includes('Jiri Lebl')&&bt.includes('CC BY-SA 4.0')&&bt.includes('Exercise A.1.'))
+    await btn(bank,'Preview student worksheet').click();const bsd=p.waitForEvent('download');await btn(p,'Download student worksheet PDF').click();const bsp=join(evidence,'bulk-lebl-student.pdf');await (await bsd).saveAs(bsp);const bst=execFileSync('pdftotext',[bsp,'-'],{encoding:'utf8'})
+    check('actual bulk student export preserves source and omits private matrix result',bst.includes('Jiri Lebl')&&bst.includes('CC BY-SA 4.0')&&bst.includes('Exercise A.1.')&&!bst.includes('PRIVATE TEACHER KEY')&&!bst.includes('Result:'));await btn(p,'Back to teacher review').click();await btn(bank,'Allow previously retrieved exercises').click()
     const baselinePosts=teacher.requests.filter(r=>r.method==='POST'&&r.path.endsWith('/question-bank')).length
     const baselineReceipts=teacher.receipts.length
     await bank.getByLabel('Question bank maths branch').selectOption('calculus')

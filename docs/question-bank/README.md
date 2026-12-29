@@ -1,8 +1,16 @@
 # Source-backed mathematics question bank
 
-**Current engineering extension:** see [ENGINEERING.md](ENGINEERING.md) for the
-added engineering branch, 128 direct exercises from seven author books, 426 total
-questions across 66 topics/15 works, and separate licensed corpus attribution.
+**New bulk intake:** [BULK-INGESTION.md](BULK-INGESTION.md) describes the
+separate offline 853-unit source review database, 118 independently certified
+new source subparts (544 retrievable source records), exact source licenses,
+and the separate tested reviewed-pack index prototype. Raw intake is never
+a teacher-facing verified question merely because it has a source key.
+
+**Engineering extension receipt:** see [ENGINEERING.md](ENGINEERING.md) for the
+unchanged engineering branch, 128 direct exercises from seven author books, the
+previous total426 across66 topics/15 works, and separate licensed attribution.
+The newer bulk extension above adds118 linear-algebra source subparts, taking
+the directly retrievable total to544 across73 topics/15 works.
 The original 298-question section below is retained as a historical receipt.
 
 This is the new direct-exercise library, separate from the 22-family original

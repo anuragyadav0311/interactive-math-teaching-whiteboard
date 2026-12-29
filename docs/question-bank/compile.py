@@ -1047,8 +1047,69 @@ def signal_verify(row,topic):
         "question":prompt,"answer":key,"verification":method,"review_note":"","fingerprint":fingerprint(kind,finger),"match_expressions":[" ".join(prompt)]}
 
 
+def bulk_linear_verify(row,topic):
+    """Verify independently Fraction-derived, exact author numeric task keys."""
+    require(row['source_id']=='lebl-diffyqs-2026' and row['note']=='Original author task; exact numeric operands retained.' and re.fullmatch(r'Exercise (?:A\.[1-6]\.[0-9]+(?:\([a-z]\))?|3\.2\.101), author source (?:ap-linear-algebra|ch-systems)\.tex lines [0-9]+-[0-9]+',row['locator']), 'Exact approved bulk author locator required')
+    fs=row['expressions'];ans=row['expected'];require(not row['variables'] and not row['positive'] and len(ans)==1 and 2<=len(fs)<=5,'Invalid bulk linear certificate')
+    op=fs[0];m=Math([])
+    def mat(raw,key=False):
+        text(raw,512);rows=[[m.parse(x) for x in r.split(',')] for r in raw.split(';')]
+        require(1<=len(rows)<=4 and 1<=len(rows[0])<=4 and all(len(r)==len(rows[0]) for r in rows),'Invalid exact matrix dimensions')
+        require(all(x.is_finite is True and x.is_real is True and not x.free_symbols and (key or x.is_Rational) for r in rows for x in r),'Nonliteral matrix input')
+        return s.Matrix(rows)
+    def eqmat(a,b):require(a.shape==b.shape and all(equal(x,y) for x,y in zip(a,b,strict=True)),'Independent exact matrix result differs')
+    def lines(raw):return ['[ '+', '.join(r.split(','))+' ]' for r in raw.split(';')]
+    value=ans[0];keys=[];prompt=[];raw=fs[1];got=None;scalar=False
+    method='Independent exact symbolic result and structural matrix checks agree with separately computed rational key.'
+    if op=='scaled-norm':
+        require(len(fs)==3,'Invalid norm scaling');n,c=m.parse(fs[1]),m.parse(fs[2]);require(n.is_Rational and n>0 and c.is_Rational,'Invalid exact norm scaling');got=abs(c)*n;scalar=True
+        require(equal(got**2,c**2*n**2),'Norm scaling squared identity');prompt=['Given a vector x with magnitude '+fs[1]+', find the magnitude of '+fs[2]+'x.']
+    elif op in ('projection','mapping','basis-matrix'):
+        if op=='projection':
+            require(len(fs)==3,'Invalid projection');V=mat(fs[1]);U=mat(fs[2]);require(V.shape==U.shape and V.cols==1 and (V.T*V)[0]>0,'Invalid direction');got=V*(V.T*U)[0]/(V.T*V)[0];require(equal(((U-got).T*V)[0],0),'Projection orthogonality differs');prompt=['Find the orthogonal projection of u onto v.','v:',*lines(fs[1]),'u:',*lines(fs[2])]
+        elif op=='mapping':
+            require(len(fs)==3,'Invalid mapped vector');A=mat(fs[1]);X=mat(fs[2]);require(X.shape==(A.cols,1),'Invalid mapped point');got=A*X;eqmat(got,sum((A[:,i]*X[i] for i in range(A.cols)),s.zeros(A.rows,1)));prompt=['A linear map takes the ordered standard basis vectors to the columns of the following matrix A. Find its image of x.','A:',*lines(fs[1]),'x:',*lines(fs[2])]
+        else:
+            require(3<=len(fs)<=4,'Invalid basis-image count');cols=[mat(x) for x in fs[1:]];require(all(x.cols==1 and x.shape==cols[0].shape for x in cols),'Invalid basis images');got=s.Matrix.hstack(*cols);require(all(got*s.eye(len(cols))[:,i]==cols[i] for i in range(len(cols))),'Basis-image residual differs');prompt=['Find the matrix of a linear map whose ordered standard basis images are:']+[f'Image of e{i+1}: ('+', '.join(raw.split(';'))+')' for i,raw in enumerate(fs[1:])]
+    elif op=='linear-combination':
+        require(len(fs) in (3,5),'Invalid scalar/linear combination');c=m.parse(fs[1]);A=mat(fs[2]);require(c.is_Rational,'Nonrational coefficient');prompt=['Calculate the indicated exact vector or matrix operation.',f'Coefficient: {fs[1]}',*lines(fs[2])]
+        if len(fs)==3:got=c*A
+        else:
+            d=m.parse(fs[3]);B=mat(fs[4]);require(d.is_Rational,'Nonrational coefficient');prompt.extend([f'Plus coefficient {fs[3]} times:',*lines(fs[4])]);got=c*A+d*B if A.shape==B.shape else None
+        if got is not None:
+            require(all(equal(got[i,j],c*A[i,j]+(d*B[i,j] if len(fs)==5 else 0)) for i in range(got.rows) for j in range(got.cols)),'Coefficient identity failed')
+    elif op=='product':
+        require(len(fs)==3,'Invalid product');A=mat(raw);B=mat(fs[2]);prompt=['Multiply the following matrices if defined.','A:',*lines(raw),'B:',*lines(fs[2])];got=A*B if A.cols==B.rows else None
+        if got is not None:eqmat(got,s.Matrix(A.rows,B.cols,lambda i,j:sum(A[i,k]*B[k,j] for k in range(A.cols))))
+    else:
+        require(len(fs)==2,'Invalid unary matrix operation');A=mat(raw)
+        labels={'inverse':'Find the inverse, if invertible.','rref':'Find the reduced row echelon form.','rank':'Find the rank.','determinant':'Find the determinant.','magnitude':'Find the Euclidean magnitude.','unit':'Find the unit vector in the given direction.'}
+        require(op in labels,'Unknown exact matrix certificate');prompt=[labels[op],*lines(raw)]
+        if op in ('magnitude','unit'):
+            require(A.cols==1 and A.rows>=2,'Invalid vector');sq=(A.T*A)[0];require(sq>0,'Zero vector excluded');norm=s.sqrt(sq)
+            if op=='magnitude':got=norm;scalar=True
+            else:got=A/norm;require(equal((got.T*got)[0],1),'Unit norm differs');eqmat(got*norm,A)
+        elif op=='inverse':
+            require(A.rows==A.cols,'Invalid square matrix');got=A.inv() if A.det()!=0 else None
+            if got is not None:eqmat(A*got,s.eye(A.rows));eqmat(got*A,s.eye(A.rows))
+        elif op=='rref':
+            got,pivots=A.rref();require(got.rref()[0]==got and len(pivots)==A.rank(),'Pivot/rank identity differs')
+        elif op=='rank':
+            got=s.Integer(A.rank());scalar=True;require(got==len(A.rref()[1]),'Rank/pivot identity differs')
+        elif op=='determinant':
+            require(A.rows==A.cols,'Invalid square matrix');got=A.det(method='bareiss');scalar=True
+            require(equal(got,A.det(method='berkowitz')),'Determinant methods differ')
+    if got is None:require(value=='undefined','Incorrect undefined matrix key');keys=['Undefined for these dimensions or singular matrix.']
+    elif scalar:
+        parsed=m.parse(value);require(not parsed.free_symbols and equal(got,parsed),'Independent exact scalar result differs');keys=['Result: '+value]
+    else:eqmat(got,mat(value,key=True));keys=['Result:',*lines(value)]
+    return {'id':row['id'],'source_id':row['source_id'],'locator':row['locator'],'topic':row['topic'],'branch':topic['branch'],'tier':row['tier'],
+        'question':prompt,'answer':keys,'verification':method,'review_note':row['note'],'fingerprint':fingerprint('bulk-linear-exact',fs),'match_expressions':[' '.join(prompt)]}
+
+
 def verify(row, topic):
     kind=row["kind"]
+    if kind=="bulk-linear-exact":return bulk_linear_verify(row,topic)
     if kind in SIGNAL_KINDS:return signal_verify(row,topic)
     if kind in ENGINEERING_KINDS:return engineering_verify(row,topic)
     if kind in FINITE_KINDS:return finite_verify(row,topic)

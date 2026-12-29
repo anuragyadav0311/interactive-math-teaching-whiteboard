@@ -31,8 +31,8 @@ def test_entire_bank_reproducible_and_independently_certified():
     raw=compiler.canonical_bytes(actual)
     assert raw==compiler.OUTPUT.read_bytes()
     assert sha256(raw).hexdigest()==bank.REVISION
-    assert len(actual["questions"])==426
-    assert len({r["fingerprint"] for r in actual["questions"]})==426
+    assert len(actual["questions"])==544
+    assert len({r["fingerprint"] for r in actual["questions"]})==544
     assert all(r["answer"] and r["verification"] and r["locator"] for r in actual["questions"])
     assert all("Domain exclusions:" not in " ".join(r["question"]) for r in actual["questions"])
     correction=next(q for q in actual["questions"] if q["id"]=="thompson-1914-xv-1")
@@ -130,6 +130,32 @@ def test_exact_johnson_source_subparts_independently_certified_and_wrong_keys_re
             assert refused["available"]==0 and refused["questions"]==[]
 
 
+def test_bulk_author_subparts_exact_answer_and_all_topic_tiers():
+    doc=compiler.read_json(compiler.SOURCE)
+    rows=[r for r in doc['questions'] if r['kind']=='bulk-linear-exact']
+    assert len(rows)==118 and len({r['locator'] for r in rows})==118
+    assert Counter(r['tier'] for r in rows)=={'Easy':24,'Standard':68,'Challenge':26}
+    assert Counter(r['topic'] for r in rows)=={'bulk-vector-norm':20,'bulk-linear-matrix-arith':28,'bulk-linear-inverse':18,'bulk-linear-rref':22,'bulk-determinants-foundation':17,'bulk-linear-mapping':7,'bulk-vector-projection':6}
+    topics={t['id']:t for t in doc['topics']}
+    for r in rows:
+        assert compiler.verify(r,topics[r['topic']])['answer']
+        wrong=deepcopy(r);wrong['expected']=['999999']
+        with pytest.raises(compiler.ReviewError):compiler.verify(wrong,topics[r['topic']])
+    for key,value in [('source_id','thompson-1914'),('locator','Unknown source'),('note','Invented variant')]:
+        wrong=deepcopy(rows[0]);wrong[key]=value
+        with pytest.raises(compiler.ReviewError):compiler.verify(wrong,topics[wrong['topic']])
+    cat=bank.catalogue();pools=Counter((r['topic'],r['tier']) for r in rows)
+    for topic in {r['topic'] for r in rows}:
+        for tier in bank.TIERS:
+            query={'schema_version':1,'revision':cat['revision'],'topic':topic,'tier':tier,'count':10,'exclude_ids':[]}
+            result=bank.select(bank.Query.model_validate(query));n=pools[topic,tier]
+            assert result['available']==n and len(result['questions'])==min(10,n)
+            assert all(q['source']['author']=='Jiří Lebl' and q['source']['rights'].startswith('CC BY-SA 4.0') and q['answer'] for q in result['questions'])
+            query['exclude_ids']=[q['id'] for q in result['questions']]
+            other=bank.select(bank.Query.model_validate(query))
+            assert other['available']==n-len(query['exclude_ids']) and not {q['id'] for q in other['questions']} & set(query['exclude_ids'])
+
+
 def test_tampered_artifact_rejected_without_loading(monkeypatch,tmp_path):
     bad=tmp_path/"bad.json";bad.write_bytes(compiler.OUTPUT.read_bytes()+b" ")
     monkeypatch.setattr(bank,"FILE",bad)
@@ -139,11 +165,11 @@ def test_tampered_artifact_rejected_without_loading(monkeypatch,tmp_path):
 
 def test_exact_coverage_index_and_unique_exclusions():
     cat=bank.catalogue()
-    assert cat["count"]==len(cat["matching"])==426 and cat["sources"]==15
-    assert sum(r["count"] for r in cat["branches"])==426
+    assert cat["count"]==len(cat["matching"])==544 and cat["sources"]==15
+    assert sum(r["count"] for r in cat["branches"])==544
     assert {r["id"]:r["branches"]["engineering"] for r in cat["source_summary"] if r["branches"]["engineering"]}=={
         "chasnov-ode-2022":19,"chasnov-vector-2022":10,"chasnov-matrix-2022":16,"chasnov-numerical-2022":8,"lebl-diffyqs-2026":51,"lebl-ca-2026":8,"johnson-ee-2016":16}
-    assert sum(r["count"] for r in cat["source_summary"])==426
+    assert sum(r["count"] for r in cat["source_summary"])==544
     assert all(set(r)=={"id","count","branches","source"} and "answer" not in r["source"] for r in cat["source_summary"])
     assert not any("answer" in m or "verification" in m for m in cat["matching"])
     source=json.loads(compiler.OUTPUT.read_bytes())
@@ -156,7 +182,7 @@ def test_exact_coverage_index_and_unique_exclusions():
     matched=next(m for m in cat["matching"] if m["id"]=="dickson-1922-126-3")
     assert "2, 7, 3" in matched["expressions"][0] and "Evaluate the determinant." not in matched["expressions"]
     assert len({tuple(m["expressions"]) for m in cat["matching"] if m["id"].startswith("dickson-1922-")})==13
-    assert {b["id"]:b["count"] for b in cat["branches"]}=={'calculus': 110, 'algebra': 61, 'linear-algebra': 50, 'proofs': 24, 'statistics': 53, 'engineering': 128}
+    assert {b["id"]:b["count"] for b in cat["branches"]}=={'calculus': 110, 'algebra': 61, 'linear-algebra': 168, 'proofs': 24, 'statistics': 53, 'engineering': 128}
     query={"schema_version":1,"revision":cat["revision"],"topic":"geometric-series","tier":"Easy","count":10,"exclude_ids":[]}
     got=bank.select(bank.Query.model_validate(query))
     assert got["available"]==1 and len(got["questions"])==1

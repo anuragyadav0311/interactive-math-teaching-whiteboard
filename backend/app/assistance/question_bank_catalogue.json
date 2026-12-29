@@ -9535,9 +9535,3000 @@
       "tier": "Challenge",
       "topic": "eng-discrete-transfer",
       "verification": "Difference-equation coefficient identity, exact polynomial cross multiplication and independent nonsingular complex/rational substitutions."
+    },
+    {
+      "answer": [
+        "Result: (53)^(1/2)"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "503e2cff4a79a53508a5046aaa17a09b91fbddd4c8ae48c7099de013f9fe7bdb",
+      "id": "lebl-diffyqs-a-1-4-a",
+      "locator": "Exercise A.1.4(a), author source ap-linear-algebra.tex lines 863-882",
+      "match_expressions": [
+        "Find the Euclidean magnitude. [ 7 ] [ 2 ]"
+      ],
+      "question": [
+        "Find the Euclidean magnitude.",
+        "[ 7 ]",
+        "[ 2 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-vector-norm",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result: (14)^(1/2)"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "f6b608ab8121c8c0c0c82d9194050cf4499928406f7ad346a96f47edb73e75da",
+      "id": "lebl-diffyqs-a-1-4-b",
+      "locator": "Exercise A.1.4(b), author source ap-linear-algebra.tex lines 863-882",
+      "match_expressions": [
+        "Find the Euclidean magnitude. [ -2 ] [ 3 ] [ 1 ]"
+      ],
+      "question": [
+        "Find the Euclidean magnitude.",
+        "[ -2 ]",
+        "[ 3 ]",
+        "[ 1 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-vector-norm",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result: (26)^(1/2)"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "afef9153ce3876481db0e5cf1593c7848b268ea3573f69ac7d5e66ff9f4faad2",
+      "id": "lebl-diffyqs-a-1-4-c",
+      "locator": "Exercise A.1.4(c), author source ap-linear-algebra.tex lines 863-882",
+      "match_expressions": [
+        "Find the Euclidean magnitude. [ 1 ] [ 3 ] [ -4 ]"
+      ],
+      "question": [
+        "Find the Euclidean magnitude.",
+        "[ 1 ]",
+        "[ 3 ]",
+        "[ -4 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-vector-norm",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 9 ]",
+        "[ -5 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "f9111ee14b468eb34a49fe9b4602c07d31562852d4a2a131c3381d5e43d44294",
+      "id": "lebl-diffyqs-a-1-5-a",
+      "locator": "Exercise A.1.5(a), author source ap-linear-algebra.tex lines 884-951",
+      "match_expressions": [
+        "Calculate the indicated exact vector or matrix operation. Coefficient: 1 [ 2 ] [ 3 ] Plus coefficient 1 times: [ 7 ] [ -8 ]"
+      ],
+      "question": [
+        "Calculate the indicated exact vector or matrix operation.",
+        "Coefficient: 1",
+        "[ 2 ]",
+        "[ 3 ]",
+        "Plus coefficient 1 times:",
+        "[ 7 ]",
+        "[ -8 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-matrix-arith",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ -8 ]",
+        "[ 7 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "3238bd4f74ec2d1874f887ca5d2237af90d2efcdce7c6c823cd6c00383ab55ba",
+      "id": "lebl-diffyqs-a-1-5-b",
+      "locator": "Exercise A.1.5(b), author source ap-linear-algebra.tex lines 884-951",
+      "match_expressions": [
+        "Calculate the indicated exact vector or matrix operation. Coefficient: 1 [ -2 ] [ 3 ] Plus coefficient -1 times: [ 6 ] [ -4 ]"
+      ],
+      "question": [
+        "Calculate the indicated exact vector or matrix operation.",
+        "Coefficient: 1",
+        "[ -2 ]",
+        "[ 3 ]",
+        "Plus coefficient -1 times:",
+        "[ 6 ]",
+        "[ -4 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-matrix-arith",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 3 ]",
+        "[ -2 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "91ed3c5fc1c01e2ac78fd68597bcb66f8b6d13b8a3da08a00be4edb344536b80",
+      "id": "lebl-diffyqs-a-1-5-c",
+      "locator": "Exercise A.1.5(c), author source ap-linear-algebra.tex lines 884-951",
+      "match_expressions": [
+        "Calculate the indicated exact vector or matrix operation. Coefficient: -1 [ -3 ] [ 2 ]"
+      ],
+      "question": [
+        "Calculate the indicated exact vector or matrix operation.",
+        "Coefficient: -1",
+        "[ -3 ]",
+        "[ 2 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-linear-matrix-arith",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ -4 ]",
+        "[ 20 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "3fe723cc9a77408cc0d72fd5ab98d479f3248ac53b5a429bb5253e05c9860304",
+      "id": "lebl-diffyqs-a-1-5-d",
+      "locator": "Exercise A.1.5(d), author source ap-linear-algebra.tex lines 884-951",
+      "match_expressions": [
+        "Calculate the indicated exact vector or matrix operation. Coefficient: 4 [ -1 ] [ 5 ]"
+      ],
+      "question": [
+        "Calculate the indicated exact vector or matrix operation.",
+        "Coefficient: 4",
+        "[ -1 ]",
+        "[ 5 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-linear-matrix-arith",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 5 ]",
+        "[ 9 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "270d635813b7e653aecf2b6e90c36151914dd94314d6499a6753c6725dec1d63",
+      "id": "lebl-diffyqs-a-1-5-e",
+      "locator": "Exercise A.1.5(e), author source ap-linear-algebra.tex lines 884-951",
+      "match_expressions": [
+        "Calculate the indicated exact vector or matrix operation. Coefficient: 5 [ 1 ] [ 0 ] Plus coefficient 9 times: [ 0 ] [ 1 ]"
+      ],
+      "question": [
+        "Calculate the indicated exact vector or matrix operation.",
+        "Coefficient: 5",
+        "[ 1 ]",
+        "[ 0 ]",
+        "Plus coefficient 9 times:",
+        "[ 0 ]",
+        "[ 1 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-matrix-arith",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ -3 ]",
+        "[ -22 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "6b1713d4817d1c4c4fa5f87a2f98c224e2afe96683927f38d3584d8a97cf042b",
+      "id": "lebl-diffyqs-a-1-5-f",
+      "locator": "Exercise A.1.5(f), author source ap-linear-algebra.tex lines 884-951",
+      "match_expressions": [
+        "Calculate the indicated exact vector or matrix operation. Coefficient: 3 [ 1 ] [ -8 ] Plus coefficient -2 times: [ 3 ] [ -1 ]"
+      ],
+      "question": [
+        "Calculate the indicated exact vector or matrix operation.",
+        "Coefficient: 3",
+        "[ 1 ]",
+        "[ -8 ]",
+        "Plus coefficient -2 times:",
+        "[ 3 ]",
+        "[ -1 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-matrix-arith",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 1/((10)^(1/2)) ]",
+        "[ -3/((10)^(1/2)) ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "a713c3c47599332bbc1478270ed0149330c3a741e0d3e1593a803e3f6afd8983",
+      "id": "lebl-diffyqs-a-1-6-a",
+      "locator": "Exercise A.1.6(a), author source ap-linear-algebra.tex lines 953-972",
+      "match_expressions": [
+        "Find the unit vector in the given direction. [ 1 ] [ -3 ]"
+      ],
+      "question": [
+        "Find the unit vector in the given direction.",
+        "[ 1 ]",
+        "[ -3 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-vector-norm",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 2/((6)^(1/2)) ]",
+        "[ 1/((6)^(1/2)) ]",
+        "[ -1/((6)^(1/2)) ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "d5f4e15eb6fc81ab738e73dd3852504ebabd521a926c8f2bd631776b71d501a9",
+      "id": "lebl-diffyqs-a-1-6-b",
+      "locator": "Exercise A.1.6(b), author source ap-linear-algebra.tex lines 953-972",
+      "match_expressions": [
+        "Find the unit vector in the given direction. [ 2 ] [ 1 ] [ -1 ]"
+      ],
+      "question": [
+        "Find the unit vector in the given direction.",
+        "[ 2 ]",
+        "[ 1 ]",
+        "[ -1 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-vector-norm",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 3/((14)^(1/2)) ]",
+        "[ 1/((14)^(1/2)) ]",
+        "[ -2/((14)^(1/2)) ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "a550d95e4122b98c91b11b2e72c9390b5dbc83bfe988045e2b384a1c45c5f95c",
+      "id": "lebl-diffyqs-a-1-6-c",
+      "locator": "Exercise A.1.6(c), author source ap-linear-algebra.tex lines 953-972",
+      "match_expressions": [
+        "Find the unit vector in the given direction. [ 3 ] [ 1 ] [ -2 ]"
+      ],
+      "question": [
+        "Find the unit vector in the given direction.",
+        "[ 3 ]",
+        "[ 1 ]",
+        "[ -2 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-vector-norm",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result: 0"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "2fa148b125a10d6ade62b4289dc09baabc9a9fcf30fd5169a19afa0fc6f50b90",
+      "id": "lebl-diffyqs-a-1-9-a",
+      "locator": "Exercise A.1.9(a), author source ap-linear-algebra.tex lines 984-1000",
+      "match_expressions": [
+        "Given a vector x with magnitude 4, find the magnitude of 0x."
+      ],
+      "question": [
+        "Given a vector x with magnitude 4, find the magnitude of 0x."
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-vector-norm",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result: 12"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "4fdd019ff6c526a39355a8f0908ea97448b390deed8020efe8bb041d13116bec",
+      "id": "lebl-diffyqs-a-1-9-b",
+      "locator": "Exercise A.1.9(b), author source ap-linear-algebra.tex lines 984-1000",
+      "match_expressions": [
+        "Given a vector x with magnitude 4, find the magnitude of 3x."
+      ],
+      "question": [
+        "Given a vector x with magnitude 4, find the magnitude of 3x."
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-vector-norm",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result: 4"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "01ec97515d3d7b1e87fff58b383661619bdb566f8ce9b001613f3225aa48dd64",
+      "id": "lebl-diffyqs-a-1-9-c",
+      "locator": "Exercise A.1.9(c), author source ap-linear-algebra.tex lines 984-1000",
+      "match_expressions": [
+        "Given a vector x with magnitude 4, find the magnitude of -1x."
+      ],
+      "question": [
+        "Given a vector x with magnitude 4, find the magnitude of -1x."
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-vector-norm",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result: 16"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "ca4d47a9550c348fec04818c52c046a30bea6c2060916597f8fe117ab699076a",
+      "id": "lebl-diffyqs-a-1-9-d",
+      "locator": "Exercise A.1.9(d), author source ap-linear-algebra.tex lines 984-1000",
+      "match_expressions": [
+        "Given a vector x with magnitude 4, find the magnitude of -4x."
+      ],
+      "question": [
+        "Given a vector x with magnitude 4, find the magnitude of -4x."
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-vector-norm",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result: 8"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "2978ca753beeb35c446773607b13b9220883765b4dfa44c5c2930e3569e84b2f",
+      "id": "lebl-diffyqs-a-1-9-e",
+      "locator": "Exercise A.1.9(e), author source ap-linear-algebra.tex lines 984-1000",
+      "match_expressions": [
+        "Given a vector x with magnitude 4, find the magnitude of 2x."
+      ],
+      "question": [
+        "Given a vector x with magnitude 4, find the magnitude of 2x."
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-vector-norm",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 5 ]",
+        "[ 2 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "2d0deae5f69a0d8741af9ab975aa8ba653300228fc82f36cd2c83e8d82b76562",
+      "id": "lebl-diffyqs-a-1-10-a",
+      "locator": "Exercise A.1.10(a), author source ap-linear-algebra.tex lines 1002-1014",
+      "match_expressions": [
+        "A linear map takes the ordered standard basis vectors to the columns of the following matrix A. Find its image of x. A: [ 2, 3 ] [ -1, 3 ] x: [ 1 ] [ 1 ]"
+      ],
+      "question": [
+        "A linear map takes the ordered standard basis vectors to the columns of the following matrix A. Find its image of x.",
+        "A:",
+        "[ 2, 3 ]",
+        "[ -1, 3 ]",
+        "x:",
+        "[ 1 ]",
+        "[ 1 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-mapping",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 4 ]",
+        "[ -2 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "504188ebfa2b8cf4ce0729cbff12690ab3edc077091f7220f9788fa0be117b0c",
+      "id": "lebl-diffyqs-a-1-10-b",
+      "locator": "Exercise A.1.10(b), author source ap-linear-algebra.tex lines 1002-1014",
+      "match_expressions": [
+        "A linear map takes the ordered standard basis vectors to the columns of the following matrix A. Find its image of x. A: [ 2, 3 ] [ -1, 3 ] x: [ 2 ] [ 0 ]"
+      ],
+      "question": [
+        "A linear map takes the ordered standard basis vectors to the columns of the following matrix A. Find its image of x.",
+        "A:",
+        "[ 2, 3 ]",
+        "[ -1, 3 ]",
+        "x:",
+        "[ 2 ]",
+        "[ 0 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-mapping",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 1 ]",
+        "[ -5 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "9118bbb3360c2a56fd49be236b68500ec05b50ba6c1a9f19294cb75cc894c3ba",
+      "id": "lebl-diffyqs-a-1-10-c",
+      "locator": "Exercise A.1.10(c), author source ap-linear-algebra.tex lines 1002-1014",
+      "match_expressions": [
+        "A linear map takes the ordered standard basis vectors to the columns of the following matrix A. Find its image of x. A: [ 2, 3 ] [ -1, 3 ] x: [ 2 ] [ -1 ]"
+      ],
+      "question": [
+        "A linear map takes the ordered standard basis vectors to the columns of the following matrix A. Find its image of x.",
+        "A:",
+        "[ 2, 3 ]",
+        "[ -1, 3 ]",
+        "x:",
+        "[ 2 ]",
+        "[ -1 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-mapping",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 2, 3, 5 ]",
+        "[ 1, 4, 6 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "830947fe9fa22c59dbe33f135bccc8c59019b515d57d75dcf98c3191e2ef0c42",
+      "id": "lebl-diffyqs-a-1-11",
+      "locator": "Exercise A.1.11, author source ap-linear-algebra.tex lines 1016-1021",
+      "match_expressions": [
+        "Find the matrix of a linear map whose ordered standard basis images are: Image of e1: (2, 1) Image of e2: (3, 4) Image of e3: (5, 6)"
+      ],
+      "question": [
+        "Find the matrix of a linear map whose ordered standard basis images are:",
+        "Image of e1: (2, 1)",
+        "Image of e2: (3, 4)",
+        "Image of e3: (5, 6)"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-mapping",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result: (10)^(1/2)"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "d838f0d1f65d96967fefa81bf41239604a79a57f01ea26582d82b37e99ed1a95",
+      "id": "lebl-diffyqs-a-1-101-a",
+      "locator": "Exercise A.1.101(a), author source ap-linear-algebra.tex lines 1041-1065",
+      "match_expressions": [
+        "Find the Euclidean magnitude. [ 1 ] [ 3 ]"
+      ],
+      "question": [
+        "Find the Euclidean magnitude.",
+        "[ 1 ]",
+        "[ 3 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-vector-norm",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result: (14)^(1/2)"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "703280c70c2c0cbc4047db5aebf9ceb1c40744a1a0ce8f3a627da9d8746c41f6",
+      "id": "lebl-diffyqs-a-1-101-b",
+      "locator": "Exercise A.1.101(b), author source ap-linear-algebra.tex lines 1041-1065",
+      "match_expressions": [
+        "Find the Euclidean magnitude. [ 2 ] [ 3 ] [ -1 ]"
+      ],
+      "question": [
+        "Find the Euclidean magnitude.",
+        "[ 2 ]",
+        "[ 3 ]",
+        "[ -1 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-vector-norm",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result: (9)^(1/2)"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "e0d3927e5c2a579cc2296c024b2311cd5522ab6adff29f99d9639df8e918a133",
+      "id": "lebl-diffyqs-a-1-101-c",
+      "locator": "Exercise A.1.101(c), author source ap-linear-algebra.tex lines 1041-1065",
+      "match_expressions": [
+        "Find the Euclidean magnitude. [ -2 ] [ 1 ] [ -2 ]"
+      ],
+      "question": [
+        "Find the Euclidean magnitude.",
+        "[ -2 ]",
+        "[ 1 ]",
+        "[ -2 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-vector-norm",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ -1/((2)^(1/2)) ]",
+        "[ 1/((2)^(1/2)) ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "98218cd9600a3590a9ca8466fa427a77507974883b916a23bcf06d51258eba83",
+      "id": "lebl-diffyqs-a-1-102-a",
+      "locator": "Exercise A.1.102(a), author source ap-linear-algebra.tex lines 1067-1101",
+      "match_expressions": [
+        "Find the unit vector in the given direction. [ -1 ] [ 1 ]"
+      ],
+      "question": [
+        "Find the unit vector in the given direction.",
+        "[ -1 ]",
+        "[ 1 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-vector-norm",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 1/((6)^(1/2)) ]",
+        "[ -1/((6)^(1/2)) ]",
+        "[ 2/((6)^(1/2)) ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "a7bcf34457be4cb9fd262a929615208715e849a2fdac35c1c7f8a593f0ed1db4",
+      "id": "lebl-diffyqs-a-1-102-b",
+      "locator": "Exercise A.1.102(b), author source ap-linear-algebra.tex lines 1067-1101",
+      "match_expressions": [
+        "Find the unit vector in the given direction. [ 1 ] [ -1 ] [ 2 ]"
+      ],
+      "question": [
+        "Find the unit vector in the given direction.",
+        "[ 1 ]",
+        "[ -1 ]",
+        "[ 2 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-vector-norm",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 2/((33)^(1/2)) ]",
+        "[ -5/((33)^(1/2)) ]",
+        "[ 2/((33)^(1/2)) ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "ffe038f08e7286affda3d038c06938229441fc0e6abe3b4784373f3be4a0b2e5",
+      "id": "lebl-diffyqs-a-1-102-c",
+      "locator": "Exercise A.1.102(c), author source ap-linear-algebra.tex lines 1067-1101",
+      "match_expressions": [
+        "Find the unit vector in the given direction. [ 2 ] [ -5 ] [ 2 ]"
+      ],
+      "question": [
+        "Find the unit vector in the given direction.",
+        "[ 2 ]",
+        "[ -5 ]",
+        "[ 2 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-vector-norm",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 9 ]",
+        "[ -2 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "1d5aa4553c3a8cb7f93b239facf1dd17d14a2bee11ef4da4d9b507f8d009e842",
+      "id": "lebl-diffyqs-a-1-103-a",
+      "locator": "Exercise A.1.103(a), author source ap-linear-algebra.tex lines 1103-1196",
+      "match_expressions": [
+        "Calculate the indicated exact vector or matrix operation. Coefficient: 1 [ 3 ] [ 1 ] Plus coefficient 1 times: [ 6 ] [ -3 ]"
+      ],
+      "question": [
+        "Calculate the indicated exact vector or matrix operation.",
+        "Coefficient: 1",
+        "[ 3 ]",
+        "[ 1 ]",
+        "Plus coefficient 1 times:",
+        "[ 6 ]",
+        "[ -3 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-matrix-arith",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ -3 ]",
+        "[ 3 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "efea87c02886a70fedeea530bed94b10a0ccda5ca02967230391a4cf8eb29b72",
+      "id": "lebl-diffyqs-a-1-103-b",
+      "locator": "Exercise A.1.103(b), author source ap-linear-algebra.tex lines 1103-1196",
+      "match_expressions": [
+        "Calculate the indicated exact vector or matrix operation. Coefficient: 1 [ -1 ] [ 2 ] Plus coefficient -1 times: [ 2 ] [ -1 ]"
+      ],
+      "question": [
+        "Calculate the indicated exact vector or matrix operation.",
+        "Coefficient: 1",
+        "[ -1 ]",
+        "[ 2 ]",
+        "Plus coefficient -1 times:",
+        "[ 2 ]",
+        "[ -1 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-matrix-arith",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 5 ]",
+        "[ -3 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "2fe88efa0da48acadef1e0a8aa09ea1a009010736a9b5d14542299e2be25e43d",
+      "id": "lebl-diffyqs-a-1-103-c",
+      "locator": "Exercise A.1.103(c), author source ap-linear-algebra.tex lines 1103-1196",
+      "match_expressions": [
+        "Calculate the indicated exact vector or matrix operation. Coefficient: -1 [ -5 ] [ 3 ]"
+      ],
+      "question": [
+        "Calculate the indicated exact vector or matrix operation.",
+        "Coefficient: -1",
+        "[ -5 ]",
+        "[ 3 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-linear-matrix-arith",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ -4 ]",
+        "[ 8 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "ba8ec204f9f01b6bd06a751eb83cbbc5e9d33a548eb9185cc647d35514343884",
+      "id": "lebl-diffyqs-a-1-103-d",
+      "locator": "Exercise A.1.103(d), author source ap-linear-algebra.tex lines 1103-1196",
+      "match_expressions": [
+        "Calculate the indicated exact vector or matrix operation. Coefficient: 2 [ -2 ] [ 4 ]"
+      ],
+      "question": [
+        "Calculate the indicated exact vector or matrix operation.",
+        "Coefficient: 2",
+        "[ -2 ]",
+        "[ 4 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-linear-matrix-arith",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 3 ]",
+        "[ 7 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "ec550d53d4575a7543ee5e2f8cd7464cbd927e909b684747ae6fb4f5a36e2165",
+      "id": "lebl-diffyqs-a-1-103-e",
+      "locator": "Exercise A.1.103(e), author source ap-linear-algebra.tex lines 1103-1196",
+      "match_expressions": [
+        "Calculate the indicated exact vector or matrix operation. Coefficient: 3 [ 1 ] [ 0 ] Plus coefficient 7 times: [ 0 ] [ 1 ]"
+      ],
+      "question": [
+        "Calculate the indicated exact vector or matrix operation.",
+        "Coefficient: 3",
+        "[ 1 ]",
+        "[ 0 ]",
+        "Plus coefficient 7 times:",
+        "[ 0 ]",
+        "[ 1 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-matrix-arith",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ -8 ]",
+        "[ 0 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "dfc70039e6b0007d0652f80facad18e63285a75165b9e28790a104871710811b",
+      "id": "lebl-diffyqs-a-1-103-f",
+      "locator": "Exercise A.1.103(f), author source ap-linear-algebra.tex lines 1103-1196",
+      "match_expressions": [
+        "Calculate the indicated exact vector or matrix operation. Coefficient: 2 [ 2 ] [ -3 ] Plus coefficient -6 times: [ 2 ] [ -1 ]"
+      ],
+      "question": [
+        "Calculate the indicated exact vector or matrix operation.",
+        "Coefficient: 2",
+        "[ 2 ]",
+        "[ -3 ]",
+        "Plus coefficient -6 times:",
+        "[ 2 ]",
+        "[ -1 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-matrix-arith",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result: 20"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "75f9891218395745db60923816638e8339c67e278958fabae9787da71d24e3d4",
+      "id": "lebl-diffyqs-a-1-104-a",
+      "locator": "Exercise A.1.104(a), author source ap-linear-algebra.tex lines 1198-1213",
+      "match_expressions": [
+        "Given a vector x with magnitude 5, find the magnitude of 4x."
+      ],
+      "question": [
+        "Given a vector x with magnitude 5, find the magnitude of 4x."
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-vector-norm",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result: 10"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "9ee7e80100c718844a2b3ce29eec4ddb3ac5b78f6691671238b434ff57578d11",
+      "id": "lebl-diffyqs-a-1-104-b",
+      "locator": "Exercise A.1.104(b), author source ap-linear-algebra.tex lines 1198-1213",
+      "match_expressions": [
+        "Given a vector x with magnitude 5, find the magnitude of -2x."
+      ],
+      "question": [
+        "Given a vector x with magnitude 5, find the magnitude of -2x."
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-vector-norm",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result: 20"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "dc681638bca9ea99e2408fe075ee9df6439ae104576adaac51c9239e5b930415",
+      "id": "lebl-diffyqs-a-1-104-c",
+      "locator": "Exercise A.1.104(c), author source ap-linear-algebra.tex lines 1198-1213",
+      "match_expressions": [
+        "Given a vector x with magnitude 5, find the magnitude of -4x."
+      ],
+      "question": [
+        "Given a vector x with magnitude 5, find the magnitude of -4x."
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-vector-norm",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 3 ]",
+        "[ -1 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "80dde4ff5907563a665abc323bacd8a4a0b4eb9abf852d5094252ef82478725f",
+      "id": "lebl-diffyqs-a-1-105-a",
+      "locator": "Exercise A.1.105(a), author source ap-linear-algebra.tex lines 1215-1230",
+      "match_expressions": [
+        "A linear map takes the ordered standard basis vectors to the columns of the following matrix A. Find its image of x. A: [ 1, 2 ] [ -1, 0 ] x: [ 1 ] [ 1 ]"
+      ],
+      "question": [
+        "A linear map takes the ordered standard basis vectors to the columns of the following matrix A. Find its image of x.",
+        "A:",
+        "[ 1, 2 ]",
+        "[ -1, 0 ]",
+        "x:",
+        "[ 1 ]",
+        "[ 1 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-mapping",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 4 ]",
+        "[ 0 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "10b9d3a533649e18d6de907b00104f8d550875dab7d1b59a863846c4ad3b81f2",
+      "id": "lebl-diffyqs-a-1-105-b",
+      "locator": "Exercise A.1.105(b), author source ap-linear-algebra.tex lines 1215-1230",
+      "match_expressions": [
+        "A linear map takes the ordered standard basis vectors to the columns of the following matrix A. Find its image of x. A: [ 1, 2 ] [ -1, 0 ] x: [ 0 ] [ 2 ]"
+      ],
+      "question": [
+        "A linear map takes the ordered standard basis vectors to the columns of the following matrix A. Find its image of x.",
+        "A:",
+        "[ 1, 2 ]",
+        "[ -1, 0 ]",
+        "x:",
+        "[ 0 ]",
+        "[ 2 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-mapping",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ -1 ]",
+        "[ -1 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "9ec46eb2b105c15170476ca526bb3bcee5d296d0294efcb787ae7fc8f3925bb4",
+      "id": "lebl-diffyqs-a-1-105-c",
+      "locator": "Exercise A.1.105(c), author source ap-linear-algebra.tex lines 1215-1230",
+      "match_expressions": [
+        "A linear map takes the ordered standard basis vectors to the columns of the following matrix A. Find its image of x. A: [ 1, 2 ] [ -1, 0 ] x: [ 1 ] [ -1 ]"
+      ],
+      "question": [
+        "A linear map takes the ordered standard basis vectors to the columns of the following matrix A. Find its image of x.",
+        "A:",
+        "[ 1, 2 ]",
+        "[ -1, 0 ]",
+        "x:",
+        "[ 1 ]",
+        "[ -1 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-mapping",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 2, 4, 5 ]",
+        "[ 13, 11, 4 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "638b1847fa3817f7d3118a65cc6fcb07bf0697925ef2da8f44d2b8ea7e9547bd",
+      "id": "lebl-diffyqs-a-2-1-a",
+      "locator": "Exercise A.2.1(a), author source ap-linear-algebra.tex lines 2454-2480",
+      "match_expressions": [
+        "Calculate the indicated exact vector or matrix operation. Coefficient: 1 [ -1, 2, 2 ] [ 5, 8, -1 ] Plus coefficient 1 times: [ 3, 2, 3 ] [ 8, 3, 5 ]"
+      ],
+      "question": [
+        "Calculate the indicated exact vector or matrix operation.",
+        "Coefficient: 1",
+        "[ -1, 2, 2 ]",
+        "[ 5, 8, -1 ]",
+        "Plus coefficient 1 times:",
+        "[ 3, 2, 3 ]",
+        "[ 8, 3, 5 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-matrix-arith",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 3, -6, 1 ]",
+        "[ 5, 4, 1 ]",
+        "[ 6, 1, 2 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "e52c9f1877f5d58aa4f32f04fb2b32c1f32c8d5399d0a52c6be339301578be4c",
+      "id": "lebl-diffyqs-a-2-1-b",
+      "locator": "Exercise A.2.1(b), author source ap-linear-algebra.tex lines 2454-2480",
+      "match_expressions": [
+        "Calculate the indicated exact vector or matrix operation. Coefficient: 1 [ 1, 2, 4 ] [ 2, 3, 1 ] [ 0, 5, 1 ] Plus coefficient 1 times: [ 2, -8, -3 ] [ 3, 1, 0 ] [ 6, -4, 1 ]"
+      ],
+      "question": [
+        "Calculate the indicated exact vector or matrix operation.",
+        "Coefficient: 1",
+        "[ 1, 2, 4 ]",
+        "[ 2, 3, 1 ]",
+        "[ 0, 5, 1 ]",
+        "Plus coefficient 1 times:",
+        "[ 2, -8, -3 ]",
+        "[ 3, 1, 0 ]",
+        "[ 6, -4, 1 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-matrix-arith",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 6, 39 ]",
+        "[ -12, 36 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "92559ff65a738e62b16bb932e665ada5b3f80a3ef0483eb2e5d0c55ed34b141a",
+      "id": "lebl-diffyqs-a-2-2-a",
+      "locator": "Exercise A.2.2(a), author source ap-linear-algebra.tex lines 2482-2508",
+      "match_expressions": [
+        "Calculate the indicated exact vector or matrix operation. Coefficient: 3 [ 0, 3 ] [ -2, 2 ] Plus coefficient 6 times: [ 1, 5 ] [ -1, 5 ]"
+      ],
+      "question": [
+        "Calculate the indicated exact vector or matrix operation.",
+        "Coefficient: 3",
+        "[ 0, 3 ]",
+        "[ -2, 2 ]",
+        "Plus coefficient 6 times:",
+        "[ 1, 5 ]",
+        "[ -1, 5 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-matrix-arith",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ -12, 5 ]",
+        "[ -5, -2 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "ea7fc7e25f76128e844cec5774385efdd35882475a9d0ed6bd749640b7558458",
+      "id": "lebl-diffyqs-a-2-2-b",
+      "locator": "Exercise A.2.2(b), author source ap-linear-algebra.tex lines 2482-2508",
+      "match_expressions": [
+        "Calculate the indicated exact vector or matrix operation. Coefficient: 2 [ -3, 1 ] [ 2, 2 ] Plus coefficient -3 times: [ 2, -1 ] [ 3, 2 ]"
+      ],
+      "question": [
+        "Calculate the indicated exact vector or matrix operation.",
+        "Coefficient: 2",
+        "[ -3, 1 ]",
+        "[ 2, 2 ]",
+        "Plus coefficient -3 times:",
+        "[ 2, -1 ]",
+        "[ 3, 2 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-matrix-arith",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 13, 7, 1, -7 ]",
+        "[ 17, 0, 11, 0 ]",
+        "[ 79, 19, 31, -19 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "5698e833ef75dc3c535bb3dd7341785bce9e9d8f3935891b756df77b365114ec",
+      "id": "lebl-diffyqs-a-2-3-a",
+      "locator": "Exercise A.2.3(a), author source ap-linear-algebra.tex lines 2510-2557",
+      "match_expressions": [
+        "Multiply the following matrices if defined. A: [ -1, 2 ] [ 3, 1 ] [ 5, 8 ] B: [ 3, -1, 3, 1 ] [ 8, 3, 2, -3 ]"
+      ],
+      "question": [
+        "Multiply the following matrices if defined.",
+        "A:",
+        "[ -1, 2 ]",
+        "[ 3, 1 ]",
+        "[ 5, 8 ]",
+        "B:",
+        "[ 3, -1, 3, 1 ]",
+        "[ 8, 3, 2, -3 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-matrix-arith",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 7, 4, 16, 5 ]",
+        "[ 8, 10, 9, 20 ]",
+        "[ 5, 0, 10, 7 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "dc342999a88794434c48f1feafd9af53b949ceacc461d17552638bc2ce60e5ef",
+      "id": "lebl-diffyqs-a-2-3-b",
+      "locator": "Exercise A.2.3(b), author source ap-linear-algebra.tex lines 2510-2557",
+      "match_expressions": [
+        "Multiply the following matrices if defined. A: [ 1, 2, 3 ] [ 3, 1, 1 ] [ 1, 0, 3 ] B: [ 2, 3, 1, 7 ] [ 1, 2, 3, -1 ] [ 1, -1, 3, 0 ]"
+      ],
+      "question": [
+        "Multiply the following matrices if defined.",
+        "A:",
+        "[ 1, 2, 3 ]",
+        "[ 3, 1, 1 ]",
+        "[ 1, 0, 3 ]",
+        "B:",
+        "[ 2, 3, 1, 7 ]",
+        "[ 1, 2, 3, -1 ]",
+        "[ 1, -1, 3, 0 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-matrix-arith",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 42, 70 ]",
+        "[ 31, 62 ]",
+        "[ 32, 62 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "d8ca4e34917b3046df81938ed46936ff74dae40452ee2cbb14fb1d1ce68bacd0",
+      "id": "lebl-diffyqs-a-2-3-c",
+      "locator": "Exercise A.2.3(c), author source ap-linear-algebra.tex lines 2510-2557",
+      "match_expressions": [
+        "Multiply the following matrices if defined. A: [ 4, 1, 6, 3 ] [ 5, 6, 5, 0 ] [ 4, 6, 6, 0 ] B: [ 2, 5 ] [ 1, 2 ] [ 3, 5 ] [ 5, 6 ]"
+      ],
+      "question": [
+        "Multiply the following matrices if defined.",
+        "A:",
+        "[ 4, 1, 6, 3 ]",
+        "[ 5, 6, 5, 0 ]",
+        "[ 4, 6, 6, 0 ]",
+        "B:",
+        "[ 2, 5 ]",
+        "[ 1, 2 ]",
+        "[ 3, 5 ]",
+        "[ 5, 6 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-matrix-arith",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 27, 18 ]",
+        "[ 11, 4 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "4b10b73c5434955a71bca876764030ad9eace705f5f7cddaf8d47a50589aa722",
+      "id": "lebl-diffyqs-a-2-3-d",
+      "locator": "Exercise A.2.3(d), author source ap-linear-algebra.tex lines 2510-2557",
+      "match_expressions": [
+        "Multiply the following matrices if defined. A: [ 1, 1, 4 ] [ 0, 5, 1 ] B: [ 2, 2 ] [ 1, 0 ] [ 6, 4 ]"
+      ],
+      "question": [
+        "Multiply the following matrices if defined.",
+        "A:",
+        "[ 1, 1, 4 ]",
+        "[ 0, 5, 1 ]",
+        "B:",
+        "[ 2, 2 ]",
+        "[ 1, 0 ]",
+        "[ 6, 4 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-matrix-arith",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ -1/3 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "3fac2eef8b5b52749b915668db9d53fe7a2aaef039673ae29d49e8f9663e0644",
+      "id": "lebl-diffyqs-a-2-4-a",
+      "locator": "Exercise A.2.4(a), author source ap-linear-algebra.tex lines 2559-2582",
+      "match_expressions": [
+        "Find the inverse, if invertible. [ -3 ]"
+      ],
+      "question": [
+        "Find the inverse, if invertible.",
+        "[ -3 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-inverse",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 0, 1 ]",
+        "[ -1, 0 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "8e8956ba0847c4422a0a32de81d2de2d289682cf25d20c49d7da9f7333a8995d",
+      "id": "lebl-diffyqs-a-2-4-b",
+      "locator": "Exercise A.2.4(b), author source ap-linear-algebra.tex lines 2559-2582",
+      "match_expressions": [
+        "Find the inverse, if invertible. [ 0, -1 ] [ 1, 0 ]"
+      ],
+      "question": [
+        "Find the inverse, if invertible.",
+        "[ 0, -1 ]",
+        "[ 1, 0 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-inverse",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ -3, 4 ]",
+        "[ 1, -1 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "45b2dc445c5609a6db3c51b3ca88ae57a374a5a872bc09a171e9f830f4f2e2d0",
+      "id": "lebl-diffyqs-a-2-4-c",
+      "locator": "Exercise A.2.4(c), author source ap-linear-algebra.tex lines 2559-2582",
+      "match_expressions": [
+        "Find the inverse, if invertible. [ 1, 4 ] [ 1, 3 ]"
+      ],
+      "question": [
+        "Find the inverse, if invertible.",
+        "[ 1, 4 ]",
+        "[ 1, 3 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-inverse",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 2/3, -1/3 ]",
+        "[ -1/6, 1/3 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "68fac05ade7ffe7262e77c149aab60cc6d4abbfc20f510cebe8ff9e190371f8f",
+      "id": "lebl-diffyqs-a-2-4-d",
+      "locator": "Exercise A.2.4(d), author source ap-linear-algebra.tex lines 2559-2582",
+      "match_expressions": [
+        "Find the inverse, if invertible. [ 2, 2 ] [ 1, 4 ]"
+      ],
+      "question": [
+        "Find the inverse, if invertible.",
+        "[ 2, 2 ]",
+        "[ 1, 4 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-inverse",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ -1/2, 0 ]",
+        "[ 0, 1 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "b1886f6d463151fa1b157a894d535d965e64cdd6d64c73ce265b721dcaaa9495",
+      "id": "lebl-diffyqs-a-2-5-a",
+      "locator": "Exercise A.2.5(a), author source ap-linear-algebra.tex lines 2584-2606",
+      "match_expressions": [
+        "Find the inverse, if invertible. [ -2, 0 ] [ 0, 1 ]"
+      ],
+      "question": [
+        "Find the inverse, if invertible.",
+        "[ -2, 0 ]",
+        "[ 0, 1 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-inverse",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 1/3, 0, 0 ]",
+        "[ 0, -1/2, 0 ]",
+        "[ 0, 0, 1 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "d438ac0c204dfdd31d48ea086a9a2a2a913e3ef0c86a3820e046fd90a08d78c7",
+      "id": "lebl-diffyqs-a-2-5-b",
+      "locator": "Exercise A.2.5(b), author source ap-linear-algebra.tex lines 2584-2606",
+      "match_expressions": [
+        "Find the inverse, if invertible. [ 3, 0, 0 ] [ 0, -2, 0 ] [ 0, 0, 1 ]"
+      ],
+      "question": [
+        "Find the inverse, if invertible.",
+        "[ 3, 0, 0 ]",
+        "[ 0, -2, 0 ]",
+        "[ 0, 0, 1 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-linear-inverse",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 7, 4, 4 ]",
+        "[ 2, 3, 4 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "669187a700434d01fc65b21eeefc1e8f3743f299cfadd08f1b4b2043abbbf027",
+      "id": "lebl-diffyqs-a-2-101-a",
+      "locator": "Exercise A.2.101(a), author source ap-linear-algebra.tex lines 2610-2648",
+      "match_expressions": [
+        "Calculate the indicated exact vector or matrix operation. Coefficient: 1 [ 2, 1, 0 ] [ 1, 1, -1 ] Plus coefficient 1 times: [ 5, 3, 4 ] [ 1, 2, 5 ]"
+      ],
+      "question": [
+        "Calculate the indicated exact vector or matrix operation.",
+        "Coefficient: 1",
+        "[ 2, 1, 0 ]",
+        "[ 1, 1, -1 ]",
+        "Plus coefficient 1 times:",
+        "[ 5, 3, 4 ]",
+        "[ 1, 2, 5 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-matrix-arith",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 5, -3, 0 ]",
+        "[ 13, 10, 6 ]",
+        "[ -1, 3, 1 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "ee163b92f44e39d3c32c06c6eeb6dabdcdefcab8c44c37b508940e5478ff1aea",
+      "id": "lebl-diffyqs-a-2-101-b",
+      "locator": "Exercise A.2.101(b), author source ap-linear-algebra.tex lines 2610-2648",
+      "match_expressions": [
+        "Calculate the indicated exact vector or matrix operation. Coefficient: 1 [ 6, -2, 3 ] [ 7, 3, 3 ] [ 8, -1, 2 ] Plus coefficient 1 times: [ -1, -1, -3 ] [ 6, 7, 3 ] [ -9, 4, -1 ]"
+      ],
+      "question": [
+        "Calculate the indicated exact vector or matrix operation.",
+        "Coefficient: 1",
+        "[ 6, -2, 3 ]",
+        "[ 7, 3, 3 ]",
+        "[ 8, -1, 2 ]",
+        "Plus coefficient 1 times:",
+        "[ -1, -1, -3 ]",
+        "[ 6, 7, 3 ]",
+        "[ -9, 4, -1 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-matrix-arith",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ -1, 13 ]",
+        "[ 9, 14 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "2318ef2ec4f759e75f36f9b91cfc7854b77d997a04e89e84c1be57fd3100e321",
+      "id": "lebl-diffyqs-a-2-102-a",
+      "locator": "Exercise A.2.102(a), author source ap-linear-algebra.tex lines 2650-2687",
+      "match_expressions": [
+        "Calculate the indicated exact vector or matrix operation. Coefficient: 2 [ 1, 2 ] [ 3, 4 ] Plus coefficient 3 times: [ -1, 3 ] [ 1, 2 ]"
+      ],
+      "question": [
+        "Calculate the indicated exact vector or matrix operation.",
+        "Coefficient: 2",
+        "[ 1, 2 ]",
+        "[ 3, 4 ]",
+        "Plus coefficient 3 times:",
+        "[ -1, 3 ]",
+        "[ 1, 2 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-matrix-arith",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 2, -5 ]",
+        "[ 5, 5 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "483d0c08c5e1a4d6be59f514d844ca1692ed57c1cb53172d2acacf795b126e1c",
+      "id": "lebl-diffyqs-a-2-102-b",
+      "locator": "Exercise A.2.102(b), author source ap-linear-algebra.tex lines 2650-2687",
+      "match_expressions": [
+        "Calculate the indicated exact vector or matrix operation. Coefficient: 3 [ 2, -1 ] [ 1, 3 ] Plus coefficient -2 times: [ 2, 1 ] [ -1, 2 ]"
+      ],
+      "question": [
+        "Calculate the indicated exact vector or matrix operation.",
+        "Coefficient: 3",
+        "[ 2, -1 ]",
+        "[ 1, 3 ]",
+        "Plus coefficient -2 times:",
+        "[ 2, 1 ]",
+        "[ -1, 2 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-matrix-arith",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 22, 31 ]",
+        "[ 42, 44 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "332185ebc9d197c8212154c7693a6a8dcd8403e71050dcf3cc9a46c7977c3954",
+      "id": "lebl-diffyqs-a-2-103-a",
+      "locator": "Exercise A.2.103(a), author source ap-linear-algebra.tex lines 2689-2760",
+      "match_expressions": [
+        "Multiply the following matrices if defined. A: [ 2, 1, 4 ] [ 3, 4, 4 ] B: [ 2, 4 ] [ 6, 3 ] [ 3, 5 ]"
+      ],
+      "question": [
+        "Multiply the following matrices if defined.",
+        "A:",
+        "[ 2, 1, 4 ]",
+        "[ 3, 4, 4 ]",
+        "B:",
+        "[ 2, 4 ]",
+        "[ 6, 3 ]",
+        "[ 3, 5 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-matrix-arith",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 18, 18, 12 ]",
+        "[ 6, 0, 8 ]",
+        "[ 34, 48, -2 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "49ae650bc9f8cab23c2f7607b53b546a17ec65bc6f1ad6cc2ec0d4a7d1adbe22",
+      "id": "lebl-diffyqs-a-2-103-b",
+      "locator": "Exercise A.2.103(b), author source ap-linear-algebra.tex lines 2689-2760",
+      "match_expressions": [
+        "Multiply the following matrices if defined. A: [ 0, 3, 3 ] [ 2, -2, 1 ] [ 3, 5, -2 ] B: [ 6, 6, 2 ] [ 4, 6, 0 ] [ 2, 0, 4 ]"
+      ],
+      "question": [
+        "Multiply the following matrices if defined.",
+        "A:",
+        "[ 0, 3, 3 ]",
+        "[ 2, -2, 1 ]",
+        "[ 3, 5, -2 ]",
+        "B:",
+        "[ 6, 6, 2 ]",
+        "[ 4, 6, 0 ]",
+        "[ 2, 0, 4 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-matrix-arith",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 11, 12, 36, 14 ]",
+        "[ -2, 4, 5, -2 ]",
+        "[ 13, 38, 20, 28 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "0a949e44047e150e081ee23f2287e382f97d68dfb19c59654b4d436705c5b636",
+      "id": "lebl-diffyqs-a-2-103-c",
+      "locator": "Exercise A.2.103(c), author source ap-linear-algebra.tex lines 2689-2760",
+      "match_expressions": [
+        "Multiply the following matrices if defined. A: [ 3, 4, 1 ] [ 2, -1, 0 ] [ 4, -1, 5 ] B: [ 0, 2, 5, 0 ] [ 2, 0, 5, 2 ] [ 3, 6, 1, 6 ]"
+      ],
+      "question": [
+        "Multiply the following matrices if defined.",
+        "A:",
+        "[ 3, 4, 1 ]",
+        "[ 2, -1, 0 ]",
+        "[ 4, -1, 5 ]",
+        "B:",
+        "[ 0, 2, 5, 0 ]",
+        "[ 2, 0, 5, 2 ]",
+        "[ 3, 6, 1, 6 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-matrix-arith",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ -2, -12 ]",
+        "[ 3, 24 ]",
+        "[ 1, 9 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "4b099070936297ccfa4c34e404ecf1279049e22f47fd30337fae6c6b097d79ca",
+      "id": "lebl-diffyqs-a-2-103-d",
+      "locator": "Exercise A.2.103(d), author source ap-linear-algebra.tex lines 2689-2760",
+      "match_expressions": [
+        "Multiply the following matrices if defined. A: [ -2, -2 ] [ 5, 3 ] [ 2, 1 ] B: [ 0, 3 ] [ 1, 3 ]"
+      ],
+      "question": [
+        "Multiply the following matrices if defined.",
+        "A:",
+        "[ -2, -2 ]",
+        "[ 5, 3 ]",
+        "[ 2, 1 ]",
+        "B:",
+        "[ 0, 3 ]",
+        "[ 1, 3 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-matrix-arith",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 1/2 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "dc08adea390ef95a8862d5c607d55951ed0008fa4efabbb80f3f3b01a46bb7de",
+      "id": "lebl-diffyqs-a-2-104-a",
+      "locator": "Exercise A.2.104(a), author source ap-linear-algebra.tex lines 2762-2806",
+      "match_expressions": [
+        "Find the inverse, if invertible. [ 2 ]"
+      ],
+      "question": [
+        "Find the inverse, if invertible.",
+        "[ 2 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-inverse",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 0, 1 ]",
+        "[ 1, 0 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "9bb879d227ec1db6a276acfedaaf5abddcfe12c075787ae5df93a2e3867974c9",
+      "id": "lebl-diffyqs-a-2-104-b",
+      "locator": "Exercise A.2.104(b), author source ap-linear-algebra.tex lines 2762-2806",
+      "match_expressions": [
+        "Find the inverse, if invertible. [ 0, 1 ] [ 1, 0 ]"
+      ],
+      "question": [
+        "Find the inverse, if invertible.",
+        "[ 0, 1 ]",
+        "[ 1, 0 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-inverse",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ -5, 2 ]",
+        "[ 3, -1 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "4c7184dda291c4f4f417cc10d51bd4fdb012e39941e493f6fba7faf29a17feda",
+      "id": "lebl-diffyqs-a-2-104-c",
+      "locator": "Exercise A.2.104(c), author source ap-linear-algebra.tex lines 2762-2806",
+      "match_expressions": [
+        "Find the inverse, if invertible. [ 1, 2 ] [ 3, 5 ]"
+      ],
+      "question": [
+        "Find the inverse, if invertible.",
+        "[ 1, 2 ]",
+        "[ 3, 5 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-inverse",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 1/2, -1/4 ]",
+        "[ -1/2, 1/2 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "8189a658f92f483d78a4b6a8f39b9743e62f1286a61c2b2fe2e2ac847614c845",
+      "id": "lebl-diffyqs-a-2-104-d",
+      "locator": "Exercise A.2.104(d), author source ap-linear-algebra.tex lines 2762-2806",
+      "match_expressions": [
+        "Find the inverse, if invertible. [ 4, 2 ] [ 4, 4 ]"
+      ],
+      "question": [
+        "Find the inverse, if invertible.",
+        "[ 4, 2 ]",
+        "[ 4, 4 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-inverse",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 1/2, 0 ]",
+        "[ 0, 1/3 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "0300e135e7e4ae2204fbbf1dc65f80db512a6873ffb290ca66cad00223cb8861",
+      "id": "lebl-diffyqs-a-2-105-a",
+      "locator": "Exercise A.2.105(a), author source ap-linear-algebra.tex lines 2808-2849",
+      "match_expressions": [
+        "Find the inverse, if invertible. [ 2, 0 ] [ 0, 3 ]"
+      ],
+      "question": [
+        "Find the inverse, if invertible.",
+        "[ 2, 0 ]",
+        "[ 0, 3 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-inverse",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 1/4, 0, 0 ]",
+        "[ 0, 1/5, 0 ]",
+        "[ 0, 0, -1 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "6ff25d282250d76c6dc3ade1bbfce121d9bb91d4b6d48c6a64b94e523794e4a5",
+      "id": "lebl-diffyqs-a-2-105-b",
+      "locator": "Exercise A.2.105(b), author source ap-linear-algebra.tex lines 2808-2849",
+      "match_expressions": [
+        "Find the inverse, if invertible. [ 4, 0, 0 ] [ 0, 5, 0 ] [ 0, 0, -1 ]"
+      ],
+      "question": [
+        "Find the inverse, if invertible.",
+        "[ 4, 0, 0 ]",
+        "[ 0, 5, 0 ]",
+        "[ 0, 0, -1 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-linear-inverse",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 1, 0, -2 ]",
+        "[ 0, 1, 1 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "51fb14b799153f0971476b38b072b592c374710c1f2e5c9151b85beb1585106f",
+      "id": "lebl-diffyqs-a-3-1-a",
+      "locator": "Exercise A.3.1(a), author source ap-linear-algebra.tex lines 4067-4115",
+      "match_expressions": [
+        "Find the reduced row echelon form. [ 1, 3, 1 ] [ 0, 1, 1 ]"
+      ],
+      "question": [
+        "Find the reduced row echelon form.",
+        "[ 1, 3, 1 ]",
+        "[ 0, 1, 1 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-rref",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 1, 0 ]",
+        "[ 0, 1 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "1fd3a76915245747799b41ba36797216274a8243197d99351a310b282368425b",
+      "id": "lebl-diffyqs-a-3-1-b",
+      "locator": "Exercise A.3.1(b), author source ap-linear-algebra.tex lines 4067-4115",
+      "match_expressions": [
+        "Find the reduced row echelon form. [ 3, 3 ] [ 6, -3 ]"
+      ],
+      "question": [
+        "Find the reduced row echelon form.",
+        "[ 3, 3 ]",
+        "[ 6, -3 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-rref",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 1, 0 ]",
+        "[ 0, 1 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "db1ae67da80ae24cdff1c5ef29dad265ad8a7b06337d2999a0fba1f76563f050",
+      "id": "lebl-diffyqs-a-3-1-c",
+      "locator": "Exercise A.3.1(c), author source ap-linear-algebra.tex lines 4067-4115",
+      "match_expressions": [
+        "Find the reduced row echelon form. [ 3, 6 ] [ -2, -3 ]"
+      ],
+      "question": [
+        "Find the reduced row echelon form.",
+        "[ 3, 6 ]",
+        "[ -2, -3 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-rref",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 1, 1, 0, 1 ]",
+        "[ 0, 0, 1, 1/7 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "1f57128a365bffc282b4e3efa012574f03ebe5b8fd7577da12f802a8712b1f20",
+      "id": "lebl-diffyqs-a-3-1-d",
+      "locator": "Exercise A.3.1(d), author source ap-linear-algebra.tex lines 4067-4115",
+      "match_expressions": [
+        "Find the reduced row echelon form. [ 6, 6, 7, 7 ] [ 1, 1, 0, 1 ]"
+      ],
+      "question": [
+        "Find the reduced row echelon form.",
+        "[ 6, 6, 7, 7 ]",
+        "[ 1, 1, 0, 1 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-rref",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 1, 0, 0, -1/2 ]",
+        "[ 0, 1, 0, 13/6 ]",
+        "[ 0, 0, 1, -1 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "ce77b2482856d21ec5354df8b00dc305a0cb5e2e2f37889f75dfa6766b7165e6",
+      "id": "lebl-diffyqs-a-3-1-e",
+      "locator": "Exercise A.3.1(e), author source ap-linear-algebra.tex lines 4067-4115",
+      "match_expressions": [
+        "Find the reduced row echelon form. [ 9, 3, 0, 2 ] [ 8, 6, 3, 6 ] [ 7, 9, 7, 9 ]"
+      ],
+      "question": [
+        "Find the reduced row echelon form.",
+        "[ 9, 3, 0, 2 ]",
+        "[ 8, 6, 3, 6 ]",
+        "[ 7, 9, 7, 9 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-linear-rref",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 1, 0, 0, -1/6 ]",
+        "[ 0, 1, 0, 7/3 ]",
+        "[ 0, 0, 1, -5/3 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "e8482e259ee5cbab4d4c507883fb4534ff7b6de2169a4ea88dc9881bc18ec128",
+      "id": "lebl-diffyqs-a-3-1-f",
+      "locator": "Exercise A.3.1(f), author source ap-linear-algebra.tex lines 4067-4115",
+      "match_expressions": [
+        "Find the reduced row echelon form. [ 2, 1, 3, -3 ] [ 6, 0, 0, -1 ] [ -2, 4, 4, 3 ]"
+      ],
+      "question": [
+        "Find the reduced row echelon form.",
+        "[ 2, 1, 3, -3 ]",
+        "[ 6, 0, 0, -1 ]",
+        "[ -2, 4, 4, 3 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-linear-rref",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 1, 0, 11/6 ]",
+        "[ 0, 1, -1 ]",
+        "[ 0, 0, 0 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "e436fc55e835e5c9c8c306804010a2715c8d3ddec0ba8a377659ea9860a84abe",
+      "id": "lebl-diffyqs-a-3-1-g",
+      "locator": "Exercise A.3.1(g), author source ap-linear-algebra.tex lines 4067-4115",
+      "match_expressions": [
+        "Find the reduced row echelon form. [ 6, 6, 5 ] [ 0, -2, 2 ] [ 6, 5, 6 ]"
+      ],
+      "question": [
+        "Find the reduced row echelon form.",
+        "[ 6, 6, 5 ]",
+        "[ 0, -2, 2 ]",
+        "[ 6, 5, 6 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-linear-rref",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 1, 0, -1/2, 1 ]",
+        "[ 0, 1, 0, -1/2 ]",
+        "[ 0, 0, 0, 0 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "f1c996e28145c993eef507759f75dcdce009757577968d103bf58e14aff08f63",
+      "id": "lebl-diffyqs-a-3-1-h",
+      "locator": "Exercise A.3.1(h), author source ap-linear-algebra.tex lines 4067-4115",
+      "match_expressions": [
+        "Find the reduced row echelon form. [ 0, 2, 0, -1 ] [ 6, 6, -3, 3 ] [ 6, 2, -3, 5 ]"
+      ],
+      "question": [
+        "Find the reduced row echelon form.",
+        "[ 0, 2, 0, -1 ]",
+        "[ 6, 6, -3, 3 ]",
+        "[ 6, 2, -3, 5 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-linear-rref",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 1, 0, 0 ]",
+        "[ 0, 0, 1 ]",
+        "[ 0, 1, 0 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "c4c773676b2561c429890afb5e8472ef7513907fd1c2a026f48df4c0160a3cfc",
+      "id": "lebl-diffyqs-a-3-2-a",
+      "locator": "Exercise A.3.2(a), author source ap-linear-algebra.tex lines 4118-4140",
+      "match_expressions": [
+        "Find the inverse, if invertible. [ 1, 0, 0 ] [ 0, 0, 1 ] [ 0, 1, 0 ]"
+      ],
+      "question": [
+        "Find the inverse, if invertible.",
+        "[ 1, 0, 0 ]",
+        "[ 0, 0, 1 ]",
+        "[ 0, 1, 0 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-linear-inverse",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 1, -1/2, -1/2 ]",
+        "[ 0, 1/2, -1/2 ]",
+        "[ 0, 0, 1 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "828abdd777dda27fc693a1fbcc64d4fc5e0c493b79bd439f87751a7c4d4f6d77",
+      "id": "lebl-diffyqs-a-3-2-b",
+      "locator": "Exercise A.3.2(b), author source ap-linear-algebra.tex lines 4118-4140",
+      "match_expressions": [
+        "Find the inverse, if invertible. [ 1, 1, 1 ] [ 0, 2, 1 ] [ 0, 0, 1 ]"
+      ],
+      "question": [
+        "Find the inverse, if invertible.",
+        "[ 1, 1, 1 ]",
+        "[ 0, 2, 1 ]",
+        "[ 0, 0, 1 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-linear-inverse",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ -1/3, 2/3, 1/3 ]",
+        "[ -1/3, 1/6, 5/6 ]",
+        "[ 2/3, -1/3, -2/3 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "faf1ab5cdcfd836da3866c150b5243a54bedc3dcb74cb0579bd94aa4b42ddf31",
+      "id": "lebl-diffyqs-a-3-2-c",
+      "locator": "Exercise A.3.2(c), author source ap-linear-algebra.tex lines 4118-4140",
+      "match_expressions": [
+        "Find the inverse, if invertible. [ 1, 2, 3 ] [ 2, 0, 1 ] [ 0, 2, 1 ]"
+      ],
+      "question": [
+        "Find the inverse, if invertible.",
+        "[ 1, 2, 3 ]",
+        "[ 2, 0, 1 ]",
+        "[ 0, 2, 1 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-linear-inverse",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result: 2"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "debccbbbf1a334ab3878010635dd32fc21a70590d4e1738347e8aed57abef460",
+      "id": "lebl-diffyqs-a-3-5-a",
+      "locator": "Exercise A.3.5(a), author source ap-linear-algebra.tex lines 4190-4212",
+      "match_expressions": [
+        "Find the rank. [ 6, 3, 5 ] [ 1, 4, 1 ] [ 7, 7, 6 ]"
+      ],
+      "question": [
+        "Find the rank.",
+        "[ 6, 3, 5 ]",
+        "[ 1, 4, 1 ]",
+        "[ 7, 7, 6 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-rref",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result: 3"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "5bb069c8aa1165d5cdf61f6a815c0d18366d31c7d200d80566c82b3ce7ca3e4d",
+      "id": "lebl-diffyqs-a-3-5-b",
+      "locator": "Exercise A.3.5(b), author source ap-linear-algebra.tex lines 4190-4212",
+      "match_expressions": [
+        "Find the rank. [ 5, -2, -1 ] [ 3, 0, 6 ] [ 2, 4, 5 ]"
+      ],
+      "question": [
+        "Find the rank.",
+        "[ 5, -2, -1 ]",
+        "[ 3, 0, 6 ]",
+        "[ 2, 4, 5 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-rref",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result: 1"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "11af8701b174e3c6c27e5c1546a78ff5de90431e5fe09c66255bf2e485368250",
+      "id": "lebl-diffyqs-a-3-5-c",
+      "locator": "Exercise A.3.5(c), author source ap-linear-algebra.tex lines 4190-4212",
+      "match_expressions": [
+        "Find the rank. [ 1, 2, 3 ] [ -1, -2, -3 ] [ 2, 4, 6 ]"
+      ],
+      "question": [
+        "Find the rank.",
+        "[ 1, 2, 3 ]",
+        "[ -1, -2, -3 ]",
+        "[ 2, 4, 6 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-rref",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 1, 0, 1 ]",
+        "[ 0, 1, 0 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "1edb17b3db6fc94f5d622f7ad05c8da1c6308f9cbe4900a50f714e422d83aae4",
+      "id": "lebl-diffyqs-a-3-101-a",
+      "locator": "Exercise A.3.101(a), author source ap-linear-algebra.tex lines 4250-4334",
+      "match_expressions": [
+        "Find the reduced row echelon form. [ 1, 0, 1 ] [ 0, 1, 0 ]"
+      ],
+      "question": [
+        "Find the reduced row echelon form.",
+        "[ 1, 0, 1 ]",
+        "[ 0, 1, 0 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-rref",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 1, 0 ]",
+        "[ 0, 1 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "28c1628349289c077c0c77c72f75a964172c0ca2dcca5ea027c90da9b38f3831",
+      "id": "lebl-diffyqs-a-3-101-b",
+      "locator": "Exercise A.3.101(b), author source ap-linear-algebra.tex lines 4250-4334",
+      "match_expressions": [
+        "Find the reduced row echelon form. [ 1, 2 ] [ 3, 4 ]"
+      ],
+      "question": [
+        "Find the reduced row echelon form.",
+        "[ 1, 2 ]",
+        "[ 3, 4 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-rref",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 1, 1 ]",
+        "[ 0, 0 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "fb83809b1efce98cc6bbeef130f62f0a1c0b8ce269f68308ba6a61782619c70d",
+      "id": "lebl-diffyqs-a-3-101-c",
+      "locator": "Exercise A.3.101(c), author source ap-linear-algebra.tex lines 4250-4334",
+      "match_expressions": [
+        "Find the reduced row echelon form. [ 1, 1 ] [ -2, -2 ]"
+      ],
+      "question": [
+        "Find the reduced row echelon form.",
+        "[ 1, 1 ]",
+        "[ -2, -2 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-rref",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 1, 0, 0 ]",
+        "[ 0, 1, -1/3 ]",
+        "[ 0, 0, 0 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "29b950932890f8b0ba1870ff0db7bad5905ac17f51fffc0a31d5f47f40e6aeb8",
+      "id": "lebl-diffyqs-a-3-101-d",
+      "locator": "Exercise A.3.101(d), author source ap-linear-algebra.tex lines 4250-4334",
+      "match_expressions": [
+        "Find the reduced row echelon form. [ 1, -3, 1 ] [ 4, 6, -2 ] [ -2, 6, -2 ]"
+      ],
+      "question": [
+        "Find the reduced row echelon form.",
+        "[ 1, -3, 1 ]",
+        "[ 4, 6, -2 ]",
+        "[ -2, 6, -2 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-linear-rref",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 1, 0, 0, 77/15 ]",
+        "[ 0, 1, 0, -2/15 ]",
+        "[ 0, 0, 1, -8/5 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "7bf262acc28f6aff8cae513c4999d2f313a51610eab8bc5d877cf6d29f7719ec",
+      "id": "lebl-diffyqs-a-3-101-e",
+      "locator": "Exercise A.3.101(e), author source ap-linear-algebra.tex lines 4250-4334",
+      "match_expressions": [
+        "Find the reduced row echelon form. [ 2, 2, 5, 2 ] [ 1, -2, 4, -1 ] [ 0, 3, 1, -2 ]"
+      ],
+      "question": [
+        "Find the reduced row echelon form.",
+        "[ 2, 2, 5, 2 ]",
+        "[ 1, -2, 4, -1 ]",
+        "[ 0, 3, 1, -2 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-linear-rref",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 1, 0, -1/2, 0 ]",
+        "[ 0, 1, 1/2, 1/2 ]",
+        "[ 0, 0, 0, 0 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "ca8ac375d32e382c0d7527ee85853a4f433fd483f5a1962655e44d69e26a12a3",
+      "id": "lebl-diffyqs-a-3-101-f",
+      "locator": "Exercise A.3.101(f), author source ap-linear-algebra.tex lines 4250-4334",
+      "match_expressions": [
+        "Find the reduced row echelon form. [ -2, 6, 4, 3 ] [ 6, 0, -3, 0 ] [ 4, 2, -1, 1 ]"
+      ],
+      "question": [
+        "Find the reduced row echelon form.",
+        "[ -2, 6, 4, 3 ]",
+        "[ 6, 0, -3, 0 ]",
+        "[ 4, 2, -1, 1 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-linear-rref",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 0, 0, 0, 0 ]",
+        "[ 0, 0, 0, 0 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "22830c56b3d9cafbf83ebac97c132698c8a12a66b37e37831e61356f24150830",
+      "id": "lebl-diffyqs-a-3-101-g",
+      "locator": "Exercise A.3.101(g), author source ap-linear-algebra.tex lines 4250-4334",
+      "match_expressions": [
+        "Find the reduced row echelon form. [ 0, 0, 0, 0 ] [ 0, 0, 0, 0 ]"
+      ],
+      "question": [
+        "Find the reduced row echelon form.",
+        "[ 0, 0, 0, 0 ]",
+        "[ 0, 0, 0, 0 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-rref",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 1, 2, 3, 0 ]",
+        "[ 0, 0, 0, 1 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "ee4f42b3b60bceb4278e0211695a26a50d302f0e98136fa4c4e823d1c5ede3b1",
+      "id": "lebl-diffyqs-a-3-101-h",
+      "locator": "Exercise A.3.101(h), author source ap-linear-algebra.tex lines 4250-4334",
+      "match_expressions": [
+        "Find the reduced row echelon form. [ 1, 2, 3, 3 ] [ 1, 2, 3, 5 ]"
+      ],
+      "question": [
+        "Find the reduced row echelon form.",
+        "[ 1, 2, 3, 3 ]",
+        "[ 1, 2, 3, 5 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-rref",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 0, -1, 0 ]",
+        "[ 1, 0, 0 ]",
+        "[ 0, 0, 1 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "ad453da5c0a2ac9a00cc2d44216b13ef9f14b056471de8f486c553c2b1457c8a",
+      "id": "lebl-diffyqs-a-3-102-a",
+      "locator": "Exercise A.3.102(a), author source ap-linear-algebra.tex lines 4336-4377",
+      "match_expressions": [
+        "Find the inverse, if invertible. [ 0, 1, 0 ] [ -1, 0, 0 ] [ 0, 0, 1 ]"
+      ],
+      "question": [
+        "Find the inverse, if invertible.",
+        "[ 0, 1, 0 ]",
+        "[ -1, 0, 0 ]",
+        "[ 0, 0, 1 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-linear-inverse",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 0, 0, 1 ]",
+        "[ 0, 1, -1 ]",
+        "[ 1, -1, 0 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "e2f1ef43dca12d93ee65250e44cbc856e2865ee4ef60698ce021a53424e6f0ad",
+      "id": "lebl-diffyqs-a-3-102-b",
+      "locator": "Exercise A.3.102(b), author source ap-linear-algebra.tex lines 4336-4377",
+      "match_expressions": [
+        "Find the inverse, if invertible. [ 1, 1, 1 ] [ 1, 1, 0 ] [ 1, 0, 0 ]"
+      ],
+      "question": [
+        "Find the inverse, if invertible.",
+        "[ 1, 1, 1 ]",
+        "[ 1, 1, 0 ]",
+        "[ 1, 0, 0 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-linear-inverse",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 5/2, 1, -3 ]",
+        "[ -1, -1/2, 3/2 ]",
+        "[ -1, 0, 1 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "6afbb16821af5894b135ea9af445dc6c46eb63d28289105749a86a8cb0d03483",
+      "id": "lebl-diffyqs-a-3-102-c",
+      "locator": "Exercise A.3.102(c), author source ap-linear-algebra.tex lines 4336-4377",
+      "match_expressions": [
+        "Find the inverse, if invertible. [ 2, 4, 0 ] [ 2, 2, 3 ] [ 2, 4, 1 ]"
+      ],
+      "question": [
+        "Find the inverse, if invertible.",
+        "[ 2, 4, 0 ]",
+        "[ 2, 2, 3 ]",
+        "[ 2, 4, 1 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-linear-inverse",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result: 3"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "3bb8906bab5220b21ac40d07e6349493335fff926c7cf0016b155a19a1201ce7",
+      "id": "lebl-diffyqs-a-3-105-a",
+      "locator": "Exercise A.3.105(a), author source ap-linear-algebra.tex lines 4440-4465",
+      "match_expressions": [
+        "Find the rank. [ 7, -1, 6 ] [ 7, 7, 7 ] [ 7, 6, 2 ]"
+      ],
+      "question": [
+        "Find the rank.",
+        "[ 7, -1, 6 ]",
+        "[ 7, 7, 7 ]",
+        "[ 7, 6, 2 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-rref",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result: 1"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "1dcb8363c4e6f414629a9aef48f394b458760fd9612afdf8392cb4ca8b072973",
+      "id": "lebl-diffyqs-a-3-105-b",
+      "locator": "Exercise A.3.105(b), author source ap-linear-algebra.tex lines 4440-4465",
+      "match_expressions": [
+        "Find the rank. [ 1, 1, 1 ] [ 1, 1, 1 ] [ 2, 2, 2 ]"
+      ],
+      "question": [
+        "Find the rank.",
+        "[ 1, 1, 1 ]",
+        "[ 1, 1, 1 ]",
+        "[ 2, 2, 2 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-rref",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result: 2"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "97cc302c83d44435b83e42379c10cd606a0b2db170a8c23f106c2f31e015c5c1",
+      "id": "lebl-diffyqs-a-3-105-c",
+      "locator": "Exercise A.3.105(c), author source ap-linear-algebra.tex lines 4440-4465",
+      "match_expressions": [
+        "Find the rank. [ 0, 3, -1 ] [ 6, 3, 1 ] [ 4, 7, -1 ]"
+      ],
+      "question": [
+        "Find the rank.",
+        "[ 0, 3, -1 ]",
+        "[ 6, 3, 1 ]",
+        "[ 4, 7, -1 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-rref",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 1/3 ]",
+        "[ 1/3 ]",
+        "[ -1/3 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "dfc202372a94c7192acd07410b36d5d1d970d7de80ff42131d3eb8fb33e2ceec",
+      "id": "lebl-diffyqs-a-5-4-a",
+      "locator": "Exercise A.5.4(a), author source ap-linear-algebra.tex lines 6021-6028",
+      "match_expressions": [
+        "Find the orthogonal projection of u onto v. v: [ 1 ] [ 1 ] [ -1 ] u: [ 1 ] [ 0 ] [ 0 ]"
+      ],
+      "question": [
+        "Find the orthogonal projection of u onto v.",
+        "v:",
+        "[ 1 ]",
+        "[ 1 ]",
+        "[ -1 ]",
+        "u:",
+        "[ 1 ]",
+        "[ 0 ]",
+        "[ 0 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-vector-projection",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 0 ]",
+        "[ 0 ]",
+        "[ 0 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "9fba32e1ae693a535f01267bbdc3e7eea109a54d29f3913973a664aee12d692b",
+      "id": "lebl-diffyqs-a-5-4-b",
+      "locator": "Exercise A.5.4(b), author source ap-linear-algebra.tex lines 6021-6028",
+      "match_expressions": [
+        "Find the orthogonal projection of u onto v. v: [ 1 ] [ 1 ] [ -1 ] u: [ 1 ] [ 2 ] [ 3 ]"
+      ],
+      "question": [
+        "Find the orthogonal projection of u onto v.",
+        "v:",
+        "[ 1 ]",
+        "[ 1 ]",
+        "[ -1 ]",
+        "u:",
+        "[ 1 ]",
+        "[ 2 ]",
+        "[ 3 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-vector-projection",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 0 ]",
+        "[ 0 ]",
+        "[ 0 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "5e79c19d6573b8514d11e01142fa1b4eeefb57879f53c11700d65b34f907231b",
+      "id": "lebl-diffyqs-a-5-4-c",
+      "locator": "Exercise A.5.4(c), author source ap-linear-algebra.tex lines 6021-6028",
+      "match_expressions": [
+        "Find the orthogonal projection of u onto v. v: [ 1 ] [ 1 ] [ -1 ] u: [ 1 ] [ -1 ] [ 0 ]"
+      ],
+      "question": [
+        "Find the orthogonal projection of u onto v.",
+        "v:",
+        "[ 1 ]",
+        "[ 1 ]",
+        "[ -1 ]",
+        "u:",
+        "[ 1 ]",
+        "[ -1 ]",
+        "[ 0 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-vector-projection",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ -1/2 ]",
+        "[ 0 ]",
+        "[ 1/2 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "5c67fb868e2e37c3c7269e4376855bd33af13ca6172d6a49f9c80ddb474dde48",
+      "id": "lebl-diffyqs-a-5-104-a",
+      "locator": "Exercise A.5.104(a), author source ap-linear-algebra.tex lines 6100-6112",
+      "match_expressions": [
+        "Find the orthogonal projection of u onto v. v: [ 1 ] [ 0 ] [ -1 ] u: [ 0 ] [ 2 ] [ 1 ]"
+      ],
+      "question": [
+        "Find the orthogonal projection of u onto v.",
+        "v:",
+        "[ 1 ]",
+        "[ 0 ]",
+        "[ -1 ]",
+        "u:",
+        "[ 0 ]",
+        "[ 2 ]",
+        "[ 1 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-vector-projection",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 0 ]",
+        "[ 0 ]",
+        "[ 0 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "41ee33ff63695554b4f6b6eee154c6b0c5e87d712798107b90edca7f4d6ce7be",
+      "id": "lebl-diffyqs-a-5-104-b",
+      "locator": "Exercise A.5.104(b), author source ap-linear-algebra.tex lines 6100-6112",
+      "match_expressions": [
+        "Find the orthogonal projection of u onto v. v: [ 1 ] [ 0 ] [ -1 ] u: [ 1 ] [ 0 ] [ 1 ]"
+      ],
+      "question": [
+        "Find the orthogonal projection of u onto v.",
+        "v:",
+        "[ 1 ]",
+        "[ 0 ]",
+        "[ -1 ]",
+        "u:",
+        "[ 1 ]",
+        "[ 0 ]",
+        "[ 1 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-vector-projection",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 2 ]",
+        "[ 0 ]",
+        "[ -2 ]"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "9c471e7ea7f559c65213987d6a75f80cec2c7e34483e0de2086f6f3fac7fddd1",
+      "id": "lebl-diffyqs-a-5-104-c",
+      "locator": "Exercise A.5.104(c), author source ap-linear-algebra.tex lines 6100-6112",
+      "match_expressions": [
+        "Find the orthogonal projection of u onto v. v: [ 1 ] [ 0 ] [ -1 ] u: [ 4 ] [ -1 ] [ 0 ]"
+      ],
+      "question": [
+        "Find the orthogonal projection of u onto v.",
+        "v:",
+        "[ 1 ]",
+        "[ 0 ]",
+        "[ -1 ]",
+        "u:",
+        "[ 4 ]",
+        "[ -1 ]",
+        "[ 0 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-vector-projection",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result: 3"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "31ebff3b4550d9351f101d1e9eaf713752ceec7f2c36edfaf31108b15bb98781",
+      "id": "lebl-diffyqs-a-6-1-a",
+      "locator": "Exercise A.6.1(a), author source ap-linear-algebra.tex lines 6656-6706",
+      "match_expressions": [
+        "Find the determinant. [ 3 ]"
+      ],
+      "question": [
+        "Find the determinant.",
+        "[ 3 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-determinants-foundation",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result: -5"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "0e5a93644e24acb0ac8e8b7e3c8757f316404eb5c8a84814a0d0ec621117b657",
+      "id": "lebl-diffyqs-a-6-1-b",
+      "locator": "Exercise A.6.1(b), author source ap-linear-algebra.tex lines 6656-6706",
+      "match_expressions": [
+        "Find the determinant. [ 1, 3 ] [ 2, 1 ]"
+      ],
+      "question": [
+        "Find the determinant.",
+        "[ 1, 3 ]",
+        "[ 2, 1 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-determinants-foundation",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result: 0"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "6c922ee9dfa39886e233dfd27ef4241717b25ed8558a4dede58d78f41b2eb6bc",
+      "id": "lebl-diffyqs-a-6-1-c",
+      "locator": "Exercise A.6.1(c), author source ap-linear-algebra.tex lines 6656-6706",
+      "match_expressions": [
+        "Find the determinant. [ 2, 1 ] [ 4, 2 ]"
+      ],
+      "question": [
+        "Find the determinant.",
+        "[ 2, 1 ]",
+        "[ 4, 2 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-determinants-foundation",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result: 24"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "154e6e390edfe05fff3281155300a8966fe595dac467f73629a5fde7021d0c87",
+      "id": "lebl-diffyqs-a-6-1-d",
+      "locator": "Exercise A.6.1(d), author source ap-linear-algebra.tex lines 6656-6706",
+      "match_expressions": [
+        "Find the determinant. [ 1, 2, 3 ] [ 0, 4, 5 ] [ 0, 0, 6 ]"
+      ],
+      "question": [
+        "Find the determinant.",
+        "[ 1, 2, 3 ]",
+        "[ 0, 4, 5 ]",
+        "[ 0, 0, 6 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-determinants-foundation",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result: 12"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "72ad062679a89c3c4f693171947a80ec27911585467d1b049dac84609eb592c9",
+      "id": "lebl-diffyqs-a-6-1-e",
+      "locator": "Exercise A.6.1(e), author source ap-linear-algebra.tex lines 6656-6706",
+      "match_expressions": [
+        "Find the determinant. [ 2, 1, 0 ] [ -2, 7, -3 ] [ 0, 2, 0 ]"
+      ],
+      "question": [
+        "Find the determinant.",
+        "[ 2, 1, 0 ]",
+        "[ -2, 7, -3 ]",
+        "[ 0, 2, 0 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-determinants-foundation",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result: 85"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "80406e879c91363737900a7f2353a0ac69bdb8d35a7dac74cc496a11d26d0f90",
+      "id": "lebl-diffyqs-a-6-1-f",
+      "locator": "Exercise A.6.1(f), author source ap-linear-algebra.tex lines 6656-6706",
+      "match_expressions": [
+        "Find the determinant. [ 2, 1, 3 ] [ 8, 6, 3 ] [ 7, 9, 7 ]"
+      ],
+      "question": [
+        "Find the determinant.",
+        "[ 2, 1, 3 ]",
+        "[ 8, 6, 3 ]",
+        "[ 7, 9, 7 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-determinants-foundation",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result: 84"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "e3d855215382957827373e74e961d6fc437e29c6a45316a64c9e0cb1a353a0cb",
+      "id": "lebl-diffyqs-a-6-1-g",
+      "locator": "Exercise A.6.1(g), author source ap-linear-algebra.tex lines 6656-6706",
+      "match_expressions": [
+        "Find the determinant. [ 0, 2, 5, 7 ] [ 0, 0, 2, -3 ] [ 3, 4, 5, 7 ] [ 0, 0, 2, 4 ]"
+      ],
+      "question": [
+        "Find the determinant.",
+        "[ 0, 2, 5, 7 ]",
+        "[ 0, 0, 2, -3 ]",
+        "[ 3, 4, 5, 7 ]",
+        "[ 0, 0, 2, 4 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-determinants-foundation",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result: -3"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "0ba852a1efac420c6bfa12adf1e6e30d227c14bb532757336e098245ca612b70",
+      "id": "lebl-diffyqs-a-6-1-h",
+      "locator": "Exercise A.6.1(h), author source ap-linear-algebra.tex lines 6656-6706",
+      "match_expressions": [
+        "Find the determinant. [ 0, 1, 2, 0 ] [ 1, 1, -1, 2 ] [ 1, 1, 2, 1 ] [ 2, -1, -2, 3 ]"
+      ],
+      "question": [
+        "Find the determinant.",
+        "[ 0, 1, 2, 0 ]",
+        "[ 1, 1, -1, 2 ]",
+        "[ 1, 1, 2, 1 ]",
+        "[ 2, -1, -2, 3 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-determinants-foundation",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result: -2"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "398b46fdb9b667ba20c0c7082f3cb9097f9f83494dbe6adc8d27cf6c174b37f2",
+      "id": "lebl-diffyqs-a-6-101-a",
+      "locator": "Exercise A.6.101(a), author source ap-linear-algebra.tex lines 6798-6859",
+      "match_expressions": [
+        "Find the determinant. [ -2 ]"
+      ],
+      "question": [
+        "Find the determinant.",
+        "[ -2 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-determinants-foundation",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result: 8"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "49c7e2d0c910d0fd26e089317b130f1abd71559fae18d82f64c7c6d7f75e477e",
+      "id": "lebl-diffyqs-a-6-101-b",
+      "locator": "Exercise A.6.101(b), author source ap-linear-algebra.tex lines 6798-6859",
+      "match_expressions": [
+        "Find the determinant. [ 2, -2 ] [ 1, 3 ]"
+      ],
+      "question": [
+        "Find the determinant.",
+        "[ 2, -2 ]",
+        "[ 1, 3 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-determinants-foundation",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result: 0"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "978252a687fbce1db73999d20874df168debefcef7db9009f58a32b9d2cf650a",
+      "id": "lebl-diffyqs-a-6-101-c",
+      "locator": "Exercise A.6.101(c), author source ap-linear-algebra.tex lines 6798-6859",
+      "match_expressions": [
+        "Find the determinant. [ 2, 2 ] [ 2, 2 ]"
+      ],
+      "question": [
+        "Find the determinant.",
+        "[ 2, 2 ]",
+        "[ 2, 2 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-determinants-foundation",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result: -6"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "2495f77905a3d79abc09ac7b9edc621964c3e21e47528f5224d7b8df1e9fccac",
+      "id": "lebl-diffyqs-a-6-101-d",
+      "locator": "Exercise A.6.101(d), author source ap-linear-algebra.tex lines 6798-6859",
+      "match_expressions": [
+        "Find the determinant. [ 2, 9, -11 ] [ 0, -1, 5 ] [ 0, 0, 3 ]"
+      ],
+      "question": [
+        "Find the determinant.",
+        "[ 2, 9, -11 ]",
+        "[ 0, -1, 5 ]",
+        "[ 0, 0, 3 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-determinants-foundation",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result: -3"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "ac474a5d3e4ace5ac678cc2f6365b1deb0e101cdc39529ae2662327e951019d9",
+      "id": "lebl-diffyqs-a-6-101-e",
+      "locator": "Exercise A.6.101(e), author source ap-linear-algebra.tex lines 6798-6859",
+      "match_expressions": [
+        "Find the determinant. [ 2, 1, 0 ] [ -2, 7, 3 ] [ 1, 1, 0 ]"
+      ],
+      "question": [
+        "Find the determinant.",
+        "[ 2, 1, 0 ]",
+        "[ -2, 7, 3 ]",
+        "[ 1, 1, 0 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-determinants-foundation",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result: 28"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "1975eb6d7196c1f2eb601bdd6691dad12ae2fc742a4ee2e6139cada1be0c3227",
+      "id": "lebl-diffyqs-a-6-101-f",
+      "locator": "Exercise A.6.101(f), author source ap-linear-algebra.tex lines 6798-6859",
+      "match_expressions": [
+        "Find the determinant. [ 5, 1, 3 ] [ 4, 1, 1 ] [ 4, 5, 1 ]"
+      ],
+      "question": [
+        "Find the determinant.",
+        "[ 5, 1, 3 ]",
+        "[ 4, 1, 1 ]",
+        "[ 4, 5, 1 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-determinants-foundation",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result: 16"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "ad7e7d487e3b13e4fac14c928e2bd2174152dd474ea87ce7a2ecadc8486939e3",
+      "id": "lebl-diffyqs-a-6-101-g",
+      "locator": "Exercise A.6.101(g), author source ap-linear-algebra.tex lines 6798-6859",
+      "match_expressions": [
+        "Find the determinant. [ 3, 2, 5, 7 ] [ 0, 0, 2, 0 ] [ 0, 4, 5, 0 ] [ 2, 1, 2, 4 ]"
+      ],
+      "question": [
+        "Find the determinant.",
+        "[ 3, 2, 5, 7 ]",
+        "[ 0, 0, 2, 0 ]",
+        "[ 0, 4, 5, 0 ]",
+        "[ 2, 1, 2, 4 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-determinants-foundation",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result: -24"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "d1cb1740f7abb56d2ae2a323971000da45778046d5e35da0f257955269201a36",
+      "id": "lebl-diffyqs-a-6-101-h",
+      "locator": "Exercise A.6.101(h), author source ap-linear-algebra.tex lines 6798-6859",
+      "match_expressions": [
+        "Find the determinant. [ 0, 2, 1, 0 ] [ 1, 2, -3, 4 ] [ 5, 6, -7, 8 ] [ 1, 2, 3, -2 ]"
+      ],
+      "question": [
+        "Find the determinant.",
+        "[ 0, 2, 1, 0 ]",
+        "[ 1, 2, -3, 4 ]",
+        "[ 5, 6, -7, 8 ]",
+        "[ 1, 2, 3, -2 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-determinants-foundation",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
+    },
+    {
+      "answer": [
+        "Result: -15"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "8a8c673aabed888ffe4db6999e951096a7695e3070f21f59e5b84891ffc75e50",
+      "id": "lebl-diffyqs-3-2-101",
+      "locator": "Exercise 3.2.101, author source ch-systems.tex lines 1482-1492",
+      "match_expressions": [
+        "Find the determinant. [ 1, 1, 1 ] [ 2, 3, -5 ] [ 1, -1, 0 ]"
+      ],
+      "question": [
+        "Find the determinant.",
+        "[ 1, 1, 1 ]",
+        "[ 2, 3, -5 ]",
+        "[ 1, -1, 0 ]"
+      ],
+      "review_note": "Original author task; exact numeric operands retained.",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-determinants-foundation",
+      "verification": "Independent exact symbolic result and structural matrix checks agree with separately computed rational key."
     }
   ],
-  "review_sha256": "ef69c02022b07c21eef03d168f8c8c37c214b84bb887230e30d77a8dc550b9f8",
+  "review_sha256": "41623230acb96610c2d02beda0634dad5aacb1923402fc50c94f5307a73c6673",
   "schema": 1,
   "sources": [
     {
@@ -10102,6 +13093,48 @@
       "description": "Compute exact sequence and sinusoidal outputs from finite filters and stated inputs.",
       "id": "eng-discrete-filter-output",
       "title": "Discrete-time filter output"
+    },
+    {
+      "branch": "linear-algebra",
+      "description": "Determinants of small numeric matrices across the foundational source tasks.",
+      "id": "bulk-determinants-foundation",
+      "title": "Exact determinants of order one to four"
+    },
+    {
+      "branch": "linear-algebra",
+      "description": "Exact inverses and singularity with identity residual.",
+      "id": "bulk-linear-inverse",
+      "title": "Matrix inverses"
+    },
+    {
+      "branch": "linear-algebra",
+      "description": "Recover a linear map from standard basis images and evaluate it.",
+      "id": "bulk-linear-mapping",
+      "title": "Linear maps and standard basis"
+    },
+    {
+      "branch": "linear-algebra",
+      "description": "Exact scaled sums and products, dimensions and undefined operations.",
+      "id": "bulk-linear-matrix-arith",
+      "title": "Vector and matrix arithmetic"
+    },
+    {
+      "branch": "linear-algebra",
+      "description": "Exact reduced echelon forms and pivot ranks.",
+      "id": "bulk-linear-rref",
+      "title": "Row reduction and rank"
+    },
+    {
+      "branch": "linear-algebra",
+      "description": "Euclidean norm and exact normalized direction vectors.",
+      "id": "bulk-vector-norm",
+      "title": "Vector magnitude and unit vectors"
+    },
+    {
+      "branch": "linear-algebra",
+      "description": "Exact inner products and projection with residual orthogonality.",
+      "id": "bulk-vector-projection",
+      "title": "Orthogonal vector projection"
     }
   ]
 }

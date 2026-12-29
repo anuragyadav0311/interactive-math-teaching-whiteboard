@@ -61,7 +61,7 @@ export function decodeBankCatalogue(value:unknown):BankCatalogue{
 }
 export function decodeBankSelection(value:unknown,query:{revision:string;topic:string;tier:BankTier;count:number;exclude_ids:string[]},catalogue:BankCatalogue):BankSelection{
   if(!exact(value,['schema_version','revision','topic','tier','requested','available','questions'])||value.schema_version!==1||value.revision!==query.revision||value.topic!==query.topic||value.tier!==query.tier||value.requested!==query.count||!count(value.available)||!Array.isArray(value.questions)||value.questions.length!==Math.min(value.available,query.count))return bad()
-  if(value.questions.some(q=>!exact(q,['id','question','answer','verification','review_note','locator','source'])||!slug(q.id)||query.exclude_ids.includes(q.id)||!catalogue.matching.some(m=>m.id===q.id&&m.topic===query.topic)||!lines(q.question)||!lines(q.answer)||!txt(q.verification)||!txt(q.review_note,512,true)||!txt(q.locator,180)||!safeSource(q.source))||!unique(value.questions.map(q=>q.id)))return bad()
+  if(value.questions.some(q=>!exact(q,['id','question','answer','verification','review_note','locator','source'])||!slug(q.id)||query.exclude_ids.includes(q.id)||!catalogue.matching.some(m=>m.id===q.id&&m.topic===query.topic)||!lines(q.question,12)||!lines(q.answer)||!txt(q.verification)||!txt(q.review_note,512,true)||!txt(q.locator,180)||!safeSource(q.source))||!unique(value.questions.map(q=>q.id)))return bad()
   const topic=catalogue.topics.find(t=>t.id===query.topic)
   if(!topic||value.available>topic.counts[query.tier])return bad()
   return value as unknown as BankSelection
