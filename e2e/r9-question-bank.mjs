@@ -8,7 +8,8 @@ import {readFileSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
 import {Stack,apiRequest,FRONTEND_DIR,sleep} from './lib/stack.mjs'
 const {chromium}=createRequire(join(FRONTEND_DIR,'package.json'))('playwright')
-const stack=new Stack(),checks=[],errors=[],on=!process.argv.includes('--off');let browser
+const stack=new Stack(),checks=[],errors=[],on=!process.argv.includes('--off'),indexed=process.argv.includes('--indexed');let browser
+const bankRequest=path=>path.endsWith(indexed?'/question-bank/v2':'/question-bank')
 const watchdog=setTimeout(async()=>{console.error('Question bank watchdog');try{await browser?.close();await stack.stop()}finally{process.exit(1)}},180000).unref()
 const check=(name,ok,details={})=>{console.log(ok?'PASS':'FAIL',name,JSON.stringify(details));assert(ok,name);checks.push(name)}
 const until=async(fn,label,ms=30000)=>{const end=performance.now()+ms;while(performance.now()<end){const x=await fn();if(x)return x;await sleep(40)}throw Error('Missing '+label)}
@@ -31,7 +32,7 @@ sys.stdout.buffer.write(b.getvalue())
 `])
 process.env.VITE_INKPLOT_ASSISTANCE_UI='1'
 try{
-  const env=stack.backendEnv.bind(stack);stack.backendEnv=()=>({...env(),ASSISTANCE_CORE:'1',ASSISTANCE_EXACT:'1',ASSISTANCE_CHECKED:'1',ASSISTANCE_PLOT:'1',ASSISTANCE_RECHECK:'1',ASSISTANCE_PLACE:'1',ASSISTANCE_HOSTED:'0',ASSISTANCE_IMAGE:'0',ASSISTANCE_INK:'1',ASSISTANCE_PRACTICE:'1',ASSISTANCE_QUESTION_BANK:on?'1':'0'})
+  const env=stack.backendEnv.bind(stack);stack.backendEnv=()=>({...env(),ASSISTANCE_CORE:'1',ASSISTANCE_EXACT:'1',ASSISTANCE_CHECKED:'1',ASSISTANCE_PLOT:'1',ASSISTANCE_RECHECK:'1',ASSISTANCE_PLACE:'1',ASSISTANCE_HOSTED:'0',ASSISTANCE_IMAGE:'0',ASSISTANCE_INK:'1',ASSISTANCE_PRACTICE:'1',ASSISTANCE_QUESTION_BANK:on?'1':'0',ASSISTANCE_QUESTION_BANK_INDEXED:indexed?'1':'0'})
   await stack.start({frontendMode:'fastapi'})
   browser=await chromium.launch({channel:'chrome',headless:true,args:['--disable-crash-reporter','--disable-breakpad']})
   const evidence=process.env.INKPLOT_BANK_EVIDENCE??join(stack.runDir,'question-bank');await mkdir(evidence,{recursive:true})
@@ -46,8 +47,8 @@ try{
     const ctx=await browser.newContext({viewport:{width:1440,height:960},reducedMotion:'reduce',acceptDownloads:true}),p=await ctx.newPage(),frames=[],requests=[],receipts=[]
     p.setDefaultTimeout(15000);p.on('pageerror',e=>errors.push(e.message))
     p.on('websocket',ws=>ws.on('framereceived',({payload})=>{if(typeof payload==='string')frames.push(payload)}))
-    p.on('request',r=>requests.push({path:new URL(r.url()).pathname,origin:new URL(r.url()).origin,method:r.method(),body:r.postData()}))
-    p.on('response',r=>{if(r.request().method()==='POST'&&r.url().endsWith('/assistance/v1/question-bank'))void r.json().then(v=>receipts.push(v)).catch(()=>{})})
+    p.on('request',r=>requests.push({path:new URL(r.url()).pathname,search:new URL(r.url()).search,origin:new URL(r.url()).origin,method:r.method(),body:r.postData()}))
+    p.on('response',r=>{if(r.request().method()==='POST'&&bankRequest(new URL(r.url()).pathname))void r.json().then(v=>receipts.push(v)).catch(()=>{})})
     await p.addInitScript(token=>localStorage.setItem('math-classroom-auth-token-v1',token),actor.access_token)
     await p.goto(stack.webUrl+'/classroom/'+room.room_code)
     await until(()=>frames.some(s=>JSON.parse(s).payload?.joinReady),'room ready')
@@ -55,7 +56,7 @@ try{
     return {p,frames,requests,receipts}
   }
   const teacher=await open(owner),student=await open(guest),p=teacher.p
-  check('student has no AI tools or private bank requests',await btn(student.p,'AI tools').count()===0&&student.requests.every(r=>!r.path.endsWith('/question-bank')))
+  check('student has no AI tools or private bank requests',await btn(student.p,'AI tools').count()===0&&student.requests.every(r=>!r.path.includes('/question-bank')))
   await p.bringToFront()
   await btn(p,'AI tools').click()
   await btn(p,'Practice questions').click()
@@ -63,13 +64,15 @@ try{
   await dialog.waitFor()
   if(!on){
     await btn(dialog,'By topic').waitFor()
-    check('default off preserves original practice mode with no bank discovery',await btn(dialog,'Question bank').count()===0&&teacher.requests.every(r=>!r.path.endsWith('/question-bank'))&&await btn(dialog,'By topic').getAttribute('aria-pressed')==='true')
+    check('default off preserves original practice mode with no bank discovery',await btn(dialog,'Question bank').count()===0&&teacher.requests.every(r=>!r.path.includes('/question-bank'))&&await btn(dialog,'By topic').getAttribute('aria-pressed')==='true')
   }else{
     const bank=dialog.getByRole('region',{name:'Source question bank'})
     await bank.getByLabel('Question bank topic').waitFor()
-    check('actual AI tools entry opens the source library first',await btn(dialog,'Question bank').getAttribute('aria-pressed')==='true'&&await bank.getByText('544 stored',{exact:true}).count()===1)
+    check('actual AI tools entry opens the source library first',await btn(dialog,'Question bank').getAttribute('aria-pressed')==='true'&&await bank.getByText(indexed?'608 stored':'544 stored',{exact:true}).count()===1)
+    if(indexed)check('indexed opening fetches compact metadata and topic pages only, not matching/source pages or legacy catalogue',teacher.requests.some(r=>r.path.endsWith('/question-bank/v2/topics'))&&teacher.requests.every(r=>!r.path.endsWith('/question-bank/v2/matching')&&!r.path.endsWith('/question-bank/v2/sources')&&!r.path.endsWith('/question-bank')))
     check('all six branches have actual authentic exercise coverage', (await bank.getByLabel('Question bank maths branch').locator('option').allTextContents()).filter(t=>/\([1-9][0-9]*\)$/.test(t)).length===6)
     const seeded=JSON.parse(readFileSync(new URL('../backend/app/assistance/question_bank_catalogue.json',import.meta.url),'utf8'))
+    if(indexed){const extra=JSON.parse(readFileSync(new URL('../backend/app/assistance/question_bank_packs/reviewed-author-64.json',import.meta.url),'utf8'));seeded.questions.push(...extra.questions);seeded.topics.push(...extra.topics)}
     const tiers=['Easy','Standard','Challenge']
     const branchLabels={'calculus':'Calculus','algebra':'Algebra & functions','linear-algebra':'Linear algebra & geometry','statistics':'Probability & statistics','proofs':'Proofs & discrete maths','engineering':'Engineering mathematics'}
     const options=await bank.getByLabel('Question bank maths branch').locator('option').allTextContents()
@@ -78,6 +81,7 @@ try{
     for(const branch of Object.keys(branchLabels)){
       await bank.getByLabel('Question bank maths branch').selectOption(branch)
       const topics=seeded.topics.filter(t=>t.branch===branch)
+      if(indexed)topics.sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0)
       const actual=await bank.getByLabel('Question bank topic').locator('option').allTextContents()
       assert.deepEqual(actual,topics.map(t=>t.title+' ('+seeded.questions.filter(q=>q.topic===t.id).length+')'))
       for(const t of topics){
@@ -116,6 +120,8 @@ try{
     await bank.getByLabel('Question bank maths branch').selectOption('engineering')
     await bank.getByText('Browse source library',{exact:true}).click()
     const imported=bank.getByRole('region',{name:'Imported source books'})
+    await imported.locator('article').first().waitFor()
+    if(indexed)check('source library is loaded only on explicit expansion via bounded indexed source page',teacher.requests.some(r=>r.path.endsWith('/question-bank/v2/sources')&&r.method==='GET'&&!r.body))
     const johnsonArticle=imported.locator('article').filter({hasText:'Fundamentals of Electrical Engineering I'});check('engineering source library exposes seven actual author titles and separate per-title counts',await imported.locator('article').count()===7&&await imported.getByText('19 stored',{exact:true}).count()===1&&await imported.getByText('16 stored',{exact:true}).count()===2&&await johnsonArticle.getByText('16 stored',{exact:true}).count()===1&&await johnsonArticle.getByText(/Don H. Johnson/).count()===1&&await imported.getByText('8 stored',{exact:true}).count()===2&&await imported.getByText('10 stored',{exact:true}).count()===1&&await imported.getByText('51 stored',{exact:true}).count()===1)
     await bank.getByText('Reference books (metadata only)',{exact:true}).click()
     const references=bank.getByRole('region',{name:'Engineering reference books'})
@@ -203,7 +209,42 @@ try{
     check('actual bulk teacher PDF preserves source license and private key',bt.includes('PRIVATE TEACHER KEY')&&bt.includes('Jiri Lebl')&&bt.includes('CC BY-SA 4.0')&&bt.includes('Exercise A.1.'))
     await btn(bank,'Preview student worksheet').click();const bsd=p.waitForEvent('download');await btn(p,'Download student worksheet PDF').click();const bsp=join(evidence,'bulk-lebl-student.pdf');await (await bsd).saveAs(bsp);const bst=execFileSync('pdftotext',[bsp,'-'],{encoding:'utf8'})
     check('actual bulk student export preserves source and omits private matrix result',bst.includes('Jiri Lebl')&&bst.includes('CC BY-SA 4.0')&&bst.includes('Exercise A.1.')&&!bst.includes('PRIVATE TEACHER KEY')&&!bst.includes('Result:'));await btn(p,'Back to teacher review').click();await btn(bank,'Allow previously retrieved exercises').click()
-    const baselinePosts=teacher.requests.filter(r=>r.method==='POST'&&r.path.endsWith('/question-bank')).length
+    if(indexed){
+      // This content belongs only to the separately reviewed 608 v2 corpus.
+      await bank.getByLabel('Question bank maths branch').selectOption('linear-algebra')
+      await bank.getByLabel('Question bank topic').selectOption('bulk-linear-system-solutions')
+      await bank.getByLabel('Question bank difficulty').selectOption('Challenge')
+      const li=teacher.receipts.length;await btn(bank,'Retrieve stored questions').click()
+      const lin=await until(()=>teacher.receipts[li],'complete independently checked system solutions')
+      check('v2 independently certified complete affine/inconsistent source systems retrieve without generation',lin.questions.length===4&&lin.questions.every(q=>q.source.author==='Jiří Lebl'&&q.topic==='bulk-linear-system-solutions'&&q.tier==='Challenge')&&lin.questions.some(q=>q.answer.join(' ').includes('All solutions:'))&&lin.questions.some(q=>q.answer.join(' ').includes('No solution:')))
+      await bank.getByText(/4 of 10 stored exercises retrieved/).waitFor()
+      await btn(bank,'Show private answer key').click();check('new complete system answer keys are privately rendered',await bank.getByLabel('Private checked answer').count()===4)
+      let dl=p.waitForEvent('download');await btn(bank,'Export private teacher review PDF').click();let fp=join(evidence,'indexed-systems-teacher.pdf');await (await dl).saveAs(fp)
+      let pdf=execFileSync('pdftotext',[fp,'-'],{encoding:'utf8'});check('new system teacher PDF contains complete checked solution and original attribution',pdf.includes('PRIVATE TEACHER KEY')&&pdf.includes('All solutions')&&pdf.includes('No solution')&&pdf.includes('Jiri Lebl'))
+      await btn(bank,'Preview student worksheet').click();dl=p.waitForEvent('download');await btn(p,'Download student worksheet PDF').click();fp=join(evidence,'indexed-systems-student.pdf');await (await dl).saveAs(fp);pdf=execFileSync('pdftotext',[fp,'-'],{encoding:'utf8'})
+      check('new system student PDF retains original author but neither private complete solution nor answer key',pdf.includes('Jiri Lebl')&&!pdf.includes('PRIVATE TEACHER KEY')&&!pdf.includes('All solutions:')&&!pdf.includes('No solution:'))
+      await btn(p,'Back to teacher review').click();await btn(bank,'Allow previously retrieved exercises').click()
+      await bank.getByLabel('Question bank maths branch').selectOption('calculus')
+      await bank.getByText('Browse source library',{exact:true}).click()
+      const boelkins=bank.getByRole('region',{name:'Imported source books'}).locator('article').filter({hasText:'Active Calculus Single Variable'})
+      await boelkins.waitFor()
+      check('Boelkins actual authored source is separately attributed with 21 checked stored exercises',await boelkins.getByText('21 stored',{exact:true}).count()===1&&await boelkins.getByText(/Matthew Boelkins/).count()===1)
+      await bank.getByText('Browse source library',{exact:true}).click()
+      await bank.getByLabel('Question bank topic').selectOption('bulk-calculus-rational-integrals')
+      await bank.getByLabel('Question bank difficulty').selectOption('Challenge')
+      const ci=teacher.receipts.length;await btn(bank,'Retrieve stored questions').click()
+      const calc=await until(()=>teacher.receipts[ci],'new checked real-domain antiderivatives')
+      check('three exact Boelkins rational-integral questions retain real poles and separate integration constants',calc.questions.length===3&&calc.questions.every(q=>q.source.author==='Matthew Boelkins'&&q.question.some(t=>t.includes('Exclude x ='))&&q.answer.some(t=>t.includes('connected open interval'))))
+      await bank.getByText(/3 of 10 stored exercises retrieved/).waitFor()
+      await btn(bank,'Show private answer key').click()
+      check('actual Boelkins checked antiderivatives appear only on teacher review',await bank.getByLabel('Private checked answer').count()===3)
+      dl=p.waitForEvent('download');await btn(bank,'Export private teacher review PDF').click();fp=join(evidence,'indexed-calculus-teacher.pdf');await (await dl).saveAs(fp);pdf=execFileSync('pdftotext',[fp,'-'],{encoding:'utf8'})
+      check('Boelkins teacher PDF includes the checked antiderivative and source license',pdf.includes('PRIVATE TEACHER KEY')&&pdf.includes('Antiderivative:')&&pdf.includes('Matthew Boelkins')&&pdf.includes('CC BY-SA 4.0'))
+      await btn(bank,'Preview student worksheet').click();dl=p.waitForEvent('download');await btn(p,'Download student worksheet PDF').click();fp=join(evidence,'indexed-calculus-student.pdf');await (await dl).saveAs(fp);pdf=execFileSync('pdftotext',[fp,'-'],{encoding:'utf8'})
+      check('Boelkins student PDF preserves real domain and author without revealing answer',pdf.includes('Exclude x =')&&pdf.includes('Matthew Boelkins')&&pdf.includes('CC BY-SA 4.0')&&!pdf.includes('PRIVATE TEACHER KEY')&&!pdf.includes('Antiderivative:'))
+      await btn(p,'Back to teacher review').click();await btn(bank,'Allow previously retrieved exercises').click()
+    }
+    const baselinePosts=teacher.requests.filter(r=>r.method==='POST'&&bankRequest(r.path)).length
     const baselineReceipts=teacher.receipts.length
     await bank.getByLabel('Question bank maths branch').selectOption('calculus')
     await bank.getByLabel('Question bank topic').selectOption('polynomial-derivatives')
@@ -226,18 +267,20 @@ try{
     check('real deflated PPTX reassembles split text runs and ignores notes/relationship URLs',excerpt==='PRIVATE PPTX CANARY\nQuadratic equation\nSolve: x^2 - 12*x + 27 = 0'&&!excerpt.includes('PRIVATE NOTES')&&!excerpt.includes('never-contact'))
     check('reader presents editable excerpt first and does not silently exclude',await bank.getByText(/exact exercise match excluded locally/).count()===0)
     await btn(bank,'Review and exclude literal matches').click()
+    await bank.getByText(/1 exact exercise match excluded locally/).waitFor()
+    if(indexed)check('actual local PPT matching streams all five bounded answer-free pages with no excerpt query or body',teacher.requests.filter(r=>r.path.endsWith('/question-bank/v2/matching')).length===Math.ceil(seeded.questions.length/128)&&teacher.requests.filter(r=>r.path.endsWith('/question-bank/v2/matching')).every(r=>r.method==='GET'&&!r.body&&!r.search.includes('PRIVATE')))
     check('local PowerPoint exact exercise matching excludes one reviewed source ID',await bank.getByText(/1 exact exercise match excluded locally/).count()===1)
     check('local topic suggestions can be reviewed without any request',await btn(bank,'Use Quadratic equations').count()===1)
     await btn(bank,'Use Quadratic equations').click()
     check('reviewed matching topic updates teacher filter',await bank.getByLabel('Question bank topic').inputValue()==='quadratic-equations')
-    check('filtering and slide text have not posted any bank request',teacher.requests.filter(r=>r.method==='POST'&&r.path.endsWith('/question-bank')).length===baselinePosts)
+    check('filtering and slide text have not posted any bank request',teacher.requests.filter(r=>r.method==='POST'&&bankRequest(r.path)).length===baselinePosts)
     await p.setViewportSize({width:390,height:844})
     check('narrow bank view fits and controls remain reachable',await dialog.evaluate(e=>e.scrollWidth<=e.clientWidth+2)&&await bank.getByRole('combobox').evaluateAll(e=>e.every(el=>el.getBoundingClientRect().height>=44)))
     await dialog.screenshot({path:join(evidence,'question-bank-mobile.png')})
     await btn(bank,'Retrieve stored questions').click()
     const first=await until(()=>teacher.receipts[baselineReceipts],'first bank receipt')
     check('five actual stored questions are returned with original citation and no generated practice job',first.questions.length===5&&first.available===8&&first.questions.every(q=>q.id.startsWith('wentworth-1904-72-')&&q.id!=='wentworth-1904-72-01')&&teacher.requests.every(r=>!(r.method==='POST'&&r.path.endsWith('/assistance/v1/practice'))))
-    const sent=JSON.parse(teacher.requests.filter(r=>r.method==='POST'&&r.path.endsWith('/question-bank'))[baselinePosts].body)
+    const sent=JSON.parse(teacher.requests.filter(r=>r.method==='POST'&&bankRequest(r.path))[baselinePosts].body)
     check('teacher excerpt is never transmitted: only exact excluded source id and filters',JSON.stringify(sent.exclude_ids)==='["wentworth-1904-72-01"]'&&!JSON.stringify(teacher.requests).includes('PRIVATE PPTX CANARY')&&!JSON.stringify(teacher.requests).includes('PRIVATE NOTES CANARY')&&!JSON.stringify(teacher.requests).includes('never-contact.example.invalid'))
     await btn(bank,'Show private answer key').click()
     check('teacher explicitly reveals five independently stored keys',await bank.getByLabel('Private checked answer').count()===5)
@@ -259,8 +302,8 @@ try{
     await btn(bank,'Generate original variants instead').click()
     check('fallback is explicitly chosen and leaves existing generator topic available',await btn(dialog,'Original variants').getAttribute('aria-pressed')==='true'&&await dialog.getByLabel('2. Topic').inputValue()==='quadratic-equations')
     check('clicking fallback alone generates nothing',teacher.requests.every(r=>!(r.method==='POST'&&r.path.endsWith('/assistance/v1/practice'))))
-    check('no external requests or participant bank exposure during review',teacher.requests.every(r=>!r.origin.includes('gutenberg')&&!r.origin.includes('wikimedia')&&!r.origin.includes('math.hkust.edu.hk')&&!r.origin.includes('jirka.org')&&!r.origin.includes('creativecommons.org')&&!r.origin.includes('never-contact.example.invalid'))&&student.requests.every(r=>!r.path.includes('/question-bank'))&&student.frames.every(f=>!f.includes('wentworth-1904')&&!f.includes('PRIVATE PPTX CANARY')&&!f.includes('PRIVATE NOTES CANARY')))
+    check('no external requests or participant bank exposure during review',teacher.requests.every(r=>!r.origin.includes('gutenberg')&&!r.origin.includes('wikimedia')&&!r.origin.includes('math.hkust.edu.hk')&&!r.origin.includes('jirka.org')&&!r.origin.includes('activecalculus.org')&&!r.origin.includes('creativecommons.org')&&!r.origin.includes('never-contact.example.invalid'))&&student.requests.every(r=>!r.path.includes('/question-bank'))&&student.frames.every(f=>!f.includes('wentworth-1904')&&!f.includes('PRIVATE PPTX CANARY')&&!f.includes('PRIVATE NOTES CANARY')))
   }
   check('no browser JavaScript errors',errors.length===0,{errors})
-  console.log(`Question bank browser: ${checks.length}/${checks.length} passed mode=${on?'on':'off'}`)
+  console.log(`Question bank browser: ${checks.length}/${checks.length} passed mode=${on?(indexed?'indexed':'on'):'off'}`)
 }finally{clearTimeout(watchdog);await browser?.close();await stack.stop()}

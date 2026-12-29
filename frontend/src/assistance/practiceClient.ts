@@ -265,11 +265,11 @@ function reset(){const hadHandles=handles.size>0;handles.clear();scope='';accoun
 function tab(){const current=getSessionGeneration();if(generation!==current){reset();scope=createPrivateTabScope();generation=current}return {scope,generation}}
 subscribeSession(()=>reset())
 const key=(room:string)=>room.toUpperCase()
-function capability(value:unknown){return obj(value)&&(exact(value,['schema_version','practice'])||exact(value,['schema_version','practice','question_bank'])&&value.question_bank===true)&&value.schema_version===1&&value.practice===true}
-export async function practiceFeatures(room:string):Promise<{practice:boolean;questionBank:boolean}>{
+function capability(value:unknown){return obj(value)&&(exact(value,['schema_version','practice'])||exact(value,['schema_version','practice','question_bank'])&&value.question_bank===true||exact(value,['schema_version','practice','question_bank','question_bank_indexed'])&&value.question_bank===true&&value.question_bank_indexed===true)&&value.schema_version===1&&value.practice===true}
+export async function practiceFeatures(room:string):Promise<{practice:boolean;questionBank:boolean;questionBankIndexed?:boolean}>{
   const t=tab(),value=await apiRequest<unknown>(path(room),{cache:'no-store'})
   const practice=capability(value)&&isSessionCurrent(t.generation)
-  return {practice,questionBank:practice&&obj(value)&&value.question_bank===true}
+  return {practice,questionBank:practice&&obj(value)&&value.question_bank===true,...(practice&&obj(value)&&value.question_bank_indexed===true?{questionBankIndexed:true}:{})}
 }
 export async function practiceCapability(room?:string):Promise<boolean>{
   const t=tab()

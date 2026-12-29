@@ -29,6 +29,7 @@ SOURCE = ROOT / "docs/question-bank/reviewed-exercises.json"
 OUTPUT = ROOT / "backend/app/assistance/question_bank_catalogue.json"
 # Rights approval is explicitly bound to the reviewed historical editions.
 APPROVED = {
+    "boelkins-active-calculus-2e-2025": (2025,"https://creativecommons.org/licenses/by-sa/4.0/","https://activecalculus.org/single/"),
     "johnson-ee-2016": (2016, "https://creativecommons.org/licenses/by/1.0/", "https://www.ece.rice.edu/~dhj/courses/elec241/col10040.pdf"),
     # Exact Don H. Johnson author-origin 2016 PDF; section 5.17 is CC BY 1.0.
     # Current public-domain dedication explicitly permits unlimited reuse of
@@ -114,8 +115,9 @@ def read_json(path):
 
 class Math:
     """Strict bounded arithmetic AST; no eval, sympify strings or user input."""
-    def __init__(self, positive, *, allow_complex=False):
+    def __init__(self, positive, *, allow_complex=False, functions=None):
         self.allow_complex=allow_complex
+        self.functions=FUN if functions is None else functions
         require(type(positive) is list and len(positive)<=6 and all(
             type(k) is str and NAME.fullmatch(k) for k in positive) and
             len(set(positive))==len(positive),"Invalid positive-domain variables")
@@ -164,8 +166,8 @@ class Math:
                 if poles and b.is_negative: self.denominators.append(a)
                 require(a!=0 or not b.is_negative,"Undefined power")
                 return a**b
-            if isinstance(n,ast.Call) and isinstance(n.func,ast.Name) and n.func.id in FUN and len(n.args)==1 and not n.keywords:
-                return FUN[n.func.id](go(n.args[0]))
+            if isinstance(n,ast.Call) and isinstance(n.func,ast.Name) and n.func.id in self.functions and len(n.args)==1 and not n.keywords:
+                return self.functions[n.func.id](go(n.args[0]))
             raise ReviewError("Formula uses unsupported syntax")
         result=build(node.body)
         require(not result.has(s.zoo,s.oo,-s.oo,s.nan),"Nonfinite formula")
@@ -1107,9 +1109,202 @@ def bulk_linear_verify(row,topic):
         'question':prompt,'answer':keys,'verification':method,'review_note':row['note'],'fingerprint':fingerprint('bulk-linear-exact',fs),'match_expressions':[' '.join(prompt)]}
 
 
+def _linear_span_origins():
+    path=ROOT/'docs/question-bank/next-linear-span-authored-review.json'
+    require(hashlib.sha256(path.read_bytes()).hexdigest()=='c9b232f884709f74b5db4424f730e91853301dda26544a4733107528745947f6','Exact authored linear review receipt changed')
+    doc=read_json(path);out={}
+    for record in doc['verified_review_only']:
+        locator=record['source_locator']+', author source '+record['source_path']+' lines '+str(record['start_line'])+'-'+str(record['end_line'])
+        require(locator not in out and record['source_commit']=='27b9e725d757eb61dccb38dcb7e1a3cbe7250799' and record['source_id']=='lebl-diffyqs-2026' and record['active'] is False,'Invalid authored linear receipt')
+        out[locator]=record
+    return out
+
+
+def bulk_linear_span_verify(row,topic):
+    """Second strict certificate for precisely reviewed original numeric tasks."""
+    require(row['source_id']=='lebl-diffyqs-2026' and row['note']=='Original author task; exact numeric operands retained.' and not row['variables'] and not row['positive'],'Exact authored linear source required')
+    require(len(row['expressions'])==2 and len(row['expected'])==1,'Invalid source task shape')
+    op,raw=row['expressions']
+    source=_linear_span_origins().get(row['locator'])
+    require(source is not None and op==source['operation'],'Unknown exact authored task locator')
+    operands=json.loads(text(raw),object_pairs_hook=no_duplicate_pairs)
+    require(operands==source['operands'],'Authored task operands differ')
+    key=json.loads(text(row['expected'][0]),object_pairs_hook=no_duplicate_pairs)
+    m=Math([])
+    def scalar(v):
+        require(type(v) is str and re.fullmatch(r'-?[0-9]+(?:/[1-9][0-9]*)?',v),'Nonliteral rational')
+        x=m.parse(v);require(x.is_Rational and x.is_finite,'Nonrational literal');return x
+    def matrix(rows):
+        require(type(rows) is list and 1<=len(rows)<=4 and all(type(r) is list and 1<=len(r)<=4 and len(r)==len(rows[0]) for r in rows),'Invalid bounded matrix shape')
+        return s.Matrix([[scalar(x) for x in r] for r in rows])
+    def vector(values):
+        require(type(values) is list and 1<=len(values)<=4,'Invalid bounded vector')
+        return s.Matrix([scalar(v) for v in values])
+    def row_basis(rows,n):
+        require(type(rows) is list and len(rows)<=n,'Invalid bounded basis')
+        vs=[vector(r) for r in rows];require(all(v.rows==n for v in vs),'Basis dimension differs')
+        return s.Matrix.hstack(*vs) if vs else s.zeros(n,0)
+    def same(a,b):return a.shape==b.shape and all(equal(x,y) for x,y in zip(a,b,strict=True))
+    def fmt(v):return '('+', '.join(str(x) for x in v)+')'
+    def rows_fmt(A):return ['[ '+', '.join(str(A[i,j]) for j in range(A.cols))+' ]' for i in range(A.rows)]
+    def strict_int(v,w):return type(v) is int and v==w
+    def equations(A,b,names):
+        answer=[]
+        for i in range(A.rows):
+            terms=[]
+            for j,name in enumerate(names):
+                c=A[i,j]
+                if not c:continue
+                atom=('' if abs(c)==1 else str(abs(c))+'*')+name
+                terms.append(('-' if c<0 else '+' if terms else '',atom))
+            expression=''.join((' - ' if sign=='-' and k else '-' if sign=='-' else ' + ' if sign=='+' else '')+atom for k,(sign,atom) in enumerate(terms)) or '0'
+            answer.append(expression+' = '+str(b[i]))
+        return answer
+    method='Separate exact rational source review and symbolic rank/residual certificate.'
+    if op in ('system','inverse-system'):
+        exact_keys(operands,'A b variables');A=matrix(operands['A']);b=vector(operands['b']);names=operands['variables']
+        require(A.rows==b.rows and type(names) is list and len(names)==A.cols and len(set(names))==A.cols and all(re.fullmatch(r'[a-z](?:_[1-4])?',x) for x in names),'Invalid exact system')
+        rank=A.rank();aug=A.row_join(b).rank()
+        require(strict_int(key.get('rank'),rank) and strict_int(key.get('augmented_rank'),aug),'System rank certificate differs')
+        if aug>rank:
+            exact_keys(key,'kind rank augmented_rank');require(op=='system' and key['kind']=='no-solution' and s.linsolve((A,b))==s.EmptySet,'Inconsistent system certificate differs')
+            answers=[f'No solution: rank(A) = {rank}; rank([A|b]) = {aug}.']
+        else:
+            exact_keys(key,'kind rank augmented_rank free_columns null_basis particular')
+            _,pivots=A.rref();free=[j for j in range(A.cols) if j not in pivots]
+            require(key['free_columns']==free and key['kind']==('affine-family' if free else 'unique'),'Complete solution classification differs')
+            P=vector(key['particular']);N=row_basis(key['null_basis'],A.cols)
+            require(P.rows==A.cols and same(A*P,b) and N.cols==len(free) and N.rank()==len(free) and same(A*N,s.zeros(A.rows,N.cols)), 'Incomplete or wrong solution family')
+            require(all(P[j]==0 for j in free) and all(N[j,k]==(1 if i==k else 0) for i,j in enumerate(free) for k in range(N.cols)),'Free-variable parameterization differs')
+            if op=='inverse-system':
+                require(A.rows==A.cols and rank==A.cols and same(A.inv()*b,P),'Inverse solution differs')
+            if free:
+                answers=['Variable order: '+', '.join(names)+'.','All solutions: '+fmt(P)+' + '+' + '.join('t'+str(k+1)+'*'+fmt(N[:,k]) for k in range(N.cols))+'.','The parameters are arbitrary real numbers.']
+            else:answers=[', '.join(v+' = '+str(x) for v,x in zip(names,P,strict=True))]
+        prompt=['Solve the linear system'+(' using the inverse of its coefficient matrix.' if op=='inverse-system' else '.'),*equations(A,b,names)]
+        matches=prompt[1:];normalized=[]
+        for i in range(A.rows):
+            data=[*list(A.row(i)),b[i]];scale=next((v for v in data if v),s.S.One);normalized.append(tuple(str(x/scale) for x in data))
+        finger=['system',sorted(normalized)]
+        method='Independent exact row/augmented rank, complete free-variable family, original residuals'+(' and inverse multiplication.' if op=='inverse-system' else ' and basis dimension.')
+    elif op in ('basis','span','gram-schmidt'):
+        exact_keys(operands,'source_vectors');A=matrix(operands['source_vectors']).T;exact_keys(key,'basis dimension');N=row_basis(key['basis'],A.rows);rank=A.rank()
+        require(strict_int(key['dimension'],rank) and N.cols==rank and N.rank()==rank and A.row_join(N).rank()==rank,'Wrong basis or span dimension')
+        if op in ('basis','span'):
+            require(all(any(same(N[:,j],A[:,k]) for k in range(A.cols)) for j in range(N.cols)),'Basis must be a source subset')
+        else:
+            require(rank==A.cols and all((N[:,i].T*N[:,j])[0]==0 for i in range(N.cols) for j in range(i)),'Not a full orthogonal basis')
+            expected=s.GramSchmidt([A[:,j] for j in range(A.cols)])
+            require(all(same(N[:,j],expected[j]) for j in range(N.cols)),'Gram–Schmidt sequence differs')
+        title={'basis':'Find a basis of the subspace spanned by these vectors.','span':'Find a linearly independent subset with the same span.','gram-schmidt':'Use Gram-Schmidt to find an orthogonal basis for the span.'}[op]
+        matches=[fmt(A[:,j]) for j in range(A.cols)];prompt=[title,*matches]
+        answers=['Basis: '+', '.join(fmt(N[:,j]) for j in range(N.cols))+'.','Dimension: '+str(rank)+'.']
+        finger=[op,[[str(x) for x in A[:,j]] for j in range(A.cols)]]
+        method='Independent rank, span equality and source-subset certificate.' if op!='gram-schmidt' else 'Independent exact Gram-Schmidt computation, full span and pairwise orthogonality.'
+    elif op=='kernel':
+        exact_keys(operands,'A');exact_keys(key,'basis nullity');A=matrix(operands['A']);N=row_basis(key['basis'],A.cols);nullity=A.cols-A.rank()
+        require(strict_int(key['nullity'],nullity) and N.cols==nullity and N.rank()==nullity and same(A*N,s.zeros(A.rows,nullity)),'Wrong or incomplete nullspace basis')
+        require(len(A.nullspace())==nullity,'Independent nullspace dimension differs')
+        matches=rows_fmt(A);prompt=['Find a basis of the nullspace of A.',*matches]
+        answers=['Nullspace basis: '+(', '.join(fmt(N[:,j]) for j in range(N.cols)) if nullity else 'empty')+'.','Nullity: '+str(nullity)+'.'];finger=[op,A.tolist()]
+        method='Independent nullspace dimension, rank-nullity, zero residuals and full independent basis.'
+    elif op=='rank-nullity':
+        exact_keys(operands,'rows columns column_space_dimension target');exact_keys(key,'rank nullity result')
+        rows,cols,rank=operands['rows'],operands['columns'],operands['column_space_dimension']
+        require(all(type(v) is int and 0<v<=100 for v in (rows,cols,rank)) and rank<=min(rows,cols),'Invalid rank-nullity premise')
+        nullity=cols-rank;targets={'Rank of $A$.':('Find the rank of A.',rank),'Nullity of $A$.':('Find the nullity of A.',nullity),
+            'Dimension of the row space of $A$.':('Find the dimension of the row space of A.',rank),'Dimension of the nullspace of $A$.':('Find the dimension of the nullspace of A.',nullity),
+            'Size of the maximum subset of linearly independent rows of $A$.':('Find the largest number of linearly independent rows of A.',rank)}
+        require(operands['target'] in targets,'Unknown original rank-nullity task')
+        task,value=targets[operands['target']];require(strict_int(key['rank'],rank) and strict_int(key['nullity'],nullity) and strict_int(key['result'],value),'Rank-nullity answer differs')
+        premise=f'A is a {rows} by {cols} matrix with column-space dimension {rank}.'
+        prompt=[premise,task];matches=prompt;answers=['Result: '+str(value)+'.',f'Rank = {rank}; nullity = {cols} - {rank} = {nullity}.']
+        finger=[op,rows,cols,rank,operands['target']]
+        method='Exact row/column rank equality and rank-nullity identity from the stated premises.'
+    else:raise ReviewError('Unsupported exact linear source task')
+    require(len(prompt)<=12 and len(answers)<=10 and 1<=len(matches)<=4 and all(text(t) for t in prompt+answers+matches),'Source task exceeds reviewed presentation bound')
+    return {'id':row['id'],'source_id':row['source_id'],'locator':row['locator'],'topic':row['topic'],'branch':topic['branch'],'tier':row['tier'],
+        'question':prompt,'answer':answers,'verification':method,'review_note':'','fingerprint':fingerprint('bulk-linear-span',json.loads(json.dumps(finger,default=str))),'match_expressions':matches}
+
+
+def _boelkins_origins():
+    path=ROOT/'docs/question-bank/next-active-calculus-review.json'
+    require(hashlib.sha256(path.read_bytes()).hexdigest()=='e8aad530297711102211d694f3d09662fb0cfad74eb46ccaded0adb1cd725ba7','Exact authored calculus review receipt changed')
+    doc=read_json(path);out={}
+    for record in doc['verified_review_only']:
+        locator=record['source_path']+' '+record['source_locator']+' evaluation '+record['id'].split('-')[-1]
+        require(locator not in out and record['source_commit']=='7a1df88a01aee7e55922bff1513ca2019c0e5af5' and record['active'] is False,'Invalid author calculus receipt')
+        out[locator]=record
+    return out
+
+
+def boelkins_integral_verify(row,topic):
+    """Real-domain antiderivatives of exact previously reviewed source parts."""
+    require(row['source_id']=='boelkins-active-calculus-2e-2025' and row['variables']==['x'] and not row['positive'] and row['note']=='Original author evaluation subpart; explicit real domain.','Exact author calculus source required')
+    require(len(row['expressions'])==2 and len(row['expected'])==1,'Invalid authored integral certificate')
+    origin=_boelkins_origins().get(row['locator'])
+    require(origin is not None and row['id']==origin['id'] and row['expressions']==[origin['normalized_integrand'],origin['real_domain']],'Authored integrand or domain differs')
+    # Absolute value and radical are scoped to these exact reviewed source
+    # tasks; no broader existing certificate grammar or runtime input changes.
+    m=Math([],functions={**FUN,'sqrt':s.sqrt,'Abs':s.Abs});x=m.symbol('x')
+    f=m.parse(row['expressions'][0]);A=m.parse(row['expected'][0])
+    require(f.free_symbols<={x} and A.free_symbols<={x},'Unexpected calculus variable')
+    domain=origin['real_domain'];abs_logs=[v for v in A.atoms(s.log) if v.args[0].func==s.Abs]
+    # Work on connected open real intervals. A real log|g| has derivative
+    # g'/g exactly where g is differentiable and nonzero; prove domain equality
+    # separately before using the formal log derivative.
+    if domain.startswith('x != '):
+        cases=[(s.tan(x),s.sec(x),'x != pi/2 + k*pi (k integer)','cos(x)'),
+               (s.cot(x),s.csc(x),'x != k*pi (k integer)','sin(x)'),
+               (s.sec(x),s.sec(x)+s.tan(x),'x != pi/2 + k*pi (k integer)','cos(x)'),
+               (s.csc(x),s.csc(x)+s.cot(x),'x != k*pi (k integer)','sin(x)')]
+        expected=next((v for v in cases if equal(f,v[0]) and domain==v[2]),None)
+        require(expected is not None and len(abs_logs)==1 and equal(abs_logs[0].args[0].args[0],expected[1]),'Unexpected trigonometric log-absolute domain')
+        g=abs_logs[0].args[0].args[0]
+        # For sec/csc, denominators are nonzero in the stated intervals.
+        # For sec+tan or csc+cot, the unit-circle identities prove that a
+        # zero numerator implies a zero denominator, already excluded.
+        require(equal(s.trigsimp(g* (s.cos(x) if expected[3]=='cos(x)' else s.sin(x))),1 if g in (s.sec(x),s.csc(x)) else 1+(s.sin(x) if expected[3]=='cos(x)' else s.cos(x))),'Trig domain identity differs')
+        formal=A.xreplace({abs_logs[0]:s.log(g)})
+        require(equal(s.trigsimp(s.diff(formal,x)-f),0),'Trig antiderivative differs')
+        domain_line='Work on each open interval with '+expected[3]+' != 0.'
+        method='Exact differentiation of log|g| on the complete nonzero trigonometric domain; unit-circle identities prove no additional zeros.'
+    elif abs_logs:
+        denominator=s.denom(s.cancel(f));roots=s.solveset(denominator,x,domain=s.S.Reals)
+        require(isinstance(roots,s.FiniteSet) and 1<=len(roots)<=4,'Unknown real rational integral poles')
+        log_roots=s.FiniteSet();substitutions={}
+        for v in abs_logs:
+            g=v.args[0].args[0];poly=s.Poly(g,x)
+            require(poly.degree()==1 and all(c.is_Rational for c in poly.all_coeffs()),'Nonlinear absolute-log argument not approved')
+            zeros=s.solveset(g,x,domain=s.S.Reals);require(isinstance(zeros,s.FiniteSet) and len(zeros)==1,'Invalid log zero')
+            log_roots=log_roots.union(zeros);substitutions[v]=s.log(g)
+        fd=s.calculus.util.continuous_domain(f,x,s.S.Reals);ad=s.calculus.util.continuous_domain(A,x,s.S.Reals)
+        require(log_roots==roots and fd==ad==s.Complement(s.S.Reals,roots) and str(fd)==domain,'Rational poles/log domain differs')
+        require(equal(s.diff(A.xreplace(substitutions),x),f),'Rational antiderivative differs')
+        domain_line='Exclude x = '+', '.join(str(r) for r in sorted(roots,key=s.default_sort_key))+'; use each connected interval.'
+        method='Exact rational poles equal the zeros of the real log-absolute arguments; independent derivative on every open interval.'
+    else:
+        fd=s.calculus.util.continuous_domain(f,x,s.S.Reals);ad=s.calculus.util.continuous_domain(A,x,s.S.Reals)
+        require(fd==ad and str(fd)==domain and str(fd.interior)==origin['verified_open_intervals'],'Original antiderivative real/open domain differs')
+        require(equal(s.diff(A,x),f),'Exact derivative differs')
+        options={'Reals':'Work over the real numbers.','Interval(1, oo)':'Work on x > 1; the integrand also has endpoint x = 1.',
+            'Union(Interval(-oo, -1), Interval(1, oo))':'Work on each of x < -1 and x > 1; endpoints are in the integrand domain.',
+            'Union(Interval.open(-oo, 0), Interval.open(0, oo))':'Work on each interval with x != 0.'}
+        require(domain in options,'Unapproved calculus domain presentation')
+        domain_line=options[domain]
+        method='Exact symbolic derivative equals the authored integrand on the complete verified real open domain.'
+    prompt=['Find the indefinite integral with respect to x.',decimal_display(row['expressions'][0]),domain_line]
+    answers=['Antiderivative: '+decimal_display(row['expected'][0])+' + C']
+    if domain!='Reals':answers.append('The integration constant is independent on each connected open interval.')
+    return {'id':row['id'],'source_id':row['source_id'],'locator':row['locator'],'topic':row['topic'],'branch':topic['branch'],'tier':row['tier'],
+        'question':prompt,'answer':answers,'verification':method,'review_note':'','fingerprint':fingerprint('antiderivative',[canonical(f,[x])]),'match_expressions':[decimal_display(row['expressions'][0])]}
+
+
 def verify(row, topic):
     kind=row["kind"]
     if kind=="bulk-linear-exact":return bulk_linear_verify(row,topic)
+    if kind=="bulk-linear-span":return bulk_linear_span_verify(row,topic)
+    if kind=="boelkins-domain-antiderivative":return boelkins_integral_verify(row,topic)
     if kind in SIGNAL_KINDS:return signal_verify(row,topic)
     if kind in ENGINEERING_KINDS:return engineering_verify(row,topic)
     if kind in FINITE_KINDS:return finite_verify(row,topic)
@@ -1367,9 +1562,11 @@ def compile_bank(doc):
                 "Source edition/right is not explicitly approved")
         expected_rights=("CC BY 1.0 Generic; adapted question, independently prepared key; https://creativecommons.org/licenses/by/1.0/" if k=="johnson-ee-2016" else
                          "CC BY 3.0 Hong Kong; adapted question, independently prepared key; https://creativecommons.org/licenses/by/3.0/hk/" if k in {"chasnov-ode-2022","chasnov-numerical-2022","chasnov-matrix-2022","chasnov-vector-2022"} else
-                         "CC BY-SA 4.0 International; adapted question and checked key licensed CC BY-SA 4.0; https://creativecommons.org/licenses/by-sa/4.0/" if k in {"lebl-ca-2026","lebl-diffyqs-2026"} else
+                         "CC BY-SA 4.0 International; adapted question and checked key licensed CC BY-SA 4.0; https://creativecommons.org/licenses/by-sa/4.0/" if k in {"lebl-ca-2026","lebl-diffyqs-2026","boelkins-active-calculus-2e-2025"} else
                          "Public domain; explicit publisher dedication" if k=="lane-web-2" else "Public domain in the USA; underlying historical work")
         require(row["rights"]==expected_rights, "Unknown source-rights declaration")
+        if k=="boelkins-active-calculus-2e-2025":
+            require((row["title"],row["author"],row["edition"])==("Active Calculus Single Variable","Matthew Boelkins","Second edition, 2025, pinned official author repository"),"Incorrect exact author calculus edition")
         if k=="johnson-ee-2016":
             require((row["title"],row["author"],row["edition"])==(
                 "Fundamentals of Electrical Engineering I","Don H. Johnson",

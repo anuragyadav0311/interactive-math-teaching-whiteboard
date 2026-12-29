@@ -1,0 +1,134 @@
+# Versioned reviewed question library: indexed v2
+
+The existing v1 catalogue, compiler input and SHA pin remain exactly 544
+questions / 73 topics / 15 source works. This separate candidate contains
+608 verified records / 82 topics / 16 actual source works in v2:
+544 unchanged record objects plus 64 independently reviewed authored
+exercise parts (43 Jiří Lebl, 21 Matthew Boelkins). This is not the entire
+853-unit pending source inventory, a claim all textbooks were ingested, or
+a generated-question count. Raw pending material is never served.
+
+## Reviewed corpus and exact evidence
+
+- Base exact reviewed catalogue SHA
+  `c3688f8a50482491ab3b71133ef3a6e19eed4acd696f3cead165d4d72a6886ac`.
+- New independently verified review input
+  `indexed-v2-review-64.json`, SHA
+  `547332180f570208eb4a392e0ee69b3e84ab3a62d3685f9a4688391b0508f65f`.
+- Exact compiled extension `reviewed-author-64.json`, SHA
+  `8ad8c96c6b50db01c00580722f37bb4f7c5e0ef160d0e8e17ba464819d23d590`.
+- Two-pack manifest revision
+  `e5fa89d1cf90f86a76bc77a1ee6de674288fb4c19f416063cb732e389b2da932`.
+- All previous 544 record objects, 73 topics and 15 source metadata rows
+  individually unchanged. Full merged review 608 records, zero equivalent
+  duplicates, exact merged review SHA
+  `08b6bdb18af778c9b75d4cf658e0034d1ed3e38ed43f3b8bc45ecf2a3fc90dbe`.
+- Independent second compiler: 64 incorrect answer mutations plus three
+  source/locator controls refused, exact source receipt bindings. Structural
+  difficulty additions: Easy11, Standard37, Challenge16; not empirical student
+  calibration.
+- The source data from *Notes on Diffy Qs* 6.12 by Jiří Lebl, and
+  *Active Calculus Single Variable* second edition 2025 by Matthew Boelkins,
+  is licensed CC BY-SA 4.0, including adapted questions and checked keys;
+  exact original locators and attribution retained. See the two prior
+  independently checked review receipts and author source manifests.
+  No protected commercial textbook bank, generated variant or unreviewed
+  author correction is included.
+
+`build_next_indexed_pack.py` prepares new standalone review and compiled
+candidate files with exclusive creation. The exact author source review
+receipts are pinned in the compiler. For review, `stage_pack.py` verifies
+combined source and excludes any equivalent duplicate. The runtime manifest
+is updated deliberately and separately, never automatically by the curator.
+
+## Index and deployment boundaries
+
+`ASSISTANCE_QUESTION_BANK_INDEXED=1` is an additional explicit capability on
+the existing core/exact/checked/practice/question-bank flags. It is **off by
+default**; no snapshot or migration of the user/account DB. The legacy
+question bank endpoint and original-variant generator remain available.
+No system installs, hosted model calls, teacher/student materials or external
+fetches are necessary. Do not enable in production merely because local or
+hosted CI passes; local synthetic preview activation is a separate decision.
+
+The offline reviewed-pack engine is shared with the backend. The existing
+docs CLI remains an offline wrapper. The checked-in manifest pins each
+compiled file and byte count, with no raw staging or user-controlled path.
+When the optional indexed route is first used, a worker thread prepares a
+single process-private temporary SQLite from the pinned pack files. Only
+after integrity, FK, unique source-locator/id/fingerprint, source/topic usage,
+revision and content checks is a read-only immutable descriptor retained.
+Generated database hash is streamed once, validated before serving; subsequent
+opens check exact immutable file identity and metadata and use query-only,
+trusted-schema-off connections. Temporary copied packs are removed after
+verification; the existing authoritative tracked source files are not changed.
+There is no binary DB in source control. A failure is explicit 503; no silent
+downgrade to v1, stale data or generated variants. The per-process temporary DB
+is bounded by 512 MB, and source packs by manifest caps (100 packs / 2 MB
+each, up to 3,000 records each, total 100,000 rows / 2,000 topics / 1,000
+sources). These are maximum software bounds, not real verified content or
+large-scale performance claims. Future worker deployments should account for
+the index footprint per process; if needed prebuild and verify an immutable
+operator deployment artifact under a separate release design.
+
+## Exact v2 wire contract
+
+All paths remain owner-only in the existing private practice route group
+`/rooms/{room}/assistance/v1/question-bank/v2`:
+
+- GET root: schema version 2, manifest revision, total count/source/topic
+  counts, six branch counts, bounded page limits. No answer or matching list.
+- GET `/topics`: revision, optional branch, strict keyset after cursor,
+  limit 1–100. Only topic metadata and tier counts.
+- GET `/sources`: revision, strict keyset cursor, limit 1–100. Only verified
+  source metadata and branch counts.
+- GET `/matching`: revision, optional exact topic, strict keyset cursor,
+  limit 1–128. Only stored question ID, topic and answer-free literal
+  expressions. No question key, teacher text, PPT, board, student data.
+- POST root: exact schema_version=2, revision, topic, tier, count 1–10 and
+  at most 256 distinct reviewed exclusion IDs. Every known ID is resolved
+  against the exact immutable index; unknown IDs, invalid scope/cursor,
+  duplicate or unknown request keys fail closed. The response includes exact
+  revision/topic/tier, requested and eligible count, bounded checked question
+  records with topic/tier membership and source attribution, private keys.
+  Older revisions explicitly return 409, never mixed packs.
+
+Fresh current room ownership, membership, saved-lesson lifecycle and token
+version are checked before and after each worker operation; any changed flag
+or identity discards the result before JSON response. Same no-store headers
+and private endpoints as v1. Students, writers, unrelated accounts and
+unauthenticated users never receive even answer-free metadata.
+
+## Teacher UI and local-only matching
+
+The same practice dialog selects indexed v2 only if explicit capability is
+present. Initial open requests compact branch counts and bounded topic
+metadata, never every question or matching token. Source metadata loads only
+when the teacher expands the source library. Ordinary direct selection does
+not require the full matching catalogue. Strict version-aware decoders check
+all metadata totals, ascending cursors, response count, exact topic/tier,
+unique IDs and exclusions, checked answer bounds and reviewed source link
+policy. Source display and student/teacher PDF attribution remain unchanged.
+
+If the teacher explicitly chooses to review local text/PPT examples, the
+browser reads the PPT locally using the existing bounded parser, streams the
+answer-free matching pages one at a time, matches literal formulas in memory,
+and only applies exclusions after complete successful scan. It can cancel;
+no partial exclusion is applied. Only selected reviewed IDs later cross the
+private retrieval API. The teacher excerpt and PPT bytes are never uploaded,
+and neither a hidden notes part nor external relationship is fetched. The
+existing 256-exclusion safety boundary is explicit; if reached, the teacher
+can clear prior history or use a narrower selection. No silent truncation.
+
+## Verification requirements
+
+Focused role/API, read-only seal tamper, stale/cross-topic cursor, full exact
+608 retrieval and second-set exclusions, source/answer-free page equivalence
+including all 82 topic x 3 tiers, wrong-source/wrong-key controls; client
+strict decoding, session revocation and cancellation; real compiled browser
+both v2 and v1/off modes, actual teacher/student and narrow UI, actual student
+and private review PDF content and rights. Full SQLite/PostgreSQL, frontend
+and ordinary hosted CI before considering source ready. This document records
+design and exact candidate source only; final run receipts must distinguish
+completed checks from outstanding acceptance. Model/OCR/physical Windows
+acceptance and broader raw/source curation remain independently deferred.

@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react'
 import {Icon} from '../components/ui/Icon.tsx'
 import {getSessionGeneration,isSessionCurrent} from '../services/session.ts'
-import {questionBankCatalogue,retrieveBank,matchLocalExcerpt,bankTiers,type BankCatalogue,type BankSelection,type BankTier} from './questionBankClient.ts'
+import {questionBankCatalogue,questionBankCurrentRevision,indexedSourceSummary,retrieveBank,matchLocalExcerpt,matchIndexedLocalExcerpt,bankTiers,type BankCatalogue,type BankSelection,type BankTier} from './questionBankClient.ts'
 import {downloadStudentWorksheet,downloadTeacherKey} from './practicePublicationPdf.ts'
 import {bankStudentProjection,bankTeacherProjection} from './questionBankPublication.ts'
 import {PPTX_FILE_LIMIT,readLocalPptx} from './localPptx.ts'
@@ -10,7 +10,7 @@ import {engineeringReferences} from './engineeringReferences.ts'
 
 const msg=(e:unknown)=>e instanceof Error?e.message:'The reviewed library is unavailable.'
 const chooseTier=(t:BankCatalogue['topics'][number]|undefined):BankTier=>bankTiers.find(k=>(t?.counts[k]??0)>0)??'Easy'
-export default function QuestionBankPanel({roomId,onFallback}:{roomId:string;onFallback:(topic?:string,tier?:BankTier)=>void}){
+export default function QuestionBankPanel({roomId,indexed=false,onFallback}:{roomId:string;indexed?:boolean;onFallback:(topic?:string,tier?:BankTier)=>void}){
   const generation=useRef(getSessionGeneration()),alive=useRef(true),run=useRef(0),operation=useRef(false)
   const resultRef=useRef<BankSelection|null>(null)
   const [catalogue,setCatalogue]=useState<BankCatalogue|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false)
@@ -19,18 +19,20 @@ export default function QuestionBankPanel({roomId,onFallback}:{roomId:string;onF
   const [showAnswers,setShowAnswers]=useState(false),[student,setStudent]=useState(false)
   const [slides,setSlides]=useState<File|null>(null),[slideStatus,setSlideStatus]=useState(''),slideInput=useRef<HTMLInputElement|null>(null)
   const [excerpt,setExcerpt]=useState(''),[matching,setMatching]=useState<{ids:string[];topics:string[]}|null>(null)
+  const matchAbort=useRef<AbortController|null>(null),sourceAbort=useRef<AbortController|null>(null)
+  const [matchStatus,setMatchStatus]=useState(''),[scanning,setScanning]=useState(false),[sourceStatus,setSourceStatus]=useState('')
   const current=()=>alive.current&&isSessionCurrent(generation.current)
   const clear=()=>{run.current++;resultRef.current=null;setResult(null);setShowAnswers(false);setStudent(false)}
   useEffect(()=>{
     alive.current=true;const ctrl=new AbortController()
-    void questionBankCatalogue(roomId,ctrl.signal).then(value=>{
+    void questionBankCatalogue(roomId,ctrl.signal,indexed).then(value=>{
       if(!alive.current||ctrl.signal.aborted||!isSessionCurrent(generation.current))return
       const first=value.topics.find(t=>t.branch==='calculus')??value.topics[0]
       setCatalogue(value);setBranch(first?.branch??'calculus');setTopic(first?.id??'');setTier(chooseTier(first))
     }).catch(e=>{if(alive.current&&!ctrl.signal.aborted&&isSessionCurrent(generation.current))setError(msg(e))})
     const retire=()=>{alive.current=false;run.current++;resultRef.current=null}
-    return()=>{ctrl.abort();retire()}
-  },[roomId])
+    return()=>{ctrl.abort();matchAbort.current?.abort();sourceAbort.current?.abort();retire()}
+  },[roomId,indexed])
   const selected=catalogue?.topics.find(t=>t.id===topic)
   const excluded=new Set([...seen,...(matching?.ids??[])])
   const fetchSet=async()=>{
@@ -49,8 +51,8 @@ export default function QuestionBankPanel({roomId,onFallback}:{roomId:string;onF
     operation.current=true;setBusy(true);setError('')
     const marker=run.current,isCurrent=()=>current()&&run.current===marker&&resultRef.current===value
     try{
-      const fresh=await questionBankCatalogue(roomId)
-      if(!isCurrent()||fresh.revision!==value.revision)throw new Error('Question bank access changed. Reopen the library.')
+      const freshRevision=await questionBankCurrentRevision(roomId,indexed)
+      if(!isCurrent()||freshRevision!==value.revision)throw new Error('Question bank access changed. Reopen the library.')
       if(teacher)await downloadTeacherKey(bankTeacherProjection(value),isCurrent)
       else await downloadStudentWorksheet(bankStudentProjection(value),isCurrent)
     }catch(e){if(isCurrent())setError(msg(e))}
@@ -62,13 +64,39 @@ export default function QuestionBankPanel({roomId,onFallback}:{roomId:string;onF
     try{
       const v=await readLocalPptx(slides)
       if(!current()||marker!==run.current)return
-      setExcerpt(v.excerpt);setMatching(null);setSlides(null)
+      setExcerpt(v.excerpt);setMatching(null);setSlides(null);setMatchStatus('')
       if(slideInput.current)slideInput.current.value=''
       setSlideStatus(`Read ${v.slides} slide part${v.slides===1?'':'s'} locally. Review the extracted text below before excluding matches.`+(v.truncated?' The excerpt limit was reached; review or paste the remaining examples separately.':''))
     }catch(e){if(current()&&marker===run.current)setSlideStatus('Unable to read this file locally. '+msg(e))}
     finally{operation.current=false;if(current()&&marker===run.current)setBusy(false)}
   }
-  const clearExcerpt=()=>{setExcerpt('');setMatching(null);setSlides(null);setSlideStatus('');if(slideInput.current)slideInput.current.value='';clear()}
+  const loadSources=async()=>{
+    const value=catalogue
+    if(!indexed||!value||value.source_summary||sourceAbort.current||!current())return
+    const ctrl=new AbortController();sourceAbort.current=ctrl;setSourceStatus('Loading reviewed source books…')
+    try{
+      const sources=await indexedSourceSummary(roomId,value,ctrl.signal)
+      if(!current()||ctrl.signal.aborted)return
+      setCatalogue(old=>old?.revision===value.revision?{...old,source_summary:sources}:old)
+      setSourceStatus('')
+    }catch(e){if(current()&&!ctrl.signal.aborted)setSourceStatus(msg(e))}
+    finally{if(sourceAbort.current===ctrl)sourceAbort.current=null}
+  }
+  const reviewExcerpt=async()=>{
+    if(!catalogue||!excerpt.trim()||operation.current||!current())return
+    clear();setMatching(null);setMatchStatus('')
+    if(!indexed){setMatching(matchLocalExcerpt(catalogue,excerpt));return}
+    const ctrl=new AbortController(),marker=run.current;matchAbort.current=ctrl;operation.current=true;setBusy(true);setScanning(true)
+    try{
+      const result=await matchIndexedLocalExcerpt(roomId,catalogue,excerpt,ctrl.signal,(seen,total)=>{
+        if(current()&&!ctrl.signal.aborted&&marker===run.current)setMatchStatus(`Reviewing ${seen} of ${total} stored exercises locally…`)
+      })
+      if(!current()||ctrl.signal.aborted||marker!==run.current)return
+      setMatching(result);setMatchStatus('')
+    }catch(e){if(current()&&marker===run.current)setMatchStatus(ctrl.signal.aborted?'Matching cancelled. No partial exclusions applied.':msg(e))}
+    finally{if(matchAbort.current===ctrl){matchAbort.current=null;operation.current=false;if(current()&&marker===run.current){setBusy(false);setScanning(false)}}}
+  }
+  const clearExcerpt=()=>{setExcerpt('');setMatching(null);setSlides(null);setSlideStatus('');setMatchStatus('');if(slideInput.current)slideInput.current.value='';clear()}
   const changeBranch=(value:string)=>{clear();setBranch(value);const first=catalogue?.topics.find(t=>t.branch===value);setTopic(first?.id??'');setTier(chooseTier(first))}
   const changeTopic=(value:string)=>{clear();setTopic(value);setTier(chooseTier(catalogue?.topics.find(t=>t.id===value)))}
   if(student&&result?.questions.length)return <StudentWorksheetPreview projection={bankStudentProjection(result)} busy={busy} error={error} onBack={()=>{setStudent(false);setShowAnswers(false)}} onExport={()=>void file(false)}/>
@@ -84,9 +112,9 @@ export default function QuestionBankPanel({roomId,onFallback}:{roomId:string;onF
       <label>Number of questions<select aria-label="Question bank count" value={n} disabled={busy} onChange={e=>{clear();setN(Number(e.target.value))}}>{[1,3,5,10].map(k=><option key={k}>{k}</option>)}</select></label>
     </div>
     <div className={'practice-curriculum-skill'+(available?'':' pending')} role="status"><strong>{available} stored exercise{available===1?'':'s'} at this difficulty</strong><small>{selected?.description??'No direct exercises have been imported for this branch yet.'} Levels are reviewed skill tiers, not student-calibrated.</small></div>
-    {catalogue.source_summary?<details className="practice-library bank-sources"><summary>Browse source library</summary>
+    {catalogue.source_summary||indexed?<details className="practice-library bank-sources" onToggle={e=>{if(e.currentTarget.open)void loadSources()}}><summary>Browse source library</summary>
       <p className="muted-copy">Only rights-reviewed imported exercises count toward retrieval. Source counts describe this selected maths branch, not every question in each book.</p>
-      <section className="bank-source-list" aria-label="Imported source books">{catalogue.source_summary.filter(r=>r.branches[branch]>0).map(r=><article key={r.id} className="practice-reference-record"><div className="bank-source-title"><strong>{r.source.title}</strong><span>{r.branches[branch]} stored</span></div><small>{r.source.author} · {r.source.edition}</small><p>{r.source.rights}</p><a href={r.source.url} target="_blank" rel="noopener noreferrer">Read original source</a></article>)}</section>
+      {sourceStatus?<p role="status">{sourceStatus}</p>:null}<section className="bank-source-list" aria-label="Imported source books">{(catalogue.source_summary??[]).filter(r=>r.branches[branch]>0).map(r=><article key={r.id} className="practice-reference-record"><div className="bank-source-title"><strong>{r.source.title}</strong><span>{r.branches[branch]} stored</span></div><small>{r.source.author} · {r.source.edition}</small><p>{r.source.rights}</p><a href={r.source.url} target="_blank" rel="noopener noreferrer">Read original source</a></article>)}</section>
       {branch==='engineering'?<details className="bank-reference-only"><summary>Reference books (metadata only)</summary><p className="muted-copy">Metadata only; these titles have not supplied stored exercises. Commercial books require explicit reuse permission. New open sources still need exercise-level verification.</p><section className="bank-source-list" aria-label="Engineering reference books">{engineeringReferences.map(r=><article key={r.title+r.author+r.edition} className="practice-reference-record"><strong>{r.title}</strong><small>{r.author} · {r.edition}</small><p>{r.status}</p><a href={r.url} target="_blank" rel="noopener noreferrer">Book reference</a></article>)}</section></details>:null}
     </details>:null}
     <details className="practice-library bank-match"><summary>Exclude examples you already taught (optional)</summary>
@@ -100,9 +128,9 @@ export default function QuestionBankPanel({roomId,onFallback}:{roomId:string;onF
       </label><button type="button" className="btn btn-secondary" disabled={busy||!slides} onClick={()=>void readSlides()}>Read slide text on this device</button>
       <small className="muted-copy">12 MiB maximum. Selectable text only; hidden slide parts may be included. This replaces the local excerpt, never uploads the file or follows links.</small></div>
       {slideStatus?<p role="status">{slideStatus}</p>:null}
-      <label>Local slide text<textarea value={excerpt} maxLength={16000} rows={3} disabled={busy} onChange={e=>{setExcerpt(e.target.value);setMatching(null);clear()}} placeholder="e.g. x^2 - 12*x + 27 = 0"/></label>
-      <div className="practice-actions"><button type="button" className="btn btn-secondary" disabled={busy||!excerpt.trim()} onClick={()=>{clear();setMatching(matchLocalExcerpt(catalogue,excerpt))}}>Review and exclude literal matches</button><button type="button" className="btn btn-secondary" disabled={busy||(!excerpt&&!slides&&!slideStatus)} onClick={clearExcerpt}>Clear excerpt</button></div>
-      {matching?<><p role="status">{matching.ids.length} exact exercise match{matching.ids.length===1?'':'es'} excluded locally.</p>
+      <label>Local slide text<textarea value={excerpt} maxLength={16000} rows={3} disabled={busy} onChange={e=>{setExcerpt(e.target.value);setMatching(null);setMatchStatus('');clear()}} placeholder="e.g. x^2 - 12*x + 27 = 0"/></label>
+      <div className="practice-actions"><button type="button" className="btn btn-secondary" disabled={busy||!excerpt.trim()} onClick={()=>void reviewExcerpt()}>Review and exclude literal matches</button>{scanning?<button type="button" className="btn btn-secondary" onClick={()=>matchAbort.current?.abort()}>Cancel matching</button>:null}<button type="button" className="btn btn-secondary" disabled={busy||(!excerpt&&!slides&&!slideStatus)} onClick={clearExcerpt}>Clear excerpt</button></div>
+      {matchStatus?<p role="status">{matchStatus}</p>:null}{matching?<><p role="status">{matching.ids.length} exact exercise match{matching.ids.length===1?'':'es'} excluded locally.</p>
       {matching.topics.length?<div className="bank-topic-suggestions"><small>Possible matching topics (teacher review required)</small>
       {matching.topics.map(id=>{const t=catalogue.topics.find(row=>row.id===id);return t?<button type="button" className="btn btn-secondary" key={id} disabled={busy} onClick={()=>{clear();setBranch(t.branch);setTopic(t.id);setTier(chooseTier(t))}}>Use {t.title}</button>:null})}</div>:null}</>:null}
     </details>

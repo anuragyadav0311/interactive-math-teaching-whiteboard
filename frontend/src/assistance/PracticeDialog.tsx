@@ -186,7 +186,7 @@ export default function PracticeDialog({roomId,live,saved,onClose}:{roomId:strin
   const [sessionAtOpen]=useState(getSessionGeneration)
   const [sources,setSources]=useState(()=>initialReviews(live)),[choice,setChoice]=useState<Family[]>(['linear']),[tier,setTier]=useState<Tier>('Easy'),[count,setCount]=useState<5|10>(5),[seed,setSeed]=useState(''),[confirmed,setConfirmed]=useState(false)
   const [sourceSection,setSourceSection]=useState<PracticeSection|null>(null)
-  const [bankEnabled,setBankEnabled]=useState(false),[preferBankAtOpen]=useState(()=>!initialReviews(live).length&&live?.capture.visual?.kind!=='ink')
+  const [bankEnabled,setBankEnabled]=useState(false),[bankIndexed,setBankIndexed]=useState(false),[preferBankAtOpen]=useState(()=>!initialReviews(live).length&&live?.capture.visual?.kind!=='ink')
   const [practiceMode,setPracticeMode]=useState<'bank'|'topic'|'custom'>(()=>initialReviews(live).length||live?.capture.visual?.kind==='ink'?'custom':'topic'),[quickChoice,setQuickChoice]=useState<CurriculumChoice>(()=>({...defaultCurriculumChoice}))
   const [editingId,setEditingId]=useState<string|null>(null),[pollTick,setPollTick]=useState(0),[scope]=useState(practiceScope)
   const [job,setJob]=useState<PracticeSnapshot|null>(null),[deadline,setDeadline]=useState(0),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(''),[savedCopy,setSavedCopy]=useState<LessonRecord|null>(null),[visual,setVisual]=useState(false)
@@ -207,7 +207,7 @@ export default function PracticeDialog({roomId,live,saved,onClose}:{roomId:strin
         const features=await practiceFeatures(roomId)
         if(!features.practice)throw new Error('Private practice is unavailable.')
         if(alive.current&&isSessionCurrent(generationAtOpen)&&features.questionBank){
-          setBankEnabled(true)
+          setBankEnabled(true);setBankIndexed(features.questionBankIndexed===true)
           if(preferBankAtOpen)setPracticeMode('bank')
         }
       }
@@ -294,7 +294,7 @@ export default function PracticeDialog({roomId,live,saved,onClose}:{roomId:strin
       {error?<p role="alert" className="error-banner">{error}</p>:null}
       {!loading&&!visibleJob?<>
         <div className={bankEnabled?"practice-mode bank-enabled":"practice-mode"} role="group" aria-label="Practice creation mode">{bankEnabled?<button type="button" aria-pressed={practiceMode==='bank'} disabled={busy} onClick={()=>setPracticeMode('bank')}>Question bank</button>:null}<button type="button" aria-pressed={practiceMode==='topic'} disabled={busy} onClick={()=>setPracticeMode('topic')}>{bankEnabled?'Original variants':'By topic'}</button><button type="button" aria-pressed={practiceMode==='custom'} disabled={busy} onClick={()=>setPracticeMode('custom')}>Advanced options</button></div>
-        {practiceMode==='bank'&&bankEnabled?<QuestionBankPanel roomId={roomId} onFallback={fallbackFromBank}/>:practiceMode==='topic'?<><PracticeCurriculumPicker choice={quickChoice} onChange={setQuickChoice} busy={busy} onGenerate={()=>void generateTopic()}/>{sources.length?<p className="muted-copy">Your reviewed examples remain in Advanced options; topic-only generation does not send them.</p>:null}</>:<>
+        {practiceMode==='bank'&&bankEnabled?<QuestionBankPanel roomId={roomId} indexed={bankIndexed} onFallback={fallbackFromBank}/>:practiceMode==='topic'?<><PracticeCurriculumPicker choice={quickChoice} onChange={setQuickChoice} busy={busy} onGenerate={()=>void generateTopic()}/>{sources.length?<p className="muted-copy">Your reviewed examples remain in Advanced options; topic-only generation does not send them.</p>:null}</>:<>
         <p>Choose the skill or review specific examples. Supported exact real scalar maths and structured 2×2/3×3 linear systems, bounded polynomial integrals, counting, finite probability and elementary number theory; English templates, no external model. Only reviewed mathematical text is submitted, never a board or an image.</p>
         <div className="practice-config"><label>Questions<select value={count} onChange={e=>{setCount(Number(e.target.value) as 5|10);setConfirmed(false)}}><option value={5}>5</option><option value={10}>10</option></select></label><label>Difficulty<select value={tier} onChange={e=>changeTier(e.target.value as Tier)}>{tiers.map(t=><option key={t}>{t}</option>)}</select></label><label>Seed (optional)<input type="text" inputMode="numeric" maxLength={10} value={seed} onChange={e=>{setSeed(e.target.value);setConfirmed(false)}} placeholder="Random"/></label></div>
         <p className="muted-copy">{description[tier]} Designed difficulty, not calibrated by human trials.</p>

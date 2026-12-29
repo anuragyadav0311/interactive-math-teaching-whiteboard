@@ -10,7 +10,7 @@ from starlette.responses import JSONResponse
 
 from app.assistance.access import AccessIdentity
 from app.assistance.practice_jobs import enabled,parse,_example_signatures
-from app.assistance import question_bank
+from app.assistance import question_bank, question_bank_indexed
 from app.assistance.router import _read,_error,_PRIVATE_HEADERS
 from app.assistance.state import AssistanceError,PrivateScope,unavailable
 from app.auth.dependencies import bearer_scheme,get_current_user
@@ -69,7 +69,8 @@ async def room_practice_capability(room_id:str,request:Request,credential:HTTPAu
         await run_in_threadpool(_auth,room_id,credential,start=True)
         if not enabled():raise unavailable()
         if request.url.query:raise ValueError()
-        return JSONResponse({'schema_version':1,'practice':True,**({'question_bank':True} if question_bank.enabled() else {})},headers=_PRIVATE_HEADERS)
+        return JSONResponse({'schema_version':1,'practice':True,**({'question_bank':True} if question_bank.enabled() else {}),
+            **({'question_bank_indexed':True} if question_bank_indexed.enabled() else {})},headers=_PRIVATE_HEADERS)
     except HTTPException as error:return _http(error)
     except AssistanceError as error:return _error(error.status,error.code,error.message)
     except SQLAlchemyError:return _error(503,'ASSISTANCE_UNAVAILABLE','Private practice is unavailable.')
@@ -137,3 +138,49 @@ async def question_bank_select(room_id:str,request:Request,credential:HTTPAuthor
     except AssistanceError as error:return _error(error.status,error.code,error.message)
     except SQLAlchemyError:return _error(503,'ASSISTANCE_UNAVAILABLE','Private practice is unavailable.')
     except (ValueError,ValidationError,UnicodeError,RecursionError,ClientDisconnect):return _error(422,'ASSISTANCE_INVALID_REQUEST','Invalid question bank request.')
+
+# V2 is a separate default-off contract. The current v1 path remains unchanged
+# for existing clients and the original generator.
+async def _indexed_bank(room_id, request, credential, kind, *, selecting=False):
+    try:
+        initial=await run_in_threadpool(_auth,room_id,credential,start=True)
+        if not question_bank_indexed.enabled():raise unavailable()
+        if selecting:
+            if request.url.query:raise ValueError()
+            query=question_bank_indexed.parse_select(await _read(request,max_bytes=32*1024))
+            current=await run_in_threadpool(_auth,room_id,credential,start=True)
+            if initial!=current or not question_bank_indexed.enabled():
+                raise AssistanceError(403,'ASSISTANCE_AUTHORITY_CHANGED','Private access changed.')
+            result=await run_in_threadpool(question_bank_indexed.select,query)
+        elif kind is None:
+            if request.url.query:raise ValueError()
+            current=initial
+            result=await run_in_threadpool(question_bank_indexed.catalogue)
+        else:
+            query=question_bank_indexed.parse_page(request.query_params.multi_items(),kind)
+            current=initial
+            result=await run_in_threadpool(question_bank_indexed.page,kind,query)
+        # Fresh ownership, lesson lifecycle, token version and feature flag
+        # after the bounded immutable index work, before revealing any receipt.
+        if not question_bank_indexed.enabled() or await run_in_threadpool(_auth,room_id,credential,start=True)!=current:
+            raise AssistanceError(403,'ASSISTANCE_AUTHORITY_CHANGED','Private access changed.')
+        return JSONResponse(result,headers=_PRIVATE_HEADERS)
+    except HTTPException as error:return _http(error)
+    except AssistanceError as error:return _error(error.status,error.code,error.message)
+    except SQLAlchemyError:return _error(503,'ASSISTANCE_UNAVAILABLE','Private practice is unavailable.')
+    except (ValueError,ValidationError,UnicodeError,RecursionError,ClientDisconnect):return _error(422,'ASSISTANCE_INVALID_REQUEST','Invalid indexed question bank request.')
+
+
+@router.get('/rooms/{room_id}/assistance/v1/question-bank/v2',include_in_schema=False)
+async def indexed_bank_catalogue(room_id:str,request:Request,credential:HTTPAuthorizationCredentials|None=Depends(bearer_scheme)):
+    return await _indexed_bank(room_id,request,credential,None)
+
+
+@router.get('/rooms/{room_id}/assistance/v1/question-bank/v2/{kind}',include_in_schema=False)
+async def indexed_bank_page(room_id:str,kind:str,request:Request,credential:HTTPAuthorizationCredentials|None=Depends(bearer_scheme)):
+    return await _indexed_bank(room_id,request,credential,kind)
+
+
+@router.post('/rooms/{room_id}/assistance/v1/question-bank/v2',include_in_schema=False)
+async def indexed_bank_select(room_id:str,request:Request,credential:HTTPAuthorizationCredentials|None=Depends(bearer_scheme)):
+    return await _indexed_bank(room_id,request,credential,'select',selecting=True)

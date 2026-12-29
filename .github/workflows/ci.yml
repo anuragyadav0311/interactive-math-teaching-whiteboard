@@ -238,6 +238,7 @@ jobs:
         run: |
           node e2e/r9-question-bank.mjs
           node e2e/r9-question-bank.mjs --off
+          node e2e/r9-question-bank.mjs --indexed
           node e2e/r9-s13-rational-closeout.mjs
 
       - name: Install the lockfile-selected managed WebKit

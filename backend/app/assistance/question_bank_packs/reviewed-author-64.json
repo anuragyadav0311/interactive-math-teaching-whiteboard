@@ -1,0 +1,1639 @@
+{
+  "duplicate_ids": [],
+  "questions": [
+    {
+      "answer": [
+        "x_1 = -2, x_2 = 2"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "1d23f3c2bedb1bfd0d826850e57ae77f7e68f6dca1789effac1784acbee257ff",
+      "id": "lebl-diffyqs-a-3-3-a",
+      "locator": "Exercise A.3.3(a), author source ap-linear-algebra.tex lines 4142-4169",
+      "match_expressions": [
+        "4*x_1 + 3*x_2 = -2",
+        "-x_1 + x_2 = 4"
+      ],
+      "question": [
+        "Solve the linear system.",
+        "4*x_1 + 3*x_2 = -2",
+        "-x_1 + x_2 = 4"
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-linear-system-solutions",
+      "verification": "Independent exact row/augmented rank, complete free-variable family, original residuals and basis dimension."
+    },
+    {
+      "answer": [
+        "x_1 = -21, x_2 = -16, x_3 = 36"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "1454c4a7d6c5b45d9f39475653d0ce9a4ad8379798cd403630405377d4618a62",
+      "id": "lebl-diffyqs-a-3-3-b",
+      "locator": "Exercise A.3.3(b), author source ap-linear-algebra.tex lines 4142-4169",
+      "match_expressions": [
+        "x_1 + 5*x_2 + 3*x_3 = 7",
+        "8*x_1 + 7*x_2 + 8*x_3 = 8",
+        "4*x_1 + 8*x_2 + 6*x_3 = 4"
+      ],
+      "question": [
+        "Solve the linear system.",
+        "x_1 + 5*x_2 + 3*x_3 = 7",
+        "8*x_1 + 7*x_2 + 8*x_3 = 8",
+        "4*x_1 + 8*x_2 + 6*x_3 = 4"
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-system-solutions",
+      "verification": "Independent exact row/augmented rank, complete free-variable family, original residuals and basis dimension."
+    },
+    {
+      "answer": [
+        "Variable order: x_1, x_2, x_3.",
+        "All solutions: (1/2, 0, 1/2) + t1*(-2, 1, 0).",
+        "The parameters are arbitrary real numbers."
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "a4d9f3533a2087b497910a11c42d24b65c33049a4cc558163739d937da44977d",
+      "id": "lebl-diffyqs-a-3-3-c",
+      "locator": "Exercise A.3.3(c), author source ap-linear-algebra.tex lines 4142-4169",
+      "match_expressions": [
+        "4*x_1 + 8*x_2 + 2*x_3 = 3",
+        "-x_1 - 2*x_2 + 3*x_3 = 1",
+        "4*x_1 + 8*x_2 = 2"
+      ],
+      "question": [
+        "Solve the linear system.",
+        "4*x_1 + 8*x_2 + 2*x_3 = 3",
+        "-x_1 - 2*x_2 + 3*x_3 = 1",
+        "4*x_1 + 8*x_2 = 2"
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-linear-system-solutions",
+      "verification": "Independent exact row/augmented rank, complete free-variable family, original residuals and basis dimension."
+    },
+    {
+      "answer": [
+        "No solution: rank(A) = 2; rank([A|b]) = 3."
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "99aedf6ef566c5932be829a58f6a2f4715e266ee80427d364b5257aafc8dde23",
+      "id": "lebl-diffyqs-a-3-3-d",
+      "locator": "Exercise A.3.3(d), author source ap-linear-algebra.tex lines 4142-4169",
+      "match_expressions": [
+        "x + 2*y + 3*z = 4",
+        "2*x - y + 3*z = 1",
+        "3*x + y + 6*z = 6"
+      ],
+      "question": [
+        "Solve the linear system.",
+        "x + 2*y + 3*z = 4",
+        "2*x - y + 3*z = 1",
+        "3*x + y + 6*z = 6"
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-linear-system-solutions",
+      "verification": "Independent exact row/augmented rank, complete free-variable family, original residuals and basis dimension."
+    },
+    {
+      "answer": [
+        "x_1 = 1, x_2 = 9"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "06a60f5db015a5f5ebac8c52c2c0a0733aa993321a736f9dec81ee3656f3cef0",
+      "id": "lebl-diffyqs-a-3-4-a",
+      "locator": "Exercise A.3.4(a), author source ap-linear-algebra.tex lines 4171-4188",
+      "match_expressions": [
+        "4*x_1 + x_2 = 13",
+        "-x_1 + 3*x_2 = 26"
+      ],
+      "question": [
+        "Solve the linear system using the inverse of its coefficient matrix.",
+        "4*x_1 + x_2 = 13",
+        "-x_1 + 3*x_2 = 26"
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-inverse-systems",
+      "verification": "Independent exact row/augmented rank, complete free-variable family, original residuals and inverse multiplication."
+    },
+    {
+      "answer": [
+        "x_1 = 11/3, x_2 = -3"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "bddb7cde48ef435678e08a29f5a4bf3b935faea7cc7af7c6849f82a5b597c10e",
+      "id": "lebl-diffyqs-a-3-4-b",
+      "locator": "Exercise A.3.4(b), author source ap-linear-algebra.tex lines 4171-4188",
+      "match_expressions": [
+        "3*x_1 + 3*x_2 = 2",
+        "3*x_1 + 4*x_2 = -1"
+      ],
+      "question": [
+        "Solve the linear system using the inverse of its coefficient matrix.",
+        "3*x_1 + 3*x_2 = 2",
+        "3*x_1 + 4*x_2 = -1"
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-inverse-systems",
+      "verification": "Independent exact row/augmented rank, complete free-variable family, original residuals and inverse multiplication."
+    },
+    {
+      "answer": [
+        "Basis: (-1, 1, 2), (-2, 4, 1), (-1, 3, -2).",
+        "Dimension: 3."
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "27c3a8745becb0f0c5a0646145bde858852bcf4e12283a92971dc3cc65a6c8b6",
+      "id": "lebl-diffyqs-a-3-8",
+      "locator": "Exercise A.3.8, author source ap-linear-algebra.tex lines 4226-4246",
+      "match_expressions": [
+        "(-1, 1, 2)",
+        "(2, -2, -4)",
+        "(-2, 4, 1)",
+        "(-1, 3, -2)"
+      ],
+      "question": [
+        "Find a linearly independent subset with the same span.",
+        "(-1, 1, 2)",
+        "(2, -2, -4)",
+        "(-2, 4, 1)",
+        "(-1, 3, -2)"
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-basis-span",
+      "verification": "Independent rank, span equality and source-subset certificate."
+    },
+    {
+      "answer": [
+        "x_1 = -2, x_2 = 7/3"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "3c79796a7567616cf774cb064316dd2c0ac7261406b9625b7de40a7f171c0cfc",
+      "id": "lebl-diffyqs-a-3-103-a",
+      "locator": "Exercise A.3.103(a), author source ap-linear-algebra.tex lines 4379-4415",
+      "match_expressions": [
+        "4*x_1 + 3*x_2 = -1",
+        "5*x_1 + 6*x_2 = 4"
+      ],
+      "question": [
+        "Solve the linear system.",
+        "4*x_1 + 3*x_2 = -1",
+        "5*x_1 + 6*x_2 = 4"
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-linear-system-solutions",
+      "verification": "Independent exact row/augmented rank, complete free-variable family, original residuals and basis dimension."
+    },
+    {
+      "answer": [
+        "No solution: rank(A) = 2; rank([A|b]) = 3."
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "6c335e8494025ef5c736e97e005d0f0a49a84c82a520e1db82daa9126dbe8e18",
+      "id": "lebl-diffyqs-a-3-103-b",
+      "locator": "Exercise A.3.103(b), author source ap-linear-algebra.tex lines 4379-4415",
+      "match_expressions": [
+        "5*x + 6*y + 5*z = 7",
+        "6*x + 8*y + 6*z = -1",
+        "5*x + 2*y + 5*z = 2"
+      ],
+      "question": [
+        "Solve the linear system.",
+        "5*x + 6*y + 5*z = 7",
+        "6*x + 8*y + 6*z = -1",
+        "5*x + 2*y + 5*z = 2"
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-linear-system-solutions",
+      "verification": "Independent exact row/augmented rank, complete free-variable family, original residuals and basis dimension."
+    },
+    {
+      "answer": [
+        "a = -3, b = 10, c = -8"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "b2927d176652945670bcc92202e6199fa8d6326469027d3c7561d5a6eaf58cc6",
+      "id": "lebl-diffyqs-a-3-103-c",
+      "locator": "Exercise A.3.103(c), author source ap-linear-algebra.tex lines 4379-4415",
+      "match_expressions": [
+        "a + b + c = -1",
+        "a + 5*b + 6*c = -1",
+        "-2*a + 5*b + 6*c = 8"
+      ],
+      "question": [
+        "Solve the linear system.",
+        "a + b + c = -1",
+        "a + 5*b + 6*c = -1",
+        "-2*a + 5*b + 6*c = 8"
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-system-solutions",
+      "verification": "Independent exact row/augmented rank, complete free-variable family, original residuals and basis dimension."
+    },
+    {
+      "answer": [
+        "Variable order: x_1, x_2, x_3.",
+        "All solutions: (-1, 2, 0) + t1*(3, -1, 1).",
+        "The parameters are arbitrary real numbers."
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "c614f0a2397fc8d74770bf698069204fa8edc4246a33f2c67db52952dd0c7efc",
+      "id": "lebl-diffyqs-a-3-103-d",
+      "locator": "Exercise A.3.103(d), author source ap-linear-algebra.tex lines 4379-4415",
+      "match_expressions": [
+        "-2*x_1 + 2*x_2 + 8*x_3 = 6",
+        "x_2 + x_3 = 2",
+        "x_1 + 4*x_2 + x_3 = 7"
+      ],
+      "question": [
+        "Solve the linear system.",
+        "-2*x_1 + 2*x_2 + 8*x_3 = 6",
+        "x_2 + x_3 = 2",
+        "x_1 + 4*x_2 + x_3 = 7"
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-linear-system-solutions",
+      "verification": "Independent exact row/augmented rank, complete free-variable family, original residuals and basis dimension."
+    },
+    {
+      "answer": [
+        "x_1 = -1, x_2 = 3"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "7e60e3cf30c1bb500a1a13f9620249427a52574467af78e5d9f052fcdb45e55c",
+      "id": "lebl-diffyqs-a-3-104-a",
+      "locator": "Exercise A.3.104(a), author source ap-linear-algebra.tex lines 4417-4438",
+      "match_expressions": [
+        "-x_1 + x_2 = 4",
+        "3*x_1 + 3*x_2 = 6"
+      ],
+      "question": [
+        "Solve the linear system using the inverse of its coefficient matrix.",
+        "-x_1 + x_2 = 4",
+        "3*x_1 + 3*x_2 = 6"
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-inverse-systems",
+      "verification": "Independent exact row/augmented rank, complete free-variable family, original residuals and inverse multiplication."
+    },
+    {
+      "answer": [
+        "x_1 = -3, x_2 = 1"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "8ff78d6d7f37abf2a72b2da030052ca82ecc19c0085e43ae615a734de8c4b417",
+      "id": "lebl-diffyqs-a-3-104-b",
+      "locator": "Exercise A.3.104(b), author source ap-linear-algebra.tex lines 4417-4438",
+      "match_expressions": [
+        "2*x_1 + 7*x_2 = 1",
+        "x_1 + 6*x_2 = 3"
+      ],
+      "question": [
+        "Solve the linear system using the inverse of its coefficient matrix.",
+        "2*x_1 + 7*x_2 = 1",
+        "x_1 + 6*x_2 = 3"
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-inverse-systems",
+      "verification": "Independent exact row/augmented rank, complete free-variable family, original residuals and inverse multiplication."
+    },
+    {
+      "answer": [
+        "Basis: (3, 1, -5), (0, 3, -1).",
+        "Dimension: 2."
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "045fdeda01c0c6b2ed1af10c9485f0c26e7ef1bfc5b6662ea721adfbe4fc6826",
+      "id": "lebl-diffyqs-a-3-108",
+      "locator": "Exercise A.3.108, author source ap-linear-algebra.tex lines 4499-4528",
+      "match_expressions": [
+        "(0, 0, 0)",
+        "(3, 1, -5)",
+        "(0, 3, -1)",
+        "(-3, 2, 4)"
+      ],
+      "question": [
+        "Find a linearly independent subset with the same span.",
+        "(0, 0, 0)",
+        "(3, 1, -5)",
+        "(0, 3, -1)",
+        "(-3, 2, 4)"
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-basis-span",
+      "verification": "Independent rank, span equality and source-subset certificate."
+    },
+    {
+      "answer": [
+        "Basis: (1, 1, 1).",
+        "Dimension: 1."
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "61ee09189ae1843cc30401e37332f3b3302a81692bdaad8a8a95f8d26bdf78eb",
+      "id": "lebl-diffyqs-a-4-1-a",
+      "locator": "Exercise A.4.1(a), author source ap-linear-algebra.tex lines 5009-5094",
+      "match_expressions": [
+        "(1, 1, 1)",
+        "(-1, -1, -1)"
+      ],
+      "question": [
+        "Find a basis of the subspace spanned by these vectors.",
+        "(1, 1, 1)",
+        "(-1, -1, -1)"
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-linear-basis-span",
+      "verification": "Independent rank, span equality and source-subset certificate."
+    },
+    {
+      "answer": [
+        "Basis: (1, 0, 5), (0, 1, 0).",
+        "Dimension: 2."
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "d6155e87234d6401e83805d9b0136407b38e261c50c44c0838c5b18cbefe4508",
+      "id": "lebl-diffyqs-a-4-1-b",
+      "locator": "Exercise A.4.1(b), author source ap-linear-algebra.tex lines 5009-5094",
+      "match_expressions": [
+        "(1, 0, 5)",
+        "(0, 1, 0)",
+        "(0, -1, 0)"
+      ],
+      "question": [
+        "Find a basis of the subspace spanned by these vectors.",
+        "(1, 0, 5)",
+        "(0, 1, 0)",
+        "(0, -1, 0)"
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-basis-span",
+      "verification": "Independent rank, span equality and source-subset certificate."
+    },
+    {
+      "answer": [
+        "Basis: (-4, -3, 5), (2, 3, 3), (2, 0, 2).",
+        "Dimension: 3."
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "0a08ca4d3d244d23b9665923a8e7e10fb958d046345e9b06bc7e16cecd6c82fb",
+      "id": "lebl-diffyqs-a-4-1-c",
+      "locator": "Exercise A.4.1(c), author source ap-linear-algebra.tex lines 5009-5094",
+      "match_expressions": [
+        "(-4, -3, 5)",
+        "(2, 3, 3)",
+        "(2, 0, 2)"
+      ],
+      "question": [
+        "Find a basis of the subspace spanned by these vectors.",
+        "(-4, -3, 5)",
+        "(2, 3, 3)",
+        "(2, 0, 2)"
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-basis-span",
+      "verification": "Independent rank, span equality and source-subset certificate."
+    },
+    {
+      "answer": [
+        "Basis: (1, 3, 0), (0, 2, 2).",
+        "Dimension: 2."
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "731f94e556a06256d23e64cbc21cef9971463d5e42ab197318e0beb43953d5cd",
+      "id": "lebl-diffyqs-a-4-1-d",
+      "locator": "Exercise A.4.1(d), author source ap-linear-algebra.tex lines 5009-5094",
+      "match_expressions": [
+        "(1, 3, 0)",
+        "(0, 2, 2)",
+        "(-1, -1, 2)"
+      ],
+      "question": [
+        "Find a basis of the subspace spanned by these vectors.",
+        "(1, 3, 0)",
+        "(0, 2, 2)",
+        "(-1, -1, 2)"
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-basis-span",
+      "verification": "Independent rank, span equality and source-subset certificate."
+    },
+    {
+      "answer": [
+        "Basis: (1, 3), (0, 2).",
+        "Dimension: 2."
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "b2ad2fe9e5e98b39163e4385af4b86ae8afd7b1b6ae5afc396c914aaf11db02e",
+      "id": "lebl-diffyqs-a-4-1-e",
+      "locator": "Exercise A.4.1(e), author source ap-linear-algebra.tex lines 5009-5094",
+      "match_expressions": [
+        "(1, 3)",
+        "(0, 2)",
+        "(-1, -1)"
+      ],
+      "question": [
+        "Find a basis of the subspace spanned by these vectors.",
+        "(1, 3)",
+        "(0, 2)",
+        "(-1, -1)"
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-basis-span",
+      "verification": "Independent rank, span equality and source-subset certificate."
+    },
+    {
+      "answer": [
+        "Basis: (3, 1, 3), (2, 4, -4), (-5, -5, -2).",
+        "Dimension: 3."
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "9f1cca4e1ae4d24750b9d274319a206545594070fe036ef1c1b9124096e41461",
+      "id": "lebl-diffyqs-a-4-1-f",
+      "locator": "Exercise A.4.1(f), author source ap-linear-algebra.tex lines 5009-5094",
+      "match_expressions": [
+        "(3, 1, 3)",
+        "(2, 4, -4)",
+        "(-5, -5, -2)"
+      ],
+      "question": [
+        "Find a basis of the subspace spanned by these vectors.",
+        "(3, 1, 3)",
+        "(2, 4, -4)",
+        "(-5, -5, -2)"
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-basis-span",
+      "verification": "Independent rank, span equality and source-subset certificate."
+    },
+    {
+      "answer": [
+        "Nullspace basis: (-1, 1, 0).",
+        "Nullity: 1."
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "ef83e5f6d83d95bb85485dc4439dfc36933f0829ca817e8a8673789fc8d0072e",
+      "id": "lebl-diffyqs-a-4-2-a",
+      "locator": "Exercise A.4.2(a), author source ap-linear-algebra.tex lines 5096-5125",
+      "match_expressions": [
+        "[ 1, 1, 1 ]",
+        "[ 1, 1, 5 ]",
+        "[ 1, 1, -4 ]"
+      ],
+      "question": [
+        "Find a basis of the nullspace of A.",
+        "[ 1, 1, 1 ]",
+        "[ 1, 1, 5 ]",
+        "[ 1, 1, -4 ]"
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-nullspace",
+      "verification": "Independent nullspace dimension, rank-nullity, zero residuals and full independent basis."
+    },
+    {
+      "answer": [
+        "Nullspace basis: (1, -1, 1).",
+        "Nullity: 1."
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "c046f91b85d4dcc68644b1c79caaa7d89b2958aca72cfec564710ab9e4d0f81b",
+      "id": "lebl-diffyqs-a-4-2-b",
+      "locator": "Exercise A.4.2(b), author source ap-linear-algebra.tex lines 5096-5125",
+      "match_expressions": [
+        "[ 2, -1, -3 ]",
+        "[ 4, 0, -4 ]",
+        "[ -1, 1, 2 ]"
+      ],
+      "question": [
+        "Find a basis of the nullspace of A.",
+        "[ 2, -1, -3 ]",
+        "[ 4, 0, -4 ]",
+        "[ -1, 1, 2 ]"
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-nullspace",
+      "verification": "Independent nullspace dimension, rank-nullity, zero residuals and full independent basis."
+    },
+    {
+      "answer": [
+        "Nullspace basis: (1, 1, 0), (1, 0, 1).",
+        "Nullity: 2."
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "4528e0f221c92051a6c8a2a479dcf956ababa4bfc4e528e23e0919947f3eb7b4",
+      "id": "lebl-diffyqs-a-4-2-c",
+      "locator": "Exercise A.4.2(c), author source ap-linear-algebra.tex lines 5096-5125",
+      "match_expressions": [
+        "[ -4, 4, 4 ]",
+        "[ -1, 1, 1 ]",
+        "[ -5, 5, 5 ]"
+      ],
+      "question": [
+        "Find a basis of the nullspace of A.",
+        "[ -4, 4, 4 ]",
+        "[ -1, 1, 1 ]",
+        "[ -5, 5, 5 ]"
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-nullspace",
+      "verification": "Independent nullspace dimension, rank-nullity, zero residuals and full independent basis."
+    },
+    {
+      "answer": [
+        "Nullspace basis: (-4, -9, 1, 0), (-3, -7, 0, 1).",
+        "Nullity: 2."
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "9884fb584df51125bbd52b91e67ee218180ed0b559d8d8a4d64d4688a6ff85c1",
+      "id": "lebl-diffyqs-a-4-2-d",
+      "locator": "Exercise A.4.2(d), author source ap-linear-algebra.tex lines 5096-5125",
+      "match_expressions": [
+        "[ -2, 1, 1, 1 ]",
+        "[ -4, 2, 2, 2 ]",
+        "[ 1, 0, 4, 3 ]"
+      ],
+      "question": [
+        "Find a basis of the nullspace of A.",
+        "[ -2, 1, 1, 1 ]",
+        "[ -4, 2, 2, 2 ]",
+        "[ 1, 0, 4, 3 ]"
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-linear-nullspace",
+      "verification": "Independent nullspace dimension, rank-nullity, zero residuals and full independent basis."
+    },
+    {
+      "answer": [
+        "Basis: (1, 2), (1, 1).",
+        "Dimension: 2."
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "c90360bc73d08aaab700ed92e16fa71d78ffbf12a5f865497ae22fc9db0649bb",
+      "id": "lebl-diffyqs-a-4-101-a",
+      "locator": "Exercise A.4.101(a), author source ap-linear-algebra.tex lines 5159-5299",
+      "match_expressions": [
+        "(1, 2)",
+        "(1, 1)"
+      ],
+      "question": [
+        "Find a basis of the subspace spanned by these vectors.",
+        "(1, 2)",
+        "(1, 1)"
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-linear-basis-span",
+      "verification": "Independent rank, span equality and source-subset certificate."
+    },
+    {
+      "answer": [
+        "Basis: (1, 1, 1), (1, 1, 2).",
+        "Dimension: 2."
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "e775e6030b0f9f37cdff4572888a4c6c7a4e7563fc538a91e684b7abafbb8b40",
+      "id": "lebl-diffyqs-a-4-101-b",
+      "locator": "Exercise A.4.101(b), author source ap-linear-algebra.tex lines 5159-5299",
+      "match_expressions": [
+        "(1, 1, 1)",
+        "(2, 2, 2)",
+        "(1, 1, 2)"
+      ],
+      "question": [
+        "Find a basis of the subspace spanned by these vectors.",
+        "(1, 1, 1)",
+        "(2, 2, 2)",
+        "(1, 1, 2)"
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-basis-span",
+      "verification": "Independent rank, span equality and source-subset certificate."
+    },
+    {
+      "answer": [
+        "Basis: (5, 3, 1), (5, -1, 5), (-1, 3, -4).",
+        "Dimension: 3."
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "063e52c5e3e5a0bdb62642291f08da1c3f928a6f62c9727ae900890606bdbece",
+      "id": "lebl-diffyqs-a-4-101-c",
+      "locator": "Exercise A.4.101(c), author source ap-linear-algebra.tex lines 5159-5299",
+      "match_expressions": [
+        "(5, 3, 1)",
+        "(5, -1, 5)",
+        "(-1, 3, -4)"
+      ],
+      "question": [
+        "Find a basis of the subspace spanned by these vectors.",
+        "(5, 3, 1)",
+        "(5, -1, 5)",
+        "(-1, 3, -4)"
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-basis-span",
+      "verification": "Independent rank, span equality and source-subset certificate."
+    },
+    {
+      "answer": [
+        "Basis: (2, 2, 4), (2, 2, 3).",
+        "Dimension: 2."
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "cd81093c87a6aaa876f6a136b5c1acbd6433c3880f2dfb212a2625a0fd29534b",
+      "id": "lebl-diffyqs-a-4-101-d",
+      "locator": "Exercise A.4.101(d), author source ap-linear-algebra.tex lines 5159-5299",
+      "match_expressions": [
+        "(2, 2, 4)",
+        "(2, 2, 3)",
+        "(4, 4, -3)"
+      ],
+      "question": [
+        "Find a basis of the subspace spanned by these vectors.",
+        "(2, 2, 4)",
+        "(2, 2, 3)",
+        "(4, 4, -3)"
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-basis-span",
+      "verification": "Independent rank, span equality and source-subset certificate."
+    },
+    {
+      "answer": [
+        "Basis: (1, 0).",
+        "Dimension: 1."
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "6d6164ee112d1ad1b89eb11bc4187fc60ff42452f598b6f1e519e17908d0089f",
+      "id": "lebl-diffyqs-a-4-101-e",
+      "locator": "Exercise A.4.101(e), author source ap-linear-algebra.tex lines 5159-5299",
+      "match_expressions": [
+        "(1, 0)",
+        "(2, 0)",
+        "(3, 0)"
+      ],
+      "question": [
+        "Find a basis of the subspace spanned by these vectors.",
+        "(1, 0)",
+        "(2, 0)",
+        "(3, 0)"
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-basis-span",
+      "verification": "Independent rank, span equality and source-subset certificate."
+    },
+    {
+      "answer": [
+        "Basis: (1, 0, 0), (0, 1, 2).",
+        "Dimension: 2."
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "d49e9d102ccf30ba0f5159a34dc24c5f661ecc4bf377be7c5c4bef2f9df30ab1",
+      "id": "lebl-diffyqs-a-4-101-f",
+      "locator": "Exercise A.4.101(f), author source ap-linear-algebra.tex lines 5159-5299",
+      "match_expressions": [
+        "(1, 0, 0)",
+        "(2, 0, 0)",
+        "(0, 1, 2)"
+      ],
+      "question": [
+        "Find a basis of the subspace spanned by these vectors.",
+        "(1, 0, 0)",
+        "(2, 0, 0)",
+        "(0, 1, 2)"
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-basis-span",
+      "verification": "Independent rank, span equality and source-subset certificate."
+    },
+    {
+      "answer": [
+        "Nullspace basis: (-3, 1, 0, 0), (-3, 0, -3, 1).",
+        "Nullity: 2."
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "dbd74b3370988a1996772ac4ec750c3b3235cf7d8c4f45ec763fe0ad72dbd22a",
+      "id": "lebl-diffyqs-a-4-102-a",
+      "locator": "Exercise A.4.102(a), author source ap-linear-algebra.tex lines 5301-5342",
+      "match_expressions": [
+        "[ 2, 6, 1, 9 ]",
+        "[ 1, 3, 2, 9 ]",
+        "[ 3, 9, 0, 9 ]"
+      ],
+      "question": [
+        "Find a basis of the nullspace of A.",
+        "[ 2, 6, 1, 9 ]",
+        "[ 1, 3, 2, 9 ]",
+        "[ 3, 9, 0, 9 ]"
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-linear-nullspace",
+      "verification": "Independent nullspace dimension, rank-nullity, zero residuals and full independent basis."
+    },
+    {
+      "answer": [
+        "Nullspace basis: (1, 1, 0).",
+        "Nullity: 1."
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "7db93da59003e2a6f9e5e37d0f8a7d3454a2b6714fbfb2e38582e1b6f7df10d3",
+      "id": "lebl-diffyqs-a-4-102-b",
+      "locator": "Exercise A.4.102(b), author source ap-linear-algebra.tex lines 5301-5342",
+      "match_expressions": [
+        "[ 2, -2, -5 ]",
+        "[ -1, 1, 5 ]",
+        "[ -5, 5, -3 ]"
+      ],
+      "question": [
+        "Find a basis of the nullspace of A.",
+        "[ 2, -2, -5 ]",
+        "[ -1, 1, 5 ]",
+        "[ -5, 5, -3 ]"
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-nullspace",
+      "verification": "Independent nullspace dimension, rank-nullity, zero residuals and full independent basis."
+    },
+    {
+      "answer": [
+        "Nullspace basis: (-1, -1, 1).",
+        "Nullity: 1."
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "a366c97f0dad3bb2403f98441ccf158b3645f33900aefa9091d03a94ffce283b",
+      "id": "lebl-diffyqs-a-4-102-c",
+      "locator": "Exercise A.4.102(c), author source ap-linear-algebra.tex lines 5301-5342",
+      "match_expressions": [
+        "[ 1, -5, -4 ]",
+        "[ 2, 3, 5 ]",
+        "[ -3, 5, 2 ]"
+      ],
+      "question": [
+        "Find a basis of the nullspace of A.",
+        "[ 1, -5, -4 ]",
+        "[ 2, 3, 5 ]",
+        "[ -3, 5, 2 ]"
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-nullspace",
+      "verification": "Independent nullspace dimension, rank-nullity, zero residuals and full independent basis."
+    },
+    {
+      "answer": [
+        "Nullspace basis: (1, 0, 0), (0, -1, 1).",
+        "Nullity: 2."
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "7bf2227129f01dc5e999643f67c79712940fbb3c10a0580ef3b5c757d3df6d15",
+      "id": "lebl-diffyqs-a-4-102-d",
+      "locator": "Exercise A.4.102(d), author source ap-linear-algebra.tex lines 5301-5342",
+      "match_expressions": [
+        "[ 0, 4, 4 ]",
+        "[ 0, 1, 1 ]",
+        "[ 0, 5, 5 ]"
+      ],
+      "question": [
+        "Find a basis of the nullspace of A.",
+        "[ 0, 4, 4 ]",
+        "[ 0, 1, 1 ]",
+        "[ 0, 5, 5 ]"
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-nullspace",
+      "verification": "Independent nullspace dimension, rank-nullity, zero residuals and full independent basis."
+    },
+    {
+      "answer": [
+        "Result: 3.",
+        "Rank = 3; nullity = 5 - 3 = 2."
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "2457d48a2bbc9f52587953336acf15fb6db5b1cfaacace3cd30df6bdd525eebc",
+      "id": "lebl-diffyqs-a-4-103-a",
+      "locator": "Exercise A.4.103(a), author source ap-linear-algebra.tex lines 5344-5362",
+      "match_expressions": [
+        "A is a 9 by 5 matrix with column-space dimension 3.",
+        "Find the rank of A."
+      ],
+      "question": [
+        "A is a 9 by 5 matrix with column-space dimension 3.",
+        "Find the rank of A."
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-linear-nullspace",
+      "verification": "Exact row/column rank equality and rank-nullity identity from the stated premises."
+    },
+    {
+      "answer": [
+        "Result: 2.",
+        "Rank = 3; nullity = 5 - 3 = 2."
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "6746e3a4023da2ce84c6068fc610b145e458ee7db0b08da1c1268b776d1eac43",
+      "id": "lebl-diffyqs-a-4-103-b",
+      "locator": "Exercise A.4.103(b), author source ap-linear-algebra.tex lines 5344-5362",
+      "match_expressions": [
+        "A is a 9 by 5 matrix with column-space dimension 3.",
+        "Find the nullity of A."
+      ],
+      "question": [
+        "A is a 9 by 5 matrix with column-space dimension 3.",
+        "Find the nullity of A."
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-linear-nullspace",
+      "verification": "Exact row/column rank equality and rank-nullity identity from the stated premises."
+    },
+    {
+      "answer": [
+        "Result: 3.",
+        "Rank = 3; nullity = 5 - 3 = 2."
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "6b5ab68ecb60c145d6a9eda1a77a2adc7221f3a70ba5f60d8c7c55b3822707ab",
+      "id": "lebl-diffyqs-a-4-103-c",
+      "locator": "Exercise A.4.103(c), author source ap-linear-algebra.tex lines 5344-5362",
+      "match_expressions": [
+        "A is a 9 by 5 matrix with column-space dimension 3.",
+        "Find the dimension of the row space of A."
+      ],
+      "question": [
+        "A is a 9 by 5 matrix with column-space dimension 3.",
+        "Find the dimension of the row space of A."
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-linear-nullspace",
+      "verification": "Exact row/column rank equality and rank-nullity identity from the stated premises."
+    },
+    {
+      "answer": [
+        "Result: 2.",
+        "Rank = 3; nullity = 5 - 3 = 2."
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "5c45dc035f70a680ba0bd84fb6ad581479b6cf10fbaf71acde17f3b44586cd60",
+      "id": "lebl-diffyqs-a-4-103-d",
+      "locator": "Exercise A.4.103(d), author source ap-linear-algebra.tex lines 5344-5362",
+      "match_expressions": [
+        "A is a 9 by 5 matrix with column-space dimension 3.",
+        "Find the dimension of the nullspace of A."
+      ],
+      "question": [
+        "A is a 9 by 5 matrix with column-space dimension 3.",
+        "Find the dimension of the nullspace of A."
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-linear-nullspace",
+      "verification": "Exact row/column rank equality and rank-nullity identity from the stated premises."
+    },
+    {
+      "answer": [
+        "Result: 3.",
+        "Rank = 3; nullity = 5 - 3 = 2."
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "5570968343aecf99abf86fb567b1811709c5c79fa51d52eda8e6065388157b2e",
+      "id": "lebl-diffyqs-a-4-103-e",
+      "locator": "Exercise A.4.103(e), author source ap-linear-algebra.tex lines 5344-5362",
+      "match_expressions": [
+        "A is a 9 by 5 matrix with column-space dimension 3.",
+        "Find the largest number of linearly independent rows of A."
+      ],
+      "question": [
+        "A is a 9 by 5 matrix with column-space dimension 3.",
+        "Find the largest number of linearly independent rows of A."
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-linear-nullspace",
+      "verification": "Exact row/column rank equality and rank-nullity identity from the stated premises."
+    },
+    {
+      "answer": [
+        "Basis: (1, 3, -1), (8/11, 2/11, 14/11).",
+        "Dimension: 2."
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "2ecd93e726712d40a46ae6af7fe05a60dcb50ee2c27814938e0e292bef788973",
+      "id": "lebl-diffyqs-a-5-6",
+      "locator": "Exercise A.5.6, author source ap-linear-algebra.tex lines 6042-6046",
+      "match_expressions": [
+        "(1, 3, -1)",
+        "(1, 1, 1)"
+      ],
+      "question": [
+        "Use Gram-Schmidt to find an orthogonal basis for the span.",
+        "(1, 3, -1)",
+        "(1, 1, 1)"
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-gram-schmidt",
+      "verification": "Independent exact Gram-Schmidt computation, full span and pairwise orthogonality."
+    },
+    {
+      "answer": [
+        "Basis: (1, 2, 3), (4/7, 1/7, -2/7), (-1/3, 2/3, -1/3).",
+        "Dimension: 3."
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "8ec9739b0d010f243f90b6db970912c8bef8413b02f618f6709c195a0aaeb2f5",
+      "id": "lebl-diffyqs-a-5-7",
+      "locator": "Exercise A.5.7, author source ap-linear-algebra.tex lines 6048-6051",
+      "match_expressions": [
+        "(1, 2, 3)",
+        "(1, 1, 1)",
+        "(2, 2, 0)"
+      ],
+      "question": [
+        "Use Gram-Schmidt to find an orthogonal basis for the span.",
+        "(1, 2, 3)",
+        "(1, 1, 1)",
+        "(2, 2, 0)"
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-linear-gram-schmidt",
+      "verification": "Independent exact Gram-Schmidt computation, full span and pairwise orthogonality."
+    },
+    {
+      "answer": [
+        "Basis: (2, -1, 1), (2/3, 8/3, 4/3).",
+        "Dimension: 2."
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "ff435650e3fdf61193beb95e7e9b0821f99b4735c3596c537401500202eaf46d",
+      "id": "lebl-diffyqs-a-5-106",
+      "locator": "Exercise A.5.106, author source ap-linear-algebra.tex lines 6129-6136",
+      "match_expressions": [
+        "(2, -1, 1)",
+        "(2, 2, 2)"
+      ],
+      "question": [
+        "Use Gram-Schmidt to find an orthogonal basis for the span.",
+        "(2, -1, 1)",
+        "(2, 2, 2)"
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-gram-schmidt",
+      "verification": "Independent exact Gram-Schmidt computation, full span and pairwise orthogonality."
+    },
+    {
+      "answer": [
+        "Basis: (1, 1, -1), (0, 1, 1), (4/3, -2/3, 2/3).",
+        "Dimension: 3."
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "6e481622e77861cc743e289e61a88df44c428a111f197e96f1d6af6aaa4a00fe",
+      "id": "lebl-diffyqs-a-5-107",
+      "locator": "Exercise A.5.107, author source ap-linear-algebra.tex lines 6138-6144",
+      "match_expressions": [
+        "(1, 1, -1)",
+        "(2, 3, -1)",
+        "(1, -1, 1)"
+      ],
+      "question": [
+        "Use Gram-Schmidt to find an orthogonal basis for the span.",
+        "(1, 1, -1)",
+        "(2, 3, -1)",
+        "(1, -1, 1)"
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-linear-gram-schmidt",
+      "verification": "Independent exact Gram-Schmidt computation, full span and pairwise orthogonality."
+    },
+    {
+      "answer": [
+        "Antiderivative: log(Abs(sec(x))) + C",
+        "The integration constant is independent on each connected open interval."
+      ],
+      "branch": "calculus",
+      "fingerprint": "18a387024046c2f378b32b5db4f97c0cd65a92f7ae35c6eaebb92238f55cbc2f",
+      "id": "boelkins-active-5-3-11-1",
+      "locator": "source/exercises/ez-5-3.xml ordinal-11-9dd7ade2e365ffd4 evaluation 1",
+      "match_expressions": [
+        "tan(x)"
+      ],
+      "question": [
+        "Find the indefinite integral with respect to x.",
+        "tan(x)",
+        "Work on each open interval with cos(x) != 0."
+      ],
+      "review_note": "",
+      "source_id": "boelkins-active-calculus-2e-2025",
+      "tier": "Easy",
+      "topic": "bulk-calculus-trig-integrals",
+      "verification": "Exact differentiation of log|g| on the complete nonzero trigonometric domain; unit-circle identities prove no additional zeros."
+    },
+    {
+      "answer": [
+        "Antiderivative: -log(Abs(csc(x))) + C",
+        "The integration constant is independent on each connected open interval."
+      ],
+      "branch": "calculus",
+      "fingerprint": "671a43f9580742c2ee6e2e79b81975d3ee59b036bb89b87c6a3804f02a5b28fb",
+      "id": "boelkins-active-5-3-11-2",
+      "locator": "source/exercises/ez-5-3.xml ordinal-11-9dd7ade2e365ffd4 evaluation 2",
+      "match_expressions": [
+        "cot(x)"
+      ],
+      "question": [
+        "Find the indefinite integral with respect to x.",
+        "cot(x)",
+        "Work on each open interval with sin(x) != 0."
+      ],
+      "review_note": "",
+      "source_id": "boelkins-active-calculus-2e-2025",
+      "tier": "Easy",
+      "topic": "bulk-calculus-trig-integrals",
+      "verification": "Exact differentiation of log|g| on the complete nonzero trigonometric domain; unit-circle identities prove no additional zeros."
+    },
+    {
+      "answer": [
+        "Antiderivative: log(Abs(tan(x) + sec(x))) + C",
+        "The integration constant is independent on each connected open interval."
+      ],
+      "branch": "calculus",
+      "fingerprint": "1b6b6d1ff00a2b55521b5dde9f5cd53ed9a2a8f9e476e1fa83cd315d5d28fe3e",
+      "id": "boelkins-active-5-3-11-4",
+      "locator": "source/exercises/ez-5-3.xml ordinal-11-9dd7ade2e365ffd4 evaluation 4",
+      "match_expressions": [
+        "sec(x)"
+      ],
+      "question": [
+        "Find the indefinite integral with respect to x.",
+        "sec(x)",
+        "Work on each open interval with cos(x) != 0."
+      ],
+      "review_note": "",
+      "source_id": "boelkins-active-calculus-2e-2025",
+      "tier": "Standard",
+      "topic": "bulk-calculus-trig-integrals",
+      "verification": "Exact differentiation of log|g| on the complete nonzero trigonometric domain; unit-circle identities prove no additional zeros."
+    },
+    {
+      "answer": [
+        "Antiderivative: -log(Abs(cot(x) + csc(x))) + C",
+        "The integration constant is independent on each connected open interval."
+      ],
+      "branch": "calculus",
+      "fingerprint": "57a060b25bc00598ab2985b54cfec5e2a8dfbcc3564457e99f6d010e9a749868",
+      "id": "boelkins-active-5-3-11-5",
+      "locator": "source/exercises/ez-5-3.xml ordinal-11-9dd7ade2e365ffd4 evaluation 5",
+      "match_expressions": [
+        "csc(x)"
+      ],
+      "question": [
+        "Find the indefinite integral with respect to x.",
+        "csc(x)",
+        "Work on each open interval with sin(x) != 0."
+      ],
+      "review_note": "",
+      "source_id": "boelkins-active-calculus-2e-2025",
+      "tier": "Standard",
+      "topic": "bulk-calculus-trig-integrals",
+      "verification": "Exact differentiation of log|g| on the complete nonzero trigonometric domain; unit-circle identities prove no additional zeros."
+    },
+    {
+      "answer": [
+        "Antiderivative: 2*(x - 1)^(5/2)/5 + 2*(x - 1)^(3/2)/3 + C",
+        "The integration constant is independent on each connected open interval."
+      ],
+      "branch": "calculus",
+      "fingerprint": "817f09557a1475adbabc3fbe759055be137de60ad6e42273ea3aafab123bbdae",
+      "id": "boelkins-active-5-3-12-1",
+      "locator": "source/exercises/ez-5-3.xml ordinal-12-cab06da59f4b45db evaluation 1",
+      "match_expressions": [
+        "x*sqrt(x - 1)"
+      ],
+      "question": [
+        "Find the indefinite integral with respect to x.",
+        "x*sqrt(x - 1)",
+        "Work on x > 1; the integrand also has endpoint x = 1."
+      ],
+      "review_note": "",
+      "source_id": "boelkins-active-calculus-2e-2025",
+      "tier": "Standard",
+      "topic": "bulk-calculus-radical-integrals",
+      "verification": "Exact symbolic derivative equals the authored integrand on the complete verified real open domain."
+    },
+    {
+      "answer": [
+        "Antiderivative: 2*(x - 1)^(7/2)/7 + 4*(x - 1)^(5/2)/5 + 2*(x - 1)^(3/2)/3 + C",
+        "The integration constant is independent on each connected open interval."
+      ],
+      "branch": "calculus",
+      "fingerprint": "b5a534601ae11e27942ed66f421cb7006345827574dfc986a4f561cab01c40fb",
+      "id": "boelkins-active-5-3-12-2",
+      "locator": "source/exercises/ez-5-3.xml ordinal-12-cab06da59f4b45db evaluation 2",
+      "match_expressions": [
+        "x^2*sqrt(x - 1)"
+      ],
+      "question": [
+        "Find the indefinite integral with respect to x.",
+        "x^2*sqrt(x - 1)",
+        "Work on x > 1; the integrand also has endpoint x = 1."
+      ],
+      "review_note": "",
+      "source_id": "boelkins-active-calculus-2e-2025",
+      "tier": "Challenge",
+      "topic": "bulk-calculus-radical-integrals",
+      "verification": "Exact symbolic derivative equals the authored integrand on the complete verified real open domain."
+    },
+    {
+      "answer": [
+        "Antiderivative: (x^2 - 1)^(3/2)/3 + C",
+        "The integration constant is independent on each connected open interval."
+      ],
+      "branch": "calculus",
+      "fingerprint": "d442a5093afcb1fb4a72a76b2dcc4251e5833ef7f047fbda7f3f9eeb26b57694",
+      "id": "boelkins-active-5-3-12-3",
+      "locator": "source/exercises/ez-5-3.xml ordinal-12-cab06da59f4b45db evaluation 3",
+      "match_expressions": [
+        "x*sqrt(x^2 - 1)"
+      ],
+      "question": [
+        "Find the indefinite integral with respect to x.",
+        "x*sqrt(x^2 - 1)",
+        "Work on each of x < -1 and x > 1; endpoints are in the integrand domain."
+      ],
+      "review_note": "",
+      "source_id": "boelkins-active-calculus-2e-2025",
+      "tier": "Challenge",
+      "topic": "bulk-calculus-radical-integrals",
+      "verification": "Exact symbolic derivative equals the authored integrand on the complete verified real open domain."
+    },
+    {
+      "answer": [
+        "Antiderivative: cos(x)^3/3 - cos(x) + C"
+      ],
+      "branch": "calculus",
+      "fingerprint": "0a9552ecbd6ff5484df6a08c0ac3a7ac6c7b48659b4e67d570795fe1bad4dd60",
+      "id": "boelkins-active-5-3-13-1",
+      "locator": "source/exercises/ez-5-3.xml ordinal-13-967f639bc5d83756 evaluation 1",
+      "match_expressions": [
+        "sin(x)^3"
+      ],
+      "question": [
+        "Find the indefinite integral with respect to x.",
+        "sin(x)^3",
+        "Work over the real numbers."
+      ],
+      "review_note": "",
+      "source_id": "boelkins-active-calculus-2e-2025",
+      "tier": "Standard",
+      "topic": "bulk-calculus-trig-integrals",
+      "verification": "Exact symbolic derivative equals the authored integrand on the complete verified real open domain."
+    },
+    {
+      "answer": [
+        "Antiderivative: -sin(x)^3/3 + sin(x) + C"
+      ],
+      "branch": "calculus",
+      "fingerprint": "2e42a70e7a4231fb588fa440d1d910246fef0717b460761e12bc57f1876e8c21",
+      "id": "boelkins-active-5-3-13-2",
+      "locator": "source/exercises/ez-5-3.xml ordinal-13-967f639bc5d83756 evaluation 2",
+      "match_expressions": [
+        "cos(x)^3"
+      ],
+      "question": [
+        "Find the indefinite integral with respect to x.",
+        "cos(x)^3",
+        "Work over the real numbers."
+      ],
+      "review_note": "",
+      "source_id": "boelkins-active-calculus-2e-2025",
+      "tier": "Standard",
+      "topic": "bulk-calculus-trig-integrals",
+      "verification": "Exact symbolic derivative equals the authored integrand on the complete verified real open domain."
+    },
+    {
+      "answer": [
+        "Antiderivative: exp(x)*sin(exp(x)) + cos(exp(x)) + C"
+      ],
+      "branch": "calculus",
+      "fingerprint": "192f7001c64d7e7d475c3ffd9915b3a0aaf591494d8e4de391f036b09864b6d1",
+      "id": "boelkins-active-5-4-14-1",
+      "locator": "source/exercises/ez-5-4.xml ordinal-14-ec831a0741cadd76 evaluation 1",
+      "match_expressions": [
+        "exp(2*x)*cos(exp(x))"
+      ],
+      "question": [
+        "Find the indefinite integral with respect to x.",
+        "exp(2*x)*cos(exp(x))",
+        "Work over the real numbers."
+      ],
+      "review_note": "",
+      "source_id": "boelkins-active-calculus-2e-2025",
+      "tier": "Challenge",
+      "topic": "bulk-calculus-combined-integrals",
+      "verification": "Exact symbolic derivative equals the authored integrand on the complete verified real open domain."
+    },
+    {
+      "answer": [
+        "Antiderivative: sin(exp(2*x))/2 + C"
+      ],
+      "branch": "calculus",
+      "fingerprint": "11c7e4c84919657aaf9b63af5b5d7bdf0e7027e43bb4e96bd092f76dd415c287",
+      "id": "boelkins-active-5-4-14-2",
+      "locator": "source/exercises/ez-5-4.xml ordinal-14-ec831a0741cadd76 evaluation 2",
+      "match_expressions": [
+        "exp(2*x)*cos(exp(2*x))"
+      ],
+      "question": [
+        "Find the indefinite integral with respect to x.",
+        "exp(2*x)*cos(exp(2*x))",
+        "Work over the real numbers."
+      ],
+      "review_note": "",
+      "source_id": "boelkins-active-calculus-2e-2025",
+      "tier": "Standard",
+      "topic": "bulk-calculus-combined-integrals",
+      "verification": "Exact symbolic derivative equals the authored integrand on the complete verified real open domain."
+    },
+    {
+      "answer": [
+        "Antiderivative: -cos(exp(3*x))/3 + C"
+      ],
+      "branch": "calculus",
+      "fingerprint": "4641c96259a7699367ee8bada9939a8b35270ea406d1d891af3e4c12f11808e3",
+      "id": "boelkins-active-5-4-14-4",
+      "locator": "source/exercises/ez-5-4.xml ordinal-14-ec831a0741cadd76 evaluation 4",
+      "match_expressions": [
+        "exp(3*x)*sin(exp(3*x))"
+      ],
+      "question": [
+        "Find the indefinite integral with respect to x.",
+        "exp(3*x)*sin(exp(3*x))",
+        "Work over the real numbers."
+      ],
+      "review_note": "",
+      "source_id": "boelkins-active-calculus-2e-2025",
+      "tier": "Standard",
+      "topic": "bulk-calculus-combined-integrals",
+      "verification": "Exact symbolic derivative equals the authored integrand on the complete verified real open domain."
+    },
+    {
+      "answer": [
+        "Antiderivative: sin(exp(x^2))^2/4 + C"
+      ],
+      "branch": "calculus",
+      "fingerprint": "425a9062e43b19194a4bf72a79310e404c14e56bd67f9ce7ca6cf0d9bf320eb1",
+      "id": "boelkins-active-5-4-14-5",
+      "locator": "source/exercises/ez-5-4.xml ordinal-14-ec831a0741cadd76 evaluation 5",
+      "match_expressions": [
+        "x*exp(x^2)*sin(exp(x^2))*cos(exp(x^2))"
+      ],
+      "question": [
+        "Find the indefinite integral with respect to x.",
+        "x*exp(x^2)*sin(exp(x^2))*cos(exp(x^2))",
+        "Work over the real numbers."
+      ],
+      "review_note": "",
+      "source_id": "boelkins-active-calculus-2e-2025",
+      "tier": "Standard",
+      "topic": "bulk-calculus-combined-integrals",
+      "verification": "Exact symbolic derivative equals the authored integrand on the complete verified real open domain."
+    },
+    {
+      "answer": [
+        "Antiderivative: sin(x^3)/3 + C"
+      ],
+      "branch": "calculus",
+      "fingerprint": "8862e056bbd616d1c16d8c6e2c25891c36da89f00e0a558b236a3067ed69e789",
+      "id": "boelkins-active-5-4-15-1",
+      "locator": "source/exercises/ez-5-4.xml ordinal-15-14849e1b7d370c5b evaluation 1",
+      "match_expressions": [
+        "x^2*cos(x^3)"
+      ],
+      "question": [
+        "Find the indefinite integral with respect to x.",
+        "x^2*cos(x^3)",
+        "Work over the real numbers."
+      ],
+      "review_note": "",
+      "source_id": "boelkins-active-calculus-2e-2025",
+      "tier": "Standard",
+      "topic": "bulk-calculus-combined-integrals",
+      "verification": "Exact symbolic derivative equals the authored integrand on the complete verified real open domain."
+    },
+    {
+      "answer": [
+        "Antiderivative: x^3*sin(x^3)/3 + cos(x^3)/3 + C"
+      ],
+      "branch": "calculus",
+      "fingerprint": "c60f327d51015b287d160ccc2d5e0bd80f01fcdc7cd614ffb851bae61b397942",
+      "id": "boelkins-active-5-4-15-2",
+      "locator": "source/exercises/ez-5-4.xml ordinal-15-14849e1b7d370c5b evaluation 2",
+      "match_expressions": [
+        "x^5*cos(x^3)"
+      ],
+      "question": [
+        "Find the indefinite integral with respect to x.",
+        "x^5*cos(x^3)",
+        "Work over the real numbers."
+      ],
+      "review_note": "",
+      "source_id": "boelkins-active-calculus-2e-2025",
+      "tier": "Challenge",
+      "topic": "bulk-calculus-combined-integrals",
+      "verification": "Exact symbolic derivative equals the authored integrand on the complete verified real open domain."
+    },
+    {
+      "answer": [
+        "Antiderivative: x^2*log(x^2)/2 - x^2/2 + C",
+        "The integration constant is independent on each connected open interval."
+      ],
+      "branch": "calculus",
+      "fingerprint": "caa309c5adff832a3489d6053db388f26bdce4a5505e771ab9907923f5e505e8",
+      "id": "boelkins-active-5-4-15-3",
+      "locator": "source/exercises/ez-5-4.xml ordinal-15-14849e1b7d370c5b evaluation 3",
+      "match_expressions": [
+        "x*log(x^2)"
+      ],
+      "question": [
+        "Find the indefinite integral with respect to x.",
+        "x*log(x^2)",
+        "Work on each interval with x != 0."
+      ],
+      "review_note": "",
+      "source_id": "boelkins-active-calculus-2e-2025",
+      "tier": "Standard",
+      "topic": "bulk-calculus-combined-integrals",
+      "verification": "Exact symbolic derivative equals the authored integrand on the complete verified real open domain."
+    },
+    {
+      "answer": [
+        "Antiderivative: -cos(x^4)/4 + C"
+      ],
+      "branch": "calculus",
+      "fingerprint": "746c5c01fe9e9d5e0f740156de441604c8d42a22d8d428952d0c676f34774505",
+      "id": "boelkins-active-5-4-15-5",
+      "locator": "source/exercises/ez-5-4.xml ordinal-15-14849e1b7d370c5b evaluation 5",
+      "match_expressions": [
+        "x^3*sin(x^4)"
+      ],
+      "question": [
+        "Find the indefinite integral with respect to x.",
+        "x^3*sin(x^4)",
+        "Work over the real numbers."
+      ],
+      "review_note": "",
+      "source_id": "boelkins-active-calculus-2e-2025",
+      "tier": "Standard",
+      "topic": "bulk-calculus-combined-integrals",
+      "verification": "Exact symbolic derivative equals the authored integrand on the complete verified real open domain."
+    },
+    {
+      "answer": [
+        "Antiderivative: -x^4*cos(x^4)/4 + sin(x^4)/4 + C"
+      ],
+      "branch": "calculus",
+      "fingerprint": "bed34f2433b8aa0b462ffccdc5c43bb4506a40d92aabdc3506cd95ea6de8cf54",
+      "id": "boelkins-active-5-4-15-6",
+      "locator": "source/exercises/ez-5-4.xml ordinal-15-14849e1b7d370c5b evaluation 6",
+      "match_expressions": [
+        "x^7*sin(x^4)"
+      ],
+      "question": [
+        "Find the indefinite integral with respect to x.",
+        "x^7*sin(x^4)",
+        "Work over the real numbers."
+      ],
+      "review_note": "",
+      "source_id": "boelkins-active-calculus-2e-2025",
+      "tier": "Challenge",
+      "topic": "bulk-calculus-combined-integrals",
+      "verification": "Exact symbolic derivative equals the authored integrand on the complete verified real open domain."
+    },
+    {
+      "answer": [
+        "Antiderivative: 3*log(Abs(x - 1))/4 + log(Abs(x + 1))/4 - atan(x)/2 + C",
+        "The integration constant is independent on each connected open interval."
+      ],
+      "branch": "calculus",
+      "fingerprint": "1cf42fedeb29ace2851527eb5cc9fe0e7adc9287a4a4609db3900537f2359b04",
+      "id": "boelkins-active-5-5-6-1",
+      "locator": "source/exercises/ez-5-5.xml ordinal-6-9c02229eaca696b6 evaluation 1",
+      "match_expressions": [
+        "(x^3 + x + 1)/(x^4 - 1)"
+      ],
+      "question": [
+        "Find the indefinite integral with respect to x.",
+        "(x^3 + x + 1)/(x^4 - 1)",
+        "Exclude x = -1, 1; use each connected interval."
+      ],
+      "review_note": "",
+      "source_id": "boelkins-active-calculus-2e-2025",
+      "tier": "Challenge",
+      "topic": "bulk-calculus-rational-integrals",
+      "verification": "Exact rational poles equal the zeros of the real log-absolute arguments; independent derivative on every open interval."
+    },
+    {
+      "answer": [
+        "Antiderivative: x^3/3 + 3*x^2 + 25*x + 255*log(Abs(x - 3))/2 - 39*log(Abs(x - 2)) + 5*log(Abs(x - 1))/2 + C",
+        "The integration constant is independent on each connected open interval."
+      ],
+      "branch": "calculus",
+      "fingerprint": "77b7713fee6219d95f858c423dfdf32071f0376e8935b2efa62a11d047eb4586",
+      "id": "boelkins-active-5-5-6-2",
+      "locator": "source/exercises/ez-5-5.xml ordinal-6-9c02229eaca696b6 evaluation 2",
+      "match_expressions": [
+        "(x^5 + x^2 + 3)/(x^3 - 6*x^2 + 11*x - 6)"
+      ],
+      "question": [
+        "Find the indefinite integral with respect to x.",
+        "(x^5 + x^2 + 3)/(x^3 - 6*x^2 + 11*x - 6)",
+        "Exclude x = 1, 2, 3; use each connected interval."
+      ],
+      "review_note": "",
+      "source_id": "boelkins-active-calculus-2e-2025",
+      "tier": "Challenge",
+      "topic": "bulk-calculus-rational-integrals",
+      "verification": "Exact rational poles equal the zeros of the real log-absolute arguments; independent derivative on every open interval."
+    },
+    {
+      "answer": [
+        "Antiderivative: log(Abs(x - 3)) - 5/(x - 3) - 5/(2*(x - 3)^2) + C",
+        "The integration constant is independent on each connected open interval."
+      ],
+      "branch": "calculus",
+      "fingerprint": "822c5257806be1aad440613d7460a8e1d1dfc7e317fd134257acf22f35c0efe4",
+      "id": "boelkins-active-5-5-6-3",
+      "locator": "source/exercises/ez-5-5.xml ordinal-6-9c02229eaca696b6 evaluation 3",
+      "match_expressions": [
+        "(x^2 - x - 1)/(x - 3)^3"
+      ],
+      "question": [
+        "Find the indefinite integral with respect to x.",
+        "(x^2 - x - 1)/(x - 3)^3",
+        "Exclude x = 3; use each connected interval."
+      ],
+      "review_note": "",
+      "source_id": "boelkins-active-calculus-2e-2025",
+      "tier": "Challenge",
+      "topic": "bulk-calculus-rational-integrals",
+      "verification": "Exact rational poles equal the zeros of the real log-absolute arguments; independent derivative on every open interval."
+    }
+  ],
+  "review_sha256": "547332180f570208eb4a392e0ee69b3e84ab3a62d3685f9a4688391b0508f65f",
+  "schema": 1,
+  "sources": [
+    {
+      "author": "Ji\u0159\u00ed Lebl",
+      "edition": "Edition 6, version 6.12 (December 11, 2026)",
+      "id": "lebl-diffyqs-2026",
+      "reviewed": "2026-12-29",
+      "rights": "CC BY-SA 4.0 International; adapted question and checked key licensed CC BY-SA 4.0; https://creativecommons.org/licenses/by-sa/4.0/",
+      "rights_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "source_url": "https://www.jirka.org/diffyqs/diffyqs.pdf",
+      "title": "Notes on Diffy Qs: Differential Equations for Engineers",
+      "year": 2026
+    },
+    {
+      "author": "Matthew Boelkins",
+      "edition": "Second edition, 2025, pinned official author repository",
+      "id": "boelkins-active-calculus-2e-2025",
+      "reviewed": "2026-12-29",
+      "rights": "CC BY-SA 4.0 International; adapted question and checked key licensed CC BY-SA 4.0; https://creativecommons.org/licenses/by-sa/4.0/",
+      "rights_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "source_url": "https://activecalculus.org/single/",
+      "title": "Active Calculus Single Variable",
+      "year": 2025
+    }
+  ],
+  "topics": [
+    {
+      "branch": "linear-algebra",
+      "description": "Unique, inconsistent and complete affine solution sets; exact rank and residual checks.",
+      "id": "bulk-linear-system-solutions",
+      "title": "Complete linear systems"
+    },
+    {
+      "branch": "linear-algebra",
+      "description": "Original numeric system tasks requiring the inverse of the coefficient matrix.",
+      "id": "bulk-linear-inverse-systems",
+      "title": "Solving systems using inverses"
+    },
+    {
+      "branch": "linear-algebra",
+      "description": "Find a valid basis or independent spanning subset of given vectors.",
+      "id": "bulk-linear-basis-span",
+      "title": "Bases, dimension and span"
+    },
+    {
+      "branch": "linear-algebra",
+      "description": "Complete kernel bases, dimension and rank-nullity from exact matrices or stated premises.",
+      "id": "bulk-linear-nullspace",
+      "title": "Nullspace and rank-nullity"
+    },
+    {
+      "branch": "linear-algebra",
+      "description": "Construct a complete orthogonal basis using exact rational projections.",
+      "id": "bulk-linear-gram-schmidt",
+      "title": "Gram-Schmidt orthogonal bases"
+    },
+    {
+      "branch": "calculus",
+      "description": "Original trig antiderivatives, including logarithms with absolute values on their full valid intervals.",
+      "id": "bulk-calculus-trig-integrals",
+      "title": "Trigonometric integrals and real intervals"
+    },
+    {
+      "branch": "calculus",
+      "description": "Exact radical antiderivatives with explicitly preserved real domains.",
+      "id": "bulk-calculus-radical-integrals",
+      "title": "Radical integrals by substitution"
+    },
+    {
+      "branch": "calculus",
+      "description": "Combined chain-rule, exponential, trigonometric and logarithmic integral evaluations.",
+      "id": "bulk-calculus-combined-integrals",
+      "title": "Substitution and integration by parts"
+    },
+    {
+      "branch": "calculus",
+      "description": "Exact rational antiderivatives, real poles and connected intervals.",
+      "id": "bulk-calculus-rational-integrals",
+      "title": "Rational integrals and partial fractions"
+    }
+  ]
+}

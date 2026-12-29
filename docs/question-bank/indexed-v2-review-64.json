@@ -1,0 +1,1279 @@
+{
+  "questions": [
+    {
+      "expected": [
+        "{\"augmented_rank\":2,\"free_columns\":[],\"kind\":\"unique\",\"null_basis\":[],\"particular\":[\"-2\",\"2\"],\"rank\":2}"
+      ],
+      "expressions": [
+        "system",
+        "{\"A\":[[\"4\",\"3\"],[\"-1\",\"1\"]],\"b\":[\"-2\",\"4\"],\"variables\":[\"x_1\",\"x_2\"]}"
+      ],
+      "id": "lebl-diffyqs-a-3-3-a",
+      "kind": "bulk-linear-span",
+      "locator": "Exercise A.3.3(a), author source ap-linear-algebra.tex lines 4142-4169",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-linear-system-solutions",
+      "variables": []
+    },
+    {
+      "expected": [
+        "{\"augmented_rank\":3,\"free_columns\":[],\"kind\":\"unique\",\"null_basis\":[],\"particular\":[\"-21\",\"-16\",\"36\"],\"rank\":3}"
+      ],
+      "expressions": [
+        "system",
+        "{\"A\":[[\"1\",\"5\",\"3\"],[\"8\",\"7\",\"8\"],[\"4\",\"8\",\"6\"]],\"b\":[\"7\",\"8\",\"4\"],\"variables\":[\"x_1\",\"x_2\",\"x_3\"]}"
+      ],
+      "id": "lebl-diffyqs-a-3-3-b",
+      "kind": "bulk-linear-span",
+      "locator": "Exercise A.3.3(b), author source ap-linear-algebra.tex lines 4142-4169",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-system-solutions",
+      "variables": []
+    },
+    {
+      "expected": [
+        "{\"augmented_rank\":2,\"free_columns\":[1],\"kind\":\"affine-family\",\"null_basis\":[[\"-2\",\"1\",\"0\"]],\"particular\":[\"1/2\",\"0\",\"1/2\"],\"rank\":2}"
+      ],
+      "expressions": [
+        "system",
+        "{\"A\":[[\"4\",\"8\",\"2\"],[\"-1\",\"-2\",\"3\"],[\"4\",\"8\",\"0\"]],\"b\":[\"3\",\"1\",\"2\"],\"variables\":[\"x_1\",\"x_2\",\"x_3\"]}"
+      ],
+      "id": "lebl-diffyqs-a-3-3-c",
+      "kind": "bulk-linear-span",
+      "locator": "Exercise A.3.3(c), author source ap-linear-algebra.tex lines 4142-4169",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-linear-system-solutions",
+      "variables": []
+    },
+    {
+      "expected": [
+        "{\"augmented_rank\":3,\"kind\":\"no-solution\",\"rank\":2}"
+      ],
+      "expressions": [
+        "system",
+        "{\"A\":[[\"1\",\"2\",\"3\"],[\"2\",\"-1\",\"3\"],[\"3\",\"1\",\"6\"]],\"b\":[\"4\",\"1\",\"6\"],\"variables\":[\"x\",\"y\",\"z\"]}"
+      ],
+      "id": "lebl-diffyqs-a-3-3-d",
+      "kind": "bulk-linear-span",
+      "locator": "Exercise A.3.3(d), author source ap-linear-algebra.tex lines 4142-4169",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-linear-system-solutions",
+      "variables": []
+    },
+    {
+      "expected": [
+        "{\"augmented_rank\":2,\"free_columns\":[],\"kind\":\"unique\",\"null_basis\":[],\"particular\":[\"1\",\"9\"],\"rank\":2}"
+      ],
+      "expressions": [
+        "inverse-system",
+        "{\"A\":[[\"4\",\"1\"],[\"-1\",\"3\"]],\"b\":[\"13\",\"26\"],\"variables\":[\"x_1\",\"x_2\"]}"
+      ],
+      "id": "lebl-diffyqs-a-3-4-a",
+      "kind": "bulk-linear-span",
+      "locator": "Exercise A.3.4(a), author source ap-linear-algebra.tex lines 4171-4188",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-inverse-systems",
+      "variables": []
+    },
+    {
+      "expected": [
+        "{\"augmented_rank\":2,\"free_columns\":[],\"kind\":\"unique\",\"null_basis\":[],\"particular\":[\"11/3\",\"-3\"],\"rank\":2}"
+      ],
+      "expressions": [
+        "inverse-system",
+        "{\"A\":[[\"3\",\"3\"],[\"3\",\"4\"]],\"b\":[\"2\",\"-1\"],\"variables\":[\"x_1\",\"x_2\"]}"
+      ],
+      "id": "lebl-diffyqs-a-3-4-b",
+      "kind": "bulk-linear-span",
+      "locator": "Exercise A.3.4(b), author source ap-linear-algebra.tex lines 4171-4188",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-inverse-systems",
+      "variables": []
+    },
+    {
+      "expected": [
+        "{\"basis\":[[\"-1\",\"1\",\"2\"],[\"-2\",\"4\",\"1\"],[\"-1\",\"3\",\"-2\"]],\"dimension\":3}"
+      ],
+      "expressions": [
+        "span",
+        "{\"source_vectors\":[[\"-1\",\"1\",\"2\"],[\"2\",\"-2\",\"-4\"],[\"-2\",\"4\",\"1\"],[\"-1\",\"3\",\"-2\"]]}"
+      ],
+      "id": "lebl-diffyqs-a-3-8",
+      "kind": "bulk-linear-span",
+      "locator": "Exercise A.3.8, author source ap-linear-algebra.tex lines 4226-4246",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-basis-span",
+      "variables": []
+    },
+    {
+      "expected": [
+        "{\"augmented_rank\":2,\"free_columns\":[],\"kind\":\"unique\",\"null_basis\":[],\"particular\":[\"-2\",\"7/3\"],\"rank\":2}"
+      ],
+      "expressions": [
+        "system",
+        "{\"A\":[[\"4\",\"3\"],[\"5\",\"6\"]],\"b\":[\"-1\",\"4\"],\"variables\":[\"x_1\",\"x_2\"]}"
+      ],
+      "id": "lebl-diffyqs-a-3-103-a",
+      "kind": "bulk-linear-span",
+      "locator": "Exercise A.3.103(a), author source ap-linear-algebra.tex lines 4379-4415",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-linear-system-solutions",
+      "variables": []
+    },
+    {
+      "expected": [
+        "{\"augmented_rank\":3,\"kind\":\"no-solution\",\"rank\":2}"
+      ],
+      "expressions": [
+        "system",
+        "{\"A\":[[\"5\",\"6\",\"5\"],[\"6\",\"8\",\"6\"],[\"5\",\"2\",\"5\"]],\"b\":[\"7\",\"-1\",\"2\"],\"variables\":[\"x\",\"y\",\"z\"]}"
+      ],
+      "id": "lebl-diffyqs-a-3-103-b",
+      "kind": "bulk-linear-span",
+      "locator": "Exercise A.3.103(b), author source ap-linear-algebra.tex lines 4379-4415",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-linear-system-solutions",
+      "variables": []
+    },
+    {
+      "expected": [
+        "{\"augmented_rank\":3,\"free_columns\":[],\"kind\":\"unique\",\"null_basis\":[],\"particular\":[\"-3\",\"10\",\"-8\"],\"rank\":3}"
+      ],
+      "expressions": [
+        "system",
+        "{\"A\":[[\"1\",\"1\",\"1\"],[\"1\",\"5\",\"6\"],[\"-2\",\"5\",\"6\"]],\"b\":[\"-1\",\"-1\",\"8\"],\"variables\":[\"a\",\"b\",\"c\"]}"
+      ],
+      "id": "lebl-diffyqs-a-3-103-c",
+      "kind": "bulk-linear-span",
+      "locator": "Exercise A.3.103(c), author source ap-linear-algebra.tex lines 4379-4415",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-system-solutions",
+      "variables": []
+    },
+    {
+      "expected": [
+        "{\"augmented_rank\":2,\"free_columns\":[2],\"kind\":\"affine-family\",\"null_basis\":[[\"3\",\"-1\",\"1\"]],\"particular\":[\"-1\",\"2\",\"0\"],\"rank\":2}"
+      ],
+      "expressions": [
+        "system",
+        "{\"A\":[[\"-2\",\"2\",\"8\"],[\"0\",\"1\",\"1\"],[\"1\",\"4\",\"1\"]],\"b\":[\"6\",\"2\",\"7\"],\"variables\":[\"x_1\",\"x_2\",\"x_3\"]}"
+      ],
+      "id": "lebl-diffyqs-a-3-103-d",
+      "kind": "bulk-linear-span",
+      "locator": "Exercise A.3.103(d), author source ap-linear-algebra.tex lines 4379-4415",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-linear-system-solutions",
+      "variables": []
+    },
+    {
+      "expected": [
+        "{\"augmented_rank\":2,\"free_columns\":[],\"kind\":\"unique\",\"null_basis\":[],\"particular\":[\"-1\",\"3\"],\"rank\":2}"
+      ],
+      "expressions": [
+        "inverse-system",
+        "{\"A\":[[\"-1\",\"1\"],[\"3\",\"3\"]],\"b\":[\"4\",\"6\"],\"variables\":[\"x_1\",\"x_2\"]}"
+      ],
+      "id": "lebl-diffyqs-a-3-104-a",
+      "kind": "bulk-linear-span",
+      "locator": "Exercise A.3.104(a), author source ap-linear-algebra.tex lines 4417-4438",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-inverse-systems",
+      "variables": []
+    },
+    {
+      "expected": [
+        "{\"augmented_rank\":2,\"free_columns\":[],\"kind\":\"unique\",\"null_basis\":[],\"particular\":[\"-3\",\"1\"],\"rank\":2}"
+      ],
+      "expressions": [
+        "inverse-system",
+        "{\"A\":[[\"2\",\"7\"],[\"1\",\"6\"]],\"b\":[\"1\",\"3\"],\"variables\":[\"x_1\",\"x_2\"]}"
+      ],
+      "id": "lebl-diffyqs-a-3-104-b",
+      "kind": "bulk-linear-span",
+      "locator": "Exercise A.3.104(b), author source ap-linear-algebra.tex lines 4417-4438",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-inverse-systems",
+      "variables": []
+    },
+    {
+      "expected": [
+        "{\"basis\":[[\"3\",\"1\",\"-5\"],[\"0\",\"3\",\"-1\"]],\"dimension\":2}"
+      ],
+      "expressions": [
+        "span",
+        "{\"source_vectors\":[[\"0\",\"0\",\"0\"],[\"3\",\"1\",\"-5\"],[\"0\",\"3\",\"-1\"],[\"-3\",\"2\",\"4\"]]}"
+      ],
+      "id": "lebl-diffyqs-a-3-108",
+      "kind": "bulk-linear-span",
+      "locator": "Exercise A.3.108, author source ap-linear-algebra.tex lines 4499-4528",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-basis-span",
+      "variables": []
+    },
+    {
+      "expected": [
+        "{\"basis\":[[\"1\",\"1\",\"1\"]],\"dimension\":1}"
+      ],
+      "expressions": [
+        "basis",
+        "{\"source_vectors\":[[\"1\",\"1\",\"1\"],[\"-1\",\"-1\",\"-1\"]]}"
+      ],
+      "id": "lebl-diffyqs-a-4-1-a",
+      "kind": "bulk-linear-span",
+      "locator": "Exercise A.4.1(a), author source ap-linear-algebra.tex lines 5009-5094",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-linear-basis-span",
+      "variables": []
+    },
+    {
+      "expected": [
+        "{\"basis\":[[\"1\",\"0\",\"5\"],[\"0\",\"1\",\"0\"]],\"dimension\":2}"
+      ],
+      "expressions": [
+        "basis",
+        "{\"source_vectors\":[[\"1\",\"0\",\"5\"],[\"0\",\"1\",\"0\"],[\"0\",\"-1\",\"0\"]]}"
+      ],
+      "id": "lebl-diffyqs-a-4-1-b",
+      "kind": "bulk-linear-span",
+      "locator": "Exercise A.4.1(b), author source ap-linear-algebra.tex lines 5009-5094",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-basis-span",
+      "variables": []
+    },
+    {
+      "expected": [
+        "{\"basis\":[[\"-4\",\"-3\",\"5\"],[\"2\",\"3\",\"3\"],[\"2\",\"0\",\"2\"]],\"dimension\":3}"
+      ],
+      "expressions": [
+        "basis",
+        "{\"source_vectors\":[[\"-4\",\"-3\",\"5\"],[\"2\",\"3\",\"3\"],[\"2\",\"0\",\"2\"]]}"
+      ],
+      "id": "lebl-diffyqs-a-4-1-c",
+      "kind": "bulk-linear-span",
+      "locator": "Exercise A.4.1(c), author source ap-linear-algebra.tex lines 5009-5094",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-basis-span",
+      "variables": []
+    },
+    {
+      "expected": [
+        "{\"basis\":[[\"1\",\"3\",\"0\"],[\"0\",\"2\",\"2\"]],\"dimension\":2}"
+      ],
+      "expressions": [
+        "basis",
+        "{\"source_vectors\":[[\"1\",\"3\",\"0\"],[\"0\",\"2\",\"2\"],[\"-1\",\"-1\",\"2\"]]}"
+      ],
+      "id": "lebl-diffyqs-a-4-1-d",
+      "kind": "bulk-linear-span",
+      "locator": "Exercise A.4.1(d), author source ap-linear-algebra.tex lines 5009-5094",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-basis-span",
+      "variables": []
+    },
+    {
+      "expected": [
+        "{\"basis\":[[\"1\",\"3\"],[\"0\",\"2\"]],\"dimension\":2}"
+      ],
+      "expressions": [
+        "basis",
+        "{\"source_vectors\":[[\"1\",\"3\"],[\"0\",\"2\"],[\"-1\",\"-1\"]]}"
+      ],
+      "id": "lebl-diffyqs-a-4-1-e",
+      "kind": "bulk-linear-span",
+      "locator": "Exercise A.4.1(e), author source ap-linear-algebra.tex lines 5009-5094",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-basis-span",
+      "variables": []
+    },
+    {
+      "expected": [
+        "{\"basis\":[[\"3\",\"1\",\"3\"],[\"2\",\"4\",\"-4\"],[\"-5\",\"-5\",\"-2\"]],\"dimension\":3}"
+      ],
+      "expressions": [
+        "basis",
+        "{\"source_vectors\":[[\"3\",\"1\",\"3\"],[\"2\",\"4\",\"-4\"],[\"-5\",\"-5\",\"-2\"]]}"
+      ],
+      "id": "lebl-diffyqs-a-4-1-f",
+      "kind": "bulk-linear-span",
+      "locator": "Exercise A.4.1(f), author source ap-linear-algebra.tex lines 5009-5094",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-basis-span",
+      "variables": []
+    },
+    {
+      "expected": [
+        "{\"basis\":[[\"-1\",\"1\",\"0\"]],\"nullity\":1}"
+      ],
+      "expressions": [
+        "kernel",
+        "{\"A\":[[\"1\",\"1\",\"1\"],[\"1\",\"1\",\"5\"],[\"1\",\"1\",\"-4\"]]}"
+      ],
+      "id": "lebl-diffyqs-a-4-2-a",
+      "kind": "bulk-linear-span",
+      "locator": "Exercise A.4.2(a), author source ap-linear-algebra.tex lines 5096-5125",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-nullspace",
+      "variables": []
+    },
+    {
+      "expected": [
+        "{\"basis\":[[\"1\",\"-1\",\"1\"]],\"nullity\":1}"
+      ],
+      "expressions": [
+        "kernel",
+        "{\"A\":[[\"2\",\"-1\",\"-3\"],[\"4\",\"0\",\"-4\"],[\"-1\",\"1\",\"2\"]]}"
+      ],
+      "id": "lebl-diffyqs-a-4-2-b",
+      "kind": "bulk-linear-span",
+      "locator": "Exercise A.4.2(b), author source ap-linear-algebra.tex lines 5096-5125",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-nullspace",
+      "variables": []
+    },
+    {
+      "expected": [
+        "{\"basis\":[[\"1\",\"1\",\"0\"],[\"1\",\"0\",\"1\"]],\"nullity\":2}"
+      ],
+      "expressions": [
+        "kernel",
+        "{\"A\":[[\"-4\",\"4\",\"4\"],[\"-1\",\"1\",\"1\"],[\"-5\",\"5\",\"5\"]]}"
+      ],
+      "id": "lebl-diffyqs-a-4-2-c",
+      "kind": "bulk-linear-span",
+      "locator": "Exercise A.4.2(c), author source ap-linear-algebra.tex lines 5096-5125",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-nullspace",
+      "variables": []
+    },
+    {
+      "expected": [
+        "{\"basis\":[[\"-4\",\"-9\",\"1\",\"0\"],[\"-3\",\"-7\",\"0\",\"1\"]],\"nullity\":2}"
+      ],
+      "expressions": [
+        "kernel",
+        "{\"A\":[[\"-2\",\"1\",\"1\",\"1\"],[\"-4\",\"2\",\"2\",\"2\"],[\"1\",\"0\",\"4\",\"3\"]]}"
+      ],
+      "id": "lebl-diffyqs-a-4-2-d",
+      "kind": "bulk-linear-span",
+      "locator": "Exercise A.4.2(d), author source ap-linear-algebra.tex lines 5096-5125",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-linear-nullspace",
+      "variables": []
+    },
+    {
+      "expected": [
+        "{\"basis\":[[\"1\",\"2\"],[\"1\",\"1\"]],\"dimension\":2}"
+      ],
+      "expressions": [
+        "basis",
+        "{\"source_vectors\":[[\"1\",\"2\"],[\"1\",\"1\"]]}"
+      ],
+      "id": "lebl-diffyqs-a-4-101-a",
+      "kind": "bulk-linear-span",
+      "locator": "Exercise A.4.101(a), author source ap-linear-algebra.tex lines 5159-5299",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-linear-basis-span",
+      "variables": []
+    },
+    {
+      "expected": [
+        "{\"basis\":[[\"1\",\"1\",\"1\"],[\"1\",\"1\",\"2\"]],\"dimension\":2}"
+      ],
+      "expressions": [
+        "basis",
+        "{\"source_vectors\":[[\"1\",\"1\",\"1\"],[\"2\",\"2\",\"2\"],[\"1\",\"1\",\"2\"]]}"
+      ],
+      "id": "lebl-diffyqs-a-4-101-b",
+      "kind": "bulk-linear-span",
+      "locator": "Exercise A.4.101(b), author source ap-linear-algebra.tex lines 5159-5299",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-basis-span",
+      "variables": []
+    },
+    {
+      "expected": [
+        "{\"basis\":[[\"5\",\"3\",\"1\"],[\"5\",\"-1\",\"5\"],[\"-1\",\"3\",\"-4\"]],\"dimension\":3}"
+      ],
+      "expressions": [
+        "basis",
+        "{\"source_vectors\":[[\"5\",\"3\",\"1\"],[\"5\",\"-1\",\"5\"],[\"-1\",\"3\",\"-4\"]]}"
+      ],
+      "id": "lebl-diffyqs-a-4-101-c",
+      "kind": "bulk-linear-span",
+      "locator": "Exercise A.4.101(c), author source ap-linear-algebra.tex lines 5159-5299",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-basis-span",
+      "variables": []
+    },
+    {
+      "expected": [
+        "{\"basis\":[[\"2\",\"2\",\"4\"],[\"2\",\"2\",\"3\"]],\"dimension\":2}"
+      ],
+      "expressions": [
+        "basis",
+        "{\"source_vectors\":[[\"2\",\"2\",\"4\"],[\"2\",\"2\",\"3\"],[\"4\",\"4\",\"-3\"]]}"
+      ],
+      "id": "lebl-diffyqs-a-4-101-d",
+      "kind": "bulk-linear-span",
+      "locator": "Exercise A.4.101(d), author source ap-linear-algebra.tex lines 5159-5299",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-basis-span",
+      "variables": []
+    },
+    {
+      "expected": [
+        "{\"basis\":[[\"1\",\"0\"]],\"dimension\":1}"
+      ],
+      "expressions": [
+        "basis",
+        "{\"source_vectors\":[[\"1\",\"0\"],[\"2\",\"0\"],[\"3\",\"0\"]]}"
+      ],
+      "id": "lebl-diffyqs-a-4-101-e",
+      "kind": "bulk-linear-span",
+      "locator": "Exercise A.4.101(e), author source ap-linear-algebra.tex lines 5159-5299",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-basis-span",
+      "variables": []
+    },
+    {
+      "expected": [
+        "{\"basis\":[[\"1\",\"0\",\"0\"],[\"0\",\"1\",\"2\"]],\"dimension\":2}"
+      ],
+      "expressions": [
+        "basis",
+        "{\"source_vectors\":[[\"1\",\"0\",\"0\"],[\"2\",\"0\",\"0\"],[\"0\",\"1\",\"2\"]]}"
+      ],
+      "id": "lebl-diffyqs-a-4-101-f",
+      "kind": "bulk-linear-span",
+      "locator": "Exercise A.4.101(f), author source ap-linear-algebra.tex lines 5159-5299",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-basis-span",
+      "variables": []
+    },
+    {
+      "expected": [
+        "{\"basis\":[[\"-3\",\"1\",\"0\",\"0\"],[\"-3\",\"0\",\"-3\",\"1\"]],\"nullity\":2}"
+      ],
+      "expressions": [
+        "kernel",
+        "{\"A\":[[\"2\",\"6\",\"1\",\"9\"],[\"1\",\"3\",\"2\",\"9\"],[\"3\",\"9\",\"0\",\"9\"]]}"
+      ],
+      "id": "lebl-diffyqs-a-4-102-a",
+      "kind": "bulk-linear-span",
+      "locator": "Exercise A.4.102(a), author source ap-linear-algebra.tex lines 5301-5342",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-linear-nullspace",
+      "variables": []
+    },
+    {
+      "expected": [
+        "{\"basis\":[[\"1\",\"1\",\"0\"]],\"nullity\":1}"
+      ],
+      "expressions": [
+        "kernel",
+        "{\"A\":[[\"2\",\"-2\",\"-5\"],[\"-1\",\"1\",\"5\"],[\"-5\",\"5\",\"-3\"]]}"
+      ],
+      "id": "lebl-diffyqs-a-4-102-b",
+      "kind": "bulk-linear-span",
+      "locator": "Exercise A.4.102(b), author source ap-linear-algebra.tex lines 5301-5342",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-nullspace",
+      "variables": []
+    },
+    {
+      "expected": [
+        "{\"basis\":[[\"-1\",\"-1\",\"1\"]],\"nullity\":1}"
+      ],
+      "expressions": [
+        "kernel",
+        "{\"A\":[[\"1\",\"-5\",\"-4\"],[\"2\",\"3\",\"5\"],[\"-3\",\"5\",\"2\"]]}"
+      ],
+      "id": "lebl-diffyqs-a-4-102-c",
+      "kind": "bulk-linear-span",
+      "locator": "Exercise A.4.102(c), author source ap-linear-algebra.tex lines 5301-5342",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-nullspace",
+      "variables": []
+    },
+    {
+      "expected": [
+        "{\"basis\":[[\"1\",\"0\",\"0\"],[\"0\",\"-1\",\"1\"]],\"nullity\":2}"
+      ],
+      "expressions": [
+        "kernel",
+        "{\"A\":[[\"0\",\"4\",\"4\"],[\"0\",\"1\",\"1\"],[\"0\",\"5\",\"5\"]]}"
+      ],
+      "id": "lebl-diffyqs-a-4-102-d",
+      "kind": "bulk-linear-span",
+      "locator": "Exercise A.4.102(d), author source ap-linear-algebra.tex lines 5301-5342",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-nullspace",
+      "variables": []
+    },
+    {
+      "expected": [
+        "{\"nullity\":2,\"rank\":3,\"result\":3}"
+      ],
+      "expressions": [
+        "rank-nullity",
+        "{\"column_space_dimension\":3,\"columns\":5,\"rows\":9,\"target\":\"Rank of $A$.\"}"
+      ],
+      "id": "lebl-diffyqs-a-4-103-a",
+      "kind": "bulk-linear-span",
+      "locator": "Exercise A.4.103(a), author source ap-linear-algebra.tex lines 5344-5362",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-linear-nullspace",
+      "variables": []
+    },
+    {
+      "expected": [
+        "{\"nullity\":2,\"rank\":3,\"result\":2}"
+      ],
+      "expressions": [
+        "rank-nullity",
+        "{\"column_space_dimension\":3,\"columns\":5,\"rows\":9,\"target\":\"Nullity of $A$.\"}"
+      ],
+      "id": "lebl-diffyqs-a-4-103-b",
+      "kind": "bulk-linear-span",
+      "locator": "Exercise A.4.103(b), author source ap-linear-algebra.tex lines 5344-5362",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-linear-nullspace",
+      "variables": []
+    },
+    {
+      "expected": [
+        "{\"nullity\":2,\"rank\":3,\"result\":3}"
+      ],
+      "expressions": [
+        "rank-nullity",
+        "{\"column_space_dimension\":3,\"columns\":5,\"rows\":9,\"target\":\"Dimension of the row space of $A$.\"}"
+      ],
+      "id": "lebl-diffyqs-a-4-103-c",
+      "kind": "bulk-linear-span",
+      "locator": "Exercise A.4.103(c), author source ap-linear-algebra.tex lines 5344-5362",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-linear-nullspace",
+      "variables": []
+    },
+    {
+      "expected": [
+        "{\"nullity\":2,\"rank\":3,\"result\":2}"
+      ],
+      "expressions": [
+        "rank-nullity",
+        "{\"column_space_dimension\":3,\"columns\":5,\"rows\":9,\"target\":\"Dimension of the nullspace of $A$.\"}"
+      ],
+      "id": "lebl-diffyqs-a-4-103-d",
+      "kind": "bulk-linear-span",
+      "locator": "Exercise A.4.103(d), author source ap-linear-algebra.tex lines 5344-5362",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-linear-nullspace",
+      "variables": []
+    },
+    {
+      "expected": [
+        "{\"nullity\":2,\"rank\":3,\"result\":3}"
+      ],
+      "expressions": [
+        "rank-nullity",
+        "{\"column_space_dimension\":3,\"columns\":5,\"rows\":9,\"target\":\"Size of the maximum subset of linearly independent rows of $A$.\"}"
+      ],
+      "id": "lebl-diffyqs-a-4-103-e",
+      "kind": "bulk-linear-span",
+      "locator": "Exercise A.4.103(e), author source ap-linear-algebra.tex lines 5344-5362",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "bulk-linear-nullspace",
+      "variables": []
+    },
+    {
+      "expected": [
+        "{\"basis\":[[\"1\",\"3\",\"-1\"],[\"8/11\",\"2/11\",\"14/11\"]],\"dimension\":2}"
+      ],
+      "expressions": [
+        "gram-schmidt",
+        "{\"source_vectors\":[[\"1\",\"3\",\"-1\"],[\"1\",\"1\",\"1\"]]}"
+      ],
+      "id": "lebl-diffyqs-a-5-6",
+      "kind": "bulk-linear-span",
+      "locator": "Exercise A.5.6, author source ap-linear-algebra.tex lines 6042-6046",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-gram-schmidt",
+      "variables": []
+    },
+    {
+      "expected": [
+        "{\"basis\":[[\"1\",\"2\",\"3\"],[\"4/7\",\"1/7\",\"-2/7\"],[\"-1/3\",\"2/3\",\"-1/3\"]],\"dimension\":3}"
+      ],
+      "expressions": [
+        "gram-schmidt",
+        "{\"source_vectors\":[[\"1\",\"2\",\"3\"],[\"1\",\"1\",\"1\"],[\"2\",\"2\",\"0\"]]}"
+      ],
+      "id": "lebl-diffyqs-a-5-7",
+      "kind": "bulk-linear-span",
+      "locator": "Exercise A.5.7, author source ap-linear-algebra.tex lines 6048-6051",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-linear-gram-schmidt",
+      "variables": []
+    },
+    {
+      "expected": [
+        "{\"basis\":[[\"2\",\"-1\",\"1\"],[\"2/3\",\"8/3\",\"4/3\"]],\"dimension\":2}"
+      ],
+      "expressions": [
+        "gram-schmidt",
+        "{\"source_vectors\":[[\"2\",\"-1\",\"1\"],[\"2\",\"2\",\"2\"]]}"
+      ],
+      "id": "lebl-diffyqs-a-5-106",
+      "kind": "bulk-linear-span",
+      "locator": "Exercise A.5.106, author source ap-linear-algebra.tex lines 6129-6136",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "bulk-linear-gram-schmidt",
+      "variables": []
+    },
+    {
+      "expected": [
+        "{\"basis\":[[\"1\",\"1\",\"-1\"],[\"0\",\"1\",\"1\"],[\"4/3\",\"-2/3\",\"2/3\"]],\"dimension\":3}"
+      ],
+      "expressions": [
+        "gram-schmidt",
+        "{\"source_vectors\":[[\"1\",\"1\",\"-1\"],[\"2\",\"3\",\"-1\"],[\"1\",\"-1\",\"1\"]]}"
+      ],
+      "id": "lebl-diffyqs-a-5-107",
+      "kind": "bulk-linear-span",
+      "locator": "Exercise A.5.107, author source ap-linear-algebra.tex lines 6138-6144",
+      "note": "Original author task; exact numeric operands retained.",
+      "positive": [],
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "bulk-linear-gram-schmidt",
+      "variables": []
+    },
+    {
+      "expected": [
+        "log(Abs(sec(x)))"
+      ],
+      "expressions": [
+        "tan(x)",
+        "x != pi/2 + k*pi (k integer)"
+      ],
+      "id": "boelkins-active-5-3-11-1",
+      "kind": "boelkins-domain-antiderivative",
+      "locator": "source/exercises/ez-5-3.xml ordinal-11-9dd7ade2e365ffd4 evaluation 1",
+      "note": "Original author evaluation subpart; explicit real domain.",
+      "positive": [],
+      "source_id": "boelkins-active-calculus-2e-2025",
+      "tier": "Easy",
+      "topic": "bulk-calculus-trig-integrals",
+      "variables": [
+        "x"
+      ]
+    },
+    {
+      "expected": [
+        "-log(Abs(csc(x)))"
+      ],
+      "expressions": [
+        "cot(x)",
+        "x != k*pi (k integer)"
+      ],
+      "id": "boelkins-active-5-3-11-2",
+      "kind": "boelkins-domain-antiderivative",
+      "locator": "source/exercises/ez-5-3.xml ordinal-11-9dd7ade2e365ffd4 evaluation 2",
+      "note": "Original author evaluation subpart; explicit real domain.",
+      "positive": [],
+      "source_id": "boelkins-active-calculus-2e-2025",
+      "tier": "Easy",
+      "topic": "bulk-calculus-trig-integrals",
+      "variables": [
+        "x"
+      ]
+    },
+    {
+      "expected": [
+        "log(Abs(tan(x) + sec(x)))"
+      ],
+      "expressions": [
+        "sec(x)",
+        "x != pi/2 + k*pi (k integer)"
+      ],
+      "id": "boelkins-active-5-3-11-4",
+      "kind": "boelkins-domain-antiderivative",
+      "locator": "source/exercises/ez-5-3.xml ordinal-11-9dd7ade2e365ffd4 evaluation 4",
+      "note": "Original author evaluation subpart; explicit real domain.",
+      "positive": [],
+      "source_id": "boelkins-active-calculus-2e-2025",
+      "tier": "Standard",
+      "topic": "bulk-calculus-trig-integrals",
+      "variables": [
+        "x"
+      ]
+    },
+    {
+      "expected": [
+        "-log(Abs(cot(x) + csc(x)))"
+      ],
+      "expressions": [
+        "csc(x)",
+        "x != k*pi (k integer)"
+      ],
+      "id": "boelkins-active-5-3-11-5",
+      "kind": "boelkins-domain-antiderivative",
+      "locator": "source/exercises/ez-5-3.xml ordinal-11-9dd7ade2e365ffd4 evaluation 5",
+      "note": "Original author evaluation subpart; explicit real domain.",
+      "positive": [],
+      "source_id": "boelkins-active-calculus-2e-2025",
+      "tier": "Standard",
+      "topic": "bulk-calculus-trig-integrals",
+      "variables": [
+        "x"
+      ]
+    },
+    {
+      "expected": [
+        "2*(x - 1)**(5/2)/5 + 2*(x - 1)**(3/2)/3"
+      ],
+      "expressions": [
+        "x*sqrt(x - 1)",
+        "Interval(1, oo)"
+      ],
+      "id": "boelkins-active-5-3-12-1",
+      "kind": "boelkins-domain-antiderivative",
+      "locator": "source/exercises/ez-5-3.xml ordinal-12-cab06da59f4b45db evaluation 1",
+      "note": "Original author evaluation subpart; explicit real domain.",
+      "positive": [],
+      "source_id": "boelkins-active-calculus-2e-2025",
+      "tier": "Standard",
+      "topic": "bulk-calculus-radical-integrals",
+      "variables": [
+        "x"
+      ]
+    },
+    {
+      "expected": [
+        "2*(x - 1)**(7/2)/7 + 4*(x - 1)**(5/2)/5 + 2*(x - 1)**(3/2)/3"
+      ],
+      "expressions": [
+        "x**2*sqrt(x - 1)",
+        "Interval(1, oo)"
+      ],
+      "id": "boelkins-active-5-3-12-2",
+      "kind": "boelkins-domain-antiderivative",
+      "locator": "source/exercises/ez-5-3.xml ordinal-12-cab06da59f4b45db evaluation 2",
+      "note": "Original author evaluation subpart; explicit real domain.",
+      "positive": [],
+      "source_id": "boelkins-active-calculus-2e-2025",
+      "tier": "Challenge",
+      "topic": "bulk-calculus-radical-integrals",
+      "variables": [
+        "x"
+      ]
+    },
+    {
+      "expected": [
+        "(x**2 - 1)**(3/2)/3"
+      ],
+      "expressions": [
+        "x*sqrt(x**2 - 1)",
+        "Union(Interval(-oo, -1), Interval(1, oo))"
+      ],
+      "id": "boelkins-active-5-3-12-3",
+      "kind": "boelkins-domain-antiderivative",
+      "locator": "source/exercises/ez-5-3.xml ordinal-12-cab06da59f4b45db evaluation 3",
+      "note": "Original author evaluation subpart; explicit real domain.",
+      "positive": [],
+      "source_id": "boelkins-active-calculus-2e-2025",
+      "tier": "Challenge",
+      "topic": "bulk-calculus-radical-integrals",
+      "variables": [
+        "x"
+      ]
+    },
+    {
+      "expected": [
+        "cos(x)**3/3 - cos(x)"
+      ],
+      "expressions": [
+        "sin(x)**3",
+        "Reals"
+      ],
+      "id": "boelkins-active-5-3-13-1",
+      "kind": "boelkins-domain-antiderivative",
+      "locator": "source/exercises/ez-5-3.xml ordinal-13-967f639bc5d83756 evaluation 1",
+      "note": "Original author evaluation subpart; explicit real domain.",
+      "positive": [],
+      "source_id": "boelkins-active-calculus-2e-2025",
+      "tier": "Standard",
+      "topic": "bulk-calculus-trig-integrals",
+      "variables": [
+        "x"
+      ]
+    },
+    {
+      "expected": [
+        "-sin(x)**3/3 + sin(x)"
+      ],
+      "expressions": [
+        "cos(x)**3",
+        "Reals"
+      ],
+      "id": "boelkins-active-5-3-13-2",
+      "kind": "boelkins-domain-antiderivative",
+      "locator": "source/exercises/ez-5-3.xml ordinal-13-967f639bc5d83756 evaluation 2",
+      "note": "Original author evaluation subpart; explicit real domain.",
+      "positive": [],
+      "source_id": "boelkins-active-calculus-2e-2025",
+      "tier": "Standard",
+      "topic": "bulk-calculus-trig-integrals",
+      "variables": [
+        "x"
+      ]
+    },
+    {
+      "expected": [
+        "exp(x)*sin(exp(x)) + cos(exp(x))"
+      ],
+      "expressions": [
+        "exp(2*x)*cos(exp(x))",
+        "Reals"
+      ],
+      "id": "boelkins-active-5-4-14-1",
+      "kind": "boelkins-domain-antiderivative",
+      "locator": "source/exercises/ez-5-4.xml ordinal-14-ec831a0741cadd76 evaluation 1",
+      "note": "Original author evaluation subpart; explicit real domain.",
+      "positive": [],
+      "source_id": "boelkins-active-calculus-2e-2025",
+      "tier": "Challenge",
+      "topic": "bulk-calculus-combined-integrals",
+      "variables": [
+        "x"
+      ]
+    },
+    {
+      "expected": [
+        "sin(exp(2*x))/2"
+      ],
+      "expressions": [
+        "exp(2*x)*cos(exp(2*x))",
+        "Reals"
+      ],
+      "id": "boelkins-active-5-4-14-2",
+      "kind": "boelkins-domain-antiderivative",
+      "locator": "source/exercises/ez-5-4.xml ordinal-14-ec831a0741cadd76 evaluation 2",
+      "note": "Original author evaluation subpart; explicit real domain.",
+      "positive": [],
+      "source_id": "boelkins-active-calculus-2e-2025",
+      "tier": "Standard",
+      "topic": "bulk-calculus-combined-integrals",
+      "variables": [
+        "x"
+      ]
+    },
+    {
+      "expected": [
+        "-cos(exp(3*x))/3"
+      ],
+      "expressions": [
+        "exp(3*x)*sin(exp(3*x))",
+        "Reals"
+      ],
+      "id": "boelkins-active-5-4-14-4",
+      "kind": "boelkins-domain-antiderivative",
+      "locator": "source/exercises/ez-5-4.xml ordinal-14-ec831a0741cadd76 evaluation 4",
+      "note": "Original author evaluation subpart; explicit real domain.",
+      "positive": [],
+      "source_id": "boelkins-active-calculus-2e-2025",
+      "tier": "Standard",
+      "topic": "bulk-calculus-combined-integrals",
+      "variables": [
+        "x"
+      ]
+    },
+    {
+      "expected": [
+        "sin(exp(x**2))**2/4"
+      ],
+      "expressions": [
+        "x*exp(x**2)*sin(exp(x**2))*cos(exp(x**2))",
+        "Reals"
+      ],
+      "id": "boelkins-active-5-4-14-5",
+      "kind": "boelkins-domain-antiderivative",
+      "locator": "source/exercises/ez-5-4.xml ordinal-14-ec831a0741cadd76 evaluation 5",
+      "note": "Original author evaluation subpart; explicit real domain.",
+      "positive": [],
+      "source_id": "boelkins-active-calculus-2e-2025",
+      "tier": "Standard",
+      "topic": "bulk-calculus-combined-integrals",
+      "variables": [
+        "x"
+      ]
+    },
+    {
+      "expected": [
+        "sin(x**3)/3"
+      ],
+      "expressions": [
+        "x**2*cos(x**3)",
+        "Reals"
+      ],
+      "id": "boelkins-active-5-4-15-1",
+      "kind": "boelkins-domain-antiderivative",
+      "locator": "source/exercises/ez-5-4.xml ordinal-15-14849e1b7d370c5b evaluation 1",
+      "note": "Original author evaluation subpart; explicit real domain.",
+      "positive": [],
+      "source_id": "boelkins-active-calculus-2e-2025",
+      "tier": "Standard",
+      "topic": "bulk-calculus-combined-integrals",
+      "variables": [
+        "x"
+      ]
+    },
+    {
+      "expected": [
+        "x**3*sin(x**3)/3 + cos(x**3)/3"
+      ],
+      "expressions": [
+        "x**5*cos(x**3)",
+        "Reals"
+      ],
+      "id": "boelkins-active-5-4-15-2",
+      "kind": "boelkins-domain-antiderivative",
+      "locator": "source/exercises/ez-5-4.xml ordinal-15-14849e1b7d370c5b evaluation 2",
+      "note": "Original author evaluation subpart; explicit real domain.",
+      "positive": [],
+      "source_id": "boelkins-active-calculus-2e-2025",
+      "tier": "Challenge",
+      "topic": "bulk-calculus-combined-integrals",
+      "variables": [
+        "x"
+      ]
+    },
+    {
+      "expected": [
+        "x**2*log(x**2)/2 - x**2/2"
+      ],
+      "expressions": [
+        "x*log(x**2)",
+        "Union(Interval.open(-oo, 0), Interval.open(0, oo))"
+      ],
+      "id": "boelkins-active-5-4-15-3",
+      "kind": "boelkins-domain-antiderivative",
+      "locator": "source/exercises/ez-5-4.xml ordinal-15-14849e1b7d370c5b evaluation 3",
+      "note": "Original author evaluation subpart; explicit real domain.",
+      "positive": [],
+      "source_id": "boelkins-active-calculus-2e-2025",
+      "tier": "Standard",
+      "topic": "bulk-calculus-combined-integrals",
+      "variables": [
+        "x"
+      ]
+    },
+    {
+      "expected": [
+        "-cos(x**4)/4"
+      ],
+      "expressions": [
+        "x**3*sin(x**4)",
+        "Reals"
+      ],
+      "id": "boelkins-active-5-4-15-5",
+      "kind": "boelkins-domain-antiderivative",
+      "locator": "source/exercises/ez-5-4.xml ordinal-15-14849e1b7d370c5b evaluation 5",
+      "note": "Original author evaluation subpart; explicit real domain.",
+      "positive": [],
+      "source_id": "boelkins-active-calculus-2e-2025",
+      "tier": "Standard",
+      "topic": "bulk-calculus-combined-integrals",
+      "variables": [
+        "x"
+      ]
+    },
+    {
+      "expected": [
+        "-x**4*cos(x**4)/4 + sin(x**4)/4"
+      ],
+      "expressions": [
+        "x**7*sin(x**4)",
+        "Reals"
+      ],
+      "id": "boelkins-active-5-4-15-6",
+      "kind": "boelkins-domain-antiderivative",
+      "locator": "source/exercises/ez-5-4.xml ordinal-15-14849e1b7d370c5b evaluation 6",
+      "note": "Original author evaluation subpart; explicit real domain.",
+      "positive": [],
+      "source_id": "boelkins-active-calculus-2e-2025",
+      "tier": "Challenge",
+      "topic": "bulk-calculus-combined-integrals",
+      "variables": [
+        "x"
+      ]
+    },
+    {
+      "expected": [
+        "3*log(Abs(x - 1))/4 + log(Abs(x + 1))/4 - atan(x)/2"
+      ],
+      "expressions": [
+        "(x**3 + x + 1)/(x**4 - 1)",
+        "Union(Interval.open(-oo, -1), Interval.open(-1, 1), Interval.open(1, oo))"
+      ],
+      "id": "boelkins-active-5-5-6-1",
+      "kind": "boelkins-domain-antiderivative",
+      "locator": "source/exercises/ez-5-5.xml ordinal-6-9c02229eaca696b6 evaluation 1",
+      "note": "Original author evaluation subpart; explicit real domain.",
+      "positive": [],
+      "source_id": "boelkins-active-calculus-2e-2025",
+      "tier": "Challenge",
+      "topic": "bulk-calculus-rational-integrals",
+      "variables": [
+        "x"
+      ]
+    },
+    {
+      "expected": [
+        "x**3/3 + 3*x**2 + 25*x + 255*log(Abs(x - 3))/2 - 39*log(Abs(x - 2)) + 5*log(Abs(x - 1))/2"
+      ],
+      "expressions": [
+        "(x**5 + x**2 + 3)/(x**3 - 6*x**2 + 11*x - 6)",
+        "Union(Interval.open(-oo, 1), Interval.open(1, 2), Interval.open(2, 3), Interval.open(3, oo))"
+      ],
+      "id": "boelkins-active-5-5-6-2",
+      "kind": "boelkins-domain-antiderivative",
+      "locator": "source/exercises/ez-5-5.xml ordinal-6-9c02229eaca696b6 evaluation 2",
+      "note": "Original author evaluation subpart; explicit real domain.",
+      "positive": [],
+      "source_id": "boelkins-active-calculus-2e-2025",
+      "tier": "Challenge",
+      "topic": "bulk-calculus-rational-integrals",
+      "variables": [
+        "x"
+      ]
+    },
+    {
+      "expected": [
+        "log(Abs(x - 3)) - 5/(x - 3) - 5/(2*(x - 3)**2)"
+      ],
+      "expressions": [
+        "(x**2 - x - 1)/(x - 3)**3",
+        "Union(Interval.open(-oo, 3), Interval.open(3, oo))"
+      ],
+      "id": "boelkins-active-5-5-6-3",
+      "kind": "boelkins-domain-antiderivative",
+      "locator": "source/exercises/ez-5-5.xml ordinal-6-9c02229eaca696b6 evaluation 3",
+      "note": "Original author evaluation subpart; explicit real domain.",
+      "positive": [],
+      "source_id": "boelkins-active-calculus-2e-2025",
+      "tier": "Challenge",
+      "topic": "bulk-calculus-rational-integrals",
+      "variables": [
+        "x"
+      ]
+    }
+  ],
+  "schema": 1,
+  "sources": [
+    {
+      "author": "Ji\u0159\u00ed Lebl",
+      "edition": "Edition 6, version 6.12 (December 11, 2026)",
+      "id": "lebl-diffyqs-2026",
+      "reviewed": "2026-12-29",
+      "rights": "CC BY-SA 4.0 International; adapted question and checked key licensed CC BY-SA 4.0; https://creativecommons.org/licenses/by-sa/4.0/",
+      "rights_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "source_url": "https://www.jirka.org/diffyqs/diffyqs.pdf",
+      "title": "Notes on Diffy Qs: Differential Equations for Engineers",
+      "year": 2026
+    },
+    {
+      "author": "Matthew Boelkins",
+      "edition": "Second edition, 2025, pinned official author repository",
+      "id": "boelkins-active-calculus-2e-2025",
+      "reviewed": "2026-12-29",
+      "rights": "CC BY-SA 4.0 International; adapted question and checked key licensed CC BY-SA 4.0; https://creativecommons.org/licenses/by-sa/4.0/",
+      "rights_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "source_url": "https://activecalculus.org/single/",
+      "title": "Active Calculus Single Variable",
+      "year": 2025
+    }
+  ],
+  "topics": [
+    {
+      "branch": "linear-algebra",
+      "description": "Unique, inconsistent and complete affine solution sets; exact rank and residual checks.",
+      "id": "bulk-linear-system-solutions",
+      "title": "Complete linear systems"
+    },
+    {
+      "branch": "linear-algebra",
+      "description": "Original numeric system tasks requiring the inverse of the coefficient matrix.",
+      "id": "bulk-linear-inverse-systems",
+      "title": "Solving systems using inverses"
+    },
+    {
+      "branch": "linear-algebra",
+      "description": "Find a valid basis or independent spanning subset of given vectors.",
+      "id": "bulk-linear-basis-span",
+      "title": "Bases, dimension and span"
+    },
+    {
+      "branch": "linear-algebra",
+      "description": "Complete kernel bases, dimension and rank-nullity from exact matrices or stated premises.",
+      "id": "bulk-linear-nullspace",
+      "title": "Nullspace and rank-nullity"
+    },
+    {
+      "branch": "linear-algebra",
+      "description": "Construct a complete orthogonal basis using exact rational projections.",
+      "id": "bulk-linear-gram-schmidt",
+      "title": "Gram-Schmidt orthogonal bases"
+    },
+    {
+      "branch": "calculus",
+      "description": "Original trig antiderivatives, including logarithms with absolute values on their full valid intervals.",
+      "id": "bulk-calculus-trig-integrals",
+      "title": "Trigonometric integrals and real intervals"
+    },
+    {
+      "branch": "calculus",
+      "description": "Exact radical antiderivatives with explicitly preserved real domains.",
+      "id": "bulk-calculus-radical-integrals",
+      "title": "Radical integrals by substitution"
+    },
+    {
+      "branch": "calculus",
+      "description": "Combined chain-rule, exponential, trigonometric and logarithmic integral evaluations.",
+      "id": "bulk-calculus-combined-integrals",
+      "title": "Substitution and integration by parts"
+    },
+    {
+      "branch": "calculus",
+      "description": "Exact rational antiderivatives, real poles and connected intervals.",
+      "id": "bulk-calculus-rational-integrals",
+      "title": "Rational integrals and partial fractions"
+    }
+  ]
+}
