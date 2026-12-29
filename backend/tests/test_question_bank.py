@@ -31,8 +31,8 @@ def test_entire_bank_reproducible_and_independently_certified():
     raw=compiler.canonical_bytes(actual)
     assert raw==compiler.OUTPUT.read_bytes()
     assert sha256(raw).hexdigest()==bank.REVISION
-    assert len(actual["questions"])==410
-    assert len({r["fingerprint"] for r in actual["questions"]})==410
+    assert len(actual["questions"])==426
+    assert len({r["fingerprint"] for r in actual["questions"]})==426
     assert all(r["answer"] and r["verification"] and r["locator"] for r in actual["questions"])
     assert all("Domain exclusions:" not in " ".join(r["question"]) for r in actual["questions"])
     correction=next(q for q in actual["questions"] if q["id"]=="thompson-1914-xv-1")
@@ -69,7 +69,7 @@ def test_extended_source_certificates_and_wrong_keys_fail_closed():
     modes={"limit","area-mean","area-between","improper-area","extrema","projection","prism-volume",
            "pyramid-volume","gcd","lcm","word-vowels","word-same","word-draw","word-cross","positions",
            "binomial","multinomial","dice-match","choose","arrange","choose-product","count-product","multiset","parity"}
-    modes.update(compiler.ENGINEERING_KINDS,compiler.STAT_KINDS,{"continuity-nature","implicit-derivative","telescoping-series","determinant","determinant-proof","system3"})
+    modes.update(compiler.ENGINEERING_KINDS,compiler.SIGNAL_KINDS,compiler.STAT_KINDS,{"continuity-nature","implicit-derivative","telescoping-series","determinant","determinant-proof","system3"})
     for kind in modes:
         doc=deepcopy(bank)
         row=deepcopy(next(q for q in review if q["kind"]==kind))
@@ -84,6 +84,52 @@ def test_extended_source_certificates_and_wrong_keys_fail_closed():
     assert next(q for q in review if q["id"]=="lane-web-2-normal-12")["expected"]==["0.2037","0.2049"]
 
 
+def test_exact_johnson_source_subparts_independently_certified_and_wrong_keys_refused():
+    doc=compiler.read_json(compiler.SOURCE)
+    records=[r for r in doc["questions"] if r["source_id"]=="johnson-ee-2016"]
+    assert len(records)==16 and len({r["locator"] for r in records})==16
+    assert {r["kind"] for r in records}==compiler.SIGNAL_KINDS
+    assert Counter(r["topic"] for r in records)=={
+        "eng-dtft":4,"eng-dft":2,"eng-discrete-transfer":4,"eng-discrete-impulse":3,"eng-discrete-filter-output":3}
+    for record in records:
+        case=deepcopy(doc);case["questions"]=[deepcopy(record)]
+        assert len(compiler.compile_bank(case)["questions"])==1
+        case["questions"][0]["expected"][0]="999999"
+        with pytest.raises(compiler.ReviewError):compiler.compile_bank(case)
+    # A numerically/algebraically canceled hole at another unit-circle
+    # frequency is not the direct finite source spectrum or transfer.
+    for row_id,hole in [("5-9a","z-1"),("5-15a","z+1"),("5-23a","z+1")]:
+        case=deepcopy(doc)
+        row=deepcopy(next(r for r in records if r["id"]=="johnson-ee-2016-"+row_id))
+        row["expected"][0]+="+("+hole+")/("+hole+")-1"
+        case["questions"]=[row]
+        with pytest.raises(compiler.ReviewError):compiler.compile_bank(case)
+    # Rights and author must not be treated as interchangeable with any
+    # other already approved source. Existing source metadata is untouched.
+    for field,value in [("rights_url","https://creativecommons.org/licenses/by/3.0/hk/"),
+                        ("rights","Public domain"),("author","Other author"),("edition","other edition")]:
+        case=deepcopy(doc);case["questions"]=[records[0]]
+        next(r for r in case["sources"] if r["id"]=="johnson-ee-2016")[field]=value
+        with pytest.raises(compiler.ReviewError):compiler.compile_bank(case)
+    cat=bank.catalogue()
+    actual={t["id"]:t["counts"] for t in cat["topics"] if t["id"] in {r["topic"] for r in records}}
+    assert actual=={
+        "eng-dtft":{"Easy":1,"Standard":2,"Challenge":1},
+        "eng-dft":{"Easy":0,"Standard":0,"Challenge":2},
+        "eng-discrete-transfer":{"Easy":1,"Standard":2,"Challenge":1},
+        "eng-discrete-impulse":{"Easy":1,"Standard":2,"Challenge":0},
+        "eng-discrete-filter-output":{"Easy":1,"Standard":2,"Challenge":0}}
+    for t,counts in actual.items():
+        for tier,count in counts.items():
+            query={"schema_version":1,"revision":cat["revision"],"topic":t,"tier":tier,"count":10,"exclude_ids":[]}
+            result=bank.select(bank.Query.model_validate(query))
+            assert result["available"]==len(result["questions"])==count
+            assert all(q["source"]["author"]=="Don H. Johnson" and q["source"]["rights"].startswith("CC BY 1.0 Generic") and q["answer"] for q in result["questions"])
+            query["exclude_ids"]=[q["id"] for q in result["questions"]]
+            refused=bank.select(bank.Query.model_validate(query))
+            assert refused["available"]==0 and refused["questions"]==[]
+
+
 def test_tampered_artifact_rejected_without_loading(monkeypatch,tmp_path):
     bad=tmp_path/"bad.json";bad.write_bytes(compiler.OUTPUT.read_bytes()+b" ")
     monkeypatch.setattr(bank,"FILE",bad)
@@ -93,11 +139,11 @@ def test_tampered_artifact_rejected_without_loading(monkeypatch,tmp_path):
 
 def test_exact_coverage_index_and_unique_exclusions():
     cat=bank.catalogue()
-    assert cat["count"]==len(cat["matching"])==410 and cat["sources"]==14
-    assert sum(r["count"] for r in cat["branches"])==410
+    assert cat["count"]==len(cat["matching"])==426 and cat["sources"]==15
+    assert sum(r["count"] for r in cat["branches"])==426
     assert {r["id"]:r["branches"]["engineering"] for r in cat["source_summary"] if r["branches"]["engineering"]}=={
-        "chasnov-ode-2022":19,"chasnov-vector-2022":10,"chasnov-matrix-2022":16,"chasnov-numerical-2022":8,"lebl-diffyqs-2026":51,"lebl-ca-2026":8}
-    assert sum(r["count"] for r in cat["source_summary"])==410
+        "chasnov-ode-2022":19,"chasnov-vector-2022":10,"chasnov-matrix-2022":16,"chasnov-numerical-2022":8,"lebl-diffyqs-2026":51,"lebl-ca-2026":8,"johnson-ee-2016":16}
+    assert sum(r["count"] for r in cat["source_summary"])==426
     assert all(set(r)=={"id","count","branches","source"} and "answer" not in r["source"] for r in cat["source_summary"])
     assert not any("answer" in m or "verification" in m for m in cat["matching"])
     source=json.loads(compiler.OUTPUT.read_bytes())
@@ -110,7 +156,7 @@ def test_exact_coverage_index_and_unique_exclusions():
     matched=next(m for m in cat["matching"] if m["id"]=="dickson-1922-126-3")
     assert "2, 7, 3" in matched["expressions"][0] and "Evaluate the determinant." not in matched["expressions"]
     assert len({tuple(m["expressions"]) for m in cat["matching"] if m["id"].startswith("dickson-1922-")})==13
-    assert {b["id"]:b["count"] for b in cat["branches"]}=={'calculus': 110, 'algebra': 61, 'linear-algebra': 50, 'proofs': 24, 'statistics': 53, 'engineering': 112}
+    assert {b["id"]:b["count"] for b in cat["branches"]}=={'calculus': 110, 'algebra': 61, 'linear-algebra': 50, 'proofs': 24, 'statistics': 53, 'engineering': 128}
     query={"schema_version":1,"revision":cat["revision"],"topic":"geometric-series","tier":"Easy","count":10,"exclude_ids":[]}
     got=bank.select(bank.Query.model_validate(query))
     assert got["available"]==1 and len(got["questions"])==1

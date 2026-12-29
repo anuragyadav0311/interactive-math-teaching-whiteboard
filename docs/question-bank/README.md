@@ -1,8 +1,8 @@
 # Source-backed mathematics question bank
 
 **Current engineering extension:** see [ENGINEERING.md](ENGINEERING.md) for the
-added engineering branch, 112 direct exercises from six author books, 410 total
-questions across 61 topics/14 works, and separate licensed corpus attribution.
+added engineering branch, 128 direct exercises from seven author books, 426 total
+questions across 66 topics/15 works, and separate licensed corpus attribution.
 The original 298-question section below is retained as a historical receipt.
 
 This is the new direct-exercise library, separate from the 22-family original

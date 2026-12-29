@@ -67,7 +67,7 @@ try{
   }else{
     const bank=dialog.getByRole('region',{name:'Source question bank'})
     await bank.getByLabel('Question bank topic').waitFor()
-    check('actual AI tools entry opens the source library first',await btn(dialog,'Question bank').getAttribute('aria-pressed')==='true'&&await bank.getByText('410 stored',{exact:true}).count()===1)
+    check('actual AI tools entry opens the source library first',await btn(dialog,'Question bank').getAttribute('aria-pressed')==='true'&&await bank.getByText('426 stored',{exact:true}).count()===1)
     check('all six branches have actual authentic exercise coverage', (await bank.getByLabel('Question bank maths branch').locator('option').allTextContents()).filter(t=>/\([1-9][0-9]*\)$/.test(t)).length===6)
     const seeded=JSON.parse(readFileSync(new URL('../backend/app/assistance/question_bank_catalogue.json',import.meta.url),'utf8'))
     const tiers=['Easy','Standard','Challenge']
@@ -116,7 +116,7 @@ try{
     await bank.getByLabel('Question bank maths branch').selectOption('engineering')
     await bank.getByText('Browse source library',{exact:true}).click()
     const imported=bank.getByRole('region',{name:'Imported source books'})
-    check('engineering source library exposes six actual author titles and separate per-title counts',await imported.locator('article').count()===6&&await imported.getByText('19 stored',{exact:true}).count()===1&&await imported.getByText('16 stored',{exact:true}).count()===1&&await imported.getByText('8 stored',{exact:true}).count()===2&&await imported.getByText('10 stored',{exact:true}).count()===1&&await imported.getByText('51 stored',{exact:true}).count()===1)
+    const johnsonArticle=imported.locator('article').filter({hasText:'Fundamentals of Electrical Engineering I'});check('engineering source library exposes seven actual author titles and separate per-title counts',await imported.locator('article').count()===7&&await imported.getByText('19 stored',{exact:true}).count()===1&&await imported.getByText('16 stored',{exact:true}).count()===2&&await johnsonArticle.getByText('16 stored',{exact:true}).count()===1&&await johnsonArticle.getByText(/Don H. Johnson/).count()===1&&await imported.getByText('8 stored',{exact:true}).count()===2&&await imported.getByText('10 stored',{exact:true}).count()===1&&await imported.getByText('51 stored',{exact:true}).count()===1)
     await bank.getByText('Reference books (metadata only)',{exact:true}).click()
     const references=bank.getByRole('region',{name:'Engineering reference books'})
     check('metadata-only standard references are clearly excluded from imported count',await references.locator('article').count()===10&&await references.getByText('Reference only — permission required',{exact:true}).count()===10)
@@ -149,6 +149,39 @@ try{
       const candidate=await until(()=>teacher.receipts[i],'third engineering tranche receipt')
       const selected=candidate.questions.find(q=>q.id===kind)
       check('actual stored exercise and independently verified answer for '+topic,candidate.questions.length===Math.min(5,candidate.available)&&!!selected&&selected.answer.join(' ').includes(content),{ids:candidate.questions.map(q=>q.id)})
+      await bank.getByText(/\d+ of .* stored exercises retrieved/).waitFor();await btn(bank,'Allow previously retrieved exercises').click()
+    }
+    // New author-original, numbered signal-maths subparts, direct retrieval;
+    // equivalent z representation is explicit, not invented Z-transform exercises.
+    await bank.getByLabel('Question bank maths branch').selectOption('engineering')
+    await bank.getByLabel('Question bank topic').selectOption('eng-dtft');await bank.getByLabel('Question bank difficulty').selectOption('Easy')
+    const jIndex=teacher.receipts.length;await btn(bank,'Retrieve stored questions').click()
+    const johnson=await until(()=>teacher.receipts[jIndex],'Johnson source DTFT')
+    check('actual finite spectrum authentic exercise, exact key and direct source licence',johnson.questions.length===1&&johnson.questions[0].id==='johnson-ee-2016-5-9a'&&johnson.questions[0].answer[0]==='Spectrum: 1+(z+1/z)/2'&&johnson.questions[0].source.author==='Don H. Johnson'&&johnson.questions[0].locator.includes('Problem 5.9(a)'))
+    await bank.getByText(/1 of .* stored exercises retrieved/).waitFor()
+    check('new source private teacher answer hidden initially',await bank.getByLabel('Private checked answer').count()===0)
+    await btn(bank,'Show private answer key').click()
+    check('explicit teacher answer review renders exact stored key',await bank.getByText('Spectrum: 1+(z+1/z)/2',{exact:true}).isVisible())
+    const jTeacherDownload=p.waitForEvent('download');await btn(bank,'Export private teacher review PDF').click()
+    const jTeacherPdf=join(evidence,'johnson-author-private-teacher.pdf');await (await jTeacherDownload).saveAs(jTeacherPdf)
+    const jKey=execFileSync('pdftotext',[jTeacherPdf,'-'],{encoding:'utf8'}).replace(/\s+/g,' ')
+    check('actual new teacher PDF includes private checked answer and exact Johnson attribution',jKey.includes('PRIVATE TEACHER KEY')&&jKey.replace(/\s+/g,'').includes('Spectrum:1+(z+1/z)/2')&&jKey.includes('Don H. Johnson')&&jKey.includes('CC BY 1.0 Generic')&&jKey.replace(/\s+/g,'').includes('https://creativecommons.org/licenses/by/1.0/')&&jKey.replace(/\s+/g,'').includes('https://www.ece.rice.edu/~dhj/courses/elec241/col10040.pdf'))
+    await btn(bank,'Preview student worksheet').click();const jDownload=p.waitForEvent('download')
+    await btn(p,'Download student worksheet PDF').click();const jPdf=join(evidence,'johnson-author-source-student.pdf')
+    await (await jDownload).saveAs(jPdf);const jText=execFileSync('pdftotext',[jPdf,'-'],{encoding:'utf8'}).replace(/\s+/g,' ')
+    check('actual Johnson student PDF preserves author, exact CC BY1 source link, locator and no answer',jText.includes('Don H. Johnson')&&jText.includes('CC BY 1.0 Generic')&&jText.replace(/\s+/g,'').includes('https://creativecommons.org/licenses/by/1.0/')&&jText.replace(/\s+/g,'').includes('https://www.ece.rice.edu/~dhj/courses/elec241/col10040.pdf')&&jText.includes('Problem 5.9(a)')&&!jText.includes('Spectrum:')&&!jText.includes('PRIVATE TEACHER KEY'))
+    await btn(p,'Back to teacher review').click();await btn(bank,'Allow previously retrieved exercises').click()
+    for(const [topic,tier,id,answer] of [
+      ['eng-dft','Challenge','johnson-ee-2016-5-16b','Inverse DFT samples: [2, 2, 3, 2]'],
+      ['eng-discrete-transfer','Challenge','johnson-ee-2016-5-23a','H(z) = (1+1/z)/(2*(1-1/z))'],
+      ['eng-discrete-impulse','Standard','johnson-ee-2016-5-20a','Samples n=0,...,3: [1, 1, 1, 1]'],
+      ['eng-discrete-filter-output','Easy','johnson-ee-2016-5-15b','Samples n=0,...,5: [1, 1, 1, -1, -1, -1]']]){
+      await bank.getByLabel('Question bank maths branch').selectOption('engineering')
+      await bank.getByLabel('Question bank topic').selectOption(topic);await bank.getByLabel('Question bank difficulty').selectOption(tier)
+      const i=teacher.receipts.length;await btn(bank,'Retrieve stored questions').click()
+      const candidate=await until(()=>teacher.receipts[i],'Johnson exact source receipt')
+      const selected=candidate.questions.find(q=>q.id===id)
+      check('actual checked direct authored source for '+topic,candidate.questions.length===Math.min(5,candidate.available)&&!!selected&&selected.answer.join(' ').includes(answer)&&selected.source.author==='Don H. Johnson')
       await bank.getByText(/\d+ of .* stored exercises retrieved/).waitFor();await btn(bank,'Allow previously retrieved exercises').click()
     }
     const baselinePosts=teacher.requests.filter(r=>r.method==='POST'&&r.path.endsWith('/question-bank')).length

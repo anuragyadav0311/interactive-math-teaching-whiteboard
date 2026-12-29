@@ -29,6 +29,8 @@ SOURCE = ROOT / "docs/question-bank/reviewed-exercises.json"
 OUTPUT = ROOT / "backend/app/assistance/question_bank_catalogue.json"
 # Rights approval is explicitly bound to the reviewed historical editions.
 APPROVED = {
+    "johnson-ee-2016": (2016, "https://creativecommons.org/licenses/by/1.0/", "https://www.ece.rice.edu/~dhj/courses/elec241/col10040.pdf"),
+    # Exact Don H. Johnson author-origin 2016 PDF; section 5.17 is CC BY 1.0.
     # Current public-domain dedication explicitly permits unlimited reuse of
     # the project's own chapter problems. No third-party permission-only
     # questions, copied answer key, or real participant case study datasets.
@@ -818,8 +820,236 @@ def engineering_verify(row,topic):
             "question":prompt,"answer":key,"verification":method,"review_note":"","fingerprint":fingerprint(kind,finger),"match_expressions":[" ".join(prompt)]}
 
 
+SIGNAL_KINDS={"eng-dsp-finite-spectrum","eng-dsp-dft","eng-dsp-finite-transfer",
+    "eng-dsp-recurrence-transfer","eng-dsp-recurrence-impulse","eng-dsp-circular-product",
+    "eng-dsp-fir-output","eng-dsp-fir-sinus","eng-dsp-frequency-input"}
+
+
+def signal_verify(row,topic):
+    """Exact offline source signal-math certificates, never serve-time input."""
+    kind=row["kind"];fs=row["expressions"];ans=row["expected"];variables=row["variables"]
+    require(type(fs) is list and 1<=len(fs)<=5 and type(ans) is list and 1<=len(ans)<=2
+            and not row["positive"] and type(variables) is list,"Invalid signal exercise shape")
+    m=Math([],allow_complex=True)
+    z,n,w=(m.symbol(x) for x in ("z","n","w"))
+    parse=m.parse
+    def same(a,b):return equal(s.expand_complex(a),s.expand_complex(b)) if not (a.free_symbols|b.free_symbols) else equal(a,b)
+    def guard(a,b):
+        require(same(a,b),"Signal reviewed mathematical key differs")
+    def vec(raw,complex_ok=False):
+        text(raw,256);out=[parse(t) for t in raw.split(",")]
+        require(1<=len(out)<=12 and all(v.is_number and (not v.free_symbols) and v.is_finite is True and (complex_ok or v.is_real is True) for v in out),"Invalid exact bounded signal vector")
+        return out
+    def integer(raw,bound=12):
+        out=parse(raw);require(out.is_Integer and abs(out)<=bound,"Invalid sample index");return int(out)
+    def fmt(x):return str(x).replace("**","^").replace("I","i")
+    def support(start,values):
+        require(-12<=start<=12 and start+len(values)-1<=24,"Signal support bound")
+        return {start+k:v for k,v in enumerate(values)}
+    def series(d):return s.Add(*(v*z**(-k) for k,v in d.items()))
+    def records(d):
+        live={k:v for k,v in d.items() if not same(v,s.S.Zero)}
+        require(live,"Zero signal requires explicit separate reviewed representation")
+        start,end=min(live),max(live);require(end-start<12,"Output support exceeds review bound")
+        return start,[s.simplify(live.get(k,s.S.Zero)) for k in range(start,end+1)]
+    def vector_label(start,values):
+        return ("n="+str(start)+",...,"+str(start+len(values)-1)+": ["+", ".join(fmt(v) for v in values)+"]; zero elsewhere.")
+    def vector_answer(d):
+        start,values=records(d);require(len(ans)==2 and integer(ans[0])==start,"Incorrect reviewed support")
+        want=vec(ans[1],complex_ok=True)
+        require(len(want)==len(values),"Incorrect reviewed output length")
+        for g,a in zip(values,want,strict=True):guard(g,a)
+        return ["Samples "+vector_label(start,want)]
+    def rational_key(raw,original_den):
+        # The exact frequency representation must not introduce removable
+        # holes at additional points. Record literal denominator guards before
+        # SymPy cancels them. z=0 is outside the explicit z=exp(i*omega)
+        # substitution; otherwise only zeros of the original recurrence
+        # denominator are permitted.
+        m.denominators.clear()
+        target=m.parse(raw,poles=True)
+        allowed=s.Poly(s.fraction(s.cancel(original_den))[0]*z,z,extension=True).sqf_part()
+        for expression in m.denominators:
+            require(expression.free_symbols<={z},"Unexpected reviewed frequency denominator")
+            if not expression.free_symbols:
+                require(expression.is_zero is False,"Unverified constant denominator")
+                continue
+            g=s.Poly(s.fraction(s.cancel(expression))[0],z,extension=True).sqf_part()
+            require(not g.is_zero and s.gcd(g,allowed).degree()==g.degree(),"Reviewed key introduces additional undefined frequency")
+        return target
+    def spectrum_answer(d):
+        require(len(ans)==1,"Expected one Fourier expression")
+        target=rational_key(ans[0],s.S.One);require(target.free_symbols<={z},"Unexpected frequency variable")
+        guard(s.cancel(target-series(d)),s.S.Zero)
+        # Independently use index/phase evaluation at exact complex roots
+        # of unity; coefficient identity above certifies all z on the circle.
+        for phase,k in ((s.S.One,0),(-s.S.One,2),(s.I,1),(-s.I,3)):
+            direct=s.Add(*(v*(s.cos(s.pi*j*k/2)-s.I*s.sin(s.pi*j*k/2)) for j,v in d.items()))
+            guard(target.subs(z,phase),direct)
+        return ["Spectrum: "+ans[0],"Use z = exp(i*omega), omega = 2*pi*f."]
+    def dft(v,k,sign=-1):
+        return [s.simplify(s.Add(*(x*(s.cos(2*s.pi*j*l/k)+sign*s.I*s.sin(2*s.pi*j*l/k)) for j,x in enumerate(v)))) for l in range(k)]
+    def recurrence(a,b):
+        terms=[(k,"y",v) for k,v in a.items()]+[(k,"x",v) for k,v in b.items()]
+        words=[]
+        for k,name,v in terms:
+            if same(v,s.S.Zero):continue
+            offset="n" if k==0 else "n-"+str(k) if k>0 else "n+"+str(-k)
+            sign="-" if v.is_negative else "+"
+            mag=-v if sign=="-" else v
+            item=("" if mag==1 else "("+fmt(mag)+")*")+name+"["+offset+"]"
+            words.append((sign,item))
+        require(words,"No recurrence terms")
+        return "y[n] = "+(("-" if words[0][0]=="-" else "")+words[0][1])+"".join(" "+sign+" "+item for sign,item in words[1:])
+    def transfer(a,b):
+        require(not a or len(a)<=4 and all(k>0 for k in a),"Feedback bound")
+        require(not a or min(b)>=0,"Mixed advanced input and recurrence not part of approved exercise")
+        den=1-series(a);num=series(b)
+        require(len(ans)==1,"Expected single transfer expression")
+        target=rational_key(ans[0],den)
+        require(target.free_symbols<={z},"Unexpected transfer variable")
+        # Polynomial cross multiplication and independent exact substitution.
+        guard(s.cancel(target*den-num),s.S.Zero)
+        safe=0
+        for point in (s.Integer(2),-s.Integer(3),s.I,-s.I,s.Integer(4)):
+            d=den.subs(z,point)
+            if not same(d,s.S.Zero):
+                guard(target.subs(z,point),num.subs(z,point)/d);safe+=1
+        require(safe>=3,"Too few independent nonsingular transfer evaluation points")
+        return ["H(z) = "+ans[0],"For the original frequency response, substitute z = exp(i*omega), omega = 2*pi*f, only where the denominator is nonzero."]
+    def convolve(a,b):
+        support_out={}
+        for ka,va in a.items():
+            for kb,vb in b.items():
+                k=ka+kb;support_out[k]=support_out.get(k,s.S.Zero)+va*vb
+        # Independent polynomial product; no truncation or circular wrap.
+        guard(s.cancel(series(support_out)-series(a)*series(b)),s.S.Zero)
+        return support_out
+    def fingerprint_data(data):
+        return [[k,fmt(v)] for k,v in sorted(data.items())]
+    prompt=[];method="";key=[];finger=[]
+    if kind=="eng-dsp-finite-spectrum":
+        require(variables==["z","n"] and len(fs)==3,"Invalid finite spectrum exercise")
+        first=integer(fs[0]);v=vec(fs[1]);d=support(first,v)
+        f=parse(fs[2]);require(f.free_symbols<={n},"Unexpected signal formula variable")
+        for j,x in d.items():guard(f.subs(n,j),x)
+        key=spectrum_answer(d);prompt=["Find the discrete-time Fourier transform (DTFT).",
+            "s[n] = "+fs[2]+" for n="+str(first)+",...,"+str(first+len(v)-1)+"; zero otherwise.",
+            "Express the equivalent frequency result using z = exp(i*omega), omega = 2*pi*f."]
+        method="Exact finite samples from the original signal, coefficient identity of the finite Laurent sum, and independent phase evaluation at exact roots of unity."
+        finger=fingerprint_data(d)
+    elif kind=="eng-dsp-dft":
+        require(variables==["n"] and len(fs)==2 and len(ans)==1,"Invalid DFT exercise")
+        v=vec(fs[0]);k=len(v);require(k==8,"Only the reviewed eight-point source exercise")
+        f=parse(fs[1]);require(f.free_symbols<={n},"Unexpected DFT signal variable")
+        for j,x in enumerate(v):guard(f.subs(n,j),x)
+        want=vec(ans[0],complex_ok=True);require(len(want)==k,"Invalid DFT vector length")
+        for g,a in zip(dft(v,k),want,strict=True):guard(g,a)
+        for g,a in zip(dft(want,k,1),v,strict=True):guard(g/k,a)
+        prompt=["Compute the length-8 DFT of the finite sequence.","s[n] = "+fs[1]+" for n=0,...,7; zero otherwise.","Use X[k] = sum(s[n]*exp(-2*pi*i*k*n/8))."]
+        key=["X[0],...,X[7]: ["+", ".join(fmt(x) for x in want)+"]"]
+        method="Exact discrete Fourier sum with roots of unity, independent inverse DFT/sample recovery and verified original sequence values."
+        finger=fingerprint_data(support(0,v))
+    elif kind=="eng-dsp-finite-transfer":
+        require(variables==["z"] and len(fs)==2,"Invalid finite transfer exercise")
+        first=integer(fs[0]);v=vec(fs[1]);b=support(first,v)
+        key=transfer({},b);prompt=["Find the filter's transfer function.","Unit-sample response h[n]: "+vector_label(first,v),
+                                    "Use z = exp(i*omega) to express the original frequency response."]
+        method="Series of the finite unit-sample response, exact coefficient cross multiplication and nonsingular sample evaluations."
+        finger=fingerprint_data(b)
+    elif kind in ("eng-dsp-recurrence-transfer","eng-dsp-recurrence-impulse"):
+        require(variables==["z"] and len(fs)==3,"Invalid difference equation")
+        a={k+1:v for k,v in enumerate(vec(fs[0])) if not same(v,s.S.Zero)}
+        b=support(integer(fs[1]),vec(fs[2]))
+        require(len(a)<=4 and (not a or min(b)>=0),"Unsupported advanced recurrent source")
+        prompt=["Find the filter's transfer function." if kind.endswith("transfer") else "Find its full unit-sample response h[n].",
+                recurrence(a,b)]
+        if a:prompt.append("Assume initial rest (causal recurrence with no earlier output).")
+        if kind.endswith("transfer"):
+            prompt.append("Use z = exp(i*omega) to express the original frequency response.")
+            key=transfer(a,b);method="Difference-equation coefficient identity, exact polynomial cross multiplication and independent nonsingular complex/rational substitutions."
+        else:
+            require(len(ans)==2,"Expected complete impulse response samples")
+            first=integer(ans[0]);v=vec(ans[1]);candidate=support(first,v)
+            # Entire Laurent identity proves completeness of finite response,
+            # including exact pole cancellation; no finite-run extrapolation.
+            guard(s.cancel(series(candidate)*(1-series(a))-series(b)),s.S.Zero)
+            # Separate recurrence from original impulses over support and tail.
+            out={}
+            for j in range(min(min(b),first,0)-2,max(max(b),max(candidate),0)+max(a,default=0)+3):
+                out[j]=b.get(j,s.S.Zero)+s.Add(*(coef*out.get(j-k,s.S.Zero) for k,coef in a.items()))
+                guard(out[j],candidate.get(j,s.S.Zero))
+            key=vector_answer(candidate);method="Complete finite Laurent identity with original difference equation, plus independently evaluated impulse recurrence including both tails and initial rest."
+        finger=[fingerprint_data(a),fingerprint_data(b)]
+    elif kind=="eng-dsp-circular-product":
+        require(not variables and len(fs)==3 and len(ans)==1,"Invalid circular product exercise")
+        k=integer(fs[0]);a,b=vec(fs[1]),vec(fs[2]);require(1<=len(a)<=k and 1<=len(b)<=k<=8,"DFT length outside reviewed bound")
+        a=a+[s.S.Zero]*(k-len(a));b=b+[s.S.Zero]*(k-len(b));want=vec(ans[0],complex_ok=True);require(len(want)==k,"Incorrect inverse DFT vector length")
+        circular=[s.Add(*(a[j]*b[(l-j)%k] for j in range(k))) for l in range(k)]
+        left,right=dft(a,k),dft(b,k);inverse=dft([x*y for x,y in zip(left,right,strict=True)],k,1)
+        for g,h,value in zip(circular,inverse,want,strict=True):guard(g,value);guard(h/k,value)
+        prompt=["Find the inverse of the product of the two length-"+str(k)+" DFTs.",
+                "Both are length-3 unit-height boxcar sequences starting at index 0, zero-padded to length "+str(k)+"."]
+        require(a[:3]==b[:3]==[s.S.One]*3 and all(v==0 for v in a[3:]+b[3:]),"Only exact reviewed boxcar inputs")
+        key=["Inverse DFT samples: ["+", ".join(fmt(v) for v in want)+"]"]
+        method="Exact circular convolution modulo the specified DFT length, independently checked by forward DFT products and inverse DFT reconstruction."
+        finger=[k,[fmt(v) for v in a],[fmt(v) for v in b]]
+    elif kind=="eng-dsp-fir-output":
+        require(not variables and len(fs)==4,"Invalid finite FIR response")
+        h=support(integer(fs[0]),vec(fs[1]));x=support(integer(fs[2]),vec(fs[3]))
+        y=convolve(h,x);key=vector_answer(y)
+        prompt=["Find the filter output for the given input.",recurrence({},h),"Input x[n]: "+vector_label(min(x),list(x.values()))]
+        method="Exact finite convolution, independent product of the two Laurent polynomials and complete support/answer coefficient checks."
+        finger=[fingerprint_data(h),fingerprint_data(x)]
+    elif kind=="eng-dsp-fir-sinus":
+        require(variables==["n"] and len(fs)==4 and len(ans)==1 and fs[3]=="cos","Invalid sinusoidal source")
+        h=support(integer(fs[0]),vec(fs[1]));omega=parse(fs[2]);require(omega.is_real is True and not omega.free_symbols,"Unexpected frequency")
+        result=parse(ans[0]);require(result.free_symbols<={n},"Unexpected output variable")
+        direct=s.Add(*(v*s.cos(omega*(n-k)) for k,v in h.items()))
+        guard(s.trigsimp(s.expand_trig(direct-result)),s.S.Zero)
+        H=s.Add(*(v*(s.cos(omega*k)-s.I*s.sin(omega*k)) for k,v in h.items()))
+        check=s.re(s.expand_complex(H))*s.cos(omega*n)-s.im(s.expand_complex(H))*s.sin(omega*n)
+        guard(s.trigsimp(check-result),s.S.Zero)
+        prompt=["Find the output for the sinusoidal input.",recurrence({},h),"Input x[n] = cos(("+fs[2]+")*n) for all integer n."]
+        key=["Output y[n] = "+ans[0]]
+        method="Direct exact weighted shifts of the sinusoid and independent complex frequency-response multiplication, checked symbolically."
+        finger=[fingerprint_data(h),fmt(omega),"cos"]
+    elif kind=="eng-dsp-frequency-input":
+        require(variables==["w","z"] and len(fs)==4 and fs[0] in ("impulse","spectrum","sequence"),"Invalid frequency-domain source")
+        mode=fs[0];freq=parse(fs[1]);require(freq.free_symbols<={w},"Unexpected frequency-response expression")
+        # Decode a finite exponential sum as an exact impulse sequence,
+        # independently reconstruct the supplied original frequency formula.
+        terms=s.Add.make_args(s.expand(freq.rewrite(s.exp)));h={}
+        for term in terms:
+            c,phase=term.as_independent(w,as_Add=False)
+            if phase==1:k=0
+            else:
+                require(phase.func==s.exp,"Frequency expansion is not a finite exponential sum")
+                lag=s.simplify(phase.args[0]/(-s.I*w));require(lag.is_Integer and abs(lag)<=12,"Frequency phase not an exact bounded integer index")
+                k=int(lag)
+            require(c.is_number and c.is_finite is True and c.is_real is True,"Invalid impulse coefficient")
+            h[k]=h.get(k,s.S.Zero)+c
+        direct=s.Add(*(v*s.exp(-s.I*w*k) for k,v in h.items()))
+        guard(s.expand((freq-direct).rewrite(s.exp)),s.S.Zero)
+        x=support(integer(fs[2]),vec(fs[3]));y=convolve(h,x)
+        prompt=["Find the filter's unit-sample response." if mode=="impulse" else "Find the discrete-time Fourier transform (DTFT; no DFT length specified) of the output." if mode=="spectrum" else "Find the full time-domain output.",
+                "Frequency response H(exp(i*omega)) = "+fs[1].replace("w","omega")+".",
+                "Input x[n]: "+vector_label(min(x),list(x.values()))]
+        if mode=="spectrum":
+            prompt.append("Express the equivalent frequency result using z = exp(i*omega), omega = 2*pi*f.")
+            key=spectrum_answer(y)
+        else:key=vector_answer(h if mode=="impulse" else y)
+        method="Exact finite exponential-coefficient extraction and reconstitution of the original frequency response, independently convolved input/output and finite Laurent identity."
+        finger=[mode,fingerprint_data(h),fingerprint_data(x)]
+    else:raise ReviewError("Unknown source signal certificate")
+    if row["note"]:prompt.append(row["note"])
+    return {"id":row["id"],"source_id":row["source_id"],"locator":row["locator"],"topic":row["topic"],"branch":topic["branch"],"tier":row["tier"],
+        "question":prompt,"answer":key,"verification":method,"review_note":"","fingerprint":fingerprint(kind,finger),"match_expressions":[" ".join(prompt)]}
+
+
 def verify(row, topic):
     kind=row["kind"]
+    if kind in SIGNAL_KINDS:return signal_verify(row,topic)
     if kind in ENGINEERING_KINDS:return engineering_verify(row,topic)
     if kind in FINITE_KINDS:return finite_verify(row,topic)
     if kind in STAT_KINDS:return stat_verify(row,topic)
@@ -1074,10 +1304,15 @@ def compile_bank(doc):
         k=slug(row["id"])
         require(k not in sources and APPROVED.get(k)==(row["year"],row["rights_url"],row["source_url"]),
                 "Source edition/right is not explicitly approved")
-        expected_rights=("CC BY 3.0 Hong Kong; adapted question, independently prepared key; https://creativecommons.org/licenses/by/3.0/hk/" if k in {"chasnov-ode-2022","chasnov-numerical-2022","chasnov-matrix-2022","chasnov-vector-2022"} else
+        expected_rights=("CC BY 1.0 Generic; adapted question, independently prepared key; https://creativecommons.org/licenses/by/1.0/" if k=="johnson-ee-2016" else
+                         "CC BY 3.0 Hong Kong; adapted question, independently prepared key; https://creativecommons.org/licenses/by/3.0/hk/" if k in {"chasnov-ode-2022","chasnov-numerical-2022","chasnov-matrix-2022","chasnov-vector-2022"} else
                          "CC BY-SA 4.0 International; adapted question and checked key licensed CC BY-SA 4.0; https://creativecommons.org/licenses/by-sa/4.0/" if k in {"lebl-ca-2026","lebl-diffyqs-2026"} else
                          "Public domain; explicit publisher dedication" if k=="lane-web-2" else "Public domain in the USA; underlying historical work")
         require(row["rights"]==expected_rights, "Unknown source-rights declaration")
+        if k=="johnson-ee-2016":
+            require((row["title"],row["author"],row["edition"])==(
+                "Fundamentals of Electrical Engineering I","Don H. Johnson",
+                "Rice University / Connexions, 2016 author PDF"),"Incorrect exact author/source edition")
         for field in ("title","author","edition","reviewed"):text(row[field],180)
         sources[k]=row
     require(sources,"No approved sources")

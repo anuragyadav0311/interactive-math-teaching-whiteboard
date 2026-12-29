@@ -9172,9 +9172,372 @@
       "tier": "Challenge",
       "topic": "eng-optimization",
       "verification": "Exact radial Laplacian and no-slip boundary, regularity at the center, strictly negative outward derivative; the logarithmic homogeneous mode is excluded by regularity."
+    },
+    {
+      "answer": [
+        "Spectrum: 1+(z+1/z)/2",
+        "Use z = exp(i*omega), omega = 2*pi*f."
+      ],
+      "branch": "engineering",
+      "fingerprint": "dce6cd66e08c2c3c041a605e641991906de0b1c913320b38ab3725179adcaee3",
+      "id": "johnson-ee-2016-5-9a",
+      "locator": "Section 5.17, Problem 5.9(a), p. 183, PDF p. 189",
+      "match_expressions": [
+        "Find the discrete-time Fourier transform (DTFT). s[n] = cos(pi*n/4)^2 for n=-1,...,1; zero otherwise. Express the equivalent frequency result using z = exp(i*omega), omega = 2*pi*f."
+      ],
+      "question": [
+        "Find the discrete-time Fourier transform (DTFT).",
+        "s[n] = cos(pi*n/4)^2 for n=-1,...,1; zero otherwise.",
+        "Express the equivalent frequency result using z = exp(i*omega), omega = 2*pi*f."
+      ],
+      "review_note": "",
+      "source_id": "johnson-ee-2016",
+      "tier": "Easy",
+      "topic": "eng-dtft",
+      "verification": "Exact finite samples from the original signal, coefficient identity of the finite Laurent sum, and independent phase evaluation at exact roots of unity."
+    },
+    {
+      "answer": [
+        "Spectrum: -2*z^2-z+1/z+2/z^2",
+        "Use z = exp(i*omega), omega = 2*pi*f."
+      ],
+      "branch": "engineering",
+      "fingerprint": "5a39574192227f1337832e827ed18d15ab34a7d06722918ce9cbe8379d62c311",
+      "id": "johnson-ee-2016-5-9b",
+      "locator": "Section 5.17, Problem 5.9(b), p. 183, PDF p. 189",
+      "match_expressions": [
+        "Find the discrete-time Fourier transform (DTFT). s[n] = n for n=-2,...,2; zero otherwise. Express the equivalent frequency result using z = exp(i*omega), omega = 2*pi*f."
+      ],
+      "question": [
+        "Find the discrete-time Fourier transform (DTFT).",
+        "s[n] = n for n=-2,...,2; zero otherwise.",
+        "Express the equivalent frequency result using z = exp(i*omega), omega = 2*pi*f."
+      ],
+      "review_note": "",
+      "source_id": "johnson-ee-2016",
+      "tier": "Standard",
+      "topic": "eng-dtft",
+      "verification": "Exact finite samples from the original signal, coefficient identity of the finite Laurent sum, and independent phase evaluation at exact roots of unity."
+    },
+    {
+      "answer": [
+        "Spectrum: 2^(1/2)/(2*z)+1/z^2+2^(1/2)/(2*z^3)-2^(1/2)/(2*z^5)-1/z^6-2^(1/2)/(2*z^7)",
+        "Use z = exp(i*omega), omega = 2*pi*f."
+      ],
+      "branch": "engineering",
+      "fingerprint": "692acaa58d1b5a241fbe1a54365dd62d7a1f3c89b2c01a8f68329931369d6fbb",
+      "id": "johnson-ee-2016-5-9c",
+      "locator": "Section 5.17, Problem 5.9(c), p. 183, PDF p. 189",
+      "match_expressions": [
+        "Find the discrete-time Fourier transform (DTFT). s[n] = sin(pi*n/4) for n=0,...,7; zero otherwise. Express the equivalent frequency result using z = exp(i*omega), omega = 2*pi*f."
+      ],
+      "question": [
+        "Find the discrete-time Fourier transform (DTFT).",
+        "s[n] = sin(pi*n/4) for n=0,...,7; zero otherwise.",
+        "Express the equivalent frequency result using z = exp(i*omega), omega = 2*pi*f."
+      ],
+      "review_note": "",
+      "source_id": "johnson-ee-2016",
+      "tier": "Challenge",
+      "topic": "eng-dtft",
+      "verification": "Exact finite samples from the original signal, coefficient identity of the finite Laurent sum, and independent phase evaluation at exact roots of unity."
+    },
+    {
+      "answer": [
+        "X[0],...,X[7]: [0, -4*i, 0, 0, 0, 0, 0, 4*i]"
+      ],
+      "branch": "engineering",
+      "fingerprint": "c8caee4d12634a60fdd775b9a4a4302aa94ee3c9f2ffcbe3f36ce9906cc1b8fa",
+      "id": "johnson-ee-2016-5-9d",
+      "locator": "Section 5.17, Problem 5.9(d), p. 183, PDF p. 189",
+      "match_expressions": [
+        "Compute the length-8 DFT of the finite sequence. s[n] = sin(pi*n/4) for n=0,...,7; zero otherwise. Use X[k] = sum(s[n]*exp(-2*pi*i*k*n/8))."
+      ],
+      "question": [
+        "Compute the length-8 DFT of the finite sequence.",
+        "s[n] = sin(pi*n/4) for n=0,...,7; zero otherwise.",
+        "Use X[k] = sum(s[n]*exp(-2*pi*i*k*n/8))."
+      ],
+      "review_note": "",
+      "source_id": "johnson-ee-2016",
+      "tier": "Challenge",
+      "topic": "eng-dft",
+      "verification": "Exact discrete Fourier sum with roots of unity, independent inverse DFT/sample recovery and verified original sequence values."
+    },
+    {
+      "answer": [
+        "H(z) = 1+2/z+1/z^2",
+        "For the original frequency response, substitute z = exp(i*omega), omega = 2*pi*f, only where the denominator is nonzero."
+      ],
+      "branch": "engineering",
+      "fingerprint": "25374959e5f65030fcefbe180b6aaf4bc8bc1fec7d7b6cf2f17960a5b195f762",
+      "id": "johnson-ee-2016-5-12b",
+      "locator": "Section 5.17, Problem 5.12(b), p. 184, PDF p. 190",
+      "match_expressions": [
+        "Find the filter's transfer function. Unit-sample response h[n]: n=0,...,2: [1, 2, 1]; zero elsewhere. Use z = exp(i*omega) to express the original frequency response. Figure 5.30 transcribed as exact discrete samples; no image copied."
+      ],
+      "question": [
+        "Find the filter's transfer function.",
+        "Unit-sample response h[n]: n=0,...,2: [1, 2, 1]; zero elsewhere.",
+        "Use z = exp(i*omega) to express the original frequency response.",
+        "Figure 5.30 transcribed as exact discrete samples; no image copied."
+      ],
+      "review_note": "",
+      "source_id": "johnson-ee-2016",
+      "tier": "Standard",
+      "topic": "eng-discrete-transfer",
+      "verification": "Series of the finite unit-sample response, exact coefficient cross multiplication and nonsingular sample evaluations."
+    },
+    {
+      "answer": [
+        "Samples n=-2,...,2: [1/3, 2/3, 1, 2/3, 1/3]; zero elsewhere."
+      ],
+      "branch": "engineering",
+      "fingerprint": "181a57e0a5c186fa3459fd633b386f0c4b693319f513c2b88763409dc1c8ea1d",
+      "id": "johnson-ee-2016-5-13a",
+      "locator": "Section 5.17, Problem 5.13(a), p. 184, PDF p. 190",
+      "match_expressions": [
+        "Find its full unit-sample response h[n]. y[n] = (1/3)*x[n+2] + (2/3)*x[n+1] + x[n] + (2/3)*x[n-1] + (1/3)*x[n-2]"
+      ],
+      "question": [
+        "Find its full unit-sample response h[n].",
+        "y[n] = (1/3)*x[n+2] + (2/3)*x[n+1] + x[n] + (2/3)*x[n-1] + (1/3)*x[n-2]"
+      ],
+      "review_note": "",
+      "source_id": "johnson-ee-2016",
+      "tier": "Standard",
+      "topic": "eng-discrete-impulse",
+      "verification": "Complete finite Laurent identity with original difference equation, plus independently evaluated impulse recurrence including both tails and initial rest."
+    },
+    {
+      "answer": [
+        "H(z) = 1-1/z",
+        "For the original frequency response, substitute z = exp(i*omega), omega = 2*pi*f, only where the denominator is nonzero."
+      ],
+      "branch": "engineering",
+      "fingerprint": "fdece5fe7d5965bbac6063fe758c13cfc3ccf120c807d46d84ffe8d1b9dd668e",
+      "id": "johnson-ee-2016-5-15a",
+      "locator": "Section 5.17, Problem 5.15(a), p. 185, PDF p. 191",
+      "match_expressions": [
+        "Find the filter's transfer function. y[n] = x[n] - x[n-1] Use z = exp(i*omega) to express the original frequency response."
+      ],
+      "question": [
+        "Find the filter's transfer function.",
+        "y[n] = x[n] - x[n-1]",
+        "Use z = exp(i*omega) to express the original frequency response."
+      ],
+      "review_note": "",
+      "source_id": "johnson-ee-2016",
+      "tier": "Easy",
+      "topic": "eng-discrete-transfer",
+      "verification": "Difference-equation coefficient identity, exact polynomial cross multiplication and independent nonsingular complex/rational substitutions."
+    },
+    {
+      "answer": [
+        "Samples n=0,...,5: [1, 1, 1, -1, -1, -1]; zero elsewhere."
+      ],
+      "branch": "engineering",
+      "fingerprint": "233098ca3b8d3c52a35656529a6fb73a487de68793bf7076d366d106f2786034",
+      "id": "johnson-ee-2016-5-15b",
+      "locator": "Section 5.17, Problem 5.15(b), p. 185, PDF p. 191",
+      "match_expressions": [
+        "Find the filter output for the given input. y[n] = x[n] - x[n-1] Input x[n]: n=0,...,4: [1, 2, 3, 2, 1]; zero elsewhere. Triangle in Figure 5.31 expressed by its exact discrete samples."
+      ],
+      "question": [
+        "Find the filter output for the given input.",
+        "y[n] = x[n] - x[n-1]",
+        "Input x[n]: n=0,...,4: [1, 2, 3, 2, 1]; zero elsewhere.",
+        "Triangle in Figure 5.31 expressed by its exact discrete samples."
+      ],
+      "review_note": "",
+      "source_id": "johnson-ee-2016",
+      "tier": "Easy",
+      "topic": "eng-discrete-filter-output",
+      "verification": "Exact finite convolution, independent product of the two Laurent polynomials and complete support/answer coefficient checks."
+    },
+    {
+      "answer": [
+        "Inverse DFT samples: [2, 2, 3, 2]"
+      ],
+      "branch": "engineering",
+      "fingerprint": "7b7dcc1310ad1168e05f9bf3cabcd1e13884c713f228648383a4092946d9c930",
+      "id": "johnson-ee-2016-5-16b",
+      "locator": "Section 5.17, Problem 5.16(b), p. 185, PDF p. 191",
+      "match_expressions": [
+        "Find the inverse of the product of the two length-4 DFTs. Both are length-3 unit-height boxcar sequences starting at index 0, zero-padded to length 4."
+      ],
+      "question": [
+        "Find the inverse of the product of the two length-4 DFTs.",
+        "Both are length-3 unit-height boxcar sequences starting at index 0, zero-padded to length 4."
+      ],
+      "review_note": "",
+      "source_id": "johnson-ee-2016",
+      "tier": "Challenge",
+      "topic": "eng-dft",
+      "verification": "Exact circular convolution modulo the specified DFT length, independently checked by forward DFT products and inverse DFT reconstruction."
+    },
+    {
+      "answer": [
+        "H(z) = (1/2^(1/2)-1/z)/(1-1/(2^(1/2)*z))",
+        "For the original frequency response, substitute z = exp(i*omega), omega = 2*pi*f, only where the denominator is nonzero."
+      ],
+      "branch": "engineering",
+      "fingerprint": "4ac5fdf5e3882536a16a256662558aed8a3c21af5d362795a2e3b79ad27aab9b",
+      "id": "johnson-ee-2016-5-19b",
+      "locator": "Section 5.17, Problem 5.19(b), p. 186, PDF p. 192",
+      "match_expressions": [
+        "Find the filter's transfer function. y[n] = (sqrt(2)/2)*y[n-1] + (sqrt(2)/2)*x[n] - x[n-1] Assume initial rest (causal recurrence with no earlier output). Use z = exp(i*omega) to express the original frequency response."
+      ],
+      "question": [
+        "Find the filter's transfer function.",
+        "y[n] = (sqrt(2)/2)*y[n-1] + (sqrt(2)/2)*x[n] - x[n-1]",
+        "Assume initial rest (causal recurrence with no earlier output).",
+        "Use z = exp(i*omega) to express the original frequency response."
+      ],
+      "review_note": "",
+      "source_id": "johnson-ee-2016",
+      "tier": "Standard",
+      "topic": "eng-discrete-transfer",
+      "verification": "Difference-equation coefficient identity, exact polynomial cross multiplication and independent nonsingular complex/rational substitutions."
+    },
+    {
+      "answer": [
+        "Samples n=0,...,3: [1, 1, 1, 1]; zero elsewhere."
+      ],
+      "branch": "engineering",
+      "fingerprint": "5ee5b9e0a34506b31fd730a0744f1699a26935a1be0f660819472167fbf19cd3",
+      "id": "johnson-ee-2016-5-20a",
+      "locator": "Section 5.17, Problem 5.20(a), p. 186, PDF p. 192",
+      "match_expressions": [
+        "Find its full unit-sample response h[n]. y[n] = y[n-1] + x[n] - x[n-4] Assume initial rest (causal recurrence with no earlier output)."
+      ],
+      "question": [
+        "Find its full unit-sample response h[n].",
+        "y[n] = y[n-1] + x[n] - x[n-4]",
+        "Assume initial rest (causal recurrence with no earlier output)."
+      ],
+      "review_note": "",
+      "source_id": "johnson-ee-2016",
+      "tier": "Standard",
+      "topic": "eng-discrete-impulse",
+      "verification": "Complete finite Laurent identity with original difference equation, plus independently evaluated impulse recurrence including both tails and initial rest."
+    },
+    {
+      "answer": [
+        "Output y[n] = sin(pi*n/2)/2"
+      ],
+      "branch": "engineering",
+      "fingerprint": "5fcae045d249ce3c0cb7682471bb8d62c95e4244ad3b2d67486952245f6f6aa7",
+      "id": "johnson-ee-2016-5-21b",
+      "locator": "Section 5.17, Problem 5.21(b), p. 187, PDF p. 193",
+      "match_expressions": [
+        "Find the output for the sinusoidal input. y[n] = (1/4)*x[n] + (1/2)*x[n-1] + (1/4)*x[n-2] Input x[n] = cos((pi/2)*n) for all integer n."
+      ],
+      "question": [
+        "Find the output for the sinusoidal input.",
+        "y[n] = (1/4)*x[n] + (1/2)*x[n-1] + (1/4)*x[n-2]",
+        "Input x[n] = cos((pi/2)*n) for all integer n."
+      ],
+      "review_note": "",
+      "source_id": "johnson-ee-2016",
+      "tier": "Standard",
+      "topic": "eng-discrete-filter-output",
+      "verification": "Direct exact weighted shifts of the sinusoid and independent complex frequency-response multiplication, checked symbolically."
+    },
+    {
+      "answer": [
+        "Samples n=0,...,2: [1/2, 0, 1/2]; zero elsewhere."
+      ],
+      "branch": "engineering",
+      "fingerprint": "cf6c85742148abda6edb4780db75dbde44dfa63840cc690967d4172e758b0c78",
+      "id": "johnson-ee-2016-5-22a",
+      "locator": "Section 5.17, Problem 5.22(a), p. 187, PDF p. 193",
+      "match_expressions": [
+        "Find the filter's unit-sample response. Frequency response H(exp(i*omega)) = exp(-i*omega)*cos(omega). Input x[n]: n=0,...,2: [1, 0, -1]; zero elsewhere."
+      ],
+      "question": [
+        "Find the filter's unit-sample response.",
+        "Frequency response H(exp(i*omega)) = exp(-i*omega)*cos(omega).",
+        "Input x[n]: n=0,...,2: [1, 0, -1]; zero elsewhere."
+      ],
+      "review_note": "",
+      "source_id": "johnson-ee-2016",
+      "tier": "Easy",
+      "topic": "eng-discrete-impulse",
+      "verification": "Exact finite exponential-coefficient extraction and reconstitution of the original frequency response, independently convolved input/output and finite Laurent identity."
+    },
+    {
+      "answer": [
+        "Spectrum: (1-1/z^4)/2",
+        "Use z = exp(i*omega), omega = 2*pi*f."
+      ],
+      "branch": "engineering",
+      "fingerprint": "b4b0a32ccedaeba3d8e431fdf8d5b7c16ac6e475df8b80556e72bad5b3992c66",
+      "id": "johnson-ee-2016-5-22b",
+      "locator": "Section 5.17, Problem 5.22(b), p. 187, PDF p. 193",
+      "match_expressions": [
+        "Find the discrete-time Fourier transform (DTFT; no DFT length specified) of the output. Frequency response H(exp(i*omega)) = exp(-i*omega)*cos(omega). Input x[n]: n=0,...,2: [1, 0, -1]; zero elsewhere. Express the equivalent frequency result using z = exp(i*omega), omega = 2*pi*f."
+      ],
+      "question": [
+        "Find the discrete-time Fourier transform (DTFT; no DFT length specified) of the output.",
+        "Frequency response H(exp(i*omega)) = exp(-i*omega)*cos(omega).",
+        "Input x[n]: n=0,...,2: [1, 0, -1]; zero elsewhere.",
+        "Express the equivalent frequency result using z = exp(i*omega), omega = 2*pi*f."
+      ],
+      "review_note": "",
+      "source_id": "johnson-ee-2016",
+      "tier": "Standard",
+      "topic": "eng-dtft",
+      "verification": "Exact finite exponential-coefficient extraction and reconstitution of the original frequency response, independently convolved input/output and finite Laurent identity."
+    },
+    {
+      "answer": [
+        "Samples n=0,...,4: [1/2, 0, 0, 0, -1/2]; zero elsewhere."
+      ],
+      "branch": "engineering",
+      "fingerprint": "4f49c8a0ded5bd80dd8d5d2853dc47fa792aae38dd49684e3e26d385244ea8bf",
+      "id": "johnson-ee-2016-5-22c",
+      "locator": "Section 5.17, Problem 5.22(c), p. 187, PDF p. 193",
+      "match_expressions": [
+        "Find the full time-domain output. Frequency response H(exp(i*omega)) = exp(-i*omega)*cos(omega). Input x[n]: n=0,...,2: [1, 0, -1]; zero elsewhere."
+      ],
+      "question": [
+        "Find the full time-domain output.",
+        "Frequency response H(exp(i*omega)) = exp(-i*omega)*cos(omega).",
+        "Input x[n]: n=0,...,2: [1, 0, -1]; zero elsewhere."
+      ],
+      "review_note": "",
+      "source_id": "johnson-ee-2016",
+      "tier": "Standard",
+      "topic": "eng-discrete-filter-output",
+      "verification": "Exact finite exponential-coefficient extraction and reconstitution of the original frequency response, independently convolved input/output and finite Laurent identity."
+    },
+    {
+      "answer": [
+        "H(z) = (1+1/z)/(2*(1-1/z))",
+        "For the original frequency response, substitute z = exp(i*omega), omega = 2*pi*f, only where the denominator is nonzero."
+      ],
+      "branch": "engineering",
+      "fingerprint": "e36a345f14f5cd5beea334d5ceb89f27bd22f6fa83af27e0b4d5022cac95280a",
+      "id": "johnson-ee-2016-5-23a",
+      "locator": "Section 5.17, Problem 5.23(a), p. 187, PDF p. 193",
+      "match_expressions": [
+        "Find the filter's transfer function. y[n] = y[n-1] + (1/2)*x[n] + (1/2)*x[n-1] Assume initial rest (causal recurrence with no earlier output). Use z = exp(i*omega) to express the original frequency response."
+      ],
+      "question": [
+        "Find the filter's transfer function.",
+        "y[n] = y[n-1] + (1/2)*x[n] + (1/2)*x[n-1]",
+        "Assume initial rest (causal recurrence with no earlier output).",
+        "Use z = exp(i*omega) to express the original frequency response."
+      ],
+      "review_note": "",
+      "source_id": "johnson-ee-2016",
+      "tier": "Challenge",
+      "topic": "eng-discrete-transfer",
+      "verification": "Difference-equation coefficient identity, exact polynomial cross multiplication and independent nonsingular complex/rational substitutions."
     }
   ],
-  "review_sha256": "a9c5e1ed07299568630426966480812a88058207de6de4e278e3952cfa8ff48e",
+  "review_sha256": "ef69c02022b07c21eef03d168f8c8c37c214b84bb887230e30d77a8dc550b9f8",
   "schema": 1,
   "sources": [
     {
@@ -9330,6 +9693,17 @@
       "source_url": "https://www.jirka.org/ca/ca.pdf",
       "title": "Guide to Cultivating Complex Analysis",
       "year": 2026
+    },
+    {
+      "author": "Don H. Johnson",
+      "edition": "Rice University / Connexions, 2016 author PDF",
+      "id": "johnson-ee-2016",
+      "reviewed": "2026-12-29",
+      "rights": "CC BY 1.0 Generic; adapted question, independently prepared key; https://creativecommons.org/licenses/by/1.0/",
+      "rights_url": "https://creativecommons.org/licenses/by/1.0/",
+      "source_url": "https://www.ece.rice.edu/~dhj/courses/elec241/col10040.pdf",
+      "title": "Fundamentals of Electrical Engineering I",
+      "year": 2016
     }
   ],
   "topics": [
@@ -9698,6 +10072,36 @@
       "description": "Least-squares global minimum, normal equations and physical radial extrema.",
       "id": "eng-optimization",
       "title": "Optimization and least squares"
+    },
+    {
+      "branch": "engineering",
+      "description": "Exact finite-duration sequences and equivalent Laurent-polynomial frequency representations.",
+      "id": "eng-dtft",
+      "title": "Discrete-time Fourier transforms"
+    },
+    {
+      "branch": "engineering",
+      "description": "Exact bounded DFT sequences and inverse transforms of DFT products.",
+      "id": "eng-dft",
+      "title": "Discrete Fourier transforms and circular convolution"
+    },
+    {
+      "branch": "engineering",
+      "description": "Transfer functions of finite or recurrent difference equations; equivalent frequency representation, initial-rest convention.",
+      "id": "eng-discrete-transfer",
+      "title": "Discrete-time transfer functions"
+    },
+    {
+      "branch": "engineering",
+      "description": "Find complete supported unit-sample sequences from FIR, difference or frequency-domain descriptions.",
+      "id": "eng-discrete-impulse",
+      "title": "Discrete-time impulse responses"
+    },
+    {
+      "branch": "engineering",
+      "description": "Compute exact sequence and sinusoidal outputs from finite filters and stated inputs.",
+      "id": "eng-discrete-filter-output",
+      "title": "Discrete-time filter output"
     }
   ]
 }

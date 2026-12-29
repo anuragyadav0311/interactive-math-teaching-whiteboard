@@ -34,6 +34,15 @@ describe('direct source bank contract',()=>{
     const saSource={title:'Guide to Cultivating Complex Analysis',author:'Jiří Lebl',edition:'Version 1.10',rights:'CC BY-SA 4.0 International; adapted question and checked key licensed CC BY-SA 4.0; https://creativecommons.org/licenses/by-sa/4.0/',url:'https://www.jirka.org/ca/ca.pdf'}
     const sa={...value,questions:[{...value.questions[0],source:saSource}]}; expect(decodeBankSelection(sa,q,catalogue).questions[0].source).toEqual(saSource)
     expect(()=>decodeBankSelection({...sa,questions:[{...sa.questions[0],source:{...saSource,rights}}]},q,catalogue)).toThrow()
+    const johnson={title:'Fundamentals of Electrical Engineering I',author:'Don H. Johnson',edition:'Rice University / Connexions, 2016 author PDF',rights:'CC BY 1.0 Generic; adapted question, independently prepared key; https://creativecommons.org/licenses/by/1.0/',url:'https://www.ece.rice.edu/~dhj/courses/elec241/col10040.pdf'}
+    const j={...value,questions:[{...value.questions[0],source:johnson}]}
+    expect(decodeBankSelection(j,q,catalogue).questions[0].source).toEqual(johnson)
+    for(const changed of [{url:johnson.url+'?wrong=1'},{rights},{author:'Wrong author'},{title:'Different work'},{edition:'Other edition'}]){
+      expect(()=>decodeBankSelection({...j,questions:[{...j.questions[0],source:{...johnson,...changed}}]},q,catalogue)).toThrow()
+    }
+    const jStudent=JSON.stringify(bankStudentProjection(j)),jTeacher=JSON.stringify(bankTeacherProjection(j))
+    expect(jStudent).toContain('Don H. Johnson');expect(jStudent).toContain('CC BY 1.0 Generic');expect(jStudent).toContain('https://creativecommons.org/licenses/by/1.0/');expect(jStudent).toContain(johnson.url)
+    expect(jStudent).not.toContain('CC BY 3.0 HK');expect(jStudent).not.toContain('PRIVATE_ANSWER_CANARY');expect(jTeacher).toContain('PRIVATE_ANSWER_CANARY')
     const saStudent=JSON.stringify(bankStudentProjection(sa));expect(saStudent).toContain('Jiri Lebl');expect(saStudent).toContain('CC BY-SA 4.0 International');expect(saStudent).toContain('https://creativecommons.org/licenses/by-sa/4.0/');expect(saStudent).not.toContain('PRIVATE_ANSWER_CANARY')
   })
   it('requires complete literal formulas locally; an answer or substring does not exclude',()=>{

@@ -219,3 +219,103 @@ Compiler final pinned SHA-256
 `daa9bb92ad6e44712a8ae512c68c01a0fe68d8994a23ff3d87f4421d6c995912`.
 Staged pack: 385 → 410, 58 → 61 topics, 14 works, activation false; review hash
 `a9c5e1ed07299568630426966480812a88058207de6de4e278e3952cfa8ff48e`.
+
+## Fourth bounded source tranche: finite Fourier and discrete-time mathematics
+
+Exact additional work: Don H. Johnson, *Fundamentals of Electrical Engineering I*,
+Rice University/Connexions, author-hosted 2016 PDF:
+https://www.ece.rice.edu/~dhj/courses/elec241/col10040.pdf .
+278 pages, copyright page ©2016 Don Johnson, source 3,540,677 bytes,
+SHA-256 3774aab6d6d78108cef4f8e78e8d4cf90fade501b73b340e46bddd9fd592eff2.
+The copyright page identifies CC BY 1.0 for the collection; the precise original
+chapter/problem module also separately identifies Don H. Johnson (Connexions)
+and CC BY 1.0 at
+https://eng.libretexts.org/Bookshelves/Electrical_Engineering/Introductory_Electrical_Engineering/Electrical_Engineering_%28Johnson%29/05%3A_Digital_Signal_Processing/5.17%3A_Digital_Signal_Processing_Problems .
+Visually confirmed problem pages PDF 189–193 (printed 183–187), including
+Figure 5.30 impulse samples and Figure 5.31 triangle samples, transcribed to
+explicit finite values without copying the figures. Source subparts are
+independently authored keys, not an external answer bank, scraped protected
+exercises, AI-generated variants or mere book-title references.
+
+**Attribution:** All records with IDs johnson-ee-2016- are adapted exercise
+subparts of the above work by Don H. Johnson, ©2016, under
+[Creative Commons Attribution 1.0 Generic](https://creativecommons.org/licenses/by/1.0/).
+Preserve the original book, author, exact problem part/page, license and
+original PDF URL in teacher review and exported student/teacher worksheets.
+Notation is normalized, exact equivalent z = exp(i*omega), omega = 2*pi*f,
+is supplied when it expresses the original finite frequency algebra; model
+or compiler does not invent problems. The source does not ask native
+Z-transform questions here, and these records are booked as DTFT/DFT or
+discrete-time transfer/filter/impulse-response questions, not falsely called
+a complete Z-transform curriculum. The causal initial-rest convention is
+stated when using recurrent equations; the rational frequency transfer is only
+evaluated away from denominator zero. Only individual clearly self-contained
+numbered subparts are present, not every chapter exercise.
+
+| New engineering topic | Authentic source parts | Easy | Standard | Challenge | Total |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Finite DTFT | 5.9(a,b,c), 5.22(b) | 1 | 2 | 1 | 4 |
+| DFT and circular convolution | 5.9(d), 5.16(b) | 0 | 0 | 2 | 2 |
+| Discrete-time transfer | 5.12(b), 5.15(a), 5.19(b), 5.23(a) | 1 | 2 | 1 | 4 |
+| Impulse responses | 5.13(a), 5.20(a), 5.22(a) | 1 | 2 | 0 | 3 |
+| Filter outputs | 5.15(b), 5.21(b), 5.22(c) | 1 | 2 | 0 | 3 |
+| **Totals** | 16 actual subparts, printed pages 183–187 | **4** | **8** | **4** | **16** |
+
+Exact independent compiler proofs:
+- finite samples recalculated from original formulas, complete coefficient
+  identities and direct complex phase evaluation at independent exact roots
+  of unity for DTFT;
+- direct exact DFT and separately inverse DFT reconstruction, circular
+  convolution versus DFT products and inversion, exact complex values;
+- input/output difference equation polynomial cross-multiplication and
+  independent nonsingular rational/complex evaluation; impulse response complete
+  finite Laurent identity and separately stepped recurrence including tail
+  and initial-rest guards; cancellation in 5.20 does not leave a false tail;
+- independent finite convolution/product identity, direct sinusoidal weighted
+  shifts versus complex frequency-response output, and exact finite exponential
+  coefficient extraction/reconstruction for the supplied H(e^(i*omega)).
+Every one of 16 source rows has a certified expected key; 16 corrupted keys,
+4 license/identity mutations, and 3 canceled-extra-frequency-hole keys were
+rejected. Literal denominator guards are verified before simplification, so an
+equivalent-looking expression cannot add an undefined unit-circle point.
+All this is offline authored
+content compilation, not a serve-time expression interpreter.
+
+Staged review-only manifest 410→426, 61→66 topics, 14→15 source works,
+activation false, review SHA ef69c02022b07c21eef03d168f8c8c37c214b84bb887230e30d77a8dc550b9f8.
+All previous 410 compiled question records, 14 sources, 61 topics and their
+review input records individually identical, zero duplicate fingerprints.
+Compiled SHA-256 38f51e240486a3eb13804b7d178302ed1c1c5c3be9aca2122f0da477659decc6,
+394,506 bytes. Overall Easy115, Standard172, Challenge139. Engineering 128
+from seven actual author books, 23 topics: Easy31 Standard57 Challenge40.
+The ten protected standard book references remain metadata-only. Exact frontend
+source decoder checks the new author/title/edition/rights/URL and distinguishes
+CC BY 1.0 from existing CC BY 3.0 HK and CC BY-SA 4.0. Original license
+paths and public-domain handling preserved.
+
+The 2025 CC BY4 supplementary resource previously noted has an actual
+download link returning 404; no exercises or guessed material imported.
+The second exact 2003 author-hosted Rice [Signals and Systems](https://www.ece.rice.edu/dsp/courses/elec301/301cnx2002.pdf)
+PDF (306 pages, CC BY1.0, SHA-256
+86a4d641bf944a4043910747fe901852bc4c210a78d6c52af9614ffa719e5002) was
+reviewed only for Z-transform source opportunities. Its Z-transform chapter
+contains worked examples, not independent numbered exercises, so zero counted
+from it. The full book is not in the repository. Direct Z-transform exercises,
+continuous Fourier transforms, extensive advanced PDE, nonlinear optimization,
+special functions and engineering statistics remain explicitly incomplete.
+No endless automatic expansion, copyrighted textbook scraping or cloud/AI
+load; future rights-reviewed packs can use the same staging/verification
+pipeline.
+
+Integrated actual verification before the final whole-backend gate: focused
+bank API 9/9; offline compiler reproduced the exact reviewed artifact;
+frontend 133/133 files, 2,328/2,328 tests; scoped lint and both TypeScript
+configurations exited zero. The compiled FastAPI/Chrome bank browser passed
+47/47 enabled and 3/3 default-off, including every one of 198 topic/tier
+controls, new authored-source retrieval and separate teacher/student PDF
+checks. Both A4 Johnson worksheets were rendered and visually checked:
+complete original attribution, license and locator, no clipping; the student
+worksheet has answer space instead of the private key. The exact independent
+solver compiled UI passed 8/8 on the integrated candidate; the existing
+production-browser CI job now runs that new regression too. No provider,
+physical-device acceptance, deployment or activation occurred.
