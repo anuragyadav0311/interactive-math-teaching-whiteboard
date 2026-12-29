@@ -8,6 +8,10 @@ from app.assistance import semantic_protocol as sem
 from hosted_visual_fixture_app import CONFIG,SAME
 
 def extraction(text):
+    if text=="Find the real x satisfying 2*x+3=11.":
+        return {"disposition":"proposed","goal":"solve","formula":"2*x-3=11","variable":"x","domain":"reals","lower":"","upper":"","include_lower":False,"include_upper":False,"point":"","evidence":[text],"reason":"none"}
+    if text=="Solve for real x: 2*x=8 with x<3.":
+        return {"disposition":"proposed","goal":"solve","formula":"2*x=8","variable":"x","domain":"below","lower":"","upper":"3","include_lower":False,"include_upper":False,"point":"","evidence":[text],"reason":"none"}
     if not text.startswith("Solve and graph 2*x+3=7 over the real numbers."):
         return sem.refusal("clarification","missing_detail")
     return {"disposition":"proposed","goal":"solve_and_graph","formula":"2*x+3=7","variable":"x","domain":"reals","lower":"","upper":"","include_lower":False,"include_upper":False,"point":"","evidence":["Solve and graph 2*x+3=7 over the real numbers."],"reason":"none"}

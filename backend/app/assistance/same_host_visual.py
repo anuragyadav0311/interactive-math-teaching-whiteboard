@@ -126,6 +126,8 @@ class SameHostOllamaTransport:
             result.append((p,state,size))
         return result
     def recognize(self,profile,max_bytes,source,content,current,cancelled):
+        if source=="word_problem" and (not semantic.valid_source(content) or semantic.is_explicit_math(content)):
+            raise HostedVisualError("invalid")
         if not current():raise HostedVisualError("cancelled")
         state,size=self.inspect(profile,max_bytes)
         if state!="ready":raise HostedVisualError(state)
@@ -183,6 +185,8 @@ class SameHostRuntime:
         profile=next((p for p in self.config.profiles if p.id==payload.profile_id and self.revisions[p.id]==payload.profile_revision and payload.source in p.sources),None)
         if profile is None or not current():raise HostedVisualError("invalid")
         is_text=isinstance(payload,HostedSemanticRequest)
+        if is_text and (not semantic.valid_source(payload.text) or semantic.is_explicit_math(payload.text)):
+            raise HostedVisualError("invalid")
         if not is_text:validate_crop(payload.image_base64)
         key=self.admission.admit(access,payload.request_id)
         if not self.discovery.acquire(blocking=False):

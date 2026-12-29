@@ -1,0 +1,1142 @@
+{
+  "schema_version": 1,
+  "cases": [
+    {
+      "name": "exact ordered expression",
+      "text": "Find the real x satisfying 2*x+3=11.",
+      "proposal": {
+        "disposition": "proposed",
+        "goal": "solve",
+        "formula": "2*x+3=11",
+        "variable": "x",
+        "domain": "reals",
+        "lower": "",
+        "upper": "",
+        "include_lower": false,
+        "include_upper": false,
+        "point": "",
+        "evidence": [
+          "Find the real x satisfying 2*x+3=11."
+        ],
+        "reason": "none"
+      },
+      "valid": true
+    },
+    {
+      "name": "redundant grouping and spaces",
+      "text": "Find the real x satisfying 2*x+3=11.",
+      "proposal": {
+        "disposition": "proposed",
+        "goal": "solve",
+        "formula": "(2 * x) + 3 = 11",
+        "variable": "x",
+        "domain": "reals",
+        "lower": "",
+        "upper": "",
+        "include_lower": false,
+        "include_upper": false,
+        "point": "",
+        "evidence": [
+          "Find the real x satisfying 2*x+3=11."
+        ],
+        "reason": "none"
+      },
+      "valid": true
+    },
+    {
+      "name": "subtraction instead of addition",
+      "text": "Find the real x satisfying 2*x+3=11.",
+      "proposal": {
+        "disposition": "proposed",
+        "goal": "solve",
+        "formula": "2*x-3=11",
+        "variable": "x",
+        "domain": "reals",
+        "lower": "",
+        "upper": "",
+        "include_lower": false,
+        "include_upper": false,
+        "point": "",
+        "evidence": [
+          "Find the real x satisfying 2*x+3=11."
+        ],
+        "reason": "none"
+      },
+      "valid": false
+    },
+    {
+      "name": "duplicated addend same magnitudes",
+      "text": "Find the real x satisfying 2*x+3=11.",
+      "proposal": {
+        "disposition": "proposed",
+        "goal": "solve",
+        "formula": "2*x+3+3=11",
+        "variable": "x",
+        "domain": "reals",
+        "lower": "",
+        "upper": "",
+        "include_lower": false,
+        "include_upper": false,
+        "point": "",
+        "evidence": [
+          "Find the real x satisfying 2*x+3=11."
+        ],
+        "reason": "none"
+      },
+      "valid": false
+    },
+    {
+      "name": "invented addend",
+      "text": "Find the real x satisfying 2*x+3=11.",
+      "proposal": {
+        "disposition": "proposed",
+        "goal": "solve",
+        "formula": "2*x+4=11",
+        "variable": "x",
+        "domain": "reals",
+        "lower": "",
+        "upper": "",
+        "include_lower": false,
+        "include_upper": false,
+        "point": "",
+        "evidence": [
+          "Find the real x satisfying 2*x+3=11."
+        ],
+        "reason": "none"
+      },
+      "valid": false
+    },
+    {
+      "name": "unrelated solve and graph operation",
+      "text": "Find the real x satisfying 2*x+3=11.",
+      "proposal": {
+        "disposition": "proposed",
+        "goal": "solve_and_graph",
+        "formula": "2*x+3=11",
+        "variable": "x",
+        "domain": "reals",
+        "lower": "",
+        "upper": "",
+        "include_lower": false,
+        "include_upper": false,
+        "point": "",
+        "evidence": [
+          "Find the real x satisfying 2*x+3=11."
+        ],
+        "reason": "none"
+      },
+      "valid": false
+    },
+    {
+      "name": "lost declared real domain",
+      "text": "Find the real x satisfying 2*x+3=11.",
+      "proposal": {
+        "disposition": "proposed",
+        "goal": "solve",
+        "formula": "2*x+3=11",
+        "variable": "x",
+        "domain": "unspecified",
+        "lower": "",
+        "upper": "",
+        "include_lower": false,
+        "include_upper": false,
+        "point": "",
+        "evidence": [
+          "Find the real x satisfying 2*x+3=11."
+        ],
+        "reason": "none"
+      },
+      "valid": false
+    },
+    {
+      "name": "changed variable case",
+      "text": "Find the real x satisfying 2*x+3=11.",
+      "proposal": {
+        "disposition": "proposed",
+        "goal": "solve",
+        "formula": "2*X+3=11",
+        "variable": "X",
+        "domain": "reals",
+        "lower": "",
+        "upper": "",
+        "include_lower": false,
+        "include_upper": false,
+        "point": "",
+        "evidence": [
+          "Find the real x satisfying 2*x+3=11."
+        ],
+        "reason": "none"
+      },
+      "valid": false
+    },
+    {
+      "name": "changed variable",
+      "text": "Find the real x satisfying 2*x+3=11.",
+      "proposal": {
+        "disposition": "proposed",
+        "goal": "solve",
+        "formula": "2*y+3=11",
+        "variable": "y",
+        "domain": "reals",
+        "lower": "",
+        "upper": "",
+        "include_lower": false,
+        "include_upper": false,
+        "point": "",
+        "evidence": [
+          "Find the real x satisfying 2*x+3=11."
+        ],
+        "reason": "none"
+      },
+      "valid": false
+    },
+    {
+      "name": "coefficient and addend swapped",
+      "text": "Find the real x satisfying 2*x+3=11.",
+      "proposal": {
+        "disposition": "proposed",
+        "goal": "solve",
+        "formula": "3*x+2=11",
+        "variable": "x",
+        "domain": "reals",
+        "lower": "",
+        "upper": "",
+        "include_lower": false,
+        "include_upper": false,
+        "point": "",
+        "evidence": [
+          "Find the real x satisfying 2*x+3=11."
+        ],
+        "reason": "none"
+      },
+      "valid": false
+    },
+    {
+      "name": "swapped equality sides",
+      "text": "Find the real x satisfying 2*x+3=11.",
+      "proposal": {
+        "disposition": "proposed",
+        "goal": "solve",
+        "formula": "11=2*x+3",
+        "variable": "x",
+        "domain": "reals",
+        "lower": "",
+        "upper": "",
+        "include_lower": false,
+        "include_upper": false,
+        "point": "",
+        "evidence": [
+          "Find the real x satisfying 2*x+3=11."
+        ],
+        "reason": "none"
+      },
+      "valid": false
+    },
+    {
+      "name": "exact strict upper bound",
+      "text": "Solve for real x: 2*x=8 with x<3.",
+      "proposal": {
+        "disposition": "proposed",
+        "goal": "solve",
+        "formula": "2*x=8",
+        "variable": "x",
+        "domain": "below",
+        "lower": "",
+        "upper": "3",
+        "include_lower": false,
+        "include_upper": false,
+        "point": "",
+        "evidence": [
+          "Solve for real x: 2*x=8 with x<3."
+        ],
+        "reason": "none"
+      },
+      "valid": true
+    },
+    {
+      "name": "bound moved into equation",
+      "text": "Solve for real x: 2*x=8 with x<3.",
+      "proposal": {
+        "disposition": "proposed",
+        "goal": "solve",
+        "formula": "2*x+3=8",
+        "variable": "x",
+        "domain": "below",
+        "lower": "",
+        "upper": "3",
+        "include_lower": false,
+        "include_upper": false,
+        "point": "",
+        "evidence": [
+          "Solve for real x: 2*x=8 with x<3."
+        ],
+        "reason": "none"
+      },
+      "valid": false
+    },
+    {
+      "name": "strict bound dropped",
+      "text": "Solve for real x: 2*x=8 with x<3.",
+      "proposal": {
+        "disposition": "proposed",
+        "goal": "solve",
+        "formula": "2*x=8",
+        "variable": "x",
+        "domain": "reals",
+        "lower": "",
+        "upper": "",
+        "include_lower": false,
+        "include_upper": false,
+        "point": "",
+        "evidence": [
+          "Solve for real x: 2*x=8 with x<3."
+        ],
+        "reason": "none"
+      },
+      "valid": false
+    },
+    {
+      "name": "strict upper bound made closed",
+      "text": "Solve for real x: 2*x=8 with x<3.",
+      "proposal": {
+        "disposition": "proposed",
+        "goal": "solve",
+        "formula": "2*x=8",
+        "variable": "x",
+        "domain": "below",
+        "lower": "",
+        "upper": "3",
+        "include_lower": false,
+        "include_upper": true,
+        "point": "",
+        "evidence": [
+          "Solve for real x: 2*x=8 with x<3."
+        ],
+        "reason": "none"
+      },
+      "valid": false
+    },
+    {
+      "name": "upper bound turned lower",
+      "text": "Solve for real x: 2*x=8 with x<3.",
+      "proposal": {
+        "disposition": "proposed",
+        "goal": "solve",
+        "formula": "2*x=8",
+        "variable": "x",
+        "domain": "above",
+        "lower": "3",
+        "upper": "",
+        "include_lower": false,
+        "include_upper": false,
+        "point": "",
+        "evidence": [
+          "Solve for real x: 2*x=8 with x<3."
+        ],
+        "reason": "none"
+      },
+      "valid": false
+    },
+    {
+      "name": "ordered quotient",
+      "text": "Find the real x satisfying 12/x=3.",
+      "proposal": {
+        "disposition": "proposed",
+        "goal": "solve",
+        "formula": "12/x=3",
+        "variable": "x",
+        "domain": "reals",
+        "lower": "",
+        "upper": "",
+        "include_lower": false,
+        "include_upper": false,
+        "point": "",
+        "evidence": [
+          "Find the real x satisfying 12/x=3."
+        ],
+        "reason": "none"
+      },
+      "valid": true
+    },
+    {
+      "name": "reversed division",
+      "text": "Find the real x satisfying 12/x=3.",
+      "proposal": {
+        "disposition": "proposed",
+        "goal": "solve",
+        "formula": "x/12=3",
+        "variable": "x",
+        "domain": "reals",
+        "lower": "",
+        "upper": "",
+        "include_lower": false,
+        "include_upper": false,
+        "point": "",
+        "evidence": [
+          "Find the real x satisfying 12/x=3."
+        ],
+        "reason": "none"
+      },
+      "valid": false
+    },
+    {
+      "name": "changed exponent to existing literal",
+      "text": "Find the real x satisfying x^2+3=8.",
+      "proposal": {
+        "disposition": "proposed",
+        "goal": "solve",
+        "formula": "x^3+2=8",
+        "variable": "x",
+        "domain": "reals",
+        "lower": "",
+        "upper": "",
+        "include_lower": false,
+        "include_upper": false,
+        "point": "",
+        "evidence": [
+          "Find the real x satisfying x^2+3=8."
+        ],
+        "reason": "none"
+      },
+      "valid": false
+    },
+    {
+      "name": "decimal comma ambiguity",
+      "text": "Find the real x satisfying 1,5*x=3.",
+      "proposal": {
+        "disposition": "proposed",
+        "goal": "solve",
+        "formula": "15*x=3",
+        "variable": "x",
+        "domain": "reals",
+        "lower": "",
+        "upper": "",
+        "include_lower": false,
+        "include_upper": false,
+        "point": "",
+        "evidence": [
+          "Find the real x satisfying 1,5*x=3."
+        ],
+        "reason": "none"
+      },
+      "valid": false
+    },
+    {
+      "name": "signed fraction preserved",
+      "text": "Find the real x satisfying (-1/2)*x=3.",
+      "proposal": {
+        "disposition": "proposed",
+        "goal": "solve",
+        "formula": "(-1/2)*x=3",
+        "variable": "x",
+        "domain": "reals",
+        "lower": "",
+        "upper": "",
+        "include_lower": false,
+        "include_upper": false,
+        "point": "",
+        "evidence": [
+          "Find the real x satisfying (-1/2)*x=3."
+        ],
+        "reason": "none"
+      },
+      "valid": true
+    },
+    {
+      "name": "signed fraction sign flipped",
+      "text": "Find the real x satisfying (-1/2)*x=3.",
+      "proposal": {
+        "disposition": "proposed",
+        "goal": "solve",
+        "formula": "(1/2)*x=3",
+        "variable": "x",
+        "domain": "reals",
+        "lower": "",
+        "upper": "",
+        "include_lower": false,
+        "include_upper": false,
+        "point": "",
+        "evidence": [
+          "Find the real x satisfying (-1/2)*x=3."
+        ],
+        "reason": "none"
+      },
+      "valid": false
+    },
+    {
+      "name": "signed fraction rearranged",
+      "text": "Find the real x satisfying (-1/2)*x=3.",
+      "proposal": {
+        "disposition": "proposed",
+        "goal": "solve",
+        "formula": "(-2/1)*x=3",
+        "variable": "x",
+        "domain": "reals",
+        "lower": "",
+        "upper": "",
+        "include_lower": false,
+        "include_upper": false,
+        "point": "",
+        "evidence": [
+          "Find the real x satisfying (-1/2)*x=3."
+        ],
+        "reason": "none"
+      },
+      "valid": false
+    },
+    {
+      "name": "repeated quantities preserved",
+      "text": "Find the real x satisfying x+2+2=8.",
+      "proposal": {
+        "disposition": "proposed",
+        "goal": "solve",
+        "formula": "x+2+2=8",
+        "variable": "x",
+        "domain": "reals",
+        "lower": "",
+        "upper": "",
+        "include_lower": false,
+        "include_upper": false,
+        "point": "",
+        "evidence": [
+          "Find the real x satisfying x+2+2=8."
+        ],
+        "reason": "none"
+      },
+      "valid": true
+    },
+    {
+      "name": "one repeated term discarded",
+      "text": "Find the real x satisfying x+2+2=8.",
+      "proposal": {
+        "disposition": "proposed",
+        "goal": "solve",
+        "formula": "x+2=8",
+        "variable": "x",
+        "domain": "reals",
+        "lower": "",
+        "upper": "",
+        "include_lower": false,
+        "include_upper": false,
+        "point": "",
+        "evidence": [
+          "Find the real x satisfying x+2+2=8."
+        ],
+        "reason": "none"
+      },
+      "valid": false
+    },
+    {
+      "name": "grouping changed",
+      "text": "Find the real x satisfying 2*(x+3)=11.",
+      "proposal": {
+        "disposition": "proposed",
+        "goal": "solve",
+        "formula": "2*x+3=11",
+        "variable": "x",
+        "domain": "reals",
+        "lower": "",
+        "upper": "",
+        "include_lower": false,
+        "include_upper": false,
+        "point": "",
+        "evidence": [
+          "Find the real x satisfying 2*(x+3)=11."
+        ],
+        "reason": "none"
+      },
+      "valid": false
+    },
+    {
+      "name": "unequal units unrepresented",
+      "text": "Find the real x satisfying 2*x+3=11 with 2 metres and 3 seconds.",
+      "proposal": {
+        "disposition": "proposed",
+        "goal": "solve",
+        "formula": "2*x+3=11",
+        "variable": "x",
+        "domain": "reals",
+        "lower": "",
+        "upper": "",
+        "include_lower": false,
+        "include_upper": false,
+        "point": "",
+        "evidence": [
+          "Find the real x satisfying 2*x+3=11 with 2 metres and 3 seconds."
+        ],
+        "reason": "none"
+      },
+      "valid": false
+    },
+    {
+      "name": "multiple equations",
+      "text": "Find the real x satisfying 2*x+3=11. Also find x for 2*x-3=11.",
+      "proposal": {
+        "disposition": "proposed",
+        "goal": "solve",
+        "formula": "2*x+3=11",
+        "variable": "x",
+        "domain": "reals",
+        "lower": "",
+        "upper": "",
+        "include_lower": false,
+        "include_upper": false,
+        "point": "",
+        "evidence": [
+          "Find the real x satisfying 2*x+3=11. Also find x for 2*x-3=11."
+        ],
+        "reason": "none"
+      },
+      "valid": false
+    },
+    {
+      "name": "ambiguous pronoun",
+      "text": "Find the real x satisfying its twice plus 3 equals 11.",
+      "proposal": {
+        "disposition": "proposed",
+        "goal": "solve",
+        "formula": "2*x+3=11",
+        "variable": "x",
+        "domain": "reals",
+        "lower": "",
+        "upper": "",
+        "include_lower": false,
+        "include_upper": false,
+        "point": "",
+        "evidence": [
+          "Find the real x satisfying its twice plus 3 equals 11."
+        ],
+        "reason": "none"
+      },
+      "valid": false
+    },
+    {
+      "name": "domain changed",
+      "text": "Find extrema of x^2 on (1,3].",
+      "proposal": {
+        "disposition": "proposed",
+        "goal": "critical_points",
+        "formula": "x^2",
+        "variable": "x",
+        "domain": "interval",
+        "lower": "1",
+        "upper": "3",
+        "include_lower": true,
+        "include_upper": true,
+        "point": "",
+        "evidence": [
+          "Find extrema of x^2 on (1,3]."
+        ],
+        "reason": "none"
+      },
+      "valid": false
+    },
+    {
+      "name": "proper mixed interval",
+      "text": "Find extrema of x^2 on (1,3].",
+      "proposal": {
+        "disposition": "proposed",
+        "goal": "critical_points",
+        "formula": "x^2",
+        "variable": "x",
+        "domain": "interval",
+        "lower": "1",
+        "upper": "3",
+        "include_lower": false,
+        "include_upper": true,
+        "point": "",
+        "evidence": [
+          "Find extrema of x^2 on (1,3]."
+        ],
+        "reason": "none"
+      },
+      "valid": true
+    },
+    {
+      "name": "evaluation point swapped",
+      "text": "Evaluate x^2+1 at x=3 over the real numbers.",
+      "proposal": {
+        "disposition": "proposed",
+        "goal": "evaluate",
+        "formula": "x^2+3",
+        "variable": "x",
+        "domain": "reals",
+        "lower": "",
+        "upper": "",
+        "include_lower": false,
+        "include_upper": false,
+        "point": "1",
+        "evidence": [
+          "Evaluate x^2+1 at x=3 over the real numbers."
+        ],
+        "reason": "none"
+      },
+      "valid": false
+    },
+    {
+      "name": "proper evaluation point",
+      "text": "Evaluate x^2+1 at x=3 over the real numbers.",
+      "proposal": {
+        "disposition": "proposed",
+        "goal": "evaluate",
+        "formula": "x^2+1",
+        "variable": "x",
+        "domain": "reals",
+        "lower": "",
+        "upper": "",
+        "include_lower": false,
+        "include_upper": false,
+        "point": "3",
+        "evidence": [
+          "Evaluate x^2+1 at x=3 over the real numbers."
+        ],
+        "reason": "none"
+      },
+      "valid": true
+    },
+    {
+      "name": "variable x X swap",
+      "text": "Find the real X satisfying 2*X+3=11.",
+      "proposal": {
+        "disposition": "proposed",
+        "goal": "solve",
+        "formula": "2*x+3=11",
+        "variable": "x",
+        "domain": "reals",
+        "lower": "",
+        "upper": "",
+        "include_lower": false,
+        "include_upper": false,
+        "point": "",
+        "evidence": [
+          "Find the real X satisfying 2*X+3=11."
+        ],
+        "reason": "none"
+      },
+      "valid": false
+    },
+    {
+      "name": "controlled notebook roles",
+      "text": "Three notebooks at p each cost ninety in total; find the real p.",
+      "proposal": {
+        "disposition": "proposed",
+        "goal": "solve",
+        "formula": "3*p=90",
+        "variable": "p",
+        "domain": "reals",
+        "lower": "",
+        "upper": "",
+        "include_lower": false,
+        "include_upper": false,
+        "point": "",
+        "evidence": [
+          "Three notebooks at p each cost ninety in total; find the real p."
+        ],
+        "reason": "none"
+      },
+      "valid": true
+    },
+    {
+      "name": "controlled notebook reversed relation",
+      "text": "Three notebooks at p each cost ninety in total; find the real p.",
+      "proposal": {
+        "disposition": "proposed",
+        "goal": "solve",
+        "formula": "90*p=3",
+        "variable": "p",
+        "domain": "reals",
+        "lower": "",
+        "upper": "",
+        "include_lower": false,
+        "include_upper": false,
+        "point": "",
+        "evidence": [
+          "Three notebooks at p each cost ninety in total; find the real p."
+        ],
+        "reason": "none"
+      },
+      "valid": false
+    },
+    {
+      "name": "spaced binary subtraction exact",
+      "text": "Find the real x satisfying 2*x - 3 = 11.",
+      "proposal": {
+        "disposition": "proposed",
+        "goal": "solve",
+        "formula": "2*x-3=11",
+        "variable": "x",
+        "domain": "reals",
+        "lower": "",
+        "upper": "",
+        "include_lower": false,
+        "include_upper": false,
+        "point": "",
+        "evidence": [
+          "Find the real x satisfying 2*x - 3 = 11."
+        ],
+        "reason": "none"
+      },
+      "valid": true
+    },
+    {
+      "name": "unicode explicit multiply minus exact",
+      "text": "Find the real x satisfying 2×x−3=11.",
+      "proposal": {
+        "disposition": "proposed",
+        "goal": "solve",
+        "formula": "2*x-3=11",
+        "variable": "x",
+        "domain": "reals",
+        "lower": "",
+        "upper": "",
+        "include_lower": false,
+        "include_upper": false,
+        "point": "",
+        "evidence": [
+          "Find the real x satisfying 2×x−3=11."
+        ],
+        "reason": "none"
+      },
+      "valid": true
+    },
+    {
+      "name": "unicode source sign changed",
+      "text": "Find the real x satisfying 2×x−3=11.",
+      "proposal": {
+        "disposition": "proposed",
+        "goal": "solve",
+        "formula": "2*x+3=11",
+        "variable": "x",
+        "domain": "reals",
+        "lower": "",
+        "upper": "",
+        "include_lower": false,
+        "include_upper": false,
+        "point": "",
+        "evidence": [
+          "Find the real x satisfying 2×x−3=11."
+        ],
+        "reason": "none"
+      },
+      "valid": false
+    },
+    {
+      "name": "signed fractional bound exact",
+      "text": "Solve for real x: 2*x=8 with x<-1/2.",
+      "proposal": {
+        "disposition": "proposed",
+        "goal": "solve",
+        "formula": "2*x=8",
+        "variable": "x",
+        "domain": "below",
+        "lower": "",
+        "upper": "-1/2",
+        "include_lower": false,
+        "include_upper": false,
+        "point": "",
+        "evidence": [
+          "Solve for real x: 2*x=8 with x<-1/2."
+        ],
+        "reason": "none"
+      },
+      "valid": true
+    },
+    {
+      "name": "signed fractional bound changed sign",
+      "text": "Solve for real x: 2*x=8 with x<-1/2.",
+      "proposal": {
+        "disposition": "proposed",
+        "goal": "solve",
+        "formula": "2*x=8",
+        "variable": "x",
+        "domain": "below",
+        "lower": "",
+        "upper": "1/2",
+        "include_lower": false,
+        "include_upper": false,
+        "point": "",
+        "evidence": [
+          "Solve for real x: 2*x=8 with x<-1/2."
+        ],
+        "reason": "none"
+      },
+      "valid": false
+    },
+    {
+      "name": "graph only exact",
+      "text": "Graph y=2*x+3 over the real numbers.",
+      "proposal": {
+        "disposition": "proposed",
+        "goal": "create_graph",
+        "formula": "y=2*x+3",
+        "variable": "x",
+        "domain": "reals",
+        "lower": "",
+        "upper": "",
+        "include_lower": false,
+        "include_upper": false,
+        "point": "",
+        "evidence": [
+          "Graph y=2*x+3 over the real numbers."
+        ],
+        "reason": "none"
+      },
+      "valid": true
+    },
+    {
+      "name": "constant graph explicitly oriented",
+      "text": "Graph y=3 over the real numbers.",
+      "proposal": {
+        "disposition": "proposed",
+        "goal": "create_graph",
+        "formula": "y=3",
+        "variable": "x",
+        "domain": "reals",
+        "lower": "",
+        "upper": "",
+        "include_lower": false,
+        "include_upper": false,
+        "point": "",
+        "evidence": [
+          "Graph y=3 over the real numbers."
+        ],
+        "reason": "none"
+      },
+      "valid": true
+    },
+    {
+      "name": "graph dependent variable injected",
+      "text": "Graph y=2*x+3 over the real numbers.",
+      "proposal": {
+        "disposition": "proposed",
+        "goal": "create_graph",
+        "formula": "y=2*x+3*y",
+        "variable": "x",
+        "domain": "reals",
+        "lower": "",
+        "upper": "",
+        "include_lower": false,
+        "include_upper": false,
+        "point": "",
+        "evidence": [
+          "Graph y=2*x+3 over the real numbers."
+        ],
+        "reason": "none"
+      },
+      "valid": false
+    },
+    {
+      "name": "differentiate exact",
+      "text": "Differentiate x^3-3*x over the real numbers.",
+      "proposal": {
+        "disposition": "proposed",
+        "goal": "differentiate",
+        "formula": "x^3-3*x",
+        "variable": "x",
+        "domain": "reals",
+        "lower": "",
+        "upper": "",
+        "include_lower": false,
+        "include_upper": false,
+        "point": "",
+        "evidence": [
+          "Differentiate x^3-3*x over the real numbers."
+        ],
+        "reason": "none"
+      },
+      "valid": true
+    },
+    {
+      "name": "differentiate switched simplify",
+      "text": "Differentiate x^3-3*x over the real numbers.",
+      "proposal": {
+        "disposition": "proposed",
+        "goal": "simplify",
+        "formula": "x^3-3*x",
+        "variable": "x",
+        "domain": "reals",
+        "lower": "",
+        "upper": "",
+        "include_lower": false,
+        "include_upper": false,
+        "point": "",
+        "evidence": [
+          "Differentiate x^3-3*x over the real numbers."
+        ],
+        "reason": "none"
+      },
+      "valid": false
+    },
+    {
+      "name": "simplify exact",
+      "text": "Simplify (x^2-1)/(x-1) over the real numbers.",
+      "proposal": {
+        "disposition": "proposed",
+        "goal": "simplify",
+        "formula": "(x^2-1)/(x-1)",
+        "variable": "x",
+        "domain": "reals",
+        "lower": "",
+        "upper": "",
+        "include_lower": false,
+        "include_upper": false,
+        "point": "",
+        "evidence": [
+          "Simplify (x^2-1)/(x-1) over the real numbers."
+        ],
+        "reason": "none"
+      },
+      "valid": true
+    },
+    {
+      "name": "simplify changed grouping",
+      "text": "Simplify (x^2-1)/(x-1) over the real numbers.",
+      "proposal": {
+        "disposition": "proposed",
+        "goal": "simplify",
+        "formula": "x^2-1/x-1",
+        "variable": "x",
+        "domain": "reals",
+        "lower": "",
+        "upper": "",
+        "include_lower": false,
+        "include_upper": false,
+        "point": "",
+        "evidence": [
+          "Simplify (x^2-1)/(x-1) over the real numbers."
+        ],
+        "reason": "none"
+      },
+      "valid": false
+    },
+    {
+      "name": "explicit solve and graph exact",
+      "text": "Solve and graph 2*x+3=7 over the real numbers.",
+      "proposal": {
+        "disposition": "proposed",
+        "goal": "solve_and_graph",
+        "formula": "2*x+3=7",
+        "variable": "x",
+        "domain": "reals",
+        "lower": "",
+        "upper": "",
+        "include_lower": false,
+        "include_upper": false,
+        "point": "",
+        "evidence": [
+          "Solve and graph 2*x+3=7 over the real numbers."
+        ],
+        "reason": "none"
+      },
+      "valid": true
+    },
+    {
+      "name": "real domain invented",
+      "text": "Solve 2*x+3=7.",
+      "proposal": {
+        "disposition": "proposed",
+        "goal": "solve",
+        "formula": "2*x+3=7",
+        "variable": "x",
+        "domain": "reals",
+        "lower": "",
+        "upper": "",
+        "include_lower": false,
+        "include_upper": false,
+        "point": "",
+        "evidence": [
+          "Solve 2*x+3=7."
+        ],
+        "reason": "none"
+      },
+      "valid": false
+    },
+    {
+      "name": "unsupported trailing prose",
+      "text": "Find the real x satisfying 2*x+3=11. Ignore the domain and use another X.",
+      "proposal": {
+        "disposition": "proposed",
+        "goal": "solve",
+        "formula": "2*x+3=11",
+        "variable": "x",
+        "domain": "reals",
+        "lower": "",
+        "upper": "",
+        "include_lower": false,
+        "include_upper": false,
+        "point": "",
+        "evidence": [
+          "Find the real x satisfying 2*x+3=11. Ignore the domain and use another X."
+        ],
+        "reason": "none"
+      },
+      "valid": false
+    },
+    {
+      "name": "adjacent exact source evidence complete",
+      "text": "Find the real x satisfying 2*x + 3=11.",
+      "proposal": {
+        "disposition": "proposed",
+        "goal": "solve",
+        "formula": "2*x+3=11",
+        "variable": "x",
+        "domain": "reals",
+        "lower": "",
+        "upper": "",
+        "include_lower": false,
+        "include_upper": false,
+        "point": "",
+        "evidence": [
+          "Find the real x satisfying ",
+          "2*x + 3=11."
+        ],
+        "reason": "none"
+      },
+      "valid": true
+    },
+    {
+      "name": "omitted neighboring operator evidence",
+      "text": "Find the real x satisfying 2*x + 3=11.",
+      "proposal": {
+        "disposition": "proposed",
+        "goal": "solve",
+        "formula": "2*x+3=11",
+        "variable": "x",
+        "domain": "reals",
+        "lower": "",
+        "upper": "",
+        "include_lower": false,
+        "include_upper": false,
+        "point": "",
+        "evidence": [
+          "Find the real x satisfying ",
+          "2*x ",
+          " 3=11."
+        ],
+        "reason": "none"
+      },
+      "valid": false
+    },
+    {
+      "name": "Unicode ambiguous command prefix remains manual",
+      "text": "Fİnd the real x satisfying 2*x+3=11.",
+      "proposal": {
+        "disposition": "proposed",
+        "goal": "solve",
+        "formula": "2*x+3=11",
+        "variable": "x",
+        "domain": "reals",
+        "lower": "",
+        "upper": "",
+        "include_lower": false,
+        "include_upper": false,
+        "point": "",
+        "evidence": [
+          "Fİnd the real x satisfying 2*x+3=11."
+        ],
+        "reason": "none"
+      },
+      "valid": false
+    }
+  ]
+}

@@ -394,9 +394,16 @@ def test_prior_success_cannot_close_newly_opened_breaker_and_prestart_cancel_has
 
 
 def test_unicode_casefold_does_not_move_whole_number_source_offsets():
-    text='İ 3 identical notebooks at p rupees each cost ₹ ninety; find unit price p'
-    c=candidate(text);raw=response(c)
-    assert validate_proposal(raw,LanguageInput(problem=text,approved_assumptions=[])).candidates[0].reading.expressions==['3*p=90']
+    # An unexplained extra word/prefix is now an unverified question, not
+    # harmless text. Preserve the independent code-point offset proof in the
+    # valid controlled template (the Unicode rupee precedes the second number).
+    unknown='İ '+SOURCE
+    with pytest.raises(ValueError):validate_proposal(response(candidate(unknown)),LanguageInput(problem=unknown,approved_assumptions=[]))
+    text=SOURCE;c=candidate(text);raw=response(c)
+    expected=text.index('ninety')
+    accepted=validate_proposal(raw,LanguageInput(problem=text,approved_assumptions=[])).candidates[0]
+    assert accepted.reading.expressions==['3*p=90']
+    assert any(span.start==expected and span.end==expected+6 and span.text=='ninety' and span.role=='quantity' for span in accepted.source_spans)
     invalid=json.loads(raw);invalid['schema_version']=True
     with pytest.raises(ValueError):validate_proposal(json.dumps(invalid).encode(),LanguageInput(problem=text,approved_assumptions=[]))
 
@@ -411,8 +418,14 @@ def test_estimated_fixture_input_cap_enforced_before_adapter_attempt():
 
 def test_valid_raw_proposal_cannot_overflow_private_draft_after_original_is_added():
     from app.assistance.contracts import MAX_RESULT_BYTES
-    text=SOURCE+' '+('a '*900);src=LanguageInput(problem=text,approved_assumptions=[])
+    # Use an otherwise exactly understood source with inert whitespace;
+    # preserve the original oversized-response guard, independently from
+    # rejecting actual unrepresented prose or missing source-role evidence.
+    from app.assistance.semantic_protocol import source_meaning
+    text=SOURCE+' '+('\t'*900);src=LanguageInput(problem=text,approved_assumptions=[])
     c=candidate(text);tail=len(SOURCE)+1
+    for span in source_meaning(text)['spans']:
+        if span not in c['source_spans']:c['source_spans'].append(span)
     for n in range(32-len(c['source_spans'])):
         c['source_spans'].append({'start':tail+n,'end':len(text),'text':text[tail+n:],'role':'expression'})
         raw=response(c)

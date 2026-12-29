@@ -11,7 +11,6 @@ DISPOSITIONS = ["proposed","clarification","unsupported","refusal"]
 REASONS = ["none","missing_detail","ambiguous","unsupported_math","multiple_problems","unrepresented_constraint","not_a_math_problem"]
 MATH = re.compile(r"[A-Za-z0-9.()+*/^= \t-]{1,512}")
 VAR = re.compile(r"[a-z][a-z0-9_]{0,15}")
-NUM = re.compile(r"(?<![A-Za-z0-9_])(?:[0-9]{1,18}(?:\.[0-9]{1,18})?|\.[0-9]{1,18})(?![0-9]|\.[0-9])")
 WORDS = dict(zip("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(),range(20)))
 WORDS.update(dict(zip("twenty thirty forty fifty sixty seventy eighty ninety".split(),range(20,100,10))))
 SCHEMA = {"type":"object","additionalProperties":False,"required":["disposition","goal","formula","variable","domain","lower","upper","include_lower","include_upper","point","evidence","reason"],"properties":{
@@ -43,26 +42,275 @@ def valid_source(text):
 def refusal(disposition="refusal",reason="unsupported_math"):
     return dict(disposition=disposition,goal="",formula="",variable="",domain="",lower="",upper="",include_lower=False,include_upper=False,point="",evidence=[],reason=reason)
 
-def _numbers(text,approved=None):
-    values=set()
-    allowed=lambda start,end: approved is None or any(a<=start and end<=b for a,b in approved)
-    for match in NUM.finditer(text):
-        # Do not clip a longer numeric token or unsupported exponent.
-        try:
-            if allowed(match.start(),match.end()):values.add(Fraction(match.group()))
-        except ValueError:pass
-    words=list(re.finditer(r"[A-Za-z]+",text));i=0
-    while i<len(words):
-        word=words[i].group().lower()
-        if word not in WORDS:i+=1;continue
-        group=[word];j=i+1
-        while j<len(words) and words[j].group().lower() in set(WORDS)|{"hundred","thousand","million","billion","and"} and re.fullmatch(r"[\s-]+",text[words[j-1].end():words[j].start()]):
-            group.append(words[j].group().lower());j+=1
-        if len(group)==1 and allowed(words[i].start(),words[j-1].end()): values.add(Fraction(WORDS[word]))
-        elif len(group)==2 and group[1] in WORDS and WORDS[word]>=20 and WORDS[word]%10==0 and 1<=WORDS[group[1]]<=9 and allowed(words[i].start(),words[j-1].end()):
-            values.add(Fraction(WORDS[word]+WORDS[group[1]]))
-        i=j
-    return values
+# Version 1 retains the proposal wire shape; this acceptance grammar is a
+# stricter, deterministic, dependency-free source review. It is not a solver.
+# A source not fully covered by these controlled forms is a manual question.
+_NAME = r"[A-Za-z][A-Za-z0-9_]{0,15}"
+_LITERAL = r"[+\-−]?(?:[0-9]{1,18}(?:\.[0-9]{1,18})?|\.[0-9]{1,18})(?:[ \t]*/[ \t]*[+\-−]?[0-9]{1,18})?"
+_TOKEN = re.compile(r"[0-9]{1,18}(?:\.[0-9]{1,18})?|\.[0-9]{1,18}|[A-Za-z][A-Za-z0-9_]{0,15}|[()+\-*/^=]")
+_FUNCTIONS = frozenset(("sin","cos","tan","asin","acos","atan","sqrt","abs","ln","log","exp","floor","ceil"))
+_CONSTANTS = frozenset(("pi","e"))
+_LOOKALIKE = {"−":"-","×":"*","÷":"/","²":"^2","³":"^3"}
+
+
+def _normal_math(text):
+    return "".join(_LOOKALIKE.get(c,c) for c in text)
+
+
+def _lex(text):
+    if not 0<len(text)<=512:raise ValueError("Unsupported expression.")
+    normalized="";positions=[]
+    for i,c in enumerate(text):
+        part=_LOOKALIKE.get(c,c);normalized+=part;positions.extend([i]*len(part))
+    tokens=[];i=0
+    while i<len(normalized):
+        if normalized[i] in " \t\r\n":i+=1;continue
+        match=_TOKEN.match(normalized,i)
+        if not match:raise ValueError("Unsupported expression token.")
+        tokens.append((match.group(),positions[i],positions[match.end()-1]+1))
+        i=match.end()
+        if len(tokens)>128:raise ValueError("Expression too large.")
+    if not tokens:raise ValueError("Empty expression.")
+    return tokens
+
+
+def _tree(text):
+    """Bounded ordered tree, no evaluation/simplification/reassociation."""
+    lexemes=_lex(text);tokens=[t[0] for t in lexemes];i=0;names=set()
+    def peek():return tokens[i] if i<len(tokens) else ""
+    def take():
+        nonlocal i
+        value=peek()
+        if not value:raise ValueError("Missing token.")
+        i+=1;return value
+    def enter(depth):
+        if depth>24:raise ValueError("Expression nesting limit.")
+    def primary(depth):
+        enter(depth);token=take()
+        if token=="(":
+            node=add(depth+1)
+            if take()!=")":raise ValueError("Unclosed grouping.")
+            return node
+        if re.fullmatch(r"(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)",token):return ("number",token)
+        if not re.fullmatch(_NAME,token):raise ValueError("Expected term.")
+        if peek()=="(":
+            if token not in _FUNCTIONS:raise ValueError("Unknown operation.")
+            take();node=add(depth+1)
+            if take()!=")":raise ValueError("Unclosed call.")
+            return ("call",token,node)
+        if token in _FUNCTIONS:raise ValueError("Missing function argument.")
+        if token not in _CONSTANTS:names.add(token)
+        return ("name",token)
+    def power(depth):
+        node=primary(depth)
+        if peek()=="^":take();node=("binary","^",node,unary(depth+1))
+        return node
+    def unary(depth):
+        enter(depth)
+        if peek() in ("+","-"):
+            op=take();return ("unary",op,unary(depth+1))
+        return power(depth)
+    def mul(depth):
+        node=unary(depth)
+        while peek() in ("*","/"):
+            op=take();node=("binary",op,node,unary(depth))
+        return node
+    def add(depth):
+        node=mul(depth)
+        while peek() in ("+","-"):
+            op=take();node=("binary",op,node,mul(depth))
+        return node
+    result=add(0)
+    if peek()=="=":take();result=("equality",result,add(0))
+    if peek():raise ValueError("Unexpected token.")
+    return result,names,lexemes
+
+
+def is_explicit_math(text):
+    """Raw notation belongs in teacher-reviewed exact tools, not a reader.
+
+    The conservative implicit-product pass only identifies raw notation for
+    routing; it never changes the original, claims equivalence or evaluates.
+    Embedded prose still requires the independent whole-source role proof.
+    """
+    try:
+        raw=text.strip()
+        try:tree,_,tokens=_tree(raw)
+        except ValueError:
+            tokens=_lex(raw);parts=[];previous=""
+            for token,_,_ in tokens:
+                old_numeric=bool(previous) and (previous[0].isdigit() or previous[0]==".")
+                new_ident=bool(re.fullmatch(_NAME,token))
+                variable_open=bool(re.fullmatch(r"[A-Za-z]",previous)) and token=="("
+                if (old_numeric or previous==")") and (new_ident or token=="(") or variable_open:parts.append("*")
+                parts.append(token);previous=token
+            tree,_,_=_tree(" ".join(parts))
+        return tree[0]!="name" or len(tree[1])==1 or tree[1] in _CONSTANTS
+    except (TypeError,ValueError,AttributeError):return False
+
+
+def _bound_value(text):
+    parts=_normal_math(text).replace(" ","").replace("\t","").split("/")
+    value=Fraction(parts[0])
+    return value if len(parts)==1 else value/Fraction(parts[1])
+
+
+def _bound(text):
+    if not re.fullmatch(_LITERAL,text):raise ValueError("Unsupported bound.")
+    result,names,_=_tree(text)
+    if names:raise ValueError("Nonliteral bound.")
+    # Validate denominator, no numerical transformation or equivalence.
+    try:_bound_value(text)
+    except (ValueError,ZeroDivisionError):raise ValueError("Invalid literal bound.") from None
+    return result
+
+
+def _span(original,a,b,role):
+    return {"start":a,"end":b,"text":original[a:b],"role":role}
+
+
+def _meaning(original,formula,goal,variable,domain="unspecified",lower="",upper="",il=False,iu=False,point="",spans=None,units=None):
+    tree,names,_=_tree(formula)
+    if goal in ("solve","solve_and_graph") and tree[0]!="equality" or goal=="create_graph" and (tree[0]!="equality" or tree[1]!=("name","y") or variable!="x" or _tree(formula.split("=",1)[1])[1]-{"x"}) or goal not in ("solve","solve_and_graph","create_graph") and tree[0]=="equality":
+        raise ValueError("Unverified goal.")
+    allowed={variable} if variable else set()
+    if goal=="create_graph":allowed.add("y")
+    if names-allowed or variable and variable not in names and goal!="create_graph" or goal in ("solve","solve_and_graph","differentiate","critical_points","create_graph") and not variable:raise ValueError("Variable meaning mismatch.")
+    for v in (lower,upper,point):
+        if v:_bound(v)
+    if lower and upper:
+        if _bound_value(lower)>=_bound_value(upper):raise ValueError("Invalid interval.")
+    if domain in ("interval","above","below") and not variable or point and (not variable or goal!="evaluate"):raise ValueError("Unverified constraint.")
+    if not spans or len(spans)>32:raise ValueError("Source role limit.")
+    return dict(goal=goal,formula=_normal_math(formula),variable=variable,domain=domain,lower=_normal_math(lower),upper=_normal_math(upper),
+                include_lower=il,include_upper=iu,point=_normal_math(point),spans=spans,units=units or [],tree=tree)
+
+
+def source_meaning(original):
+    """Only whole controlled statements with source roles can be checked.
+
+    Parse exactly one explicit expression with stated operation/domain, or a
+    narrow audited prose template. Every unsupported constraint is manual.
+    """
+    if not valid_source(original):raise ValueError("Invalid source.")
+    left=len(original)-len(original.lstrip());body=original.strip()
+    if body.endswith("."):body=body[:-1].rstrip()
+    if not body:raise ValueError("Empty source.")
+    right=left+len(body);spans=[]
+    def add(a,b,role):
+        if a<b:spans.append(_span(original,a,b,role))
+    def group(match,name,role,offset=left):
+        a,b=match.span(name);add(offset+a,offset+b,role)
+    # A deliberately small family for stated item count, unit-price symbol
+    # and total. Quantities are assigned by their positions, not magnitudes.
+    number_word=r"(?:[0-9]{1,18}|[A-Za-z]+(?:[ -][A-Za-z]+)?)"
+    n=re.fullmatch(rf"(?P<count>{number_word}) notebooks at (?P<var>{_NAME}) each cost (?P<total>{number_word}) in total; find the real (?P<asked>{_NAME})",body,re.I|re.ASCII)
+    if n and n["var"]==n["asked"]:
+        def named_number(word):
+            lower=word.lower()
+            if re.fullmatch(r"[0-9]{1,18}",word):return word
+            if lower in WORDS:return str(WORDS[lower])
+            parts=re.split("[ -]",lower)
+            if len(parts)==2 and WORDS.get(parts[0],0)>=20 and WORDS[parts[0]]%10==0 and 1<=WORDS.get(parts[1],0)<=9:return str(WORDS[parts[0]]+WORDS[parts[1]])
+            raise ValueError("Ambiguous numeral.")
+        group(n,"count","quantity");group(n,"total","quantity");group(n,"var","variable");group(n,"asked","variable");add(left,right,"relation")
+        return _meaning(original,named_number(n["count"])+"*"+n["var"]+"="+named_number(n["total"]),"solve",n["var"],"reals",spans=spans)
+    # Preserve the already shipped bounded offline fixture families with
+    # explicit unit roles. The simpler v1 reader wire cannot represent units;
+    # these are accepted by the rich synthetic language contract only.
+    n=re.fullmatch(r"(?P<count>[0-9]{1,18}) identical notebooks at (?P<var>"+_NAME+r") (?P<unit>rupees) each cost ₹ (?P<total>[A-Za-z]+); find unit price (?P<asked>"+_NAME+r")",body,re.I|re.ASCII)
+    if n and n["var"]==n["asked"] and n["total"].lower() in WORDS:
+        group(n,"count","quantity");group(n,"total","quantity");group(n,"var","variable");group(n,"asked","variable");group(n,"unit","unit");add(left,right,"relation")
+        return _meaning(original,n["count"]+"*"+n["var"]+"="+str(WORDS[n["total"].lower()]),"solve",n["var"],spans=spans,units=[{"variable":n["var"],"unit":"INR/notebook"}])
+    n=re.fullmatch(r"rectangle perimeter (?P<perimeter>[0-9]{1,18})m, width (?P<var>"+_NAME+r") (?P<unit>metres), maximize area for 0<(?P<bounded>"+_NAME+r")<(?P<upper>[0-9]{1,18})",body,re.I|re.ASCII)
+    if n and n["var"]==n["bounded"] and int(n["perimeter"])==2*int(n["upper"]) and int(n["upper"])>0:
+        group(n,"perimeter","quantity");group(n,"upper","quantity");group(n,"var","variable");group(n,"unit","unit");add(left+n.start("bounded")-2,left+n.start("bounded")-1,"quantity");add(left+n.start("bounded")-2,right,"domain");add(left,right,"relation")
+        return _meaning(original,n["var"]+"*("+n["upper"]+"-"+n["var"]+")","critical_points",n["var"],"interval","0",n["upper"],spans=spans,units=[{"variable":n["var"],"unit":"m"}])
+    n=re.fullmatch(r"(?P<count>[0-9]{1,18}) identical objects cost (?P<total>[−-][0-9]{1,18}) (?P<unit>rupees), ordinary (?P<bound>nonnegative) selling price requested",body,re.I|re.ASCII)
+    if n:
+        group(n,"count","quantity");group(n,"total","quantity");group(n,"unit","unit");group(n,"bound","domain");add(left,right,"relation")
+        # The controlled price role names its new unknown p; no other symbol
+        # is inferred from arbitrary prose.
+        return _meaning(original,n["count"]+"*p="+_normal_math(n["total"]),"solve","p","above","0",il=True,spans=spans,units=[{"variable":"p","unit":"INR/object"}])
+    prefixes=[
+        (r"Find (?:the )?(?P<real>real )?(?:roots|solutions) of[ \t]+","solve"),
+        (rf"Find (?:the )?(?P<real>real )?(?P<var>{_NAME}) satisfying[ \t]+","solve"),
+        (rf"Solve for (?P<real>real )?(?P<var>{_NAME})[ \t]*:[ \t]*","solve"),
+        (r"Solve and graph[ \t]+","solve_and_graph"),
+        (r"Solve[ \t]+","solve"),(r"Differentiate[ \t]+","differentiate"),
+        (r"Simplify[ \t]+","simplify"),(r"Evaluate[ \t]+","evaluate"),
+        (r"Find (?:the )?(?:critical points|extrema) of[ \t]+","critical_points"),
+        (r"Graph[ \t]+","create_graph"),
+    ]
+    goal=None;declared=None;domain="unspecified";a=left;b=right;lower=upper=point="";il=iu=False
+    for pattern,op in prefixes:
+        match=re.match(pattern,body,re.I|re.ASCII)
+        if match:
+            goal=op;declared=match.groupdict().get("var");a=left+match.end();add(left,a,"relation")
+            if declared:group(match,"var","variable")
+            if match.groupdict().get("real"):domain="reals";group(match,"real","domain")
+            break
+    if goal is None:raise ValueError("Clarify operation.")
+    def suffix(pattern):
+        return re.search(pattern,original[a:b],re.I|re.ASCII)
+    def trim_suffix(match,role):
+        nonlocal b
+        add(a+match.start(),b,role);b=a+match.start()
+    m=suffix(r"[ \t]+over the real numbers$")
+    if m:domain="reals";trim_suffix(m,"domain")
+    m=suffix(rf"[ \t]+with[ \t]+(?P<var>{_NAME})[ \t]*(?P<op><=|>=|≤|≥|<|>)[ \t]*(?P<bound>{_LITERAL})$")
+    if m:
+        if declared and declared!=m["var"]:raise ValueError("Bound for different variable.")
+        declared=m["var"];group(m,"var","variable",a);group(m,"bound","quantity",a)
+        if m["op"] in ("<","<=","≤"):domain="below";upper=m["bound"];iu=m["op"]!="<"
+        else:domain="above";lower=m["bound"];il=m["op"]!=">"
+        trim_suffix(m,"domain")
+    else:
+        m=suffix(rf"[ \t]+on[ \t]+(?P<lc>\[|\()[ \t]*(?P<lo>{_LITERAL})[ \t]*,[ \t]*(?P<hi>{_LITERAL})[ \t]*(?P<uc>\]|\))$")
+        if m:
+            domain="interval";lower=m["lo"];upper=m["hi"];il=m["lc"]=="[";iu=m["uc"]=="]"
+            group(m,"lo","quantity",a);group(m,"hi","quantity",a);trim_suffix(m,"domain")
+    if goal=="evaluate":
+        m=suffix(rf"[ \t]+at[ \t]+(?P<var>{_NAME})[ \t]*=[ \t]*(?P<point>{_LITERAL})$")
+        if m:
+            if declared and declared!=m["var"]:raise ValueError("Point for different variable.")
+            declared=m["var"];point=m["point"];group(m,"var","variable",a);group(m,"point","quantity",a);trim_suffix(m,"assumption")
+    m=suffix(rf"[ \t]+for[ \t]+(?P<var>{_NAME})$")
+    if m:
+        if declared and declared!=m["var"]:raise ValueError("Different variable requested.")
+        declared=m["var"];group(m,"var","variable",a);trim_suffix(m,"variable")
+    while a<b and original[a].isspace():a+=1
+    while b>a and original[b-1].isspace():b-=1
+    formula=original[a:b];tree,names,lexemes=_tree(formula)
+    if goal=="create_graph":
+        if "y" not in names or names-{"x","y"}:raise ValueError("Graph needs unambiguous y=f(x).")
+        if declared and declared!="x":raise ValueError("Different graph variable.")
+        declared="x"
+    elif len(names)>1 or declared and names!={declared}:raise ValueError("Unverified variable.")
+    else:declared=declared or next(iter(names),"")
+    add(a,b,"expression")
+    for token,start,end in lexemes:
+        role="quantity" if token[0].isdigit() or token[0]=="." else "variable" if re.fullmatch(_NAME,token) and token not in _FUNCTIONS|_CONSTANTS else "relation"
+        if token in ("(",")"):continue
+        add(a+start,a+end,role)
+    return _meaning(original,formula,goal,declared,domain,lower,upper,il,iu,point,spans)
+
+
+def match_meaning(meaning,value,units=None):
+    """No magnitude sets: exact ordered tree, symbol, operation and roles."""
+    if any(value[k]!=meaning[k] for k in ("goal","variable","domain","include_lower","include_upper")):
+        raise ValueError("Goal, variable or domain changed.")
+    if _tree(value["formula"])[0]!=meaning["tree"]:raise ValueError("Expression structure changed.")
+    for k in ("lower","upper","point"):
+        if bool(value[k])!=bool(meaning[k]) or value[k] and _bound(value[k])!=_bound(meaning[k]):raise ValueError("Bound or point changed.")
+    if (units or [])!=meaning["units"]:raise ValueError("Units cannot be verified.")
+    return meaning
+
+
+def verified_meaning(text,value,units=None):
+    return match_meaning(source_meaning(text),value,units)
+
+
 
 def validate(text,value):
     """Untrusted proposal only; no receipt or claim. Raise on bad structure,
@@ -80,10 +328,6 @@ def validate(text,value):
     if value["reason"]!="none" or g not in GOALS or d not in DOMAINS or not MATH.fullmatch(f) or f.count("=")>1 or not f.strip() or not (VAR.fullmatch(v) or v=="" and g in {"evaluate","simplify"}):raise ValueError("Unsupported mathematical extraction.")
     if g in {"solve","solve_and_graph"} and "=" not in f or g=="create_graph" and (v!="x" or not re.match(r"^y\s*=",f)) or g not in {"solve","solve_and_graph","create_graph"} and "=" in f:raise ValueError("Invalid goal/formula.")
     if (d=="interval" and not (lo and hi and v) or d=="above" and not (lo and not hi and not iu and v) or d=="below" and not (hi and not lo and not il and v) or d in {"reals","unspecified"} and (lo or hi or il or iu)):raise ValueError("Invalid bounds.")
-    if re.search(r"\b(?:integers?|natural numbers?|whole numbers?|complex numbers?)\b",text,re.I):
-        raise ValueError("Non-real discrete/complex domain not represented.")
-    if d in {"reals","unspecified"} and re.search(r"\b(?:nonnegative|non-negative|nonpositive|non-positive|positive|negative|at least|at most|no more than|no less than|between)\b",text,re.I):
-        raise ValueError("Domain restriction not represented.")
     if g in {"solve","solve_and_graph"}:
         a,b=(x.strip() for x in f.split("="))
         # Isolated variable = literal quantity is an answer-shaped reading,
@@ -95,12 +339,11 @@ def validate(text,value):
         if x and (len(x)>64 or not re.fullmatch(r"[+-]?(?:\d{1,18}(?:\.\d{1,18})?|\.\d{1,18})(?:\s*/\s*[+-]?\d{1,18})?",x)):raise ValueError("Only exact literal bounds are supported.")
     evidence=value["evidence"]
     if not 1<=len(evidence)<=8 or any(type(x) is not str or not 1<=len(x)<=160 or not x.strip() or text.count(x)!=1 for x in evidence) or len(set(evidence))!=len(evidence):raise ValueError("Source evidence mismatch.")
-    # Excerpts alone cannot clip numeric tokens: determine full source values,
-    # then require every literal in the formula/bounds to be grounded in source.
-    if d=="reals" and not any(re.search(r"\breal\b",x,re.I) for x in evidence):raise ValueError("Unstated real domain.")
-    formula_text=" ".join((f,lo,hi,p))
-    if re.search(r"\d{19,}",formula_text) or re.search(r"\d{19,}",text) or re.search(r"\d[eE][+-]?\d",formula_text):raise ValueError("Scientific notation requires explicit review.")
-    grounded=_numbers(text,[(text.index(x),text.index(x)+len(x)) for x in evidence])
-    represented=_numbers(formula_text)
-    if not represented<=grounded or not _numbers(text)<=represented:raise ValueError("Ungrounded or unrepresented quantity.")
+    meaning=verified_meaning(text,value)
+    anchors=[]
+    for a,b in sorted((text.index(q),text.index(q)+len(q)) for q in evidence):
+        if anchors and a<=anchors[-1][1]:anchors[-1]=(anchors[-1][0],max(b,anchors[-1][1]))
+        else:anchors.append((a,b))
+    if any(not any(a<=span["start"] and span["end"]<=b for a,b in anchors) for span in meaning["spans"]):
+        raise ValueError("Source evidence does not cover every verified role.")
     return value

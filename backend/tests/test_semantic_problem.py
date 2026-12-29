@@ -110,7 +110,8 @@ def test_owner_only_semantic_route_consent_profile_gate_replay_and_no_draft(clie
         for actor,status in [(writer,403),(viewer,403),(outsider,404),(None,401)]:
             assert client.post(route,headers=auth_headers(actor["access_token"]) if actor else {},json=body).status_code==status
         for bad in [{**body,"consent":False},{**body,"consent":1},{**body,"profile_revision":"0"*32},{**body,"text":"x"*2001},
-                    {**body,"source":"image"},{**body,"image_base64":"x"},{**body,"room_id":"private"},{**body,"url":"https://evil.test"}]:
+                    {**body,"source":"image"},{**body,"image_base64":"x"},{**body,"room_id":"private"},{**body,"url":"https://evil.test"},
+                    {**body,"text":"2*x+3=7"},{**body,"text":"2x+3=7"},{**body,"text":"x²−5x+6=0"}]:
             assert client.post(route,headers=headers,json=bad).status_code==422
         assert not fake.calls and not resolved
         prev=client.app.state.assistance_store.count
@@ -135,6 +136,10 @@ def test_same_host_text_completion_not_vision_and_no_inference_without_memory():
         if path=="/api/ps":return {"models":[]}
         if path=="/api/chat":return {"model":p.model_name,"done":True,"message":{"role":"assistant","content":json.dumps(PROPOSAL)}}
         raise AssertionError()
+    with patch.object(t,"call",side_effect=call):
+        for formula in ("2*x+3=7","2x+3=7","x²−5x+6=0"):
+            with pytest.raises(h.HostedVisualError):t.recognize(p,3_000_000_000,"word_problem",formula,lambda:True,lambda:False)
+        assert calls==[]
     with patch.object(t,"call",side_effect=call),patch.object(s,"available_memory",return_value=0):
         with pytest.raises(h.HostedVisualError):t.recognize(p,3_000_000_000,"word_problem",SOURCE,lambda:True,lambda:False)
     assert all(path!="/api/chat" for path,_ in calls)
@@ -160,3 +165,88 @@ def test_hosted_semantic_identity_and_retired_access_no_late_proposal():
             with pytest.raises(h.HostedVisualError):rt.recognize(SimpleNamespace(user_id="synthetic",room_id="room"),payload,lambda:authority[0],lambda:False)
             assert len(fake.calls)==1 and not rt.admission.active
         finally:rt.close()
+
+# Shared exact source-meaning cases, not merely set-of-magnitudes fixtures.
+MEANING=json.loads((Path(__file__).parent/'fixtures'/'semantic-meaning-v1.json').read_text())['cases']
+
+
+def rich_proposal(text,p):
+    v,g,d=p['variable'],p['goal'],p['domain']
+    domain={'kind':d}
+    if d=='interval':domain.update(variable=v,lower=p['lower'],upper=p['upper'],lower_closed=p['include_lower'],upper_closed=p['include_upper'])
+    elif d in ('above','below'):domain.update(kind='halfline',variable=v,bound=p['lower'] or p['upper'],side='lower' if d=='above' else 'upper',closed=p['include_lower'] if d=='above' else p['include_upper'])
+    intent={'solve':'solving','solve_and_graph':'solving','simplify':'simplifying','evaluate':'evaluating','differentiate':'differentiating','critical_points':'analyzing','create_graph':'visualizing'}[g]
+    reading={'operation':g,'variables':[v] if v else [],'domain':domain,'assumptions':[],'units':[],'expressions':[p['formula']],'uncertain_spans':[],'evaluation_point':{'variable':v,'value':p['point']} if p['point'] else None}
+    return json.dumps({'schema_version':1,'disposition':'proposed','candidates':[{'intent':intent,'reading':reading,'source_spans':[{'start':text.index(q),'end':text.index(q)+len(q),'text':q,'role':'relation'} for q in p['evidence']],'missing_details':[],'suggested_visuals':[]}],'missing_details':[]}).encode()
+
+
+@pytest.mark.parametrize('case',MEANING,ids=[c['name'] for c in MEANING])
+def test_shared_exact_meaning_standalone(case):
+    if case['valid']:assert sem.validate(case['text'],case['proposal'])==case['proposal']
+    else:
+        with pytest.raises(ValueError):sem.validate(case['text'],case['proposal'])
+
+
+@pytest.mark.parametrize('case',MEANING,ids=[c['name'] for c in MEANING])
+def test_shared_exact_meaning_combined(case):
+    result=h.reviewed_semantic(case['text'],case['proposal'])
+    assert (result['disposition']=='proposed')==case['valid']
+
+
+@pytest.mark.parametrize('case',MEANING,ids=[c['name'] for c in MEANING])
+def test_shared_exact_meaning_rich_validator_independently(case):
+    from app.assistance.language import validate_proposal,LanguageInput
+    raw=rich_proposal(case['text'],case['proposal']);src=LanguageInput(problem=case['text'],approved_assumptions=[])
+    if case['valid']:assert validate_proposal(raw,src).disposition=='proposed'
+    else:
+        with pytest.raises(ValueError):validate_proposal(raw,src)
+
+
+@pytest.mark.parametrize('mode',['hosted','same_host'])
+def test_actual_adapters_refuse_same_numbers_wrong_relation(mode):
+    from types import SimpleNamespace
+    case=next(c for c in MEANING if c['name']=='subtraction instead of addition')
+    if mode=='hosted':
+        profile={**PROFILE,'protocol':'inkplot-reading-v1','sources':['word_problem']}
+        fake=Hosted(case['proposal'])
+        runtime=h.HostedVisualRuntime(h.parse_config(json.dumps({**CONFIG,'profiles':[profile]})),fake,lambda _:SECRET)
+    else:
+        profile={**LOCAL_PROFILE,'sources':['word_problem']}
+        class Mutated(SameHost):
+            def recognize(self,p,max_bytes,source,text,current,cancelled):
+                self.calls.append((p.model_name,source,text));return case['proposal']
+        fake=Mutated()
+        runtime=s.SameHostRuntime(s.parse_same_host_config(json.dumps({**LOCAL,'profiles':[profile]})),fake)
+    try:
+        payload=h.parse_semantic_request(json.dumps({'schema_version':1,'request_id':'1'*32,'profile_id':profile['id'],'profile_revision':runtime.revisions[profile['id']],'source':'word_problem','text':case['text'],'consent':True}).encode())
+        for formula in ("2*x+3=7","2x+3=7","x²−5x+6=0"):
+            # Even a directly constructed adapter request must not bypass the
+            # route's deterministic raw-math gate before credentials/inference.
+            explicit=payload.model_copy(update={"text":formula})
+            with pytest.raises(h.HostedVisualError):runtime.recognize(SimpleNamespace(user_id='synthetic',room_id='room'),explicit,lambda:True,lambda:False)
+        assert not fake.calls and not runtime.admission.active
+        actual=runtime.recognize(SimpleNamespace(user_id='synthetic',room_id='room'),payload,lambda:True,lambda:False)
+        assert actual['proposal']['disposition']=='clarification'
+        assert len(fake.calls)==1 and not runtime.admission.active
+    finally:runtime.close()
+
+@pytest.mark.parametrize("text",["2*x+3=7","2x+3=7","x²−5x+6=0","(x+1)(x-1)","-1/2","x","pi"])
+def test_explicit_math_never_sent_to_semantic_reader(text):
+    assert sem.is_explicit_math(text)
+
+@pytest.mark.parametrize("text",["Find the real x satisfying 2*x+3=11.","Solve for real x: 2*x=8 with x<3.","Differentiate x^2 over the real numbers.","Three notebooks at p each cost ninety in total; find the real p."])
+def test_explicit_prose_is_not_mistaken_for_raw_formula(text):
+    assert not sem.is_explicit_math(text)
+
+def test_verified_source_roles_keep_repeated_literals_and_bound_distinct():
+    text="Solve for real x: 2*x+3+3=8 with x<3."
+    parsed=sem.source_meaning(text)
+    spans=parsed["spans"]
+    occurrences=[s for s in spans if s["role"]=="quantity" and s["text"]=="3"]
+    assert len(occurrences)==3 and len({s["start"] for s in occurrences})==3
+    assert any(s["role"]=="domain" and "x<3" in s["text"] for s in spans)
+    p=proposed(text,"solve","2*x+3+3=8",domain="below",upper="3")
+    # Clipping off the strict condition, or grouping the bound as part of the
+    # original expression, cannot supply a complete role proof.
+    assert h.reviewed_semantic(text,p)==p
+    assert h.reviewed_semantic(text,{**p,"evidence":["Solve for real x: 2*x+3+3=8"]})["disposition"]=="clarification"

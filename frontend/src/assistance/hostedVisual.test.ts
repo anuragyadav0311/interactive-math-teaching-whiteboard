@@ -56,6 +56,9 @@ it('semantic hosted route has separate explicit consent envelope and rejects wro
     return {schema_version:1,request_id:b.request_id,profile_id:profile.id,profile_revision:profile.revision,proposal}
   })
   const route={profile,roomId:'ROOM1'},signal=new AbortController().signal
+  const before=mocked.mock.calls.length
+  for(const raw of ['2*x+3=7','2x+3=7','x²−5x+6=0'])await expect(interpretHostedProblem(route,raw,signal)).rejects.toThrow()
+  expect(mocked.mock.calls.length).toBe(before)
   expect(await interpretHostedProblem(route,text,signal)).toEqual(proposal)
   const [path,opts]=mocked.mock.calls.at(-1)!
   expect(path).toBe('/rooms/ROOM1/assistance/v1/hosted_word_problem')

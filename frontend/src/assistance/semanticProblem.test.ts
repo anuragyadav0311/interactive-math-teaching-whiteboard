@@ -1,6 +1,8 @@
 import {describe,it,expect,vi,afterEach} from 'vitest'
 import {decodeSemanticProposal,proposalToForm,validSemanticText,type SemanticProposal} from './semanticProblem.ts'
 import {LocalCompanionSession,decodeLocalModels} from './localCompanion.ts'
+import meaning from '../../../backend/tests/fixtures/semantic-meaning-v1.json' with {type:'json'}
+import {isExplicitMath,sourceMeaning} from './semanticMeaning.ts'
 import {buildIntent} from './workspaceIntent.ts'
 const text='Solve and graph 2*x+3=7 over the real numbers.'
 const proposal:SemanticProposal={disposition:'proposed',goal:'solve_and_graph',formula:'2*x+3=7',variable:'x',domain:'reals',lower:'',upper:'',include_lower:false,include_upper:false,point:'',evidence:[text],reason:'none'}
@@ -38,6 +40,8 @@ describe('semantic proposal, distinct exact review authority',()=>{
     const signal=new AbortController().signal
     await expect(session.interpret({...model,semantic:false},text,signal)).rejects.toThrow()
     expect(requests).toHaveLength(1)
+    for(const raw of ['2*x+3=7','2x+3=7','x²−5x+6=0'])await expect(session.interpret(model,raw,signal)).rejects.toThrow()
+    expect(requests).toHaveLength(1)
     expect(await session.interpret(model,text,signal)).toEqual(proposal)
     expect(requests[1].url).toBe('http://127.0.0.1:17643/v1/interpret')
     expect(Object.keys(requests[1].body).sort()).toEqual(['consent','digest','model','request_id','schema_version','source','text'])
@@ -45,4 +49,20 @@ describe('semantic proposal, distinct exact review authority',()=>{
     current=false;await expect(session.interpret(model,text,signal)).rejects.toThrow()
     expect(requests).toHaveLength(2)
   })
+})
+
+describe('shared exact source meaning',()=>{
+  for(const c of meaning.cases)it(c.name,()=>{
+    if(c.valid)expect(decodeSemanticProposal(c.text,c.proposal)).toEqual(c.proposal)
+    else expect(()=>decodeSemanticProposal(c.text,c.proposal)).toThrow()
+  })
+})
+
+it('routes raw notation, including implicit products, to reviewed exact tools and retains all literal roles',()=>{
+  for(const raw of ['2*x+3=7','2x+3=7','x²−5x+6=0','(x+1)(x-1)','-1/2','x','pi'])expect(isExplicitMath(raw),raw).toBe(true)
+  for(const prose of meaning.cases.map(c=>c.text))expect(isExplicitMath(prose),prose).toBe(false)
+  const source='Solve for real x: 2*x+3+3=8 with x<3.'
+  const parsed=sourceMeaning(source),threes=parsed.spans.filter(s=>s.role==='quantity'&&s.text==='3')
+  expect(threes).toHaveLength(3);expect(new Set(threes.map(s=>s.start)).size).toBe(3)
+  expect(parsed.spans.some(s=>s.role==='domain'&&s.text.includes('x<3'))).toBe(true)
 })

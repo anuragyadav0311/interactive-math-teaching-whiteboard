@@ -17,6 +17,7 @@ from app.assistance.contracts import (
     StrictModel,Text,ShortText,LanguageCandidate,LanguageReview,FixtureMetering,
     MAX_RESULT_BYTES,validate_language_source,_pairs,_nonfinite,
 )
+from app.assistance import semantic_protocol as semantic
 from app.assistance.exact import _parse_side,_normalize,_tokenize,literal,ExactInputError
 from app.graphs.grammar import CONSTANTS,FUNCTIONS,ExpressionError
 
@@ -168,8 +169,47 @@ def validate_proposal(raw:bytes,source:LanguageInput)->ProviderProposal:
         data=json.loads(raw.decode('utf-8'),object_pairs_hook=_pairs,parse_constant=_nonfinite)
         proposal=ProviderProposal.model_validate(data)
         validate_language_source(source.problem,proposal.candidates)
+        accepted=[]
         for c in proposal.candidates:
             reading=c.reading
+            # The actual source role/ordered expression proof precedes numeric
+            # grounding. Existing explicit ambiguity fixture remains an
+            # unconfirmed two-way clarification, never a proposed reading.
+            ambiguity=(proposal.disposition=="clarification" and source.problem==AMB and
+                reading.operation=="solve" and reading.variables==["x"] and reading.domain.kind=="unspecified" and
+                reading.expressions in (["(1/2)*x=3"],["1/(2*x)=3"]) and not reading.units and not reading.assumptions and
+                len(reading.uncertain_spans)==1 and reading.uncertain_spans[0].start==source.problem.index("1/2x") and
+                reading.uncertain_spans[0].end==source.problem.index("1/2x")+4 and
+                reading.uncertain_spans[0].alternatives==["(1/2)*x","1/(2*x)"] and reading.evaluation_point is None)
+            meaning=None
+            if not ambiguity:
+                if len(reading.expressions)!=1 or len(reading.variables)>1 or reading.assumptions or reading.uncertain_spans:raise ValueError("Unverified language meaning.")
+                domain=reading.domain;v=reading.variables[0] if reading.variables else ""
+                value={"goal":reading.operation,"formula":reading.expressions[0],"variable":v,"domain":domain.kind,
+                       "lower":"","upper":"","include_lower":False,"include_upper":False,"point":""}
+                if domain.kind=="interval":
+                    if domain.variable!=v:raise ValueError("Bound variable mismatch.")
+                    value.update(lower=domain.lower,upper=domain.upper,include_lower=domain.lower_closed,include_upper=domain.upper_closed)
+                elif domain.kind=="halfline":
+                    if domain.variable!=v:raise ValueError("Bound variable mismatch.")
+                    value["domain"]="above" if domain.side=="lower" else "below"
+                    bound="lower" if domain.side=="lower" else "upper"
+                    value[bound]=domain.bound;value["include_"+bound]=domain.closed
+                elif domain.kind not in ("reals","unspecified"):raise ValueError("Unverified domain.")
+                if reading.evaluation_point:
+                    if reading.evaluation_point.variable!=v:raise ValueError("Point variable mismatch.")
+                    value["point"]=reading.evaluation_point.value
+                meaning=semantic.verified_meaning(source.problem,value,[unit.model_dump(mode="json") for unit in reading.units])
+                if any(span["role"]=="expression" for span in meaning["spans"]):
+                    # Embedded explicit mathematics needs an actual contiguous
+                    # original-evidence cover of every independently proved
+                    # role; excerpts cannot silently omit an operator/bound.
+                    anchors=[]
+                    for a,b in sorted((span.start,span.end) for span in c.source_spans):
+                        if anchors and a<=anchors[-1][1]:anchors[-1]=(anchors[-1][0],max(b,anchors[-1][1]))
+                        else:anchors.append((a,b))
+                    if any(not any(a<=span["start"] and span["end"]<=b for a,b in anchors) for span in meaning["spans"]):
+                        raise ValueError("Source roles not fully anchored.")
             anchored=set();explicit_negative=set();other_grounded=set()
             tokens=_grounded_tokens(source.problem)
             sourced=set()
@@ -182,7 +222,11 @@ def validate_proposal(raw:bytes,source:LanguageInput)->ProviderProposal:
                 anchored.add(abs(value))
                 if value<0:explicit_negative.add(-value)
                 else:other_grounded.add(value)
-            negative_only=explicit_negative-other_grounded
+            # Exact ordered source tree above distinguishes binary subtraction
+            # from unary literals. The older heuristic used whitespace to guess
+            # signs and wrongly refused e.g. "2*x - 3 = 11". Retain that
+            # independent negative anchor only for the explicit ambiguity case.
+            negative_only=explicit_negative-other_grounded if ambiguity else None
             if reading.units and not any(span.role=='unit' for span in c.source_spans):raise ValueError('Units need an original source anchor.')
             variables=list(reading.variables)
             if reading.operation=='create_graph':variables=list(dict.fromkeys([*variables,'x','y','z']))
@@ -196,7 +240,21 @@ def validate_proposal(raw:bytes,source:LanguageInput)->ProviderProposal:
             if reading.evaluation_point is not None:bounds.append(reading.evaluation_point.value)
             for bound in bounds:numbers|=_checked_math_lexemes(bound,[],negative_only)
             if not numbers<=anchored:raise ValueError("Unanchored numerical value.")
-        return proposal
+            if meaning is not None:
+                # Retain original verified excerpts, then add the independent
+                # exact role spans (including duplicate quantity occurrences).
+                explicit=any(span["role"]=="expression" for span in meaning["spans"])
+                # Embedded notation has exact canonical roles; redundant or
+                # mislabeled provider excerpts must not make those roles
+                # ambiguous or push a verified source over the span cap.
+                spans=list(meaning["spans"]) if explicit else [span.model_dump(mode="json") for span in c.source_spans]
+                if not explicit:
+                    for span in meaning["spans"]:
+                        if span not in spans:spans.append(span)
+                if len(spans)>32:raise ValueError("Source role evidence limit.")
+                c=LanguageCandidate.model_validate({**c.model_dump(mode="json"),"source_spans":spans})
+            accepted.append(c)
+        return proposal.model_copy(update={"candidates":accepted})
     except (ValueError,TypeError,KeyError,UnicodeError,RecursionError,ValidationError,ExactInputError):
         raise ValueError("Invalid fixture language proposal.") from None
 

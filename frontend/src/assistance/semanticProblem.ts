@@ -1,4 +1,5 @@
 /** Untrusted semantic reading, never an answer, authority or graph receipt. */
+import { verifySourceMeaning } from './semanticMeaning.ts'
 import type { PrivateCapabilities } from './client.ts'
 import { availableOperations,initialForm,type WorkspaceForm,type WorkspaceOperation } from './workspaceIntent.ts'
 
@@ -29,11 +30,7 @@ export function decodeSemanticProposal(text:string,value:unknown):SemanticPropos
   if(d==='interval'&&!(lo&&hi&&v)||d==='above'&&!(lo&&!hi&&!iu&&v)||d==='below'&&!(hi&&!lo&&!il&&v)||['reals','unspecified'].includes(d)&&Boolean(lo||hi||il||iu)||point&&(g!=='evaluate'||!v))throw failure()
   if([lo,hi,point].some(x=>x&&(x.length>64||!/^[-+]?(?:\d{1,18}(?:\.\d{1,18})?|\.\d{1,18})(?:\s*\/\s*[-+]?\d{1,18})?$/.test(x))))throw failure()
   if(p.evidence.length<1||p.evidence.length>8||new Set(p.evidence).size!==p.evidence.length||p.evidence.some(x=>typeof x!=='string'||!x.trim()||Array.from(x).length>160||text.indexOf(x)<0||text.indexOf(x)!==text.lastIndexOf(x)))throw failure()
-  if(/\b(?:integers?|natural numbers?|whole numbers?|complex numbers?)\b/i.test(text)||['reals','unspecified'].includes(d)&&/\b(?:nonnegative|non-negative|nonpositive|non-positive|positive|negative|at least|at most|no more than|no less than|between)\b/i.test(text))throw failure()
-  if(d==='reals'&&!p.evidence.some(x=>/\breal\b/i.test(x))||/\d[eE][+-]?\d/.test([f,lo,hi,point].join(' ')))throw failure()
-  // For source phrases the standalone companion and server check full numeric
-  // tokens. Browser independently checks the exact shape and immutable source
-  // spans, and requires teacher review; only exact checker can issue receipts.
+  verifySourceMeaning(text,p)
   return p
 }
 export function proposalToForm(proposal:SemanticProposal,capabilities:PrivateCapabilities):WorkspaceForm{

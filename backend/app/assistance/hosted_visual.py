@@ -128,7 +128,7 @@ def parse_semantic_request(raw):
         if type(value.get("schema_version")) is not int or value.get("schema_version")!=1 or value.get("consent") is not True:
             raise ValueError()
         result=HostedSemanticRequest.model_validate(value)
-        if not semantic.valid_source(result.text):raise ValueError()
+        if not semantic.valid_source(result.text) or semantic.is_explicit_math(result.text):raise ValueError()
         return result
     except Exception:
         raise HostedVisualError("invalid") from None
@@ -146,7 +146,10 @@ def reviewed_semantic(text,value):
             {"kind":"interval","variable":v,"lower":value["lower"],"upper":value["upper"],"lower_closed":value["include_lower"],"upper_closed":value["include_upper"]} if d=="interval" else
             {"kind":"halfline","variable":v,"bound":value["lower"] if d=="above" else value["upper"],"side":"lower" if d=="above" else "upper","closed":value["include_lower"] if d=="above" else value["include_upper"]})
         intents={"solve":"solving","solve_and_graph":"solving","simplify":"simplifying","evaluate":"evaluating","differentiate":"differentiating","critical_points":"analyzing","create_graph":"visualizing"}
-        spans=[{"start":text.index(q),"end":text.index(q)+len(q),"text":q,"role":"relation"} for q in value["evidence"]]
+        # Exact independently derived role spans already cover every
+        # permitted source expression and stated constraint. Provider excerpts
+        # were checked above; do not duplicate them into the bounded contract.
+        spans=semantic.source_meaning(text)["spans"]
         candidate={"intent":intents[g],"reading":{"operation":g,"expressions":[value["formula"]],"variables":variables,"domain":domain,"assumptions":[],"units":[],"evaluation_point":{"variable":v,"value":value["point"]} if value["point"] else None,"uncertain_spans":[]},"source_spans":spans,"missing_details":[],"suggested_visuals":["graph_2d"] if g in {"solve_and_graph","create_graph"} else ["none"]}
         validate_proposal(json.dumps({"schema_version":1,"disposition":"proposed","candidates":[candidate],"missing_details":[]}).encode(),LanguageInput(problem=text,approved_assumptions=[]))
         return value
@@ -315,6 +318,8 @@ class HostedVisualRuntime:
         profile=next((p for p in self.config.profiles if p.id==payload.profile_id and self.revisions[p.id]==payload.profile_revision and payload.source in p.sources),None)
         if profile is None or not current():raise HostedVisualError("invalid")
         is_text=isinstance(payload,HostedSemanticRequest)
+        if is_text and (not semantic.valid_source(payload.text) or semantic.is_explicit_math(payload.text)):
+            raise HostedVisualError("invalid")
         if not is_text:validate_crop(payload.image_base64)
         key=self.admission.admit(access,payload.request_id)
         try:

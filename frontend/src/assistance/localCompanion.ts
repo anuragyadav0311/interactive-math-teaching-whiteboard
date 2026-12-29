@@ -2,6 +2,7 @@
  * provider secret or source metadata crosses this fixed loopback boundary. */
 import { decodeVisualReading,type VisualReadingProposal } from './visualReading.ts'
 import {decodeSemanticProposal,validSemanticText,type SemanticProposal} from './semanticProblem.ts'
+import {isExplicitMath} from './semanticMeaning.ts'
 
 const BASE='http://127.0.0.1:17643'
 const MAX_RESPONSE=128*1024,MAX_PNG=1024*1024
@@ -108,7 +109,7 @@ export class LocalCompanionSession{
     }finally{if(this.#active===controller)this.#active=null;signal.removeEventListener('abort',stop)}
   }
   async interpret(model:LocalModel,text:string,signal:AbortSignal):Promise<SemanticProposal>{
-    if(!this.available||signal.aborted||this.#active||!model.eligible||model.semantic!==true||model.engine!=='ollama'||!localName(model.name)||!digest(model.digest)||!validSemanticText(text))throw error()
+    if(!this.available||signal.aborted||this.#active||!model.eligible||model.semantic!==true||model.engine!=='ollama'||!localName(model.name)||!digest(model.digest)||!validSemanticText(text)||isExplicitMath(text))throw error()
     const controller=new AbortController();this.#active=controller
     const stop=()=>controller.abort();signal.addEventListener('abort',stop,{once:true})
     const id=crypto.randomUUID().replaceAll('-',''),auth='Bearer '+this.#token

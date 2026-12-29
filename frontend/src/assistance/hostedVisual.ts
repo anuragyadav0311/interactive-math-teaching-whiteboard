@@ -4,6 +4,7 @@ import { apiRequest } from '../services/api.ts'
 import { privateAssistancePath } from './contracts.ts'
 import { decodeVisualReading,type VisualReadingProposal } from './visualReading.ts'
 import {decodeSemanticProposal,validSemanticText,type SemanticProposal} from './semanticProblem.ts'
+import {isExplicitMath} from './semanticMeaning.ts'
 
 export type HostedSource='image'|'ink'
 type ReaderSource=HostedSource|'word_problem'
@@ -63,7 +64,7 @@ export async function readHostedCrop(route:HostedRecognitionRoute,source:HostedS
 
 export async function interpretHostedProblem(route:HostedRecognitionRoute,text:string,signal:AbortSignal):Promise<SemanticProposal>{
   const sameHost=route.mode==='same_host',profile=sameHost?decodeSameHostReaders([route.profile],true)[0]:decodeHostedReaders([route.profile])[0]
-  if(signal.aborted||sameHost&&profile.state!=='ready'||!profile.sources.includes('word_problem')||!validSemanticText(text))throw fail()
+  if(signal.aborted||sameHost&&profile.state!=='ready'||!profile.sources.includes('word_problem')||!validSemanticText(text)||isExplicitMath(text))throw fail()
   const requestId=crypto.randomUUID().replaceAll('-','')
   const raw=await apiRequest<unknown>(privateAssistancePath(route.roomId,sameHost?'same_host_word_problem':'hosted_word_problem'),{method:'POST',cache:'no-store',signal,timeoutMs:sameHost?65_000:25_000,
     body:JSON.stringify({schema_version:1,request_id:requestId,profile_id:profile.id,profile_revision:profile.revision,source:'word_problem',text,consent:true})})

@@ -315,7 +315,7 @@ class OllamaRuntime:
         return self._read(name,digest,image,cancel,False)
 
     def interpret(self,name,digest,text,cancel):
-        if not semantic.valid_source(text):raise Refusal("invalid text")
+        if not semantic.valid_source(text) or semantic.is_explicit_math(text):raise Refusal("use exact maths tools for explicit notation")
         return self._read(name,digest,text,cancel,True)
 
     def _read(self,name,digest,content,cancel,is_text):
@@ -515,7 +515,7 @@ class State:
         if not isinstance(rid,str) or not REQUEST.fullmatch(rid) or not local_name(name) or not isinstance(digest,str) or not DIGEST.fullmatch(digest):
             raise Refusal("invalid request identity")
         if is_text:
-            if not semantic.valid_source(body["text"]) or name==NATIVE_NAME:raise Refusal("invalid semantic request")
+            if not semantic.valid_source(body["text"]) or semantic.is_explicit_math(body["text"]) or name==NATIVE_NAME:raise Refusal("invalid semantic request; use exact maths tools for explicit expressions")
             content=body["text"]
         else:content=private_png(body["image_base64"])
         self.authorized(auth)

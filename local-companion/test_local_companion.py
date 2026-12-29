@@ -101,6 +101,41 @@ class TestContracts(unittest.TestCase):
         for path in ["http://remote", "/api/pull","/api/create","/api/generate","/api/chat?remote=1"]:
             with self.assertRaises(c.Refusal):rt.call(path)
 
+class TestSemanticMeaning(unittest.TestCase):
+    def test_shared_exact_source_meaning(self):
+        import semantic_protocol as semantic
+        rows=json.loads((Path(__file__).resolve().parents[1]/"backend/tests/fixtures/semantic-meaning-v1.json").read_text())["cases"]
+        for row in rows:
+            with self.subTest(name=row["name"]):
+                if row["valid"]:self.assertEqual(semantic.validate(row["text"],row["proposal"]),row["proposal"])
+                else:
+                    with self.assertRaises(ValueError):semantic.validate(row["text"],row["proposal"])
+
+    def test_direct_model_entry_rejects_explicit_raw_math_before_manifest_or_model_access(self):
+        # Deliberately no configured local model: raw exact input must fail
+        # at its own semantic boundary, before manifest lookup or any I/O.
+        runtime=object.__new__(c.OllamaRuntime)
+        for formula in ("2*x+3=7","2x+3=7","x²−5x+6=0"):
+            with self.subTest(formula=formula),self.assertRaises(c.Refusal):
+                runtime.interpret(NAME,DIGEST,formula,threading.Event())
+
+    def test_actual_paired_state_refuses_wrong_relation_without_solving(self):
+        case=next(r for r in json.loads((Path(__file__).resolve().parents[1]/"backend/tests/fixtures/semantic-meaning-v1.json").read_text())["cases"] if r["name"]=="subtraction instead of addition")
+        class SemanticRuntime(FakeRuntime):
+            def interpret(self,name,digest,text,cancel):
+                self.requests.append((name,digest,text));return case["proposal"]
+        rt=SemanticRuntime();state=c.State(ORIGIN,rt)
+        try:
+            token=state.pair("Pairing "+state.code)["token"]
+            payload={"schema_version":1,"request_id":RID,"model":NAME,"digest":DIGEST,"source":"word_problem","text":case["text"],"consent":True}
+            for raw in ("2*x+3=7","2x+3=7","x²−5x+6=0"):
+                with self.assertRaises(c.Refusal):state.recognize({**payload,"text":raw},"Bearer "+token,is_text=True)
+            self.assertEqual(rt.requests,[])
+            response=state.recognize(payload,"Bearer "+token,is_text=True)
+            self.assertEqual(response["proposal"]["disposition"],"clarification")
+            self.assertEqual(rt.requests,[(NAME,DIGEST,case["text"])])
+        finally:state.revoke()
+
 class TestHTTP(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
