@@ -163,3 +163,129 @@ multi-line, look-alike and out-of-distribution fixtures; measure structural
 exactness, refusal, p50/p95 latency and peak memory. If a specialist fails
 structural accuracy or resource limits, retain deterministic smoothing,
 manual/optional literal reading and separate editable correction preview.
+
+## Independent specialist qualification — 2026-12-29
+
+The original MathNote OCR selection still cannot be safely installed. Its
+publicly inspected checkpoint-loading path is not a data-only verification
+contract, and exact training/checkpoint rights and dependency footprint are
+unresolved. No unsafe pickle loading or package installation was performed.
+
+A separate candidate, [AbelNotes formula recognition](https://github.com/abelnotes/abelnotes/tree/c243be4ebd4dabf12bab3e7741efd2d26f19f4ad),
+has now been measured using only a fixed set of locally authored synthetic
+pen strokes (not raster OCR, real teachers, students, classroom data, or a
+general language model). The exact upstream commit above and
+[model card](https://github.com/abelnotes/abelnotes/blob/c243be4ebd4dabf12bab3e7741efd2d26f19f4ad/ml/MODEL_CARD.md)
+and [model notice](https://github.com/abelnotes/abelnotes/blob/c243be4ebd4dabf12bab3e7741efd2d26f19f4ad/assets/licenses/math_ink_NOTICE.txt)
+identify the code license as AGPL-3.0 and weights as CC BY-SA 4.0 (separate
+terms). The author's stated input provenance is HWRT symbols (ODbL 1.0),
+MathWriting LaTeX labels only (CC BY-SA 4.0), author handwriting and lecture
+notes with permission; noncommercial-only MathWriting ink and CROHME are
+explicitly excluded by the model card. These are author-provided rights
+statements, not an independent audit of every training sample.
+
+Exact model: 7,909,632 bytes; SHA-256
+088707f2bbaf0e39556e9c2b3cf56b2e6fb4f48c78e9868971a17dbdbe952fb2.
+ABLM is a data-only tensor container. Independently checked header/version,
+166 tensor ranges and shapes, all q8 scales/f16 values finite, no overlapping
+ranges or unexpected payloads, 7,765,220 parameters (31,060,880 bytes widened
+float32), 228 tokens. No pickle or dependency installation was needed.
+
+The initial native-Dart sandbox failed closed before attempting any model
+execution. The subsequently qualified existing Dart SDK compiler and Node
+runtime used reviewed pure-Dart core source privately in a research directory,
+six pinned implementation files with import-only substitutions for independent
+minimal data shapes and a null native acceleration stub, no dependency hooks or
+third-party executable. The compiled scratch JavaScript was 309,953 bytes.
+The exact tested scope was a Node 26.7 permission-limited JS context inside
+macOS OS-level network/write denial. Synthetic canaries independently proved
+permitted exact file read, denied unrelated file read, write, child-process
+launch and loopback network, no Node globals/dynamic code in the evaluated
+context, and actual listener had no connection; a separate OS-only probe
+proved write and loopback denial. Node's documented permission system alone
+is not a security boundary for malicious code; this was an additional guard
+for statically reviewed pure code, not a general untrusted code sandbox. CPU,
+wall and peak RSS had explicit limits. No code/weights were added to the
+InkPlot repository or product.
+
+The 32 fixture/answer pairs were frozen before inference:
+input SHA-256 bb29275b5a00439b916017e96ab00e405babc9498bc5b0cc404f11d7c0e965b2,
+answer SHA-256 ecdf80357da1fe0f1e03d06d85b769e551f1cc8d31e3496e298d88b8ea4a67a5.
+Labels were withheld from the recognizer. Exact scoring strips only whitespace,
+left/right LaTeX sizing markers and braces of single alphanumeric exponents;
+variable case, operands, operators and fractions remain exact.
+
+| Synthetic scope | Exact result |
+| --- | ---: |
+| Calibration (excluded from held-out score) | 5/6 |
+| Independent flat expressions | 7/8 |
+| Independent superscripts | 6/8 |
+| Independent fraction layout | 6/6 |
+| **Independent held-out** | **19/22 (86.36%)** |
+| Nonsense/out-of-distribution | 3/4 raw incorrect suggestions, 1 empty refusal |
+
+The actual compiled CPU run finished 32 fixtures in 8.77 s, initial model
+load 87 ms, held-out p50 244.5 ms/p95 356 ms (max 392 ms), sampled peak RSS
+117,968 KiB (115.2 MiB, including runtime). The three held-out errors were
+case confusions: handwritten lower-case y was rendered as upper-case Y.
+At minimum token confidence >=0.80 there were 15 correct out of 16 accepted
+diagnostic suggestions (one incorrect Y^3-7 with confidence 0.8662);
+>=0.92 retained only 1/22 (correct), >=0.95 none. These thresholds are
+descriptive, not a validated confidence calibration. The three noise
+conditions produced mathematical-looking but meaningless labels at low
+confidence (<0.45); they must not silently publish or replace any ink.
+No real handwriting accuracy, natural-language recognition, handwriting
+restyling, matrices, multiple formulas or physical browser/faculty acceptance
+can be inferred from this small stylized corpus. The preexisting conservative
+stroke smoothing measures geometry only; its RMSE is not comparable to
+expression accuracy. Teacher review, original source retention and separate
+verified equation creation remain compulsory.
+
+### Integration rights and architecture, no activation
+
+The repository at the verified baseline has no tracked project-root software
+license; frontend/package.json declares private and no license. Dependency
+notices (SymPy and mpmath) do not confer a license on InkPlot's own code.
+Consequently do not embed, copy or distribute AbelNotes AGPL implementation as
+part of InkPlot without the owners' explicit licensing review and approval.
+For conveyed combined/derived work and modified software used over a network,
+consult the [license](https://github.com/abelnotes/abelnotes/blob/c243be4ebd4dabf12bab3e7741efd2d26f19f4ad/LICENSE)
+(including sections 5 and 13) and qualified advice; adding a service boundary
+alone does not automatically settle all combined-work obligations. Separately,
+the model's [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+weight redistribution/adaptation requires its own attribution, license,
+change disclosure and compatible share-alike treatment. No permission to
+release either component has been inferred here.
+
+Three technically distinct options:
+
+1. Prefer an official separately licensed data-only portable model release and
+   an independently permissive runtime. The official
+   [training documentation](https://github.com/abelnotes/abelnotes/blob/c243be4ebd4dabf12bab3e7741efd2d26f19f4ad/ml/README.md)
+   describes the stroke representation, model and ABLM export. A clean-room
+   developer should receive only factual format/architecture specification
+   and independently establish math and tests. The proposed [interface and
+   parity checklist](assistance-specialist-clean-room-spec.md) records known
+   facts and important gaps; it is not a replacement implementation.
+   A literal port or line-by-line translation is not an independent runtime.
+   The upstream [ONNX exporter](https://github.com/abelnotes/abelnotes/blob/c243be4ebd4dabf12bab3e7741efd2d26f19f4ad/ml/src/export_onnx.py)
+   requires an original PyTorch checkpoint via torch.load; the pinned tree
+   contains no official equivalent trained ONNX or SafeTensors artifact.
+   A random-weights export would not qualify recognition. No exporter was run.
+2. A genuinely standalone optional AGPL recognizer process could use the
+   existing teacher-device local transport as a separately licensed tool, not
+   a new desktop application. It would still require explicit owner approval,
+   required source/license availability, local process security, private
+   consent/session handling and independently verified data terms. No unsafe
+   model fallback or remote teacher-device scanning.
+3. A genuinely independent separately hosted AGPL review-only service could
+   offer required corresponding source under its own terms, but adds hosted
+   handwriting transmission, authorization/retention and resource costs.
+   This is not preferred for the owner's local/privacy goal and cannot be
+   activated without an explicit project/license/privacy decision.
+
+No external contact, package/model installation, public release, paid call,
+shared service, live inference or application flag change occurred. Keep
+MathNote blocked pending safe artefact/rights, AbelNotes as promising but
+unqualified for production, Apple Vision optional literal review and existing
+safe smoothing/manual workflows available.
