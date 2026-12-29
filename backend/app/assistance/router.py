@@ -376,8 +376,11 @@ def _finish_recheck(scope,target,room_id,credential,payload,result,started,conte
                 elif review["verdict"]=="disagreement":raise ValueError("Conflicting independent calculation.")
                 elif review["verdict"]=="confirmed":
                     independent=review["method"]
-                    expected_method={"solve":"polynomial_roots","solve_and_graph":"polynomial_roots","differentiate":"polynomial_derivative","simplify":"polynomial_identity","evaluate":"polynomial_identity"}.get(payload.operation)
-                    if independent!=expected_method or expected_method is None:raise ValueError("Missing independent evidence.")
+                    expected_methods={"solve":{"polynomial_roots"},"solve_and_graph":{"polynomial_roots"},
+                        "differentiate":{"polynomial_derivative","rational_derivative"},"simplify":{"polynomial_identity","rational_identity"},
+                        "evaluate":{"polynomial_identity","perfect_rational_value","rational_identity"},
+                        "critical_points":{"polynomial_critical_points"}}.get(payload.operation,set())
+                    if independent not in expected_methods:raise ValueError("Missing independent evidence.")
                     typed=VerifyRequest.model_validate({**base,"kind":"verify","target":payload.target,"confirmed_reading":reading})
                     revised=_checked_outcome(typed,review["checked"])
                     if previous.status!="exact_checked":

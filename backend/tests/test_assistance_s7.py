@@ -122,7 +122,7 @@ def test_actual_independent_methods_and_honest_unconfirmed(client,classroom,monk
     else:
         assert review['method']==expected_method and review['disposition']=='unchanged'
         assert candidate['outcome']['status']=='exact_checked'
-        assert any('inkplot-independent-recheck-s7-v1' in receipt['engine_version'] for receipt in candidate['outcome']['receipts'])
+        assert any('inkplot-independent-recheck-s7-v2' in receipt['engine_version'] for receipt in candidate['outcome']['receipts'])
 
 
 def test_actual_independent_recheck_detects_corrupt_prior_claim_and_duplicate_does_not_submit(client,classroom,monkeypatch):
@@ -243,3 +243,203 @@ def test_recheck_optional_defaults_legacy_wire_and_nondefault_roundtrip():
     assert dumped({**original,"teacher_comment":None,"complex_requested":False})==original
     nondefault={**original,"domain":{"kind":"unspecified"},"teacher_comment":"Review minus sign","complex_requested":True}
     assert dumped(nondefault)==nondefault
+
+# Prompt06: red-first exact independent family witnesses, distinct from
+# the primary checker and its previously accepted result.
+_BOUNDED={"kind":"interval","variable":"x","lower":"-2","upper":"2","lower_closed":True,"upper_closed":False}
+_CRITICAL_OPEN={"kind":"interval","variable":"x","lower":"-1","upper":"1","lower_closed":False,"upper_closed":True}
+_REAL={"kind":"reals"}
+_RECHECK_CASES=[
+    ("x^2=4","solve",["x"],_REAL,"polynomial_roots"),
+    ("x^2","differentiate",["x"],_REAL,"polynomial_derivative"),
+    ("sqrt(81)+7/9","evaluate",[],_REAL,"perfect_rational_value"),
+    ("sqrt(49/81)-sqrt(16/25)","evaluate",[],_REAL,"perfect_rational_value"),
+    ("(x+3)/(x-4)","differentiate",["x"],_REAL,"rational_derivative"),
+    ("(x^2-1)/(x-1)","simplify",["x"],_REAL,"rational_identity"),
+    ("(x^2-1)/(x-1)","differentiate",["x"],_BOUNDED,"rational_derivative"),
+    ("x^3-3*x","critical_points",["x"],_REAL,"polynomial_critical_points"),
+    ("x^3-3*x","critical_points",["x"],_BOUNDED,"polynomial_critical_points"),
+    ("x^3","critical_points",["x"],_CRITICAL_OPEN,"polynomial_critical_points"),
+    ("4","critical_points",["x"],_CRITICAL_OPEN,"polynomial_critical_points"),
+    ("2*x+1","critical_points",["x"],_CRITICAL_OPEN,"polynomial_critical_points"),
+    ("x^2","critical_points",["x"],{"kind":"interval","variable":"x","lower":"0","upper":"2","lower_closed":False,"upper_closed":True},"polynomial_critical_points"),
+]
+@pytest.mark.parametrize("source,operation,variables,domain,method",_RECHECK_CASES)
+def test_complete_independent_family_controls(source,operation,variables,domain,method):
+    from app.assistance.exact import prepare_exact
+    from app.assistance.recheck import independent_calculation
+    from app.assistance.checker import check
+    p=prepare_exact(source,operation=operation,variables=variables,domain=domain)
+    primary=check(p,units=[]);assert primary["status"]=="checked"
+    actual=independent_calculation(p,[])
+    assert actual["verdict"]=="confirmed" and actual["method"]==method,actual
+    assert actual["checked"]["claims"]==primary["claims"]
+
+
+@pytest.mark.parametrize("source,operation,variables,domain,method",_RECHECK_CASES[2:])
+def test_actual_new_independent_family_worker_api(client,classroom,monkeypatch,source,operation,variables,domain,method):
+    owner,room,*_=classroom;enabled(monkeypatch);base=payload(text=source)
+    base.update(operation=operation,variables=variables,domain=domain)
+    answer,lookup=checked(client,room,owner,base)
+    assert answer["outcome"]["status"]=="exact_checked"
+    revised,_=_api_ready(client,room,owner,recheck(base,answer,"calculation",teacher_comment="Check privately; my guess is not proof."),"recheck")
+    assert revised["revision"]["disposition"]=="unchanged" and revised["revision"]["method"]==method,revised
+    assert revised["outcome"]["status"]=="exact_checked" and any(method in r["engine_version"] for r in revised["outcome"]["receipts"])
+    assert call(client,room,owner,"status",lookup).json()["outcome"]=={"status":"stale"}
+
+
+@pytest.mark.parametrize("index,claim,field,bad",[
+    (2,0,"value","89/9"),(4,0,"relation","f'(x) = 7/(x-4)^2"),(4,0,"exclusions",[]),
+    (5,0,"exclusions",[]),(5,0,"relation","f(x) = x - 1"),
+    (6,0,"conditions",[]),(7,1,"classification","minimum"),(8,4,"endpoint_included",True),
+    (8,4,"bounded_extremum","maximum"),(8,0,"roots",[{"value":"-1","multiplicity":1}]),
+    (9,1,"classification","minimum"),(10,0,"set_kind","empty"),
+])
+def test_new_independent_families_reject_wrong_primary_even_without_prior_comparison(monkeypatch,index,claim,field,bad):
+    from app.assistance.exact import prepare_exact
+    from app.assistance.checker import check
+    from app.assistance import recheck as module
+    source,operation,variables,domain,_=_RECHECK_CASES[index]
+    p=prepare_exact(source,operation=operation,variables=variables,domain=domain)
+    actual=check(p,units=[]);assert actual["status"]=="checked"
+    wrong=deepcopy(actual);wrong["claims"][claim][field]=bad
+    monkeypatch.setattr(module,"check",lambda *args,**kwargs:wrong)
+    assert module.independent_calculation(p,[])=={"verdict":"disagreement","method":"none"}
+
+
+def test_while_ln_primary_checked_independent_method_remains_honest():
+    from app.assistance.exact import prepare_exact
+    from app.assistance.recheck import independent_calculation
+    from app.assistance.checker import check
+    p=prepare_exact("ln(x)",operation="differentiate",variables=["x"],domain=_REAL)
+    assert check(p,units=[])["status"]=="checked"
+    assert independent_calculation(p,[])=={"verdict":"unconfirmed","method":"none"}
+
+
+def test_independent_graph_rejects_primary_proposal_bridging_exact_hole_or_falsifying_point():
+    from app.assistance.exact import prepare_exact
+    from app.assistance.plot import build_plot,PlotError
+    from app.assistance.recheck import independent_graph
+    domain={"kind":"interval","variable":"x","lower":"-2","upper":"3","lower_closed":True,"upper_closed":True}
+    p=prepare_exact("y=(x^2-1)/(x-1)",operation="create_graph",variables=["x"],domain=domain)
+    actual=build_plot(p);assert actual["status"]=="plotted";independent_graph(p,actual)
+    bridge=deepcopy(actual);c=bridge["plot"]["curves"][0];c["restriction"]={"min":-2,"max":3};bridge["plot"]["curves"]=[c]
+    with pytest.raises(PlotError):independent_graph(p,bridge)
+    wrong=deepcopy(actual);hole=next(m for m in wrong["plot"]["markers"] if m["meaning"]=="hole");hole["y"]=2.1
+    with pytest.raises(PlotError):independent_graph(p,wrong)
+
+
+def test_pending_graph_recheck_blocks_old_answer_ticket_and_new_public_review_then_releases_on_success(client,classroom,monkeypatch):
+    from test_assistance_s8 import flags,joined,get_review,prep,confirm
+    from app.websocket.manager import room_manager
+    import asyncio,threading
+    owner,room,writer,*_=classroom;flags(monkeypatch);base=payload(text="x^2-5*x+6=0");base["operation"]="solve_and_graph"
+    executor=client.app.state.symbolic_executor;original=executor.submit;entered=threading.Event();release=threading.Event()
+    def held(raw,active,complete):
+        if raw["action"]!="recheck_graph":return original(raw,active,complete)
+        async def paused(result):
+            entered.set()
+            await asyncio.to_thread(release.wait,8)
+            await complete(result)
+        return original(raw,active,paused)
+    with joined(client,room,owner):
+        answer,_=checked(client,room,owner,base)
+        graph,_=_api_ready(client,room,owner,_preview(base,answer),"preview")
+        _,ticket=get_review(client,room,owner,base,answer,{"kind":"answer"})
+        other={**base,"request_id":uuid4().hex,"tab_scope":SCOPE_B}
+        independent,_=checked(client,room,owner,other)
+        monkeypatch.setattr(executor,"submit",held)
+        req=recheck(base,graph,"graph")
+        try:
+            started=call(client,room,owner,"recheck",req)
+            assert started.status_code==200 and started.json()["outcome"]["status"]=="pending"
+            assert entered.wait(5)
+            assert call(client,room,owner,"placement_preview",prep(base,answer,{"kind":"answer"})).status_code==409
+            assert call(client,room,owner,"place",confirm(base,answer,{"kind":"answer"},ticket)).status_code==409
+            assert call(client,room,writer,"place",confirm(base,answer,{"kind":"answer"},ticket)).status_code==403
+            # The existing one-pending-draft guard precedes the authority check;
+            # while it is active this endpoint returns busy, not a new preview.
+            assert call(client,room,owner,"preview",_preview(base,answer)).status_code==429
+            assert call(client,room,owner,"placement_preview",prep(other,independent,{"kind":"answer"})).status_code==200
+            assert not room_manager.get_equations(room["id"])
+        finally:release.set()
+        revised,_=_api_ready(client,room,owner,req,"recheck")
+        assert revised["revision"]["disposition"]=="unchanged"
+        assert call(client,room,owner,"placement_preview",prep(base,answer,{"kind":"answer"})).status_code==200
+        assert not room_manager.get_equations(room["id"])
+        commit=confirm(base,answer,{"kind":"answer"},ticket)
+        first=call(client,room,owner,"place",commit);assert first.status_code==200
+        assert call(client,room,owner,"place",commit).status_code==200 and len(room_manager.get_equations(room["id"]))==1
+
+
+def test_unsupported_graph_recheck_blocks_answer_publication_until_fresh_explicit_review(client,classroom,monkeypatch):
+    from test_assistance_s8 import flags,joined,get_review,prep,confirm
+    from app.websocket.manager import room_manager
+    owner,room,*_=classroom;flags(monkeypatch);base=payload(text="x^2-5*x+6=0");base["operation"]="solve_and_graph"
+    executor=client.app.state.symbolic_executor;original=executor.submit
+    def unsupported(raw,active,complete):
+        if raw["action"]!="recheck_graph":return original(raw,active,complete)
+        async def terminal(result):
+            result={**result,"proposal":{"status":"no_suitable_graph","reason":"unsupported_domain"}}
+            await complete(result)
+        return original(raw,active,terminal)
+    with joined(client,room,owner):
+        answer,_=checked(client,room,owner,base)
+        graph,_=_api_ready(client,room,owner,_preview(base,answer),"preview")
+        _,ticket=get_review(client,room,owner,base,answer,{"kind":"answer"})
+        monkeypatch.setattr(executor,"submit",unsupported)
+        revised,_=_api_ready(client,room,owner,recheck(base,graph,"graph"),"recheck")
+        assert revised["revision"]["disposition"]=="ambiguous" and revised["outcome"]["status"]=="no_suitable_graph"
+        assert call(client,room,owner,"placement_preview",prep(base,answer,{"kind":"answer"})).status_code==409
+        assert call(client,room,owner,"place",confirm(base,answer,{"kind":"answer"},ticket)).status_code==409
+        assert call(client,room,owner,"preview",_preview(base,answer)).status_code==409
+        assert not room_manager.get_equations(room["id"])
+        fresh={**base,"request_id":uuid4().hex,"input_revision":revised["input_revision"]+1,"source":{**base["source"],"source_version":2}}
+        new_answer,_=checked(client,room,owner,fresh)
+        assert call(client,room,owner,"placement_preview",prep(fresh,new_answer,{"kind":"answer"})).status_code==200
+        assert not room_manager.get_equations(room["id"])
+
+def test_cancelled_pending_graph_recheck_late_completion_never_releases_authority(client,classroom,monkeypatch):
+    from test_assistance_s8 import flags,joined,get_review,prep,confirm
+    from app.websocket.manager import room_manager
+    import asyncio,threading
+    owner,room,*_=classroom;flags(monkeypatch);base=payload(text="x^2-5*x+6=0");base["operation"]="solve_and_graph"
+    executor=client.app.state.symbolic_executor;original=executor.submit;entered=threading.Event();release=threading.Event();finished=threading.Event()
+    def held(raw,active,complete):
+        if raw["action"]!="recheck_graph":return original(raw,active,complete)
+        async def paused(result):
+            entered.set();await asyncio.to_thread(release.wait,8)
+            try:await complete(result)
+            finally:finished.set()
+        return original(raw,active,paused)
+    with joined(client,room,owner):
+        answer,_=checked(client,room,owner,base)
+        graph,_=_api_ready(client,room,owner,_preview(base,answer),"preview")
+        _,ticket=get_review(client,room,owner,base,answer,{"kind":"answer"})
+        monkeypatch.setattr(executor,"submit",held)
+        req=recheck(base,graph,"graph")
+        try:
+            started=call(client,room,owner,"recheck",req);assert started.status_code==200
+            receipt=started.json();assert entered.wait(5)
+            cancellation={"schema_version":1,"kind":"cancel","tab_scope":base["tab_scope"],**ref(receipt)}
+            assert call(client,room,owner,"cancel",cancellation).json()["outcome"]=={"status":"cancelled"}
+        finally:release.set()
+        assert finished.wait(5)
+        assert call(client,room,owner,"placement_preview",prep(base,answer,{"kind":"answer"})).status_code==409
+        assert call(client,room,owner,"place",confirm(base,answer,{"kind":"answer"},ticket)).status_code==409
+        assert not room_manager.get_equations(room["id"])
+
+
+
+def test_independent_derivative_graph_preserves_original_hole_on_both_series(client,classroom,monkeypatch):
+    owner,room,*_=classroom;enabled(monkeypatch)
+    base=payload(text="(x^2-1)/(x-1)")
+    base.update(operation="differentiate",variables=["x"],domain={"kind":"interval","variable":"x","lower":"-2","upper":"3","lower_closed":True,"upper_closed":True})
+    answer,_=checked(client,room,owner,base)
+    graph,_=_api_ready(client,room,owner,_preview(base,answer),"preview")
+    assert graph["outcome"]["status"]=="plot_only"
+    plot=graph["outcome"]["plot"]
+    assert {(m["x"],m["y"]) for m in plot["markers"] if m["meaning"]=="hole"}=={(1,2),(1,1)}
+    assert all(not c["restriction"]["min"]<=1<=c["restriction"]["max"] for c in plot["curves"])
+    checked_graph,_=_api_ready(client,room,owner,recheck(base,graph,"graph"),"recheck")
+    assert checked_graph["revision"]["disposition"]=="unchanged" and checked_graph["outcome"]["plot"]==plot

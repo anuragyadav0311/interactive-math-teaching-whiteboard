@@ -155,7 +155,7 @@ function invariants(v:unknown):boolean {
     if(Number(previous.input_revision)>=Number(v.input_revision)||previous.request_id===v.request_id)return false
     if(disposition==='pending'&&!['pending','cancelled','stale'].includes(status)||['disagreement','ambiguous'].includes(disposition)&&['exact_checked','plot_only','numerical_estimate'].includes(status))return false
     const details:Record<string,string[]>={pending:['awaiting_check'],unchanged:['reading_unchanged','agreed'],corrected:['reading_changed'],ambiguous:['complex_unsupported','no_independent_method','clarification','timeout','error'],disagreement:['contradiction']}
-    const methods:Record<string,string[]>={reading:['none','reading_comparison'],calculation:['none','polynomial_roots','polynomial_derivative','polynomial_identity'],graph:['none','native_graph']}
+    const methods:Record<string,string[]>={reading:['none','reading_comparison'],calculation:['none','polynomial_roots','polynomial_derivative','polynomial_identity','perfect_rational_value','rational_derivative','rational_identity','polynomial_critical_points'],graph:['none','native_graph']}
     if(!details[disposition]?.includes(String(review.detail))||!methods[String(review.reason)]?.includes(String(review.method))||review.detail==='agreed'&&review.method==='none'||['reading_changed','reading_unchanged'].includes(String(review.detail))&&review.method!=='reading_comparison')return false
   }
   if(v.status==='unresolved'&&(typeof v.reason!=='string'||!['undefined','domain_not_established','unsupported_set'].includes(v.reason)))return false

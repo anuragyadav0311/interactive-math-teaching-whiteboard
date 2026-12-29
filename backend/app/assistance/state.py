@@ -100,6 +100,9 @@ class _Record:
     intent_fingerprint: bytes = field(default=b"",repr=False)
     reading_fingerprint: bytes = field(default=b"",repr=False)
     plot_choice: str | None = None
+    # A failed/interrupted graph check cannot permit an old answer or sibling
+    # graph ticket. Only the exact successful recheck releases this authority.
+    placement_blocked_by_graph: DraftRef | None = None
 
 
 @dataclass(frozen=True)
@@ -341,11 +344,12 @@ class AssistanceStore:
                     else:
                         if not parent.uses_plot or previous.outcome.status!="plot_only" or parent.parent_ref is None or parent.plot_choice is None:raise conflict()
                         authority=self._find_locked(scope,parent.parent_ref)
+                        if authority.placement_blocked_by_graph is not None:raise conflict()
                         if authority.snapshot.outcome.status!=("reading_ready" if request.operation=="create_graph" else "exact_checked"):
                             raise conflict()
                         context=RecheckContext(self._copy(parent),False,self._copy(authority),parent.plot_choice)
             elif uses_plot:
-                if not isinstance(request,PreviewRequest) or parent is None or request.source.kind!="typed" or not parent.uses_exact:
+                if not isinstance(request,PreviewRequest) or parent is None or request.source.kind!="typed" or not parent.uses_exact or parent.placement_blocked_by_graph is not None:
                     raise conflict()
                 expected=ProposedReading(operation=request.operation,variables=request.variables,domain=request.domain,
                     assumptions=request.assumptions,units=request.units,evaluation_point=request.evaluation_point,
@@ -393,6 +397,11 @@ class AssistanceStore:
                                  created_at=created_at, expires_at=expires_at,
                                  outcome=Pending(status="pending"),revision=review)
             if context is not None:recheck_context.append(context)
+            if graph_recheck:
+                # Retain the authority for the independent graph worker only,
+                # fence all public effects through the exact same checked parent.
+                graph_authority=self._find_locked(scope,parent.parent_ref)
+                graph_authority.placement_blocked_by_graph=snap.target()
             if parent is not None and (not uses_plot or exact_recheck):
                 if exact_recheck and request.reason=="reading" and parent.parent_ref is not None:
                     # A corrected graph reading also invalidates the original
@@ -413,6 +422,8 @@ class AssistanceStore:
         parent=self._find_locked(scope,request.target)
         snapshot=parent.snapshot;outcome=snapshot.outcome
         graph=request.projection.kind=="graph"
+        if parent.placement_blocked_by_graph is not None:raise conflict()
+        if graph and parent.parent_ref is not None and self._find_locked(scope,parent.parent_ref).placement_blocked_by_graph is not None:raise conflict()
         if (not parent.uses_exact or snapshot.source_kind!="typed" or snapshot.source_version!=request.source_version or
             graph and (not flags.plot or not parent.uses_plot or outcome.status!="plot_only") or
             not graph and (not flags.checked or not parent.uses_checked or outcome.status!="exact_checked") or
@@ -610,6 +621,13 @@ class AssistanceStore:
                 except AssistanceError:return None
                 self._retire(authority,"stale")
                 record.parent_ref=None
+            if candidate.revision is not None and candidate.revision.reason=="graph" and candidate.revision.disposition=="unchanged" and candidate.outcome.status=="plot_only" and record.parent_ref is not None:
+                try:authority=self._find_locked(scope,record.parent_ref)
+                except AssistanceError:return None
+                if authority.placement_blocked_by_graph!=target:
+                    # A stale or cancelled completion never grants publication.
+                    return None
+                authority.placement_blocked_by_graph=None
             record.snapshot = candidate.model_copy(deep=True)
             return self._copy(record)
 

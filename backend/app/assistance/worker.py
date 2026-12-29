@@ -248,7 +248,10 @@ def main():
                     from app.assistance.recheck import independent_graph, RECHECK_VERSION
                     from app.assistance.plot import PlotError
                     try:independent_graph(problem,proposal)
-                    except (PlotError,ExactInputError,ValueError,KeyError,OverflowError):
+                    except PlotError as error:
+                        reason=error.args[0]
+                        proposal={"status":"no_suitable_graph","reason":reason if reason in ("unsupported_domain","unsupported_family","resource_limit") else "conflicting_checks"}
+                    except (ExactInputError,ValueError,KeyError,OverflowError):
                         proposal={"status":"no_suitable_graph","reason":"conflicting_checks"}
                 result={"status":"plot_complete","prepared":{"original":problem.original,"operation":problem.operation,
                     "variables":list(problem.variables),"domain":problem.domain,"evaluation_point":problem.evaluation_point,

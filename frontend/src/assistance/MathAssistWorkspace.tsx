@@ -77,6 +77,27 @@ function CheckedAnswer({outcome}:{outcome:ExactChecked|NumericalEstimate}){
     {outcome.status==='exact_checked'&&outcome.steps.length>0?<details className="assist-steps"><summary>Checked steps ({outcome.steps.length})</summary><ol>{outcome.steps.map((s,i)=><li key={i}><strong>{s.explanation}</strong><code>{s.before} → {s.after}</code></li>)}</ol></details>:null}
   </section>
 }
+type HistoricalResult={expiresAt:number;lines:string[]}
+function historicalResult(...snapshots:(DraftSnapshot|null)[]):HistoricalResult|null{
+  const lines:string[]=[];let expiresAt=Infinity
+  for(const snapshot of snapshots){
+    if(!snapshot)continue
+    const o=snapshot.outcome
+    if(o.status==='exact_checked'||o.status==='numerical_estimate'){
+      expiresAt=Math.min(expiresAt,Date.parse(snapshot.expires_at))
+      lines.push('Previous answer · '+o.reading.expressions.join('; '))
+      for(const c of o.claims){
+        const value=c.kind==='exact_relation'?c.relation:c.kind==='exact_value'?c.value:c.kind==='exact_set'?(c.set_kind==='empty'?'Empty set':c.set_kind==='all_allowed_reals'?'All allowed real values':c.roots.map(r=>r.value).join(', ')):c.kind==='critical_point'?'('+c.x+', '+c.y+') · '+c.classification:'≈ '+c.estimate.value
+        lines.push(value+(c.exclusions.length?' · Excluded: '+c.exclusions.join('; '):'')+(c.conditions?.length?' · Conditions: '+c.conditions.join('; '):''))
+      }
+    }else if(o.status==='plot_only'){
+      expiresAt=Math.min(expiresAt,Date.parse(snapshot.expires_at))
+      lines.push('Previous graph · '+o.plot.orientation+' · '+(o.plot.kind==='2d'?o.plot.expressions.join('; '):o.plot.expression))
+      if(o.plot.exclusions?.length)lines.push('Graph exclusions: '+o.plot.exclusions.join('; '))
+    }
+  }
+  return lines.length?{expiresAt,lines}:null
+}
 function DomainInputs({form,patch,complexCorrection=false}:{form:WorkspaceForm;patch:(patch:Partial<WorkspaceForm>)=>void;complexCorrection?:boolean}){
   const pair=(second=false)=><div className="assist-domain-pair">
     <label>{second?'Second lower bound':'Lower bound'}<input value={second?form.secondLower:form.lower} maxLength={512} onChange={e=>patch(second?{secondLower:e.target.value}:{lower:e.target.value})}/></label>
@@ -136,6 +157,7 @@ export default function MathAssistWorkspace(props:Props){
   const [teacherComment,setTeacherComment]=useState('')
   const [recheckInterrupted,setRecheckInterrupted]=useState(false)
   const reviewSubmitting=useRef(false)
+  const [historical,setHistorical]=useState<HistoricalResult|null>(null)
   const [history,setHistory]=useState<{job:string;revision:number;review:RevisionReview;original?:string;edited?:string}[]>([])
   const [choice,setChoice]=useState<'residual'|'two_curves'>('residual')
   const [message,setMessage]=useState('')
@@ -152,7 +174,7 @@ export default function MathAssistWorkspace(props:Props){
   const currentProps=useRef(props)
   useEffect(()=>{currentProps.current=props},[props])
   const retire=()=>{
-    cancelGraphReveal();++generation.current;jobs.retire();reviewSubmitting.current=false;setRecheckInterrupted(false);setPhase('idle');setPrepared(null);setAnswer(null);setPlot(null);setMessage('');setExpired(false);setCorrection(null);setHistory([]);setTeacherComment('')
+    cancelGraphReveal();++generation.current;jobs.retire();reviewSubmitting.current=false;setRecheckInterrupted(false);setPhase('idle');setPrepared(null);setAnswer(null);setPlot(null);setMessage('');setExpired(false);setCorrection(null);setHistory([]);setHistorical(null);setTeacherComment('')
   }
   const isSourceCurrent=()=>detachedRef.current||sourceStillCurrent(selection,api,currentProps.current.readEquations())
   const localCurrent=()=>!closed.current&&!staleRef.current&&isSessionCurrent(sessionGeneration)&&isSourceCurrent()
@@ -188,11 +210,11 @@ export default function MathAssistWorkspace(props:Props){
       .catch(()=>{if(active&&selection.items.length)staleHandler.current()})
     return ()=>{active=false}
   },[selection])
-  const expiry=Math.min(...[prepared?.snapshot,answer,plot,correction?.target].filter((s):s is DraftSnapshot=>Boolean(s)).map(s=>Date.parse(s.expires_at)))
+  const expiry=Math.min(historical?.expiresAt??Infinity,...[prepared?.snapshot,answer,plot,correction?.target].filter((s):s is DraftSnapshot=>Boolean(s)).map(s=>Date.parse(s.expires_at)))
   useEffect(()=>{
     if(!Number.isFinite(expiry))return
     const check=()=>{
-      if(Date.now()>=expiry){cancelGraphReveal();++generation.current;jobs.retire();reviewSubmitting.current=false;setRecheckInterrupted(false);setPrepared(null);setAnswer(null);setPlot(null);setPhase('idle');setExpired(true);setCorrection(null);setHistory([]);setTeacherComment('')}
+      if(Date.now()>=expiry){cancelGraphReveal();++generation.current;jobs.retire();reviewSubmitting.current=false;setRecheckInterrupted(false);setPrepared(null);setAnswer(null);setPlot(null);setPhase('idle');setExpired(true);setCorrection(null);setHistory([]);setHistorical(null);setTeacherComment('')}
     }
     const timer=setTimeout(check,Math.max(0,expiry-Date.now()))
     document.addEventListener('visibilitychange',check);window.addEventListener('focus',check)
@@ -226,7 +248,7 @@ export default function MathAssistWorkspace(props:Props){
     // The previous result immediately disappears from this workspace. Keep its
     // exact private authority only until the next admitted revision atomically
     // retires it server-side; no shared object is ever edited here.
-    cancelGraphReveal();++generation.current;jobs.advance();setCorrection({target,original:{...form},request:prepared.request});setPrepared(null);setAnswer(null);setPlot(null);setMessage('');setExpired(false)
+    setHistorical(historicalResult(answer,plot)??historical);cancelGraphReveal();++generation.current;jobs.advance();setCorrection({target,original:{...form},request:prepared.request});setPrepared(null);setAnswer(null);setPlot(null);setMessage('');setExpired(false)
     requestAnimationFrame(()=>textarea.current?.focus());return true
   }
   const patch=(next:Partial<WorkspaceForm>)=>{
@@ -300,7 +322,7 @@ export default function MathAssistWorkspace(props:Props){
   const recheck=async(reason:'calculation'|'graph')=>{
     const target=reason==='calculation'?answer:plot
     if(!capabilities.recheck||!prepared||!target||phase!=='idle'||reviewSubmitting.current||recheckInterrupted||!valid())return
-    cancelGraphReveal();reviewSubmitting.current=true
+    setHistorical(historicalResult(answer,plot)??historical);cancelGraphReveal();reviewSubmitting.current=true
     const base=prepared.request,v=++revision.current,g=++generation.current
     jobs.advance();setMessage('');setExpired(false)
     if(reason==='calculation'){setAnswer(null);setPlot(null)}else setPlot(null)
@@ -309,10 +331,17 @@ export default function MathAssistWorkspace(props:Props){
       const work:RecheckRequest={...base,kind:'recheck',input_revision:v,request_id:createPrivateTabScope().slice(0,32),target:draftRef(target),reason,teacher_comment:teacherComment.trim()||null}
       const snapshot=await jobs.run(work,()=>current(g))
       if(snapshot&&current(g)){
+        if(snapshot.outcome.status==='cancelled'||snapshot.outcome.status==='stale'){
+          // A server-side retirement can retain an earlier pending revision
+          // disposition. Neither that receipt nor its old parent is current.
+          setRecheckInterrupted(true);setAnswer(null);setPlot(null)
+          setMessage('The private recheck was retired. Start a new private review; the prior result is not current.')
+          return
+        }
         rememberRevision(snapshot);setTeacherComment('')
         if(reason==='calculation'){
           setAnswer(snapshot);setPrepared(p=>p&&({...p,request:{...p.request,input_revision:v}}))
-        }else{setPlot(snapshot);if(snapshot.revision?.disposition==='disagreement')setAnswer(null)}
+        }else{setPlot(snapshot);if(snapshot.revision?.disposition!=='unchanged'||snapshot.outcome.status!=='plot_only')setAnswer(null)}
       }else if(!isSourceCurrent()&&!closed.current)markStale()
     }catch(error){if(current(g)){setRecheckInterrupted(true);setAnswer(null);setPlot(null);setMessage(requestFailure(error,'The private recheck did not finish. Start a new private review; the prior result is no longer shown as current.'))}}
     finally{if(current(g)){reviewSubmitting.current=false;setPhase('idle')}}
@@ -476,29 +505,30 @@ export default function MathAssistWorkspace(props:Props){
             <button className="workspace-inspector-action" disabled={busy&&Boolean(capabilities.recheck)||recheckInterrupted} onClick={()=>{if(!startCorrection()){retire();requestAnimationFrame(()=>textarea.current?.focus())}}}>Edit / back</button>
           </div>
         </>:<OutcomeNotice snapshot={prepared.snapshot}/>:null}
-        {answer?goodAnswer&&(answer.outcome.status==='exact_checked'||answer.outcome.status==='numerical_estimate')?<CheckedAnswer outcome={answer.outcome}/>:<>
+        {answer&&phase!=='recheck_graph'?goodAnswer&&(answer.outcome.status==='exact_checked'||answer.outcome.status==='numerical_estimate')?<CheckedAnswer outcome={answer.outcome}/>:<>
           <OutcomeNotice snapshot={answer}/>{!capabilities.recheck?<button className="workspace-inspector-action" disabled={busy} onClick={e=>void confirm(e.currentTarget)}>Retry calculation</button>:null}
         </>:null}
         {plot?plot.outcome.status==='plot_only'?<Suspense fallback={<p role="status">Loading native preview…</p>}><Plot snapshot={plot} navigate onRevealNativeScene={target=>graphReveal.current?.reveal(plot.job_id,target)}/></Suspense>:<OutcomeNotice snapshot={plot}/>:null}
         {capabilities.plot&&prepared?.snapshot.outcome.status==='reading_ready'&&!busy&&!correction&&!graphRecheckFailed&&!recheckInterrupted&&(plot?.outcome.status!=='plot_only')&&
           (calculusPlotLabel||form.operation==='create_graph'&&(plot||message)||form.operation==='solve_and_graph'&&answer?.outcome.status==='exact_checked')?
           <button className="workspace-inspector-action" onClick={e=>{if(!valid()||prepared.snapshot.outcome.status!=='reading_ready')return;const g=generation.current;void doPlot(prepared.request,prepared.request.operation==='create_graph'?prepared.snapshot:answer!,prepared.snapshot.outcome.reading,g,beginGraphReveal(e.currentTarget,g))}}>{calculusPlotLabel&&!(plot||message)?calculusPlotLabel:'Retry graph preview'}</button>:null}
-        {capabilities.place&&!busy&&!correction&&!recheckInterrupted&&prepared&&(!selection.items.length||detached||digests)&&
+        {capabilities.place&&!busy&&!correction&&!recheckInterrupted&&!graphRecheckFailed&&prepared&&(!selection.items.length||detached||digests)&&
           (answer?.outcome.status==='exact_checked'||plot?.outcome.status==='plot_only')?<PublicPlacement
             key={[answer?.job_id,plot?.job_id,scope].join(':')} roomId={roomId} scope={scope} sessionGeneration={sessionGeneration}
             answer={answer} plot={plot} sourceRefs={detached?[]:ordered.filter(i=>included.includes(i)).map(i=>({kind:selection.items[i].kind,object_id:selection.items[i].id,object_version:selection.items[i].version,source_digest:digests![i]}))}
             position={props.placementLocation} track={props.trackPlacement} isCurrent={(()=>{const g=generation.current;return()=>current(g)})()}/>:null}
         {capabilities.recheck&&currentReview&&!recheckInterrupted?<RevisionNotice review={currentReview}/>:null}
-        {recheckInterrupted?<button className="workspace-inspector-action is-primary" onClick={()=>{retire();requestAnimationFrame(()=>textarea.current?.focus())}}>Start new private review</button>:null}
+        {(recheckInterrupted||!busy&&!correction&&currentReview&&['ambiguous','disagreement'].includes(currentReview.disposition))?<button className="workspace-inspector-action is-primary" onClick={()=>{retire();requestAnimationFrame(()=>textarea.current?.focus())}}>Start new private review</button>:null}
         {capabilities.recheck&&!busy&&!correction&&!recheckInterrupted&&latestSnapshot()?<section className="assist-reading" aria-label="Private recheck options">
-          <h3>Review or recheck</h3><p className="workspace-inspector-note">Rechecking creates a new private revision. A disagreement or unsupported calculation is unconfirmed; no classroom object changes.</p>
+          <h3>Review or recheck</h3><p className="workspace-inspector-note">Choose a separate private source, calculation or graph check. A disagreement or unsupported check is unconfirmed; no classroom object changes or publication.</p>
           <label>Teacher comment (optional)<textarea value={teacherComment} onChange={e=>setTeacherComment(e.target.value)} maxLength={160} rows={2}/></label>
-          <div className="assist-actions">
-            <button className="workspace-inspector-action" onClick={startCorrection}>Correct reading</button>
-            {calculationRecheckAllowed?<button className="workspace-inspector-action" onClick={()=>void recheck('calculation')}>Recheck calculation</button>:null}
-            {plot?.outcome.status==='plot_only'?<button className="workspace-inspector-action" onClick={()=>void recheck('graph')}>Recheck graph</button>:null}
+          <p className="workspace-inspector-note">Your comment is a private note, never an instruction that can override mathematical evidence.</p><div className="assist-actions">
+            <button className="workspace-inspector-action" onClick={startCorrection}>Check my reading</button>
+            {calculationRecheckAllowed?<button className="workspace-inspector-action" onClick={()=>void recheck('calculation')}>Check calculation</button>:null}
+            {plot?.outcome.status==='plot_only'?<button className="workspace-inspector-action" onClick={()=>void recheck('graph')}>Check graph</button>:null}
           </div>
         </section>:null}
+        {capabilities.recheck&&historical?<details className="assist-reading" aria-label="Previous private result, historical only"><summary>Previous result (historical only)</summary><p className="workspace-inspector-note">Superseded private evidence for comparison. This is not the current answer or graph and cannot be shared.</p><ul>{historical.lines.map((line,i)=><li key={i}>{line}</li>)}</ul></details>:null}
         {capabilities.recheck&&history.length?<details className="assist-reading assist-revision-history"><summary>Private revision history ({history.length})</summary><ol>
           {history.map(item=><li key={item.job}><small>Revision {item.revision} · {item.review.reason}</small><RevisionNotice review={item.review}/>{item.original!==undefined&&item.edited!==undefined?<details><summary>Reading changes</summary><ReadingDifference original={item.original} edited={item.edited}/></details>:null}</li>)}
         </ol></details>:null}

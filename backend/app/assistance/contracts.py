@@ -855,7 +855,7 @@ class RevisionReview(StrictModel):
     previous: DraftRef
     reason: Literal["reading", "calculation", "graph"]
     disposition: Literal["pending", "unchanged", "corrected", "ambiguous", "disagreement"]
-    method: Literal["reading_comparison", "polynomial_roots", "polynomial_derivative", "polynomial_identity", "native_graph", "none"]
+    method: Literal["reading_comparison", "polynomial_roots", "polynomial_derivative", "polynomial_identity", "perfect_rational_value", "rational_derivative", "rational_identity", "polynomial_critical_points", "native_graph", "none"]
     detail: Literal["awaiting_check", "reading_changed", "reading_unchanged", "complex_unsupported", "no_independent_method", "agreed", "contradiction", "clarification", "timeout", "error"]
     teacher_comment: ShortText | None = None
     provider_attempts: Literal[0] = 0
@@ -873,7 +873,7 @@ class RevisionReview(StrictModel):
                  "corrected":{"reading_changed"},"ambiguous":{"complex_unsupported","no_independent_method","clarification","timeout","error"},
                  "disagreement":{"contradiction"}}
         if self.detail not in allowed[self.disposition]:raise ValueError("Invalid revision outcome.")
-        if self.reason=="reading" and self.method not in ("none","reading_comparison") or self.reason=="graph" and self.method not in ("none","native_graph") or self.reason=="calculation" and self.method not in ("none","polynomial_roots","polynomial_derivative","polynomial_identity"):
+        if self.reason=="reading" and self.method not in ("none","reading_comparison") or self.reason=="graph" and self.method not in ("none","native_graph") or self.reason=="calculation" and self.method not in ("none","polynomial_roots","polynomial_derivative","polynomial_identity","perfect_rational_value","rational_derivative","rational_identity","polynomial_critical_points"):
             raise ValueError("Revision method does not match its reason.")
         if self.detail=="agreed" and self.method=="none" or self.detail in ("reading_changed","reading_unchanged") and self.method!="reading_comparison":raise ValueError("Independent evidence is missing.")
         return self
