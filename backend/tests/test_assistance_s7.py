@@ -122,7 +122,7 @@ def test_actual_independent_methods_and_honest_unconfirmed(client,classroom,monk
     else:
         assert review['method']==expected_method and review['disposition']=='unchanged'
         assert candidate['outcome']['status']=='exact_checked'
-        assert any('inkplot-independent-recheck-s7-v3' in receipt['engine_version'] for receipt in candidate['outcome']['receipts'])
+        assert any('inkplot-independent-recheck-s7-v4' in receipt['engine_version'] for receipt in candidate['outcome']['receipts'])
 
 
 def test_actual_independent_recheck_detects_corrupt_prior_claim_and_duplicate_does_not_submit(client,classroom,monkeypatch):
@@ -443,3 +443,46 @@ def test_independent_derivative_graph_preserves_original_hole_on_both_series(cli
     assert all(not c["restriction"]["min"]<=1<=c["restriction"]["max"] for c in plot["curves"])
     checked_graph,_=_api_ready(client,room,owner,recheck(base,graph,"graph"),"recheck")
     assert checked_graph["revision"]["disposition"]=="unchanged" and checked_graph["outcome"]["plot"]==plot
+
+# P14 first frozen candidate uncovered a supported quotient derivative whose
+# primary's equivalent checked RHS still has a repeated linear denominator.
+@pytest.mark.parametrize("source,expected",[
+    ("(x^2+5)/(x-2)^2",{"x != 2"}),
+    ("x/(x^2-9)",{"x != -3","x != 3"}),
+])
+def test_p14_repeated_guard_independent_quotient(source,expected):
+    from app.assistance.exact import prepare_exact
+    from app.assistance.checker import check
+    from app.assistance.recheck import independent_calculation
+    p=prepare_exact(source,operation="differentiate",variables=["x"],domain=_REAL)
+    original=check(p,units=[])
+    assert original["status"]=="checked" and set(original["claims"][0]["exclusions"])==expected
+    actual=independent_calculation(p,[])
+    assert actual["verdict"]=="confirmed" and actual["method"]=="rational_derivative",actual
+    assert actual["checked"]["claims"]==original["claims"]
+
+@pytest.mark.parametrize("field,value",[
+    ("exclusions",[]),
+    ("exclusions",["x != 2","x != 1"]),
+    ("relation","f'(x) = (4*x+10)/(x-2)^3"),
+    ("relation","f'(x) = ((x-1)*(-4*x-10))/((x-1)*(x-2)^3)"),
+])
+def test_p14_repeated_guard_rejects_false_calculation_or_new_hole(monkeypatch,field,value):
+    from app.assistance.exact import prepare_exact
+    from app.assistance.checker import check
+    from app.assistance import recheck as module
+    p=prepare_exact("(x^2+5)/(x-2)^2",operation="differentiate",variables=["x"],domain=_REAL)
+    original=check(p,units=[]);assert original["status"]=="checked"
+    changed=deepcopy(original);changed["claims"][0][field]=value
+    monkeypatch.setattr(module,"check",lambda *args,**kwargs:changed)
+    assert module.independent_calculation(p,[])=={"verdict":"disagreement","method":"none"}
+
+def test_p14_repeated_guard_still_refuses_three_distinct_roots():
+    from app.assistance.exact import _parse_side
+    from app.assistance.recheck import IndependentRational
+    from app.assistance.rational import FamilyError
+    engine=IndependentRational()
+    expression=_parse_side("1/((x-1)^2*(x+2)*(x-4))",0,("x",)).tree
+    form=engine.rational(expression,"x")
+    with pytest.raises(FamilyError):
+        engine.excluded_roots(form)

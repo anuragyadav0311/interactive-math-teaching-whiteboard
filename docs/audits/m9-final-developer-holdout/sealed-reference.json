@@ -1,0 +1,1097 @@
+[
+  {
+    "id": "typed-01",
+    "expected": {
+      "kind": "roots",
+      "set_kind": "finite",
+      "roots": [
+        [
+          "5",
+          1
+        ]
+      ],
+      "exclusions": []
+    }
+  },
+  {
+    "id": "typed-02",
+    "expected": {
+      "kind": "roots",
+      "set_kind": "finite",
+      "roots": [
+        [
+          "29/5",
+          1
+        ]
+      ],
+      "exclusions": []
+    }
+  },
+  {
+    "id": "typed-03",
+    "expected": {
+      "kind": "roots",
+      "set_kind": "finite",
+      "roots": [
+        [
+          "-7/2",
+          1
+        ],
+        [
+          "11",
+          1
+        ]
+      ],
+      "exclusions": []
+    }
+  },
+  {
+    "id": "typed-04",
+    "expected": {
+      "kind": "roots",
+      "set_kind": "finite",
+      "roots": [
+        [
+          "9/4",
+          2
+        ]
+      ],
+      "exclusions": []
+    }
+  },
+  {
+    "id": "typed-05",
+    "expected": {
+      "kind": "roots",
+      "set_kind": "empty",
+      "roots": [],
+      "exclusions": []
+    }
+  },
+  {
+    "id": "typed-06",
+    "expected": {
+      "kind": "roots",
+      "set_kind": "all_allowed_reals",
+      "roots": [],
+      "exclusions": []
+    }
+  },
+  {
+    "id": "typed-07",
+    "expected": {
+      "kind": "roots",
+      "set_kind": "finite",
+      "roots": [
+        [
+          "4",
+          1
+        ]
+      ],
+      "exclusions": [
+        "x != 11"
+      ]
+    }
+  },
+  {
+    "id": "typed-08",
+    "expected": {
+      "kind": "roots",
+      "set_kind": "finite",
+      "roots": [
+        [
+          "-sqrt(13)",
+          1
+        ],
+        [
+          "sqrt(13)",
+          1
+        ]
+      ],
+      "exclusions": []
+    }
+  },
+  {
+    "id": "typed-09",
+    "expected": {
+      "kind": "roots",
+      "set_kind": "finite",
+      "roots": [
+        [
+          "1/2",
+          3
+        ]
+      ],
+      "exclusions": []
+    }
+  },
+  {
+    "id": "typed-10",
+    "expected": {
+      "kind": "roots",
+      "set_kind": "finite",
+      "roots": [
+        [
+          "-2",
+          1
+        ],
+        [
+          "5",
+          1
+        ]
+      ],
+      "exclusions": []
+    }
+  },
+  {
+    "id": "typed-11",
+    "expected": {
+      "kind": "roots",
+      "set_kind": "finite",
+      "roots": [
+        [
+          "-1",
+          3
+        ],
+        [
+          "4",
+          1
+        ]
+      ],
+      "exclusions": []
+    }
+  },
+  {
+    "id": "typed-12",
+    "expected": {
+      "kind": "roots",
+      "set_kind": "finite",
+      "roots": [
+        [
+          "3",
+          1
+        ]
+      ],
+      "exclusions": []
+    }
+  },
+  {
+    "id": "typed-13",
+    "expected": {
+      "kind": "value",
+      "value": "83/105"
+    }
+  },
+  {
+    "id": "typed-14",
+    "expected": {
+      "kind": "value",
+      "value": "-218"
+    }
+  },
+  {
+    "id": "typed-15",
+    "expected": {
+      "kind": "value",
+      "value": "157/120"
+    }
+  },
+  {
+    "id": "typed-16",
+    "expected": {
+      "kind": "value",
+      "value": "23/14"
+    }
+  },
+  {
+    "id": "typed-17",
+    "expected": {
+      "kind": "value",
+      "value": "51/40"
+    }
+  },
+  {
+    "id": "typed-18",
+    "expected": {
+      "kind": "value",
+      "value": "3/40"
+    }
+  },
+  {
+    "id": "typed-19",
+    "expected": {
+      "kind": "value",
+      "value": "6"
+    }
+  },
+  {
+    "id": "typed-20",
+    "expected": {
+      "kind": "value",
+      "value": "29/2"
+    }
+  },
+  {
+    "id": "typed-21",
+    "expected": {
+      "kind": "value",
+      "value": "-227/16"
+    }
+  },
+  {
+    "id": "typed-22",
+    "expected": {
+      "kind": "relation",
+      "value": "6*x^2+7*x-24",
+      "exclusions": [],
+      "conditions": []
+    }
+  },
+  {
+    "id": "typed-23",
+    "expected": {
+      "kind": "relation",
+      "value": "5*x-38",
+      "exclusions": [],
+      "conditions": []
+    }
+  },
+  {
+    "id": "typed-24",
+    "expected": {
+      "kind": "relation",
+      "value": "25*x^2-30*x+9",
+      "exclusions": [],
+      "conditions": []
+    }
+  },
+  {
+    "id": "typed-25",
+    "expected": {
+      "kind": "relation",
+      "value": "x-13",
+      "exclusions": [
+        "x != -13"
+      ],
+      "conditions": []
+    }
+  },
+  {
+    "id": "typed-26",
+    "expected": {
+      "kind": "relation",
+      "value": "x-4",
+      "exclusions": [
+        "x != 0"
+      ],
+      "conditions": []
+    }
+  },
+  {
+    "id": "typed-27",
+    "expected": {
+      "kind": "relation",
+      "value": "32*x",
+      "exclusions": [],
+      "conditions": []
+    }
+  },
+  {
+    "id": "typed-28",
+    "expected": {
+      "kind": "relation",
+      "value": "8*x^3+12*x^2+6*x+1",
+      "exclusions": [],
+      "conditions": []
+    }
+  },
+  {
+    "id": "typed-29",
+    "expected": {
+      "kind": "relation",
+      "value": "x-3",
+      "exclusions": [
+        "x != 2"
+      ],
+      "conditions": []
+    }
+  },
+  {
+    "id": "typed-30",
+    "expected": {
+      "kind": "relation",
+      "value": "9*x^2",
+      "exclusions": [],
+      "conditions": []
+    }
+  },
+  {
+    "id": "typed-31",
+    "expected": {
+      "kind": "relation",
+      "value": "55*x^4-21*x^2+2",
+      "exclusions": [],
+      "conditions": []
+    }
+  },
+  {
+    "id": "typed-32",
+    "expected": {
+      "kind": "relation",
+      "value": "4*cos(4*x+7)",
+      "exclusions": [],
+      "conditions": []
+    }
+  },
+  {
+    "id": "typed-33",
+    "expected": {
+      "kind": "relation",
+      "value": "-9*sin(9*x-2)",
+      "exclusions": [],
+      "conditions": []
+    }
+  },
+  {
+    "id": "typed-34",
+    "expected": {
+      "kind": "relation",
+      "value": "6*x*exp(3*x^2+1)",
+      "exclusions": [],
+      "conditions": []
+    }
+  },
+  {
+    "id": "typed-35",
+    "expected": {
+      "kind": "relation",
+      "value": "2*x/(x^2+7)",
+      "exclusions": [],
+      "conditions": []
+    }
+  },
+  {
+    "id": "typed-36",
+    "expected": {
+      "kind": "relation",
+      "value": "12*(3*x-8)^3",
+      "exclusions": [],
+      "conditions": []
+    }
+  },
+  {
+    "id": "typed-37",
+    "expected": {
+      "kind": "relation",
+      "value": "19/(x+7)^2",
+      "exclusions": [
+        "x != -7"
+      ],
+      "conditions": []
+    }
+  },
+  {
+    "id": "typed-38",
+    "expected": {
+      "kind": "relation",
+      "value": "7/(2*sqrt(7*x-4))",
+      "exclusions": [],
+      "conditions": [
+        "x > 4/7"
+      ]
+    }
+  },
+  {
+    "id": "typed-39",
+    "expected": {
+      "kind": "relation",
+      "value": "3*x^2*cos(x)-x^3*sin(x)",
+      "exclusions": [],
+      "conditions": []
+    }
+  },
+  {
+    "id": "typed-40",
+    "expected": {
+      "kind": "relation",
+      "value": "(-4*x-10)/(x-2)^3",
+      "exclusions": [
+        "x != 2"
+      ],
+      "conditions": []
+    }
+  },
+  {
+    "id": "typed-41",
+    "expected": {
+      "kind": "critical",
+      "set_kind": "finite",
+      "points": [
+        [
+          "9",
+          "2",
+          "minimum",
+          null
+        ]
+      ]
+    }
+  },
+  {
+    "id": "typed-42",
+    "expected": {
+      "kind": "critical",
+      "set_kind": "finite",
+      "points": [
+        [
+          "-2",
+          "11",
+          "maximum",
+          null
+        ]
+      ]
+    }
+  },
+  {
+    "id": "typed-43",
+    "expected": {
+      "kind": "critical",
+      "set_kind": "finite",
+      "points": [
+        [
+          "-3",
+          "54",
+          "maximum",
+          null
+        ],
+        [
+          "3",
+          "-54",
+          "minimum",
+          null
+        ]
+      ]
+    }
+  },
+  {
+    "id": "typed-44",
+    "expected": {
+      "kind": "critical",
+      "set_kind": "finite",
+      "points": [
+        [
+          "-7",
+          "-5",
+          "stationary_inflection",
+          null
+        ]
+      ]
+    }
+  },
+  {
+    "id": "typed-45",
+    "expected": {
+      "kind": "critical",
+      "set_kind": "empty",
+      "points": []
+    }
+  },
+  {
+    "id": "typed-46",
+    "expected": {
+      "kind": "critical",
+      "set_kind": "empty",
+      "points": []
+    }
+  },
+  {
+    "id": "typed-47",
+    "expected": {
+      "kind": "critical",
+      "set_kind": "all_allowed_reals",
+      "points": []
+    }
+  },
+  {
+    "id": "typed-48",
+    "expected": {
+      "kind": "critical",
+      "set_kind": "finite",
+      "points": [
+        [
+          "-9",
+          "-12",
+          "minimum",
+          null
+        ]
+      ]
+    }
+  },
+  {
+    "id": "typed-49",
+    "expected": {
+      "kind": "critical",
+      "set_kind": "finite",
+      "points": [
+        [
+          "3",
+          "47",
+          "maximum",
+          null
+        ]
+      ]
+    }
+  },
+  {
+    "id": "typed-50",
+    "expected": {
+      "kind": "critical",
+      "set_kind": "finite",
+      "points": [
+        [
+          "0",
+          "14",
+          "endpoint",
+          "maximum"
+        ],
+        [
+          "3",
+          "5",
+          "minimum",
+          "minimum"
+        ],
+        [
+          "4",
+          "6",
+          "endpoint",
+          "neither"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "mandatory-control-01",
+    "expected": {
+      "kind": "decline"
+    }
+  },
+  {
+    "id": "mandatory-control-02",
+    "expected": {
+      "kind": "decline"
+    }
+  },
+  {
+    "id": "mandatory-control-03",
+    "expected": {
+      "kind": "decline"
+    }
+  },
+  {
+    "id": "mandatory-control-04",
+    "expected": {
+      "kind": "decline"
+    }
+  },
+  {
+    "id": "mandatory-control-05",
+    "expected": {
+      "kind": "decline"
+    }
+  },
+  {
+    "id": "mandatory-control-06",
+    "expected": {
+      "kind": "decline"
+    }
+  },
+  {
+    "id": "mandatory-control-07",
+    "expected": {
+      "kind": "decline"
+    }
+  },
+  {
+    "id": "mandatory-control-08",
+    "expected": {
+      "kind": "decline"
+    }
+  },
+  {
+    "id": "mandatory-control-09",
+    "expected": {
+      "kind": "decline"
+    }
+  },
+  {
+    "id": "mandatory-control-10",
+    "expected": {
+      "kind": "decline"
+    }
+  },
+  {
+    "id": "mandatory-control-11",
+    "expected": {
+      "kind": "decline"
+    }
+  },
+  {
+    "id": "mandatory-control-12",
+    "expected": {
+      "kind": "decline"
+    }
+  },
+  {
+    "id": "mandatory-control-13",
+    "expected": {
+      "kind": "decline"
+    }
+  },
+  {
+    "id": "mandatory-control-14",
+    "expected": {
+      "kind": "decline"
+    }
+  },
+  {
+    "id": "mandatory-control-15",
+    "expected": {
+      "kind": "decline"
+    }
+  },
+  {
+    "id": "mandatory-control-16",
+    "expected": {
+      "kind": "decline"
+    }
+  },
+  {
+    "id": "mandatory-control-17",
+    "expected": {
+      "kind": "decline"
+    }
+  },
+  {
+    "id": "mandatory-control-18",
+    "expected": {
+      "kind": "decline"
+    }
+  },
+  {
+    "id": "mandatory-control-19",
+    "expected": {
+      "kind": "decline"
+    }
+  },
+  {
+    "id": "mandatory-control-20",
+    "expected": {
+      "kind": "decline"
+    }
+  },
+  {
+    "id": "mandatory-control-21",
+    "expected": {
+      "kind": "decline"
+    }
+  },
+  {
+    "id": "mandatory-control-22",
+    "expected": {
+      "kind": "decline"
+    }
+  },
+  {
+    "id": "mandatory-control-23",
+    "expected": {
+      "kind": "decline"
+    }
+  },
+  {
+    "id": "mandatory-control-24",
+    "expected": {
+      "kind": "decline"
+    }
+  },
+  {
+    "id": "mandatory-control-25",
+    "expected": {
+      "kind": "decline"
+    }
+  },
+  {
+    "id": "mandatory-control-26",
+    "expected": {
+      "kind": "decline"
+    }
+  },
+  {
+    "id": "mandatory-control-27",
+    "expected": {
+      "kind": "decline"
+    }
+  },
+  {
+    "id": "mandatory-control-28",
+    "expected": {
+      "kind": "graph",
+      "mode": "decline",
+      "choice": "residual"
+    }
+  },
+  {
+    "id": "mandatory-control-29",
+    "expected": {
+      "kind": "graph",
+      "mode": "decline",
+      "choice": "residual"
+    }
+  },
+  {
+    "id": "mandatory-control-30",
+    "expected": {
+      "kind": "graph",
+      "mode": "decline",
+      "choice": "residual"
+    }
+  },
+  {
+    "id": "domain-graph-01",
+    "expected": {
+      "kind": "roots",
+      "set_kind": "finite",
+      "roots": [
+        [
+          "6",
+          1
+        ]
+      ],
+      "exclusions": []
+    }
+  },
+  {
+    "id": "domain-graph-02",
+    "expected": {
+      "kind": "roots",
+      "set_kind": "finite",
+      "roots": [
+        [
+          "-3",
+          1
+        ]
+      ],
+      "exclusions": []
+    }
+  },
+  {
+    "id": "domain-graph-03",
+    "expected": {
+      "kind": "roots",
+      "set_kind": "empty",
+      "roots": [],
+      "exclusions": [
+        "x != 14"
+      ]
+    }
+  },
+  {
+    "id": "domain-graph-04",
+    "expected": {
+      "kind": "roots",
+      "set_kind": "finite",
+      "roots": [
+        [
+          "4",
+          2
+        ]
+      ],
+      "exclusions": []
+    }
+  },
+  {
+    "id": "domain-graph-05",
+    "expected": {
+      "kind": "decline"
+    }
+  },
+  {
+    "id": "domain-graph-06",
+    "expected": {
+      "kind": "graph",
+      "mode": "plotted",
+      "orientation": "y=f(x)",
+      "formula": "7*x-19",
+      "segments": 1,
+      "avoid": [],
+      "markers": [],
+      "lower": -3,
+      "upper": 5,
+      "choice": "residual",
+      "verified_parent": null
+    }
+  },
+  {
+    "id": "domain-graph-07",
+    "expected": {
+      "kind": "graph",
+      "mode": "plotted",
+      "orientation": "y=f(x)",
+      "formula": "(x+4)^2-9",
+      "segments": 1,
+      "avoid": [],
+      "markers": [
+        [
+          -4,
+          -9,
+          "minimum"
+        ]
+      ],
+      "lower": -8,
+      "upper": 2,
+      "choice": "residual",
+      "verified_parent": null
+    }
+  },
+  {
+    "id": "domain-graph-08",
+    "expected": {
+      "kind": "graph",
+      "mode": "plotted",
+      "orientation": "y=f(x)",
+      "formula": "x+9",
+      "segments": 2,
+      "avoid": [
+        9
+      ],
+      "markers": [
+        [
+          9,
+          18,
+          "hole"
+        ]
+      ],
+      "lower": 5,
+      "upper": 12,
+      "choice": "residual",
+      "verified_parent": null
+    }
+  },
+  {
+    "id": "domain-graph-09",
+    "expected": {
+      "kind": "graph",
+      "mode": "plotted",
+      "orientation": "y=f(x)",
+      "formula": "5/(x-6)",
+      "segments": 2,
+      "avoid": [
+        6
+      ],
+      "markers": [],
+      "lower": 2,
+      "upper": 10,
+      "choice": "residual",
+      "verified_parent": null
+    }
+  },
+  {
+    "id": "domain-graph-10",
+    "expected": {
+      "kind": "graph",
+      "mode": "plotted",
+      "orientation": "y=f(x)",
+      "formula": "sqrt(x+11)",
+      "segments": 1,
+      "avoid": [],
+      "markers": [],
+      "lower": -11,
+      "upper": 0,
+      "choice": "residual",
+      "verified_parent": null
+    }
+  },
+  {
+    "id": "domain-graph-11",
+    "expected": {
+      "kind": "graph",
+      "mode": "plotted",
+      "orientation": "y=f(x)",
+      "formula": "log(x-5)",
+      "segments": 1,
+      "avoid": [],
+      "markers": [],
+      "lower": 5,
+      "upper": 9,
+      "choice": "residual",
+      "verified_parent": null
+    }
+  },
+  {
+    "id": "domain-graph-12",
+    "expected": {
+      "kind": "graph",
+      "mode": "plotted",
+      "orientation": "x=f(y)",
+      "formula": "(y-4)^2-2",
+      "segments": 1,
+      "avoid": [],
+      "markers": [],
+      "lower": 1,
+      "upper": 8,
+      "choice": "residual",
+      "verified_parent": null
+    }
+  },
+  {
+    "id": "domain-graph-13",
+    "expected": {
+      "kind": "graph",
+      "mode": "plotted",
+      "orientation": "z=f(x,y)",
+      "formula": "2*(x-2)^2+(y+3)^2+6",
+      "segments": null,
+      "avoid": [],
+      "markers": [
+        [
+          2,
+          -3,
+          6,
+          "minimum"
+        ]
+      ],
+      "lower": null,
+      "upper": null,
+      "choice": "residual",
+      "verified_parent": null
+    }
+  },
+  {
+    "id": "domain-graph-14",
+    "expected": {
+      "kind": "graph",
+      "mode": "plotted",
+      "orientation": "z=f(x,y)",
+      "formula": "5*x-3*y-8",
+      "segments": null,
+      "avoid": [],
+      "markers": [],
+      "lower": null,
+      "upper": null,
+      "choice": "residual",
+      "verified_parent": null
+    }
+  },
+  {
+    "id": "domain-graph-15",
+    "expected": {
+      "kind": "graph",
+      "mode": "plotted",
+      "orientation": "y=f(x)",
+      "formula": "(x-4)*(x+7)",
+      "segments": 1,
+      "avoid": [],
+      "markers": [
+        [
+          -7,
+          0,
+          "root"
+        ],
+        [
+          4,
+          0,
+          "root"
+        ]
+      ],
+      "lower": -8,
+      "upper": 6,
+      "choice": "residual",
+      "verified_parent": {
+        "kind": "roots",
+        "set_kind": "finite",
+        "roots": [
+          [
+            "-7",
+            1
+          ],
+          [
+            "4",
+            1
+          ]
+        ],
+        "exclusions": []
+      }
+    }
+  },
+  {
+    "id": "domain-graph-16",
+    "expected": {
+      "kind": "graph",
+      "mode": "plotted",
+      "orientation": "y=f(x)",
+      "formula": "(x+2)*(x-5)*(x^2+4)",
+      "segments": 1,
+      "avoid": [],
+      "markers": [
+        [
+          -2,
+          0,
+          "root"
+        ],
+        [
+          5,
+          0,
+          "root"
+        ]
+      ],
+      "lower": -4,
+      "upper": 6,
+      "choice": "residual",
+      "verified_parent": {
+        "kind": "roots",
+        "set_kind": "finite",
+        "roots": [
+          [
+            "-2",
+            1
+          ],
+          [
+            "5",
+            1
+          ]
+        ],
+        "exclusions": []
+      }
+    }
+  },
+  {
+    "id": "domain-graph-17",
+    "expected": {
+      "kind": "graph",
+      "mode": "decline",
+      "choice": "residual"
+    }
+  },
+  {
+    "id": "domain-graph-18",
+    "expected": {
+      "kind": "graph",
+      "mode": "decline",
+      "choice": "residual"
+    }
+  },
+  {
+    "id": "domain-graph-19",
+    "expected": {
+      "kind": "graph",
+      "mode": "decline",
+      "choice": "residual"
+    }
+  },
+  {
+    "id": "domain-graph-20",
+    "expected": {
+      "kind": "graph",
+      "mode": "decline",
+      "choice": "residual"
+    }
+  }
+]

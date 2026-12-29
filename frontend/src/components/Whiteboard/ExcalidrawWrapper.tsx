@@ -306,6 +306,10 @@ export default function ExcalidrawWrapper({
     return()=>window.clearTimeout(timeout)
   },[canEdit,canHighlight,roomCode,isCollaborating])
   const [workspaceDialog, setWorkspaceDialog] = useState<'find' | 'shortcuts' | 'settings' | null>(null)
+  const [practiceMenuAction,setPracticeMenuAction]=useState<{roomId:string;action:BoardMenuAction}|null>(null)
+  const onPracticeMenuAction=useCallback((roomId:string,action:BoardMenuAction|null)=>{
+    setPracticeMenuAction(previous=>action?{roomId,action}:previous?.roomId===roomId?null:previous)
+  },[])
   const [gridEnabled, setGridEnabled] = useState(() => {
     try { return window.localStorage.getItem('inkplot-board-grid-v1') === 'true' }
     catch { return false }
@@ -573,6 +577,9 @@ export default function ExcalidrawWrapper({
   const pointerMode = !canEdit && !viewModeEnabled
   const [highlightDraft] = useState(createBoardHighlightDraft)
 
+  // Ordinary board actions always use the same disclosure mount. The optional
+  // teacher extension may load later without replacing open/focused controls.
+  const practiceMenuEligible=Boolean(PracticeBoardMenu&&canClearBoard&&canExportBoard&&isCollaborating&&!viewModeEnabled&&roomCode&&excalidrawAPI)
   const boardMenuActions: BoardMenuAction[] = []
   if (canExportBoard && onOpenExport) boardMenuActions.push({ key: 'export', icon: 'save', label: 'Export board…', run: onOpenExport })
   boardMenuActions.push({ key: 'find', icon: 'zoomIn', label: 'Find on canvas…', run: () => setWorkspaceDialog('find') })
@@ -589,6 +596,7 @@ export default function ExcalidrawWrapper({
     { key: 'settings', icon: 'palette', label: 'Board settings', run: () => setWorkspaceDialog('settings') },
   )
   if (canClearBoard && onRequestClearBoard) boardMenuActions.push({ key: 'clear', icon: 'trash', label: 'Clear board…', run: onRequestClearBoard })
+  if(practiceMenuEligible&&practiceMenuAction&&practiceMenuAction.roomId===roomCode)boardMenuActions.push(practiceMenuAction.action)
 
   // Observe the actual drawing surface before any native or app-owned tool
   // stops bubbling. Native Excalidraw's pointer callback alone cannot see
@@ -768,7 +776,8 @@ export default function ExcalidrawWrapper({
                 adapter; InkPlot's menu is an independent in-flow disclosure. */}
             <MainMenu />
           </Excalidraw>
-          {PracticeBoardMenu && canClearBoard && canExportBoard && isCollaborating && !viewModeEnabled && roomCode && excalidrawAPI ? <Suspense fallback={<WorkspaceBoardMenu actions={boardMenuActions} />}><PracticeBoardMenu key={roomCode} actions={boardMenuActions} roomId={roomCode} api={excalidrawAPI} equations={equations}/></Suspense> : <WorkspaceBoardMenu actions={boardMenuActions} />}
+          <WorkspaceBoardMenu actions={boardMenuActions} />
+          {PracticeBoardMenu && practiceMenuEligible && roomCode && excalidrawAPI ? <Suspense fallback={null}><PracticeBoardMenu key={roomCode} onAction={onPracticeMenuAction} roomId={roomCode} api={excalidrawAPI} equations={equations}/></Suspense> : null}
           {viewModeEnabled && mobileEditor ? <div className="viewer-mobile-tools">{mathTools}</div> : null}
           <BoardWorkspaceDialog mode={workspaceDialog} onClose={() => setWorkspaceDialog(null)}
             api={excalidrawAPI} equations={equations} graphs={graphs} canEdit={canEdit} canHighlight={canHighlight}

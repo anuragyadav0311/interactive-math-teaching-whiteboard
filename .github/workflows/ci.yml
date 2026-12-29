@@ -37,7 +37,13 @@ jobs:
         working-directory: backend
         # The test suite generates its own throwaway JWT secret, so CI needs no
         # repository secrets, local files, or environment variables.
-        run: timeout --signal=TERM --kill-after=10s 19m pytest -v --db-engine=sqlite
+        # Opt-in immutable development holdouts are not discovered by default.
+        # Execute them explicitly in the SAME bounded suite, never a real model.
+        run: timeout --signal=TERM --kill-after=10s 19m bash -ec 'pytest -v --db-engine=sqlite && pytest -v --db-engine=sqlite tests/_holdout_s13_eval.py tests/_holdout_rational_closeout_eval.py tests/_holdout_p14_final_eval.py'
+
+      - name: Independently evaluate the frozen native protocol fixtures
+        working-directory: backend
+        run: python tests/_evaluate_native_interpreter.py --synthetic
 
       # Assertion-based backend audit probe (M8.C6 validation and resend
       # behaviour). It starts no server and opens no database of its own.
@@ -189,6 +195,13 @@ jobs:
           CHROME_PATH: /usr/bin/google-chrome
         run: node e2e/run.mjs
 
+      - name: Verify private visual source review and unsupported-source controls
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: |
+          INKPLOT_S9_FRONTEND=dev node e2e/r9-s9-visual-sources.mjs
+          INKPLOT_S9_DISABLED=1 INKPLOT_S9_FRONTEND=dev node e2e/r9-s9-visual-sources.mjs
+
   production-browser:
     name: Production browser (FastAPI-served bundle)
     # Match the browser job image so the Poppler package source is known-good.
@@ -290,6 +303,23 @@ jobs:
         run: |
           INKPLOT_P12_SYNTHETIC_NATIVE=openai-responses-v1 node e2e/r9-semantic-problem.mjs
           INKPLOT_P12_SYNTHETIC_NATIVE=vllm-chat-v1 node e2e/r9-semantic-problem.mjs
+
+      - name: Verify independent rechecks, calculus preview/placement and saved practice
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: |
+          INKPLOT_S7_FRONTEND=fastapi node e2e/r9-s7-private-recheck.mjs
+          node e2e/r9-s8-guided-solution.mjs
+          INKPLOT_S12_FRONTEND=fastapi node e2e/r9-s12-full-flow.mjs
+
+      - name: Verify reversible handwriting copy and synthetic consented crop lifecycle
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: |
+          INKPLOT_S10_FRONTEND=fastapi node e2e/r9-s10-tidy.mjs
+          node e2e/r9-hosted-visual.mjs
+          INKPLOT_SERVER_READER=same_host node e2e/r9-hosted-visual.mjs
+          INKPLOT_HOSTED_DISABLED=1 node e2e/r9-hosted-visual.mjs
 
       - name: Install the lockfile-selected managed WebKit
         working-directory: frontend

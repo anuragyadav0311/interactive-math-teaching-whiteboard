@@ -1,7 +1,7 @@
 """Explicit offline P12 native protocol evaluation. NO live sender.
 
-Run from backend: python -m tests.evaluate_native_interpreter --synthetic
-(or python tests/evaluate_native_interpreter.py --synthetic). A real model
+Run from backend: python -m tests._evaluate_native_interpreter --synthetic
+(or python tests/_evaluate_native_interpreter.py --synthetic). A real model
 comparison needs a separately authorized endpoint, frozen input set, terms,
 immutable model, actual cap and preflight policy; no key is accepted here.
 """

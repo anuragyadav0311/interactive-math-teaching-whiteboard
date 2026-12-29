@@ -15,7 +15,7 @@ from app.assistance.rational import Surd, Oracle, FamilyError, bounded
 from app.assistance.checker import check, _domain, _within, _root_expr, _text
 from app.assistance.plot import PlotError, backend_spec, verify_native, value_at, root_value
 
-RECHECK_VERSION="inkplot-independent-recheck-s7-v3"
+RECHECK_VERSION="inkplot-independent-recheck-s7-v4"
 MAX_DEGREE=32
 MAX_WORK=40_000
 
@@ -163,6 +163,16 @@ class IndependentRational(Sparse):
     def excluded_roots(self,form):
         result=[]
         for guard in form.guards:
+            # A checked quotient derivative may have a repeated original
+            # denominator on its independently parsed RHS (e.g. (x-2)^3).
+            # Exclusions depend on distinct zero locations, not multiplicity.
+            # The existing independent sparse GCD/long-division proof
+            # removes multiplicities exactly, then the SAME bounded quadratic
+            # root oracle proves the entire remaining distinct-zero set.
+            # A square-free radical of degree >2 still fails closed.
+            if max(guard,default=0)>2:
+                from app.assistance.higher_recheck import SparseDescartes
+                guard=SparseDescartes(self).radical(guard)
             kind,roots=self.quadratic_roots(guard)
             if kind=="all_allowed_reals":raise FamilyError("undefined")
             for root,_ in roots:

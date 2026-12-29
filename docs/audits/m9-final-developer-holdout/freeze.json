@@ -1,0 +1,12 @@
+{
+  "schema": "inkplot-m9-p14-local-developer-freeze-v1",
+  "frozen_utc": "2026-12-29T22:45:44.204528+00:00",
+  "scope": "Independent new exact-text synthetic developer challenge; authored by implementation reviewer, not real educator/writer or model pilot. No external provider, real or private data, spending or supplied answers to candidate. Fifty clean typed, thirty mandatory controls, twenty domain/graph cases; intentionally uses supported capabilities, no claim of entire-family heldout qualification. Fresh texts distinct from previous frozen 90/34 and 12 rational cases. Prior corpora unmodified.",
+  "sha256": {
+    "inputs.json": "dc3990662bfcf0c0f24cbb6540cfeb03b9043a310a5a9736de9ba425c9a51389",
+    "sealed-reference.json": "a689df85ad36470362ab02a6d5fb78bb6c85d94c06e9c205ffbac871884fd702"
+  },
+  "model_configuration": null,
+  "teacher_correction": null,
+  "rubric": "Exact clean reading: original expression bytes, variable list, domain and evaluation point; no uncertainty. Actual independent arithmetic/algebra/domain/plot certificates, independent recheck identity where marked; actual non-owner refusal and no ordinary state mutation. Mandatory controls no accepted claims or plot. Report all raw false accepts, errors, refusal coverage, per-group/intent outcomes, p50/p95 local worker/route timing only. Preserve first result without tuning or replacing scored cases."
+}
