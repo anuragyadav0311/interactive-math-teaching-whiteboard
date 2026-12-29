@@ -123,7 +123,12 @@ def checked(out,expected):
 def checked_graph(out,expected):
     assert out["status"]=="plot_only",out["status"]
     assert not out.get("claims")
-    p=out["plot"];assert p["orientation"]==expected["orientation"] and p["confirmation_required"]
+    p=out["plot"]
+    # Inferred viewing bounds need separate acknowledgement; all positive
+    # holdout graph cases explicitly supply their bounds. This flag does NOT
+    # grant publication. The actual room mutation assertion below independently
+    # verifies the private preview cannot publish.
+    assert p["orientation"]==expected["orientation"] and p["confirmation_required"] is False
     assert p["points"] and p["markers"] is not None
     want=formula(expected["formula"])
     if p["kind"]=="2d":
@@ -201,6 +206,12 @@ def receipt(case,status,observed,elapsed):
 @pytest.mark.parametrize("case",INPUTS,ids=[r["id"] for r in INPUTS])
 def test_disjoint_s13_private_route(case,client,classroom,monkeypatch):
     owner,room,writer,viewer,outsider,*_=classroom
+    from app.websocket.manager import room_manager
+    def ordinary_state():
+        return (room_manager.get_snapshot(room["id"]),room_manager.get_graphs(room["id"]),
+                room_manager.get_graph_revision(room["id"]),room_manager.get_equations(room["id"]))
+    initial=ordinary_state()
+    assert not initial[0][0] and not initial[1] and not initial[3]
     for flag in ("CORE","EXACT","CHECKED","PLOT"):monkeypatch.setenv("ASSISTANCE_"+flag,"1")
     for flag in ("HOSTED","IMAGE","INK","PRACTICE","QUESTION_BANK","WORD_PROBLEM"):monkeypatch.setenv("ASSISTANCE_"+flag,"0")
     data=payload(text=case["text"]);data.update(operation=case["operation"],variables=case["variables"],domain=case["domain"],units=case["units"])
@@ -236,6 +247,7 @@ def test_disjoint_s13_private_route(case,client,classroom,monkeypatch):
             else:
                 snap=ask(client,room,owner,"verify",verify_request(data,ready));observed=snap["outcome"]["status"]
                 checked(snap["outcome"],expected)
+        assert ordinary_state()==initial, "Private read/verify/preview mutated ordinary board"
         receipt(case,"pass",observed,time.monotonic()-t)
     except Exception:
         receipt(case,"fail",observed,time.monotonic()-t)
