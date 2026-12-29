@@ -68,11 +68,11 @@ try{
   }else{
     const bank=dialog.getByRole('region',{name:'Source question bank'})
     await bank.getByLabel('Question bank topic').waitFor()
-    check('actual AI tools entry opens the source library first',await btn(dialog,'Question bank').getAttribute('aria-pressed')==='true'&&await bank.getByText(indexed?'790 stored':'544 stored',{exact:true}).count()===1)
+    check('actual AI tools entry opens the source library first',await btn(dialog,'Question bank').getAttribute('aria-pressed')==='true'&&await bank.getByText(indexed?'876 stored':'544 stored',{exact:true}).count()===1)
     if(indexed)check('indexed opening fetches compact metadata and topic pages only, not matching/source pages or legacy catalogue',teacher.requests.some(r=>r.path.endsWith('/question-bank/v2/topics'))&&teacher.requests.every(r=>!r.path.endsWith('/question-bank/v2/matching')&&!r.path.endsWith('/question-bank/v2/sources')&&!r.path.endsWith('/question-bank')))
     check('all six branches have actual authentic exercise coverage', (await bank.getByLabel('Question bank maths branch').locator('option').allTextContents()).filter(t=>/\([1-9][0-9]*\)$/.test(t)).length===6)
     const seeded=JSON.parse(readFileSync(new URL('../backend/app/assistance/question_bank_catalogue.json',import.meta.url),'utf8'))
-    if(indexed){for(const name of ['reviewed-author-64.json','reviewed-engineering-114.json','reviewed-engineering-68.json']){const extra=JSON.parse(readFileSync(new URL('../backend/app/assistance/question_bank_packs/'+name,import.meta.url),'utf8'));seeded.questions.push(...extra.questions);seeded.topics.push(...extra.topics)}}
+    if(indexed){for(const name of ['reviewed-author-64.json','reviewed-engineering-114.json','reviewed-engineering-68.json','reviewed-distinct-author-86.json']){const extra=JSON.parse(readFileSync(new URL('../backend/app/assistance/question_bank_packs/'+name,import.meta.url),'utf8'));seeded.questions.push(...extra.questions);seeded.topics.push(...extra.topics)}}
     const tiers=['Easy','Standard','Challenge']
     const branchLabels={'calculus':'Calculus','algebra':'Algebra & functions','linear-algebra':'Linear algebra & geometry','statistics':'Probability & statistics','proofs':'Proofs & discrete maths','engineering':'Engineering mathematics'}
     const options=await bank.getByLabel('Question bank maths branch').locator('option').allTextContents()
@@ -123,9 +123,10 @@ try{
     await imported.locator('article').first().waitFor()
     if(indexed)check('source library is loaded only on explicit expansion via bounded indexed source page',teacher.requests.some(r=>r.path.endsWith('/question-bank/v2/sources')&&r.method==='GET'&&!r.body))
     const books=[['Differential Equations for Engineers',19],['Matrix Algebra for Engineers',16],['Fundamentals of Electrical Engineering I',16],['Numerical Methods for Engineers',indexed?31:8],['Vector Calculus for Engineers',indexed?32:10],['Guide to Cultivating Complex Analysis',8],['Notes on Diffy Qs: Differential Equations for Engineers',indexed?163:51]]
+    if(indexed)books.push(['Continuous- and Discrete-Time Signals and Systems – A Tutorial Featuring Computational Examples',7])
     const bookChecks=[]
     for(const [title,count] of books){const article=imported.locator('article').filter({has:p.getByText(title,{exact:true})});bookChecks.push(await article.count()===1&&await article.getByText(count+' stored',{exact:true}).count()===1)}
-    const johnsonArticle=imported.locator('article').filter({hasText:'Fundamentals of Electrical Engineering I'});check('engineering source library exposes seven actual author titles and separate exact per-title counts',await imported.locator('article').count()===7&&bookChecks.every(Boolean)&&await johnsonArticle.getByText(/Don H. Johnson/).count()===1,{books,bookChecks})
+    const johnsonArticle=imported.locator('article').filter({hasText:'Fundamentals of Electrical Engineering I'});check('engineering source library exposes actual author titles and separate exact per-title counts',await imported.locator('article').count()===(indexed?8:7)&&bookChecks.every(Boolean)&&await johnsonArticle.getByText(/Don H. Johnson/).count()===1,{books,bookChecks})
     await bank.getByText('Reference books (metadata only)',{exact:true}).click()
     const references=bank.getByRole('region',{name:'Engineering reference books'})
     check('metadata-only standard references are clearly excluded from imported count',await references.locator('article').count()===10&&await references.getByText('Reference only — permission required',{exact:true}).count()===10)
@@ -319,7 +320,71 @@ try{
       await btn(bank,'Preview student worksheet').click();dl=p.waitForEvent('download');await btn(p,'Download student worksheet PDF').click();fp=join(evidence,'indexed-68-spline-student.pdf');await (await dl).saveAs(fp);pdf=execFileSync('pdftotext',[fp,'-'],{encoding:'utf8'}).replace(/\s+/g,' ')
       check('spline student PDF contains real author task and no matrix result or private curve',pdf.includes('Jeffrey Robert Chasnov')&&pdf.includes('not-a-knot')&&!pdf.includes('PRIVATE TEACHER KEY')&&!pdf.includes('b vector:')&&!pdf.includes('Plot y=x^3/3'))
       await btn(p,'Back to teacher review').click();await btn(bank,'Allow previously retrieved exercises').click()
+      // Three new exact source editions, 86 actual authored tasks in all,
+      // and separate citation contracts for the two CC BY-SA and one CC BY4 work.
+      await bank.getByLabel('Question bank maths branch').selectOption('proofs')
+      await bank.getByText('Browse source library',{exact:true}).click()
+      const proofsBook=bank.getByRole('region',{name:'Imported source books'}).locator('article').filter({has:p.getByText('Discrete Mathematics: An Open Introduction',{exact:true})})
+      check('new discrete maths exact third edition exposes 49 stored and CC BY-SA',await proofsBook.getByText('49 stored',{exact:true}).count()===1&&await proofsBook.getByText(/Oscar Levin/).count()===1&&await proofsBook.getByText(/CC BY-SA 4.0/).count()===1)
+      await bank.getByText('Browse source library',{exact:true}).click()
+      await bank.getByLabel('Question bank topic').selectOption('discrete-linear-recurrences')
+      await bank.getByLabel('Question bank difficulty').selectOption('Standard')
+      i=teacher.receipts.length;await btn(bank,'Retrieve stored questions').click()
+      const levin=await until(()=>teacher.receipts[i],'Levin reference-grade recurrence questions')
+      check('five authored recurrence questions directly retrieved and independently checked',levin.questions.length===5&&levin.questions.every(q=>q.source.author==='Oscar Levin')&&levin.questions.some(q=>q.answer.some(x=>x.includes('Next terms: 171, 341.'))))
+      await bank.getByText(/5 of 10 stored exercises retrieved/).waitFor();await btn(bank,'Show private answer key').click()
+      dl=p.waitForEvent('download');await btn(bank,'Export private teacher review PDF').click();fp=join(evidence,'indexed-86-levin-teacher.pdf');await (await dl).saveAs(fp);pdf=execFileSync('pdftotext',[fp,'-'],{encoding:'utf8'}).replace(/\s+/g,' ')
+      check('Levin teacher PDF actual private recurrence solution and share-alike source',pdf.includes('PRIVATE TEACHER KEY')&&pdf.includes('Oscar Levin')&&pdf.includes('CC BY-SA 4.0')&&pdf.includes('Next terms: 171, 341.'))
+      await btn(bank,'Preview student worksheet').click();dl=p.waitForEvent('download');await btn(p,'Download student worksheet PDF').click();fp=join(evidence,'indexed-86-levin-student.pdf');await (await dl).saveAs(fp);pdf=execFileSync('pdftotext',[fp,'-'],{encoding:'utf8'}).replace(/\s+/g,' ')
+      check('Levin student PDF original source and title with no private next terms',pdf.includes('Oscar Levin')&&pdf.includes('Discrete Mathematics: An Open Introduction')&&pdf.includes('CC BY-SA 4.0')&&!pdf.includes('PRIVATE TEACHER KEY')&&!pdf.includes('Next terms: 171, 341.'))
+      await btn(p,'Back to teacher review').click();await btn(bank,'Allow previously retrieved exercises').click()
+      await bank.getByLabel('Question bank maths branch').selectOption('calculus')
+      await bank.getByText('Browse source library',{exact:true}).click()
+      const multiBook=bank.getByRole('region',{name:'Imported source books'}).locator('article').filter({has:p.getByText('Active Calculus Multivariable',{exact:true})})
+      check('new actual multivariable second edition exposes 30 source exercises',await multiBook.getByText('30 stored',{exact:true}).count()===1&&await multiBook.getByText(/Nicholas Long/).count()===1&&await multiBook.getByText(/CC BY-SA 4.0/).count()===1)
+      await bank.getByText('Browse source library',{exact:true}).click()
+      await bank.getByLabel('Question bank topic').selectOption('calculus-volume-centroid')
+      await bank.getByLabel('Question bank difficulty').selectOption('Challenge')
+      i=teacher.receipts.length;await btn(bank,'Retrieve stored questions').click()
+      const multi=await until(()=>teacher.receipts[i],'published multivariable cap and centroid tasks')
+      check('four actual multivariable challenge tasks retain independently derived volume and centroid keys',multi.questions.length===4&&multi.questions.every(q=>q.source.title==='Active Calculus Multivariable')&&multi.questions.some(q=>q.answer.some(x=>x.includes('z_bar=27/20')))&&multi.questions.some(q=>q.answer.some(x=>x.includes('Volume: 11*pi/12.'))))
+      await bank.getByText(/4 of 10 stored exercises retrieved/).waitFor();await btn(bank,'Show private answer key').click()
+      dl=p.waitForEvent('download');await btn(bank,'Export private teacher review PDF').click();fp=join(evidence,'indexed-86-multi-teacher.pdf');await (await dl).saveAs(fp);pdf=execFileSync('pdftotext',[fp,'-'],{encoding:'utf8'}).replace(/\s+/g,' ')
+      check('multivariable actual teacher PDF preserves independently verified private keys and attribution',pdf.includes('PRIVATE TEACHER KEY')&&pdf.includes('Active Calculus Multivariable')&&pdf.includes('CC BY-SA 4.0')&&pdf.includes('z_bar=27/20')&&pdf.includes('Volume: 11*pi/12.'))
+      await btn(bank,'Preview student worksheet').click();dl=p.waitForEvent('download');await btn(p,'Download student worksheet PDF').click();fp=join(evidence,'indexed-86-multi-student.pdf');await (await dl).saveAs(fp);pdf=execFileSync('pdftotext',[fp,'-'],{encoding:'utf8'}).replace(/\s+/g,' ')
+      check('multivariable student PDF has source and original mathematical premises without private keys',pdf.includes('Active Calculus Multivariable')&&pdf.includes('x^2+y^2+z^2')&&!pdf.includes('PRIVATE TEACHER KEY')&&!pdf.includes('z_bar=27/20')&&!pdf.includes('Volume: 11*pi/12.'))
+      await btn(p,'Back to teacher review').click();await btn(bank,'Allow previously retrieved exercises').click()
+      await bank.getByLabel('Question bank maths branch').selectOption('engineering')
+      await bank.getByLabel('Question bank topic').selectOption('eng-z-transform-causal')
+      await bank.getByLabel('Question bank difficulty').selectOption('Challenge')
+      i=teacher.receipts.length;await btn(bank,'Retrieve stored questions').click()
+      const signals=await until(()=>teacher.receipts[i],'actual direct Z-transform source challenge')
+      check('direct authored Z-transform (not frequency substitute) retains exact poles zeros and ROC',signals.questions.length===1&&signals.questions[0].id==='schultz-signals-z-542fa69517'&&signals.questions[0].source.author.includes('Frank Schultz')&&signals.questions[0].answer.some(x=>x.includes('All ROCs |z|>1.')))
+      await bank.getByText(/1 of 10 stored exercises retrieved/).waitFor();await btn(bank,'Show private answer key').click()
+      dl=p.waitForEvent('download');await btn(bank,'Export private teacher review PDF').click();fp=join(evidence,'indexed-86-schultz-teacher.pdf');await (await dl).saveAs(fp);pdf=execFileSync('pdftotext',[fp,'-'],{encoding:'utf8'}).replace(/\s+/g,' ')
+      check('translated Z-transform teacher PDF uses correct CC BY4, not CC BY3, and private ROC',pdf.includes('PRIVATE TEACHER KEY')&&pdf.includes('Frank Schultz')&&pdf.includes('Translated exercise | CC BY 4.0 International')&&pdf.includes('creativecommons.org/licenses/by/4.0/')&&!pdf.includes('CC BY 3.0 HK')&&pdf.includes('All ROCs |z|>1.'))
+      await btn(bank,'Preview student worksheet').click();dl=p.waitForEvent('download');await btn(p,'Download student worksheet PDF').click();fp=join(evidence,'indexed-86-schultz-student.pdf');await (await dl).saveAs(fp);pdf=execFileSync('pdftotext',[fp,'-'],{encoding:'utf8'}).replace(/\s+/g,' ')
+      check('translated Z-transform student PDF retains author and correct license, no private ROC',pdf.includes('Frank Schultz')&&pdf.includes('Translated exercise | CC BY 4.0 International')&&pdf.includes('creativecommons.org/licenses/by/4.0/')&&!pdf.includes('PRIVATE TEACHER KEY')&&!pdf.includes('All ROCs |z|>1.'))
+      await btn(p,'Back to teacher review').click();await btn(bank,'Allow previously retrieved exercises').click()
+      await bank.getByLabel('Question bank topic').selectOption('eng-z-transfer-response')
+      await bank.getByLabel('Question bank difficulty').selectOption('Easy')
+      i=teacher.receipts.length;await btn(bank,'Retrieve stored questions').click()
+      const fir=await until(()=>teacher.receipts[i],'actual direct FIR response tasks')
+      check('three distinct direct FIR parts retained without unsupported original circuit task',fir.questions.length===3&&fir.questions.every(q=>q.id.startsWith('schultz-signals-z-f0ef9c3fa6'))&&fir.questions.every(q=>q.id!=='schultz-signals-z-f0ef9c3fa6a')&&fir.questions.some(q=>q.answer.some(x=>x.includes('Nonzero stem values'))))
+      await bank.getByText(/3 of 10 stored exercises retrieved/).waitFor();await btn(bank,'Allow previously retrieved exercises').click()
+      // The excerpt must include both the standalone shared premise and the
+      // exact subpart instruction: a sibling source task is not equivalent.
+      const exactSubpart=seeded.questions.find(q=>q.id==='levin-discrete-seq-recurrence-10a')
+      await bank.getByText('Exclude examples you already taught (optional)',{exact:true}).click()
+      await bank.getByLabel('Local slide text').fill('PRIVATE DISTINCT EXCERPT\n'+exactSubpart.question.join('\n'))
+      const beforeDistinctScan=teacher.requests.filter(r=>r.path.endsWith('/question-bank/v2/matching')).length
+      await btn(bank,'Review and exclude literal matches').click()
+      await bank.getByText(/1 exact exercise match excluded locally/).waitFor()
+      check('actual new authored full subpart matches only one, never transmits excerpt',await bank.getByText(/1 exact exercise match excluded locally/).count()===1&&teacher.requests.filter(r=>r.path.endsWith('/question-bank/v2/matching')).length-beforeDistinctScan===Math.ceil(seeded.questions.length/128)&&!JSON.stringify(teacher.requests).includes('PRIVATE DISTINCT EXCERPT'))
+      await btn(bank,'Clear excerpt').click()
+      await bank.getByText('Exclude examples you already taught (optional)',{exact:true}).click()
     }
+    const baselineMatchingPages=teacher.requests.filter(r=>r.path.endsWith('/question-bank/v2/matching')).length
     const baselinePosts=teacher.requests.filter(r=>r.method==='POST'&&bankRequest(r.path)).length
     const baselineReceipts=teacher.receipts.length
     await bank.getByLabel('Question bank maths branch').selectOption('calculus')
@@ -344,7 +409,7 @@ try{
     check('reader presents editable excerpt first and does not silently exclude',await bank.getByText(/exact exercise match excluded locally/).count()===0)
     await btn(bank,'Review and exclude literal matches').click()
     await bank.getByText(/1 exact exercise match excluded locally/).waitFor()
-    if(indexed)check('actual local PPT matching streams all bounded answer-free pages with no excerpt query or body',teacher.requests.filter(r=>r.path.endsWith('/question-bank/v2/matching')).length===Math.ceil(seeded.questions.length/128)&&teacher.requests.filter(r=>r.path.endsWith('/question-bank/v2/matching')).every(r=>r.method==='GET'&&!r.body&&!r.search.includes('PRIVATE')))
+    if(indexed)check('actual local PPT matching streams all bounded answer-free pages with no excerpt query or body',teacher.requests.filter(r=>r.path.endsWith('/question-bank/v2/matching')).length-baselineMatchingPages===Math.ceil(seeded.questions.length/128)&&teacher.requests.filter(r=>r.path.endsWith('/question-bank/v2/matching')).every(r=>r.method==='GET'&&!r.body&&!r.search.includes('PRIVATE')))
     check('local PowerPoint exact exercise matching excludes one reviewed source ID',await bank.getByText(/1 exact exercise match excluded locally/).count()===1)
     check('local topic suggestions can be reviewed without any request',await btn(bank,'Use Quadratic equations').count()===1)
     await btn(bank,'Use Quadratic equations').click()

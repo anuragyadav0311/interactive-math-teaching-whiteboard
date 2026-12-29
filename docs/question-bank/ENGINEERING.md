@@ -364,3 +364,21 @@ Z-transform problem breadth, special functions, advanced optimization and
 other unrepresented textbook sections remain explicitly incomplete; no
 metadata-only reference or model-generated variant is counted. Production
 activation remains off.
+
+
+## Distinct-book extension: direct discrete Z-transform
+
+A new [distinct authored source pack](distinct-author-review/README.md)
+adds 86 independently certified exercises across three newly rights-reviewed
+books, including seven actual direct Z-transform exercises from Frank
+Schultz's 2025 University of Rostock source (CC BY4.0). This increases the
+optional engineering source catalogue from 285 to **292** tasks over eight
+actual works. The larger whole bank has 876 eligible tasks in 122 topics
+from 19 source works; 49 new discrete/proofs and 30 new multivariable
+calculus questions complement engineering. Direct Z-transform eligibility
+includes causal exponentials/sinusoids, exact pole-zero and ROC analysis,
+transfer functions, impulse and step responses. Six diagram-dependent
+parts in the same source are held rather than incorrectly claiming a text
+answer is a rendered circuit. Prior Johnson DTFT-equivalent content
+remains unaltered. The optional indexed capability remains default-off;
+the exact legacy v1 catalogue remains 544.

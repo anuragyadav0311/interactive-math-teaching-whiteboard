@@ -30,10 +30,11 @@ def expected_v2():
     ext=json.loads((bank.PACKS/'reviewed-author-64.json').read_bytes())
     authored=json.loads((bank.PACKS/'reviewed-engineering-114.json').read_bytes())
     more=json.loads((bank.PACKS/'reviewed-engineering-68.json').read_bytes())
-    questions=[*base['questions'],*ext['questions'],*authored['questions'],*more['questions']]
-    topics={t['id']:t for t in [*base['topics'],*ext['topics'],*authored['topics'],*more['topics']]}
-    sources={r['id']:r for r in [*base['sources'],*ext['sources'],*authored['sources'],*more['sources']]}
-    assert len(questions)==len({r['id'] for r in questions})==len({r['fingerprint'] for r in questions})==790
+    distinct=json.loads((bank.PACKS/'reviewed-distinct-author-86.json').read_bytes())
+    questions=[*base['questions'],*ext['questions'],*authored['questions'],*more['questions'],*distinct['questions']]
+    topics={t['id']:t for t in [*base['topics'],*ext['topics'],*authored['topics'],*more['topics'],*distinct['topics']]}
+    sources={r['id']:r for r in [*base['sources'],*ext['sources'],*authored['sources'],*more['sources'],*distinct['sources']]}
+    assert len(questions)==len({r['id'] for r in questions})==len({r['fingerprint'] for r in questions})==876
     result={'branches':[{'id':b,'title':title,'count':sum(q['branch']==b for q in questions)} for b,title in legacy.BRANCHES.items()],
         'topics':[dict(t,counts={k:sum(q['topic']==t['id'] and q['tier']==k for q in questions) for k in legacy.TIERS}) for t in topics.values()],
         'matching':[{'id':q['id'],'topic':q['topic'],'expressions':q['match_expressions']} for q in questions],
@@ -47,9 +48,9 @@ def test_exact_index_manifest_roundtrip_and_private_bounded_pages(indexed):
     expected,exact_questions=expected_v2()
     meta=bank.catalogue()
     assert meta['schema_version']==2 and meta['revision']==bank.REVISION
-    assert meta['count']==790 and meta['sources']==16 and meta['topics']==111
+    assert meta['count']==876 and meta['sources']==19 and meta['topics']==122
     assert meta['branches']==expected['branches']
-    assert {b['id']:b['count'] for b in meta['branches']}=={'calculus':148,'algebra':61,'linear-algebra':219,'statistics':53,'proofs':24,'engineering':285}
+    assert {b['id']:b['count'] for b in meta['branches']}=={'calculus':178,'algebra':61,'linear-algebra':219,'statistics':53,'proofs':73,'engineering':292}
     assert set(meta)=={'schema_version','revision','count','sources','topics','branches','page_limits'}
     assert bank._runtime is not None
     initial=bank._runtime
@@ -58,6 +59,7 @@ def test_exact_index_manifest_roundtrip_and_private_bounded_pages(indexed):
     assert not (initial.index.path.parent/'reviewed-author-64.json').exists()
     assert not (initial.index.path.parent/'reviewed-engineering-114.json').exists()
     assert not (initial.index.path.parent/'reviewed-engineering-68.json').exists()
+    assert not (initial.index.path.parent/'reviewed-distinct-author-86.json').exists()
     with initial.index.open() as store:
         assert {i:json.loads(doc) for i,doc in store.db.execute('SELECT id,doc FROM q')}==exact_questions
     assert sha256(bank.MANIFEST.read_bytes()).hexdigest()==bank.REVISION
@@ -142,7 +144,7 @@ def test_index_off_and_actual_owner_only_saved_room_route(client,classroom,monke
     assert bank._runtime is None
     try:
         receipt=client.get(url,headers=headers);assert receipt.status_code==200 and 'no-store' in receipt.headers['Cache-Control']
-        assert receipt.json()['count']==790 and 'matching' not in receipt.json()
+        assert receipt.json()['count']==876 and 'matching' not in receipt.json()
         for kind in ['sources','topics','matching']:
             r=client.get(url+'/'+kind,params={'revision':bank.REVISION,'limit':'2'},headers=headers)
             assert r.status_code==200 and len(r.json()[kind])==2 and 'no-store' in r.headers['Cache-Control']

@@ -1,0 +1,510 @@
+{
+  "active": false,
+  "checks": {
+    "author_key_anchors": 13,
+    "authored_source_exercises": 5,
+    "verified_parts": 13,
+    "wrong_controls_refused": 13
+  },
+  "reviewed_parts": [
+    {
+      "active": false,
+      "adaptation_note": "Independently translated German exercise to English; exact mathematical parameters retained. ",
+      "author": "Frank Schultz; Robert Hauser and other credited contributions",
+      "author_key_confirmed": true,
+      "checked_key": {
+        "ROC": "|z|>1 for all",
+        "X": "2(z²−z/√2)/(z²−√2 z+1)",
+        "X+": "z/(z-(1+i)/sqrt(2))",
+        "X-": "z/(z-(1-i)/sqrt(2))",
+        "gain_of_sum": 2,
+        "individual_poles": [
+          "(1+i)/sqrt(2)",
+          "(1-i)/sqrt(2)"
+        ],
+        "individual_zeros": [
+          0
+        ],
+        "sketch": "Real/imag parts are ± unit sine/cosine samples at increments π/4 for k≥0; their sum is real 2cos, repeats every 8 for k≥0; all zero at k<0.",
+        "sum_poles": [
+          "(1+i)/sqrt(2)",
+          "(1-i)/sqrt(2)"
+        ],
+        "sum_zeros": [
+          "0",
+          "1/sqrt(2)"
+        ],
+        "time_sum": "2cos(πk/4)u[k]"
+      },
+      "edition": "v0.6, 2025",
+      "independent_certificate": "Both independent geometric-series coefficients and rational sum recurrence match 17 causal samples exactly; roots and modulus independently checked.",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "operation": "causal-complex-exponential-z-transform",
+      "rights": "CC BY 4.0 International",
+      "source_author_solution_anchors": [
+        "2 \\cdot \\frac{z^2-\\frac{1}{\\sqrt{2}} z}{z^2-\\sqrt{2} z +1}",
+        "|z|>1",
+        "x[k] = 2\\cos"
+      ],
+      "source_commit": "d2d9357c6ebe1c0b9e7cb23498f7e219bdf9c42e",
+      "source_exercise": "542FA69517",
+      "source_file_sha256": "a2d4c933241b931b484a3143729e588ac1cc2d0cb2870af2608aedbf97df08f5",
+      "source_id": "schultz-rostock-signals-2025-v06",
+      "source_prompt": "\\textbf{Aufgabe} {\\tiny 542FA69517}:\nGegeben sind die kausalen Signale (hier zeitdiskret, also Folgen)\n\\begin{align}\n&x_+[k]=\\e^{+\\im\\frac{\\pi}{4} k} \\epsilon[k]\\\\\n&x_-[k]=\\e^{-\\im\\frac{\\pi}{4} k} \\epsilon[k]\n\\end{align}\nGeben Sie die Pol-Nullstellen-Diagramme für\n$X_+(z) \\ztransf x_+[k]$,\n$X_-(z) \\ztransf x_-[k]$ und die Summe\n$X(z) = X_+(z) + X_-(z)$ an und skizzieren Sie die Signale\n$x_+[k]$, $x_-[k]$, $x[k]=x_+[k]+x_-[k]$\n\n",
+      "source_prompt_line_end": 337,
+      "source_prompt_line_start": 325,
+      "source_prompt_sha256": "8594b8d7d6dc8e380773d8ae57dc94a5a1b585f56c1a62b3fd6c538898c722dd",
+      "source_subpart": "",
+      "source_url": "https://github.com/spatialaudio/signals-and-systems-exercises/blob/d2d9357c6ebe1c0b9e7cb23498f7e219bdf9c42e/tutorial_latex_deu/sig_sys_ex_09.tex#L325",
+      "task": {
+        "prompt": "Causal x_±[k]=exp(±iπk/4)u[k]. Give the pole-zero diagrams of X_+(z), X_-(z), and X(z)=X_+(z)+X_-(z), and sketch all three time signals. Let u[k]=1 for k≥0 and zero otherwise."
+      },
+      "title": "Continuous- and Discrete-Time Signals and Systems – A Tutorial Featuring Computational Examples",
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "adaptation_note": "Independently translated German exercise to English; exact mathematical parameters retained. ",
+      "author": "Frank Schultz; Robert Hauser and other credited contributions",
+      "author_key_confirmed": true,
+      "checked_key": {
+        "ROC": "|z|>3/4",
+        "X": "(3√3/4) z/(z²−3z/4+9/16)",
+        "gain": "3√3/4",
+        "poles": [
+          "3/8 ± 3i√3/8"
+        ],
+        "sketch": "Zero at origin, conjugate poles radius 3/4 at ±π/3; ROC outside that circle.",
+        "zeros": [
+          0
+        ]
+      },
+      "edition": "v0.6, 2025",
+      "independent_certificate": "Independent conjugate geometric sums, denominator roots/radius and first 17 exact time coefficients.",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "operation": "damped-sinusoid-z-transform",
+      "rights": "CC BY 4.0 International",
+      "source_author_solution_anchors": [
+        "\\frac{3\\sqrt{3}}{4}",
+        "\\frac{3}{8} \\pm \\frac{3\\sqrt{3}}{8}",
+        "\\frac{3}{4}$"
+      ],
+      "source_commit": "d2d9357c6ebe1c0b9e7cb23498f7e219bdf9c42e",
+      "source_exercise": "EF72605A91",
+      "source_file_sha256": "a2d4c933241b931b484a3143729e588ac1cc2d0cb2870af2608aedbf97df08f5",
+      "source_id": "schultz-rostock-signals-2025-v06",
+      "source_prompt": "\\textbf{Aufgabe} {\\tiny EF72605A91}: Berechnen Sie die $z$-Transformierte\n\\begin{align}\nx[k] = 2 \\left(\\frac{3}{4}\\right)^k \\cdot \\sin(\\frac{\\pi}{3} k) \\cdot \\epsilon[k]\n\\end{align}\nund skizzieren Sie das PN-Diagramm mit Angabe des Konvergenzbereichs.\n",
+      "source_prompt_line_end": 475,
+      "source_prompt_line_start": 470,
+      "source_prompt_sha256": "fcae610b7e2791ee8664efed1d39f7cc07681e34784ff6deea1bd9c192e46b1b",
+      "source_subpart": "",
+      "source_url": "https://github.com/spatialaudio/signals-and-systems-exercises/blob/d2d9357c6ebe1c0b9e7cb23498f7e219bdf9c42e/tutorial_latex_deu/sig_sys_ex_09.tex#L470",
+      "task": {
+        "prompt": "Find the Z-transform of x[k]=2(3/4)^k sin(πk/3)u[k], sketch its pole-zero diagram and indicate the region of convergence."
+      },
+      "title": "Continuous- and Discrete-Time Signals and Systems – A Tutorial Featuring Computational Examples",
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "adaptation_note": "Independently translated German exercise to English; exact mathematical parameters retained. ",
+      "author": "Frank Schultz; Robert Hauser and other credited contributions",
+      "author_key_confirmed": true,
+      "checked_key": {
+        "H": "z/(z−1/2), ROC |z|>1/2",
+        "h": "(1/2)^k u[k]",
+        "step": "(2−(1/2)^k)u[k]",
+        "step_transform": "z²/((z−1/2)(z−1)), ROC |z|>1"
+      },
+      "edition": "v0.6, 2025",
+      "independent_certificate": "Exact zero-state recurrence for impulse/step; equivalent partial fractions and 17 matching samples.",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "operation": "first-order-impulse-step-z-domain",
+      "rights": "CC BY 4.0 International",
+      "source_author_solution_anchors": [
+        "h[k] = \\left(\\frac{1}{2}\\right)^k \\epsilon[k]",
+        "h_\\epsilon[k] = \\sum_",
+        "\\frac{z}{z-\\frac{1}{2}} \\cdot \\frac{z}{z-1}"
+      ],
+      "source_commit": "d2d9357c6ebe1c0b9e7cb23498f7e219bdf9c42e",
+      "source_exercise": "A1D74A9E5B",
+      "source_file_sha256": "a2d4c933241b931b484a3143729e588ac1cc2d0cb2870af2608aedbf97df08f5",
+      "source_id": "schultz-rostock-signals-2025-v06",
+      "source_prompt": "\\textbf{Aufgabe} {\\tiny A1D74A9E5B}: Gegeben ist die Differenzengleichung (DGL)\n\\begin{align}\ny[k] = x[k] + \\frac{1}{2} y[k-1]\n\\end{align}\neines zeitdiskreten Systems, welches wir für $k \\geq 0$ und $y[k=-1]=0$ betrachten\nwollen, also ein kausales System mit verschwindenden Anfangsbedingungen.\nBerechnen Sie die Impulsantwort $h[k]$ und die Sprungantwort $h_\\epsilon[k]$\nim Zeitbereich und über den Umweg der z-Transformation.\n",
+      "source_prompt_line_end": 674,
+      "source_prompt_line_start": 666,
+      "source_prompt_sha256": "ddb56e44aa8e86fed2f860de652532a69fda24ad0bccde51ee856f336f75aed9",
+      "source_subpart": "",
+      "source_url": "https://github.com/spatialaudio/signals-and-systems-exercises/blob/d2d9357c6ebe1c0b9e7cb23498f7e219bdf9c42e/tutorial_latex_deu/sig_sys_ex_09.tex#L666",
+      "task": {
+        "prompt": "A causal LTI system has difference equation y[k]=x[k]+(1/2)y[k−1], k≥0, y[−1]=0. Find its impulse and unit-step responses, both directly in time and using the Z-transform."
+      },
+      "title": "Continuous- and Discrete-Time Signals and Systems – A Tutorial Featuring Computational Examples",
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "adaptation_note": "Independently translated German exercise to English; exact mathematical parameters retained. Source TikZ topology and signed gains transcribed into exact textual equivalent; adjacency/topology proof is complete, but visual circuit rendering still needs explicit future product review.",
+      "author": "Frank Schultz; Robert Hauser and other credited contributions",
+      "author_key_confirmed": true,
+      "checked_key": {
+        "difference_equation": "y[k]=x[k]−x[k−1]+2x[k−2]+(1/2)y[k−1]−(1/4)y[k−2]"
+      },
+      "edition": "v0.6, 2025",
+      "independent_certificate": "Read actual source TikZ input/output paths and five tap gains; independent polynomial N(w),D(w) reproduce zero-state samples.",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "operation": "feedback-diagram-difference-equation",
+      "rights": "CC BY 4.0 International",
+      "source_author_solution_anchors": [
+        "y[k] &= x[k] - x[k-1] + 2x[k-2] + \\frac{1}{2}y[k-1] - \\frac{1}{4}y[k-2]"
+      ],
+      "source_commit": "d2d9357c6ebe1c0b9e7cb23498f7e219bdf9c42e",
+      "source_exercise": "94A7A6D9E9",
+      "source_file_sha256": "a2d4c933241b931b484a3143729e588ac1cc2d0cb2870af2608aedbf97df08f5",
+      "source_id": "schultz-rostock-signals-2025-v06",
+      "source_prompt": "\\textbf{Aufgabe} {\\tiny 94A7A6D9E9}: Gegeben ist ein zeitdiskretes, rekursives,\nkausales LTI-System als Blockschaltbild, also als Signalflussdiagramm.\n\\begin{center}\n\\begin{tikzpicture}[thick, scale=0.7]\n%\\newcommand{\\filtDelay}{$z^{-1}$}\n\\newcommand{\\filtDelay}{$\\ast_k \\delta[k-1]$}\n\\tikzstyle{filtBlock} = [draw, rectangle, minimum height=2em, minimum width=2em,anchor=center]\n\\tikzstyle{filtLine} = [anchor=center]\n\\tikzstyle{filtBranch}=[fill,shape=circle,minimum size=4pt,inner sep=0pt,anchor=center]\n\\tikzstyle{filtSum} = [draw, circle, inner sep=1pt,node distance=0.8cm,anchor=center]\n\\begin{footnotesize}\n\\def \\bNull {$1$}\n\\def \\bEins {$-1$}\n\\def \\bZwei {$2$}\n\\def \\einsDurchANull {$1$}\n\\def \\minusAEins {$\\frac{1}{2}$}\n\\def \\minusAZwei {$-\\frac{1}{4}$}\n\n\\matrix (m) [matrix of nodes, row sep=1em, column sep=1em]{\n\\node (input) [anchor=center]{$x[k]$}; & \\node (ffsplit0) [filtBranch]{}; & \\node (b0) [filtBlock]{\\bNull}; & \\node (join0) [filtSum]{$+$};\n& \\node (a0) [filtLine]{}; & \\node (fbsplit0) [filtBranch]{}; & \\node (output)[anchor=center]{$y[k]$}; \\\\\n& \\node [filtBlock](ffdelay1) {\\filtDelay}; & & & & \\node (fbdelay1)[filtBlock] {\\filtDelay};  \\\\\n& \\node (ffsplit1) [filtBranch]{}; & \\node (b1) [filtBlock]{\\bEins}; & \\node (join1) [filtSum]{$+$};\n& \\node (a1) [filtBlock]{\\minusAEins}; & \\node (fbsplit1) [filtBranch]{}; \\\\\n& \\node [filtBlock](ffdelay2) {\\filtDelay}; & & & & \\node (fbdelay2)[filtBlock] {\\filtDelay};  \\\\\n& \\node (ffsplit2) [coordinate]{}; & \\node (b2) [filtBlock]{\\bZwei}; & \\node (join2) [filtSum]{$+$};\n& \\node (a2) [filtBlock]{\\minusAZwei}; & \\node (fbsplit2) [coordinate]{};  \\\\\n};\n%\\node [above=of join0] {\\Large $\\mathcal{H}_1$};\n\n\\draw [->] (input) -- (ffsplit0) -- (b0); \\draw [->] (b0) -- (join0); \\draw [->] (ffsplit0) -- (ffdelay1);\n\\draw [->] (ffdelay1) -- (ffsplit1) -- (b1); \\draw [->] (b1) -- (join1); \\draw [->] (join1) -- (join0);\n\\draw [->] (ffsplit1) -- (b1); \\draw [->] (b1) -- (join1); \\draw [->] (ffsplit1) -- (ffdelay2); \\draw[->] (ffdelay2) -- (ffsplit2) -- (b2);\n\\draw [->] (b2) -- (join2); \\draw [->] (join2) -- (join1);\n%\\draw [->] (join0) -- (a0); \\draw [->] (a0) -- (fbsplit0) -- (output);\n\\draw [->] (join0) -- (fbsplit0); \\draw [->] (fbsplit0) -- (output);\n\\draw [->] (fbsplit0) -- (fbdelay1); \\draw[->] (fbdelay1) -- (fbsplit1) -- (a1);\n\\draw [->] (a1) -- (join1);\n\\draw [->] (fbsplit1) -- (fbdelay2); \\draw[->] (fbdelay2) -- (fbsplit2) -- (a2);\n\\draw [->] (a2) -- (join2);\n\\end{footnotesize}\n\\end{tikzpicture}\n\\end{center}\n\nDas System soll sich zu $k=0$ in Ruhe befinden, d.h. alle Zustandsspeicher\nsind initial Null.\n\n\\begin{itemize}\n\\item[a)] Geben Sie die Differenzengleichung an\n\\item[b)] Skizzieren Sie das Blockschaltbild im $z$-Bereich\n\\item[c)] Geben Sie die Übertragungsfunktion $H(z)=\\frac{Y(z)}{X(z)}$\n\\item[d)] Skizzieren sie das Pol-Nullstellen Diagramm mit Konvergenzbereich\n\\item[e)] Geben Sie die Impulsantwort $h[k]$ geschlossen analytisch an\n\\end{itemize}\n\n",
+      "source_prompt_line_end": 1217,
+      "source_prompt_line_start": 1162,
+      "source_prompt_sha256": "f8704b664cd4d7d3de65a539516b527aa36d9f0bf8fd68d01921855d4839f878",
+      "source_subpart": "a",
+      "source_url": "https://github.com/spatialaudio/signals-and-systems-exercises/blob/d2d9357c6ebe1c0b9e7cb23498f7e219bdf9c42e/tutorial_latex_deu/sig_sys_ex_09.tex#L1162",
+      "task": {
+        "prompt": "Causal LTI circuit initially at rest: input x splits into direct gain 1, one unit-delay gain −1, two unit-delay gain 2. Output y is fed back to the same summer through one unit-delay gain +1/2 and two unit-delay gain −1/4. All state memories initially zero. Write the difference equation."
+      },
+      "title": "Continuous- and Discrete-Time Signals and Systems – A Tutorial Featuring Computational Examples",
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "adaptation_note": "Independently translated German exercise to English; exact mathematical parameters retained. Source TikZ topology and signed gains transcribed into exact textual equivalent; adjacency/topology proof is complete, but visual circuit rendering still needs explicit future product review.",
+      "author": "Frank Schultz; Robert Hauser and other credited contributions",
+      "author_key_confirmed": true,
+      "checked_key": {
+        "diagram_recipe": "Input taps X → [1, −z⁻¹, 2z⁻²] → summer → Y; output feedback Y → [(1/2)z⁻¹, −(1/4)z⁻²] → same summer. Each unit delay is z⁻¹."
+      },
+      "edition": "v0.6, 2025",
+      "independent_certificate": "Correspondence DFT-independent delay property w=z⁻¹, signed five-tap topology yields exact N(w)/D(w).",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "operation": "feedback-diagram-z-domain",
+      "rights": "CC BY 4.0 International",
+      "source_author_solution_anchors": [
+        "\\newcommand{\\filtDelay}{$z^{-1}$}",
+        "\\def \\minusAZwei {$-\\frac{1}{4}$}"
+      ],
+      "source_commit": "d2d9357c6ebe1c0b9e7cb23498f7e219bdf9c42e",
+      "source_exercise": "94A7A6D9E9",
+      "source_file_sha256": "a2d4c933241b931b484a3143729e588ac1cc2d0cb2870af2608aedbf97df08f5",
+      "source_id": "schultz-rostock-signals-2025-v06",
+      "source_prompt": "\\textbf{Aufgabe} {\\tiny 94A7A6D9E9}: Gegeben ist ein zeitdiskretes, rekursives,\nkausales LTI-System als Blockschaltbild, also als Signalflussdiagramm.\n\\begin{center}\n\\begin{tikzpicture}[thick, scale=0.7]\n%\\newcommand{\\filtDelay}{$z^{-1}$}\n\\newcommand{\\filtDelay}{$\\ast_k \\delta[k-1]$}\n\\tikzstyle{filtBlock} = [draw, rectangle, minimum height=2em, minimum width=2em,anchor=center]\n\\tikzstyle{filtLine} = [anchor=center]\n\\tikzstyle{filtBranch}=[fill,shape=circle,minimum size=4pt,inner sep=0pt,anchor=center]\n\\tikzstyle{filtSum} = [draw, circle, inner sep=1pt,node distance=0.8cm,anchor=center]\n\\begin{footnotesize}\n\\def \\bNull {$1$}\n\\def \\bEins {$-1$}\n\\def \\bZwei {$2$}\n\\def \\einsDurchANull {$1$}\n\\def \\minusAEins {$\\frac{1}{2}$}\n\\def \\minusAZwei {$-\\frac{1}{4}$}\n\n\\matrix (m) [matrix of nodes, row sep=1em, column sep=1em]{\n\\node (input) [anchor=center]{$x[k]$}; & \\node (ffsplit0) [filtBranch]{}; & \\node (b0) [filtBlock]{\\bNull}; & \\node (join0) [filtSum]{$+$};\n& \\node (a0) [filtLine]{}; & \\node (fbsplit0) [filtBranch]{}; & \\node (output)[anchor=center]{$y[k]$}; \\\\\n& \\node [filtBlock](ffdelay1) {\\filtDelay}; & & & & \\node (fbdelay1)[filtBlock] {\\filtDelay};  \\\\\n& \\node (ffsplit1) [filtBranch]{}; & \\node (b1) [filtBlock]{\\bEins}; & \\node (join1) [filtSum]{$+$};\n& \\node (a1) [filtBlock]{\\minusAEins}; & \\node (fbsplit1) [filtBranch]{}; \\\\\n& \\node [filtBlock](ffdelay2) {\\filtDelay}; & & & & \\node (fbdelay2)[filtBlock] {\\filtDelay};  \\\\\n& \\node (ffsplit2) [coordinate]{}; & \\node (b2) [filtBlock]{\\bZwei}; & \\node (join2) [filtSum]{$+$};\n& \\node (a2) [filtBlock]{\\minusAZwei}; & \\node (fbsplit2) [coordinate]{};  \\\\\n};\n%\\node [above=of join0] {\\Large $\\mathcal{H}_1$};\n\n\\draw [->] (input) -- (ffsplit0) -- (b0); \\draw [->] (b0) -- (join0); \\draw [->] (ffsplit0) -- (ffdelay1);\n\\draw [->] (ffdelay1) -- (ffsplit1) -- (b1); \\draw [->] (b1) -- (join1); \\draw [->] (join1) -- (join0);\n\\draw [->] (ffsplit1) -- (b1); \\draw [->] (b1) -- (join1); \\draw [->] (ffsplit1) -- (ffdelay2); \\draw[->] (ffdelay2) -- (ffsplit2) -- (b2);\n\\draw [->] (b2) -- (join2); \\draw [->] (join2) -- (join1);\n%\\draw [->] (join0) -- (a0); \\draw [->] (a0) -- (fbsplit0) -- (output);\n\\draw [->] (join0) -- (fbsplit0); \\draw [->] (fbsplit0) -- (output);\n\\draw [->] (fbsplit0) -- (fbdelay1); \\draw[->] (fbdelay1) -- (fbsplit1) -- (a1);\n\\draw [->] (a1) -- (join1);\n\\draw [->] (fbsplit1) -- (fbdelay2); \\draw[->] (fbdelay2) -- (fbsplit2) -- (a2);\n\\draw [->] (a2) -- (join2);\n\\end{footnotesize}\n\\end{tikzpicture}\n\\end{center}\n\nDas System soll sich zu $k=0$ in Ruhe befinden, d.h. alle Zustandsspeicher\nsind initial Null.\n\n\\begin{itemize}\n\\item[a)] Geben Sie die Differenzengleichung an\n\\item[b)] Skizzieren Sie das Blockschaltbild im $z$-Bereich\n\\item[c)] Geben Sie die Übertragungsfunktion $H(z)=\\frac{Y(z)}{X(z)}$\n\\item[d)] Skizzieren sie das Pol-Nullstellen Diagramm mit Konvergenzbereich\n\\item[e)] Geben Sie die Impulsantwort $h[k]$ geschlossen analytisch an\n\\end{itemize}\n\n",
+      "source_prompt_line_end": 1217,
+      "source_prompt_line_start": 1162,
+      "source_prompt_sha256": "f8704b664cd4d7d3de65a539516b527aa36d9f0bf8fd68d01921855d4839f878",
+      "source_subpart": "b",
+      "source_url": "https://github.com/spatialaudio/signals-and-systems-exercises/blob/d2d9357c6ebe1c0b9e7cb23498f7e219bdf9c42e/tutorial_latex_deu/sig_sys_ex_09.tex#L1162",
+      "task": {
+        "prompt": "Causal LTI circuit initially at rest: input x splits into direct gain 1, one unit-delay gain −1, two unit-delay gain 2. Output y is fed back to the same summer through one unit-delay gain +1/2 and two unit-delay gain −1/4. All state memories initially zero. Sketch the block diagram in the Z domain."
+      },
+      "title": "Continuous- and Discrete-Time Signals and Systems – A Tutorial Featuring Computational Examples",
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "adaptation_note": "Independently translated German exercise to English; exact mathematical parameters retained. Source TikZ topology and signed gains transcribed into exact textual equivalent; adjacency/topology proof is complete, but visual circuit rendering still needs explicit future product review.",
+      "author": "Frank Schultz; Robert Hauser and other credited contributions",
+      "author_key_confirmed": true,
+      "checked_key": {
+        "H": "(z²−z+2)/(z²−z/2+1/4)"
+      },
+      "edition": "v0.6, 2025",
+      "independent_certificate": "Independent zero-state algebra on tap polynomials, exact rational identity.",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "operation": "rational-z-transfer-from-taps",
+      "rights": "CC BY 4.0 International",
+      "source_author_solution_anchors": [
+        "\\frac{z^2 - z + 2}{z^2 - \\frac{1}{2}z + \\frac{1}{4}}"
+      ],
+      "source_commit": "d2d9357c6ebe1c0b9e7cb23498f7e219bdf9c42e",
+      "source_exercise": "94A7A6D9E9",
+      "source_file_sha256": "a2d4c933241b931b484a3143729e588ac1cc2d0cb2870af2608aedbf97df08f5",
+      "source_id": "schultz-rostock-signals-2025-v06",
+      "source_prompt": "\\textbf{Aufgabe} {\\tiny 94A7A6D9E9}: Gegeben ist ein zeitdiskretes, rekursives,\nkausales LTI-System als Blockschaltbild, also als Signalflussdiagramm.\n\\begin{center}\n\\begin{tikzpicture}[thick, scale=0.7]\n%\\newcommand{\\filtDelay}{$z^{-1}$}\n\\newcommand{\\filtDelay}{$\\ast_k \\delta[k-1]$}\n\\tikzstyle{filtBlock} = [draw, rectangle, minimum height=2em, minimum width=2em,anchor=center]\n\\tikzstyle{filtLine} = [anchor=center]\n\\tikzstyle{filtBranch}=[fill,shape=circle,minimum size=4pt,inner sep=0pt,anchor=center]\n\\tikzstyle{filtSum} = [draw, circle, inner sep=1pt,node distance=0.8cm,anchor=center]\n\\begin{footnotesize}\n\\def \\bNull {$1$}\n\\def \\bEins {$-1$}\n\\def \\bZwei {$2$}\n\\def \\einsDurchANull {$1$}\n\\def \\minusAEins {$\\frac{1}{2}$}\n\\def \\minusAZwei {$-\\frac{1}{4}$}\n\n\\matrix (m) [matrix of nodes, row sep=1em, column sep=1em]{\n\\node (input) [anchor=center]{$x[k]$}; & \\node (ffsplit0) [filtBranch]{}; & \\node (b0) [filtBlock]{\\bNull}; & \\node (join0) [filtSum]{$+$};\n& \\node (a0) [filtLine]{}; & \\node (fbsplit0) [filtBranch]{}; & \\node (output)[anchor=center]{$y[k]$}; \\\\\n& \\node [filtBlock](ffdelay1) {\\filtDelay}; & & & & \\node (fbdelay1)[filtBlock] {\\filtDelay};  \\\\\n& \\node (ffsplit1) [filtBranch]{}; & \\node (b1) [filtBlock]{\\bEins}; & \\node (join1) [filtSum]{$+$};\n& \\node (a1) [filtBlock]{\\minusAEins}; & \\node (fbsplit1) [filtBranch]{}; \\\\\n& \\node [filtBlock](ffdelay2) {\\filtDelay}; & & & & \\node (fbdelay2)[filtBlock] {\\filtDelay};  \\\\\n& \\node (ffsplit2) [coordinate]{}; & \\node (b2) [filtBlock]{\\bZwei}; & \\node (join2) [filtSum]{$+$};\n& \\node (a2) [filtBlock]{\\minusAZwei}; & \\node (fbsplit2) [coordinate]{};  \\\\\n};\n%\\node [above=of join0] {\\Large $\\mathcal{H}_1$};\n\n\\draw [->] (input) -- (ffsplit0) -- (b0); \\draw [->] (b0) -- (join0); \\draw [->] (ffsplit0) -- (ffdelay1);\n\\draw [->] (ffdelay1) -- (ffsplit1) -- (b1); \\draw [->] (b1) -- (join1); \\draw [->] (join1) -- (join0);\n\\draw [->] (ffsplit1) -- (b1); \\draw [->] (b1) -- (join1); \\draw [->] (ffsplit1) -- (ffdelay2); \\draw[->] (ffdelay2) -- (ffsplit2) -- (b2);\n\\draw [->] (b2) -- (join2); \\draw [->] (join2) -- (join1);\n%\\draw [->] (join0) -- (a0); \\draw [->] (a0) -- (fbsplit0) -- (output);\n\\draw [->] (join0) -- (fbsplit0); \\draw [->] (fbsplit0) -- (output);\n\\draw [->] (fbsplit0) -- (fbdelay1); \\draw[->] (fbdelay1) -- (fbsplit1) -- (a1);\n\\draw [->] (a1) -- (join1);\n\\draw [->] (fbsplit1) -- (fbdelay2); \\draw[->] (fbdelay2) -- (fbsplit2) -- (a2);\n\\draw [->] (a2) -- (join2);\n\\end{footnotesize}\n\\end{tikzpicture}\n\\end{center}\n\nDas System soll sich zu $k=0$ in Ruhe befinden, d.h. alle Zustandsspeicher\nsind initial Null.\n\n\\begin{itemize}\n\\item[a)] Geben Sie die Differenzengleichung an\n\\item[b)] Skizzieren Sie das Blockschaltbild im $z$-Bereich\n\\item[c)] Geben Sie die Übertragungsfunktion $H(z)=\\frac{Y(z)}{X(z)}$\n\\item[d)] Skizzieren sie das Pol-Nullstellen Diagramm mit Konvergenzbereich\n\\item[e)] Geben Sie die Impulsantwort $h[k]$ geschlossen analytisch an\n\\end{itemize}\n\n",
+      "source_prompt_line_end": 1217,
+      "source_prompt_line_start": 1162,
+      "source_prompt_sha256": "f8704b664cd4d7d3de65a539516b527aa36d9f0bf8fd68d01921855d4839f878",
+      "source_subpart": "c",
+      "source_url": "https://github.com/spatialaudio/signals-and-systems-exercises/blob/d2d9357c6ebe1c0b9e7cb23498f7e219bdf9c42e/tutorial_latex_deu/sig_sys_ex_09.tex#L1162",
+      "task": {
+        "prompt": "Causal LTI circuit initially at rest: input x splits into direct gain 1, one unit-delay gain −1, two unit-delay gain 2. Output y is fed back to the same summer through one unit-delay gain +1/2 and two unit-delay gain −1/4. All state memories initially zero. Find the transfer function H(z)=Y(z)/X(z)."
+      },
+      "title": "Continuous- and Discrete-Time Signals and Systems – A Tutorial Featuring Computational Examples",
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "adaptation_note": "Independently translated German exercise to English; exact mathematical parameters retained. Source TikZ topology and signed gains transcribed into exact textual equivalent; adjacency/topology proof is complete, but visual circuit rendering still needs explicit future product review.",
+      "author": "Frank Schultz; Robert Hauser and other credited contributions",
+      "author_key_confirmed": true,
+      "checked_key": {
+        "ROC": "|z|>1/2",
+        "gain": 1,
+        "poles": [
+          "(1±i√3)/4"
+        ],
+        "zeros": [
+          "(1±i√7)/2"
+        ]
+      },
+      "edition": "v0.6, 2025",
+      "independent_certificate": "Exact roots, factors, no cancellation and pole square modulus 1/4; right-sided causal ROC.",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "operation": "causal-two-pole-two-zero-diagram",
+      "rights": "CC BY 4.0 International",
+      "source_author_solution_anchors": [
+        "\\frac{1}{2} \\pm \\frac{\\sqrt{7}}{2}\\im",
+        "\\frac{1}{4} \\pm \\frac{\\sqrt{3}}{4}\\im",
+        "\\text{KB: } |z| > |z_{\\infty,1,2}| = \\frac{1}{2}"
+      ],
+      "source_commit": "d2d9357c6ebe1c0b9e7cb23498f7e219bdf9c42e",
+      "source_exercise": "94A7A6D9E9",
+      "source_file_sha256": "a2d4c933241b931b484a3143729e588ac1cc2d0cb2870af2608aedbf97df08f5",
+      "source_id": "schultz-rostock-signals-2025-v06",
+      "source_prompt": "\\textbf{Aufgabe} {\\tiny 94A7A6D9E9}: Gegeben ist ein zeitdiskretes, rekursives,\nkausales LTI-System als Blockschaltbild, also als Signalflussdiagramm.\n\\begin{center}\n\\begin{tikzpicture}[thick, scale=0.7]\n%\\newcommand{\\filtDelay}{$z^{-1}$}\n\\newcommand{\\filtDelay}{$\\ast_k \\delta[k-1]$}\n\\tikzstyle{filtBlock} = [draw, rectangle, minimum height=2em, minimum width=2em,anchor=center]\n\\tikzstyle{filtLine} = [anchor=center]\n\\tikzstyle{filtBranch}=[fill,shape=circle,minimum size=4pt,inner sep=0pt,anchor=center]\n\\tikzstyle{filtSum} = [draw, circle, inner sep=1pt,node distance=0.8cm,anchor=center]\n\\begin{footnotesize}\n\\def \\bNull {$1$}\n\\def \\bEins {$-1$}\n\\def \\bZwei {$2$}\n\\def \\einsDurchANull {$1$}\n\\def \\minusAEins {$\\frac{1}{2}$}\n\\def \\minusAZwei {$-\\frac{1}{4}$}\n\n\\matrix (m) [matrix of nodes, row sep=1em, column sep=1em]{\n\\node (input) [anchor=center]{$x[k]$}; & \\node (ffsplit0) [filtBranch]{}; & \\node (b0) [filtBlock]{\\bNull}; & \\node (join0) [filtSum]{$+$};\n& \\node (a0) [filtLine]{}; & \\node (fbsplit0) [filtBranch]{}; & \\node (output)[anchor=center]{$y[k]$}; \\\\\n& \\node [filtBlock](ffdelay1) {\\filtDelay}; & & & & \\node (fbdelay1)[filtBlock] {\\filtDelay};  \\\\\n& \\node (ffsplit1) [filtBranch]{}; & \\node (b1) [filtBlock]{\\bEins}; & \\node (join1) [filtSum]{$+$};\n& \\node (a1) [filtBlock]{\\minusAEins}; & \\node (fbsplit1) [filtBranch]{}; \\\\\n& \\node [filtBlock](ffdelay2) {\\filtDelay}; & & & & \\node (fbdelay2)[filtBlock] {\\filtDelay};  \\\\\n& \\node (ffsplit2) [coordinate]{}; & \\node (b2) [filtBlock]{\\bZwei}; & \\node (join2) [filtSum]{$+$};\n& \\node (a2) [filtBlock]{\\minusAZwei}; & \\node (fbsplit2) [coordinate]{};  \\\\\n};\n%\\node [above=of join0] {\\Large $\\mathcal{H}_1$};\n\n\\draw [->] (input) -- (ffsplit0) -- (b0); \\draw [->] (b0) -- (join0); \\draw [->] (ffsplit0) -- (ffdelay1);\n\\draw [->] (ffdelay1) -- (ffsplit1) -- (b1); \\draw [->] (b1) -- (join1); \\draw [->] (join1) -- (join0);\n\\draw [->] (ffsplit1) -- (b1); \\draw [->] (b1) -- (join1); \\draw [->] (ffsplit1) -- (ffdelay2); \\draw[->] (ffdelay2) -- (ffsplit2) -- (b2);\n\\draw [->] (b2) -- (join2); \\draw [->] (join2) -- (join1);\n%\\draw [->] (join0) -- (a0); \\draw [->] (a0) -- (fbsplit0) -- (output);\n\\draw [->] (join0) -- (fbsplit0); \\draw [->] (fbsplit0) -- (output);\n\\draw [->] (fbsplit0) -- (fbdelay1); \\draw[->] (fbdelay1) -- (fbsplit1) -- (a1);\n\\draw [->] (a1) -- (join1);\n\\draw [->] (fbsplit1) -- (fbdelay2); \\draw[->] (fbdelay2) -- (fbsplit2) -- (a2);\n\\draw [->] (a2) -- (join2);\n\\end{footnotesize}\n\\end{tikzpicture}\n\\end{center}\n\nDas System soll sich zu $k=0$ in Ruhe befinden, d.h. alle Zustandsspeicher\nsind initial Null.\n\n\\begin{itemize}\n\\item[a)] Geben Sie die Differenzengleichung an\n\\item[b)] Skizzieren Sie das Blockschaltbild im $z$-Bereich\n\\item[c)] Geben Sie die Übertragungsfunktion $H(z)=\\frac{Y(z)}{X(z)}$\n\\item[d)] Skizzieren sie das Pol-Nullstellen Diagramm mit Konvergenzbereich\n\\item[e)] Geben Sie die Impulsantwort $h[k]$ geschlossen analytisch an\n\\end{itemize}\n\n",
+      "source_prompt_line_end": 1217,
+      "source_prompt_line_start": 1162,
+      "source_prompt_sha256": "f8704b664cd4d7d3de65a539516b527aa36d9f0bf8fd68d01921855d4839f878",
+      "source_subpart": "d",
+      "source_url": "https://github.com/spatialaudio/signals-and-systems-exercises/blob/d2d9357c6ebe1c0b9e7cb23498f7e219bdf9c42e/tutorial_latex_deu/sig_sys_ex_09.tex#L1162",
+      "task": {
+        "prompt": "Causal LTI circuit initially at rest: input x splits into direct gain 1, one unit-delay gain −1, two unit-delay gain 2. Output y is fed back to the same summer through one unit-delay gain +1/2 and two unit-delay gain −1/4. All state memories initially zero. Sketch the pole-zero diagram and state its region of convergence."
+      },
+      "title": "Continuous- and Discrete-Time Signals and Systems – A Tutorial Featuring Computational Examples",
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "adaptation_note": "Independently translated German exercise to English; exact mathematical parameters retained. Source TikZ topology and signed gains transcribed into exact textual equivalent; adjacency/topology proof is complete, but visual circuit rendering still needs explicit future product review.",
+      "author": "Frank Schultz; Robert Hauser and other credited contributions",
+      "author_key_confirmed": true,
+      "checked_key": {
+        "first_samples": [
+          "1",
+          "−1/2",
+          "3/2",
+          "7/8"
+        ],
+        "h": "8δ[k]+(1/2)^k(−7cos(πk/3)+(5/√3)sin(πk/3))u[k]"
+      },
+      "edition": "v0.6, 2025",
+      "independent_certificate": "Independent exact difference recurrence versus paired conjugate trigonometric closed form for 17 samples, including k=0 delta term.",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "operation": "second-order-closed-impulse-response",
+      "rights": "CC BY 4.0 International",
+      "source_author_solution_anchors": [
+        "-7\\cos(\\frac{\\pi}{3} k) + \\frac{5}{\\sqrt{3}} \\sin"
+      ],
+      "source_commit": "d2d9357c6ebe1c0b9e7cb23498f7e219bdf9c42e",
+      "source_exercise": "94A7A6D9E9",
+      "source_file_sha256": "a2d4c933241b931b484a3143729e588ac1cc2d0cb2870af2608aedbf97df08f5",
+      "source_id": "schultz-rostock-signals-2025-v06",
+      "source_prompt": "\\textbf{Aufgabe} {\\tiny 94A7A6D9E9}: Gegeben ist ein zeitdiskretes, rekursives,\nkausales LTI-System als Blockschaltbild, also als Signalflussdiagramm.\n\\begin{center}\n\\begin{tikzpicture}[thick, scale=0.7]\n%\\newcommand{\\filtDelay}{$z^{-1}$}\n\\newcommand{\\filtDelay}{$\\ast_k \\delta[k-1]$}\n\\tikzstyle{filtBlock} = [draw, rectangle, minimum height=2em, minimum width=2em,anchor=center]\n\\tikzstyle{filtLine} = [anchor=center]\n\\tikzstyle{filtBranch}=[fill,shape=circle,minimum size=4pt,inner sep=0pt,anchor=center]\n\\tikzstyle{filtSum} = [draw, circle, inner sep=1pt,node distance=0.8cm,anchor=center]\n\\begin{footnotesize}\n\\def \\bNull {$1$}\n\\def \\bEins {$-1$}\n\\def \\bZwei {$2$}\n\\def \\einsDurchANull {$1$}\n\\def \\minusAEins {$\\frac{1}{2}$}\n\\def \\minusAZwei {$-\\frac{1}{4}$}\n\n\\matrix (m) [matrix of nodes, row sep=1em, column sep=1em]{\n\\node (input) [anchor=center]{$x[k]$}; & \\node (ffsplit0) [filtBranch]{}; & \\node (b0) [filtBlock]{\\bNull}; & \\node (join0) [filtSum]{$+$};\n& \\node (a0) [filtLine]{}; & \\node (fbsplit0) [filtBranch]{}; & \\node (output)[anchor=center]{$y[k]$}; \\\\\n& \\node [filtBlock](ffdelay1) {\\filtDelay}; & & & & \\node (fbdelay1)[filtBlock] {\\filtDelay};  \\\\\n& \\node (ffsplit1) [filtBranch]{}; & \\node (b1) [filtBlock]{\\bEins}; & \\node (join1) [filtSum]{$+$};\n& \\node (a1) [filtBlock]{\\minusAEins}; & \\node (fbsplit1) [filtBranch]{}; \\\\\n& \\node [filtBlock](ffdelay2) {\\filtDelay}; & & & & \\node (fbdelay2)[filtBlock] {\\filtDelay};  \\\\\n& \\node (ffsplit2) [coordinate]{}; & \\node (b2) [filtBlock]{\\bZwei}; & \\node (join2) [filtSum]{$+$};\n& \\node (a2) [filtBlock]{\\minusAZwei}; & \\node (fbsplit2) [coordinate]{};  \\\\\n};\n%\\node [above=of join0] {\\Large $\\mathcal{H}_1$};\n\n\\draw [->] (input) -- (ffsplit0) -- (b0); \\draw [->] (b0) -- (join0); \\draw [->] (ffsplit0) -- (ffdelay1);\n\\draw [->] (ffdelay1) -- (ffsplit1) -- (b1); \\draw [->] (b1) -- (join1); \\draw [->] (join1) -- (join0);\n\\draw [->] (ffsplit1) -- (b1); \\draw [->] (b1) -- (join1); \\draw [->] (ffsplit1) -- (ffdelay2); \\draw[->] (ffdelay2) -- (ffsplit2) -- (b2);\n\\draw [->] (b2) -- (join2); \\draw [->] (join2) -- (join1);\n%\\draw [->] (join0) -- (a0); \\draw [->] (a0) -- (fbsplit0) -- (output);\n\\draw [->] (join0) -- (fbsplit0); \\draw [->] (fbsplit0) -- (output);\n\\draw [->] (fbsplit0) -- (fbdelay1); \\draw[->] (fbdelay1) -- (fbsplit1) -- (a1);\n\\draw [->] (a1) -- (join1);\n\\draw [->] (fbsplit1) -- (fbdelay2); \\draw[->] (fbdelay2) -- (fbsplit2) -- (a2);\n\\draw [->] (a2) -- (join2);\n\\end{footnotesize}\n\\end{tikzpicture}\n\\end{center}\n\nDas System soll sich zu $k=0$ in Ruhe befinden, d.h. alle Zustandsspeicher\nsind initial Null.\n\n\\begin{itemize}\n\\item[a)] Geben Sie die Differenzengleichung an\n\\item[b)] Skizzieren Sie das Blockschaltbild im $z$-Bereich\n\\item[c)] Geben Sie die Übertragungsfunktion $H(z)=\\frac{Y(z)}{X(z)}$\n\\item[d)] Skizzieren sie das Pol-Nullstellen Diagramm mit Konvergenzbereich\n\\item[e)] Geben Sie die Impulsantwort $h[k]$ geschlossen analytisch an\n\\end{itemize}\n\n",
+      "source_prompt_line_end": 1217,
+      "source_prompt_line_start": 1162,
+      "source_prompt_sha256": "f8704b664cd4d7d3de65a539516b527aa36d9f0bf8fd68d01921855d4839f878",
+      "source_subpart": "e",
+      "source_url": "https://github.com/spatialaudio/signals-and-systems-exercises/blob/d2d9357c6ebe1c0b9e7cb23498f7e219bdf9c42e/tutorial_latex_deu/sig_sys_ex_09.tex#L1162",
+      "task": {
+        "prompt": "Causal LTI circuit initially at rest: input x splits into direct gain 1, one unit-delay gain −1, two unit-delay gain 2. Output y is fed back to the same summer through one unit-delay gain +1/2 and two unit-delay gain −1/4. All state memories initially zero. Find a closed analytic expression for the impulse response h[k]."
+      },
+      "title": "Continuous- and Discrete-Time Signals and Systems – A Tutorial Featuring Computational Examples",
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "adaptation_note": "Independently translated German exercise to English; exact mathematical parameters retained. ",
+      "author": "Frank Schultz; Robert Hauser and other credited contributions",
+      "author_key_confirmed": true,
+      "checked_key": {
+        "diagram_recipe": "Input x splits: direct to + summer; cascade of two unit delays then gain −1 to same summer → y."
+      },
+      "edition": "v0.6, 2025",
+      "independent_certificate": "Actual transfer tap sequence [1,0,−1] and lag2 recovered from difference equation; direct recurrence matches diagram.",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "operation": "two-tap-fir-diagram",
+      "rights": "CC BY 4.0 International",
+      "source_author_solution_anchors": [
+        "\\def \\BEins {$-1$}",
+        "\\draw [->] (ffsplit0)-- (delay0)"
+      ],
+      "source_commit": "d2d9357c6ebe1c0b9e7cb23498f7e219bdf9c42e",
+      "source_exercise": "F0EF9C3FA6",
+      "source_file_sha256": "a2d4c933241b931b484a3143729e588ac1cc2d0cb2870af2608aedbf97df08f5",
+      "source_id": "schultz-rostock-signals-2025-v06",
+      "source_prompt": "\\textbf{Aufgabe} {\\tiny F0EF9C3FA6}:\n%\nGegeben ist die Differenzengleichung eines zeitdiskreten LTI-Systems\n\\begin{align}\ny[k] = x[k] - x[k-2]\n\\end{align}\nFühren Sie eine Systemdiskussion mit Hilfe der $z$-Transformation durch, speziell\nist gesucht\n\\begin{itemize}\n\\item[a)] Blockschaltbild\n\\item[b)] Übertragungsfunktion $H(z)$\n\\item[c)] Pole, Nullstellen, Verstärkungsfaktor, Konvergenzbereich, PN-Diagramm\n\\item[d)] analytischer Ausdruck der Impulsantwort $h[k]$ mit Skizze\n\\item[e)] analytischer Ausdruck der Sprungantwort $h_\\epsilon[k]$ mit Skizze\n\\end{itemize}\n\n",
+      "source_prompt_line_end": 1637,
+      "source_prompt_line_start": 1621,
+      "source_prompt_sha256": "ed6705f205917b2c2be4f22dd798619b61abc009123133715d5126ddb41f33ec",
+      "source_subpart": "a",
+      "source_url": "https://github.com/spatialaudio/signals-and-systems-exercises/blob/d2d9357c6ebe1c0b9e7cb23498f7e219bdf9c42e/tutorial_latex_deu/sig_sys_ex_09.tex#L1621",
+      "task": {
+        "prompt": "A discrete-time LTI system has difference equation y[k]=x[k]−x[k−2]. Assume zero initial state. Draw its block diagram."
+      },
+      "title": "Continuous- and Discrete-Time Signals and Systems – A Tutorial Featuring Computational Examples",
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "adaptation_note": "Independently translated German exercise to English; exact mathematical parameters retained. ",
+      "author": "Frank Schultz; Robert Hauser and other credited contributions",
+      "author_key_confirmed": true,
+      "checked_key": {
+        "H": "1−z⁻²=(z²−1)/z²"
+      },
+      "edition": "v0.6, 2025",
+      "independent_certificate": "Exact delay algebra and finite impulse coefficient sequence.",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "operation": "fir-transfer-function",
+      "rights": "CC BY 4.0 International",
+      "source_author_solution_anchors": [
+        "\\frac{1-z^{-2}}{1} = \\frac{z^2-1}{z^2}"
+      ],
+      "source_commit": "d2d9357c6ebe1c0b9e7cb23498f7e219bdf9c42e",
+      "source_exercise": "F0EF9C3FA6",
+      "source_file_sha256": "a2d4c933241b931b484a3143729e588ac1cc2d0cb2870af2608aedbf97df08f5",
+      "source_id": "schultz-rostock-signals-2025-v06",
+      "source_prompt": "\\textbf{Aufgabe} {\\tiny F0EF9C3FA6}:\n%\nGegeben ist die Differenzengleichung eines zeitdiskreten LTI-Systems\n\\begin{align}\ny[k] = x[k] - x[k-2]\n\\end{align}\nFühren Sie eine Systemdiskussion mit Hilfe der $z$-Transformation durch, speziell\nist gesucht\n\\begin{itemize}\n\\item[a)] Blockschaltbild\n\\item[b)] Übertragungsfunktion $H(z)$\n\\item[c)] Pole, Nullstellen, Verstärkungsfaktor, Konvergenzbereich, PN-Diagramm\n\\item[d)] analytischer Ausdruck der Impulsantwort $h[k]$ mit Skizze\n\\item[e)] analytischer Ausdruck der Sprungantwort $h_\\epsilon[k]$ mit Skizze\n\\end{itemize}\n\n",
+      "source_prompt_line_end": 1637,
+      "source_prompt_line_start": 1621,
+      "source_prompt_sha256": "ed6705f205917b2c2be4f22dd798619b61abc009123133715d5126ddb41f33ec",
+      "source_subpart": "b",
+      "source_url": "https://github.com/spatialaudio/signals-and-systems-exercises/blob/d2d9357c6ebe1c0b9e7cb23498f7e219bdf9c42e/tutorial_latex_deu/sig_sys_ex_09.tex#L1621",
+      "task": {
+        "prompt": "A discrete-time LTI system has difference equation y[k]=x[k]−x[k−2]. Assume zero initial state. Find its transfer function H(z)."
+      },
+      "title": "Continuous- and Discrete-Time Signals and Systems – A Tutorial Featuring Computational Examples",
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "adaptation_note": "Independently translated German exercise to English; exact mathematical parameters retained. ",
+      "author": "Frank Schultz; Robert Hauser and other credited contributions",
+      "author_key_confirmed": true,
+      "checked_key": {
+        "ROC": "z≠0",
+        "gain": 1,
+        "poles": [
+          0,
+          0
+        ],
+        "zeros": [
+          -1,
+          1
+        ]
+      },
+      "edition": "v0.6, 2025",
+      "independent_certificate": "Exact factored rational expression with denominator z² and no cancellation; finite causal sequence has finite transforms for every z except origin.",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "operation": "fir-poles-zeros-gain-roc",
+      "rights": "CC BY 4.0 International",
+      "source_author_solution_anchors": [
+        "z_{\\infty;1} = 0",
+        "z_{\\infty;2} = 0",
+        "z_{0;1} = 1",
+        "z_{0;2} = -1",
+        "\\text{KB: } |z|>0"
+      ],
+      "source_commit": "d2d9357c6ebe1c0b9e7cb23498f7e219bdf9c42e",
+      "source_exercise": "F0EF9C3FA6",
+      "source_file_sha256": "a2d4c933241b931b484a3143729e588ac1cc2d0cb2870af2608aedbf97df08f5",
+      "source_id": "schultz-rostock-signals-2025-v06",
+      "source_prompt": "\\textbf{Aufgabe} {\\tiny F0EF9C3FA6}:\n%\nGegeben ist die Differenzengleichung eines zeitdiskreten LTI-Systems\n\\begin{align}\ny[k] = x[k] - x[k-2]\n\\end{align}\nFühren Sie eine Systemdiskussion mit Hilfe der $z$-Transformation durch, speziell\nist gesucht\n\\begin{itemize}\n\\item[a)] Blockschaltbild\n\\item[b)] Übertragungsfunktion $H(z)$\n\\item[c)] Pole, Nullstellen, Verstärkungsfaktor, Konvergenzbereich, PN-Diagramm\n\\item[d)] analytischer Ausdruck der Impulsantwort $h[k]$ mit Skizze\n\\item[e)] analytischer Ausdruck der Sprungantwort $h_\\epsilon[k]$ mit Skizze\n\\end{itemize}\n\n",
+      "source_prompt_line_end": 1637,
+      "source_prompt_line_start": 1621,
+      "source_prompt_sha256": "ed6705f205917b2c2be4f22dd798619b61abc009123133715d5126ddb41f33ec",
+      "source_subpart": "c",
+      "source_url": "https://github.com/spatialaudio/signals-and-systems-exercises/blob/d2d9357c6ebe1c0b9e7cb23498f7e219bdf9c42e/tutorial_latex_deu/sig_sys_ex_09.tex#L1621",
+      "task": {
+        "prompt": "A discrete-time LTI system has difference equation y[k]=x[k]−x[k−2]. Assume zero initial state. Give poles, zeros, gain, ROC and sketch the pole-zero diagram."
+      },
+      "title": "Continuous- and Discrete-Time Signals and Systems – A Tutorial Featuring Computational Examples",
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "adaptation_note": "Independently translated German exercise to English; exact mathematical parameters retained. ",
+      "author": "Frank Schultz; Robert Hauser and other credited contributions",
+      "author_key_confirmed": true,
+      "checked_key": {
+        "h": "δ[k]−δ[k−2]",
+        "nonzero_samples": {
+          "0": 1,
+          "2": -1
+        }
+      },
+      "edition": "v0.6, 2025",
+      "independent_certificate": "Direct delta substitution and exact transfer series agree for all samples by finite support.",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "operation": "fir-impulse-response",
+      "rights": "CC BY 4.0 International",
+      "source_author_solution_anchors": [
+        "h[k] = \\delta[k] - \\delta[k-2]"
+      ],
+      "source_commit": "d2d9357c6ebe1c0b9e7cb23498f7e219bdf9c42e",
+      "source_exercise": "F0EF9C3FA6",
+      "source_file_sha256": "a2d4c933241b931b484a3143729e588ac1cc2d0cb2870af2608aedbf97df08f5",
+      "source_id": "schultz-rostock-signals-2025-v06",
+      "source_prompt": "\\textbf{Aufgabe} {\\tiny F0EF9C3FA6}:\n%\nGegeben ist die Differenzengleichung eines zeitdiskreten LTI-Systems\n\\begin{align}\ny[k] = x[k] - x[k-2]\n\\end{align}\nFühren Sie eine Systemdiskussion mit Hilfe der $z$-Transformation durch, speziell\nist gesucht\n\\begin{itemize}\n\\item[a)] Blockschaltbild\n\\item[b)] Übertragungsfunktion $H(z)$\n\\item[c)] Pole, Nullstellen, Verstärkungsfaktor, Konvergenzbereich, PN-Diagramm\n\\item[d)] analytischer Ausdruck der Impulsantwort $h[k]$ mit Skizze\n\\item[e)] analytischer Ausdruck der Sprungantwort $h_\\epsilon[k]$ mit Skizze\n\\end{itemize}\n\n",
+      "source_prompt_line_end": 1637,
+      "source_prompt_line_start": 1621,
+      "source_prompt_sha256": "ed6705f205917b2c2be4f22dd798619b61abc009123133715d5126ddb41f33ec",
+      "source_subpart": "d",
+      "source_url": "https://github.com/spatialaudio/signals-and-systems-exercises/blob/d2d9357c6ebe1c0b9e7cb23498f7e219bdf9c42e/tutorial_latex_deu/sig_sys_ex_09.tex#L1621",
+      "task": {
+        "prompt": "A discrete-time LTI system has difference equation y[k]=x[k]−x[k−2]. Assume zero initial state. Find and sketch impulse response h[k]."
+      },
+      "title": "Continuous- and Discrete-Time Signals and Systems – A Tutorial Featuring Computational Examples",
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "adaptation_note": "Independently translated German exercise to English; exact mathematical parameters retained. ",
+      "author": "Frank Schultz; Robert Hauser and other credited contributions",
+      "author_key_confirmed": true,
+      "checked_key": {
+        "nonzero_samples": {
+          "0": 1,
+          "1": 1
+        },
+        "step": "u[k]−u[k−2]",
+        "step_transform": "1+z⁻¹"
+      },
+      "edition": "v0.6, 2025",
+      "independent_certificate": "Direct step substitution and exact polynomial cancellation with H(w)/(1−w); finite sequence independently checked.",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "operation": "fir-step-response",
+      "rights": "CC BY 4.0 International",
+      "source_author_solution_anchors": [
+        "\\epsilon[k] - \\epsilon[k-2]",
+        "= 1 + z^{-1}"
+      ],
+      "source_commit": "d2d9357c6ebe1c0b9e7cb23498f7e219bdf9c42e",
+      "source_exercise": "F0EF9C3FA6",
+      "source_file_sha256": "a2d4c933241b931b484a3143729e588ac1cc2d0cb2870af2608aedbf97df08f5",
+      "source_id": "schultz-rostock-signals-2025-v06",
+      "source_prompt": "\\textbf{Aufgabe} {\\tiny F0EF9C3FA6}:\n%\nGegeben ist die Differenzengleichung eines zeitdiskreten LTI-Systems\n\\begin{align}\ny[k] = x[k] - x[k-2]\n\\end{align}\nFühren Sie eine Systemdiskussion mit Hilfe der $z$-Transformation durch, speziell\nist gesucht\n\\begin{itemize}\n\\item[a)] Blockschaltbild\n\\item[b)] Übertragungsfunktion $H(z)$\n\\item[c)] Pole, Nullstellen, Verstärkungsfaktor, Konvergenzbereich, PN-Diagramm\n\\item[d)] analytischer Ausdruck der Impulsantwort $h[k]$ mit Skizze\n\\item[e)] analytischer Ausdruck der Sprungantwort $h_\\epsilon[k]$ mit Skizze\n\\end{itemize}\n\n",
+      "source_prompt_line_end": 1637,
+      "source_prompt_line_start": 1621,
+      "source_prompt_sha256": "ed6705f205917b2c2be4f22dd798619b61abc009123133715d5126ddb41f33ec",
+      "source_subpart": "e",
+      "source_url": "https://github.com/spatialaudio/signals-and-systems-exercises/blob/d2d9357c6ebe1c0b9e7cb23498f7e219bdf9c42e/tutorial_latex_deu/sig_sys_ex_09.tex#L1621",
+      "task": {
+        "prompt": "A discrete-time LTI system has difference equation y[k]=x[k]−x[k−2]. Assume zero initial state. Find and sketch the response to a unit step."
+      },
+      "title": "Continuous- and Discrete-Time Signals and Systems – A Tutorial Featuring Computational Examples",
+      "wrong_key_control_refused": true
+    }
+  ],
+  "rights": "CC BY 4.0",
+  "scope": "5 exact authored Z-transform exercises, 13 explicit authored units/subparts independently verified; no templates, no new model; source static only; no copying or running tutorial software. Diagram-rendering compatibility remains a future promotion gate.",
+  "source_commit": "d2d9357c6ebe1c0b9e7cb23498f7e219bdf9c42e",
+  "source_sha256": "a2d4c933241b931b484a3143729e588ac1cc2d0cb2870af2608aedbf97df08f5"
+}

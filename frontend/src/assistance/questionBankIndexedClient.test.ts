@@ -70,6 +70,34 @@ describe('default-off indexed source-bank transport',()=>{
     expect((await retrieveBank(room,cat,'powers','Easy',1,[])).questions[0].id).toBe('source-000')
     expect(JSON.parse(vi.mocked(apiRequest).mock.calls[0][1]!.body as string)).toEqual({schema_version:2,...query})
   })
+  it('accepts only the three exact newly reviewed editions and preserves their distinct redistribution terms in student worksheets',async()=>{
+    const share='CC BY-SA 4.0 International; adapted question and checked key licensed CC BY-SA 4.0; https://creativecommons.org/licenses/by-sa/4.0/'
+    const by='CC BY 4.0 International; translated question and independently checked key; https://creativecommons.org/licenses/by/4.0/'
+    const exactSources=[
+      {title:'Discrete Mathematics: An Open Introduction',author:'Oscar Levin',edition:'Third edition (2019), exact dmoi3 edition',rights:share,url:'https://discrete.openmathbooks.org/dmoi3.html'},
+      {title:'Active Calculus Multivariable',author:'Nicholas Long, Mitchel T. Keller, Steven Schlicker',edition:'Second edition, August 2026, published author HTML',rights:share,url:'https://activecalculus.org/multi2e/'},
+      {title:'Continuous- and Discrete-Time Signals and Systems – A Tutorial Featuring Computational Examples',author:'Frank Schultz (main author), Robert Hauser, University of Rostock',edition:'Author release v0.6 (2025)',rights:by,url:'https://github.com/spatialaudio/signals-and-systems-exercises/tree/d2d9357c6ebe1c0b9e7cb23498f7e219bdf9c42e'},
+    ]
+    const withSource=(source:typeof exactSources[number])=>({...selection,questions:[{...selection.questions[0],source}]})
+    setStoredAuthToken('synthetic-indexed-owner')
+    for(const approved of exactSources){
+      const exactReceipt=decodeIndexedSelection(withSource(approved),query,cat)
+      expect(exactReceipt.questions[0].source).toEqual(approved)
+      const printable=JSON.stringify(bankStudentProjection(exactReceipt))
+      expect(printable).toContain(approved.url)
+      expect(printable).not.toContain('PRIVATE_KEY')
+      expect(printable).toContain(approved.rights===by?'https://creativecommons.org/licenses/by/4.0/':'https://creativecommons.org/licenses/by-sa/4.0/')
+      if(approved.rights===by){
+        expect(printable).toContain('Translated exercise | CC BY 4.0 International')
+        expect(printable).not.toContain('CC BY 3.0 HK')
+      }
+      vi.mocked(apiRequest).mockResolvedValueOnce(page('sources',[{...sourceRow,source:approved}]))
+      expect((await indexedSourceSummary(room,cat))[0].source).toEqual(approved)
+      for(const bad of [{...approved,edition:'Other edition'},{...approved,author:'Unreviewed author'},{...approved,title:'Other title'},{...approved,rights:'CC BY-NC-SA 4.0'},{...approved,url:approved.url+'?unverified=1'},{...approved,url:'https://github.com/spatialaudio/unrelated'}]){
+        expect(()=>decodeIndexedSelection(withSource(bad),query,cat)).toThrow()
+      }
+    }
+  })
   it('negotiates explicit indexed capability only; retains the old exact off/v1 responses',async()=>{
     setStoredAuthToken('synthetic-indexed-owner')
     const api=vi.mocked(apiRequest)

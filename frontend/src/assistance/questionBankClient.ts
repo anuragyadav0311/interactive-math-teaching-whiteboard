@@ -29,9 +29,17 @@ const reviewedJohnsonPdf='https://www.ece.rice.edu/~dhj/courses/elec241/col10040
 const ccBy1Rights='CC BY 1.0 Generic; adapted question, independently prepared key; https://creativecommons.org/licenses/by/1.0/'
 const reviewedShareAlikePdfs=new Set(['https://www.jirka.org/diffyqs/diffyqs.pdf','https://www.jirka.org/ca/ca.pdf'])
 const ccBySaRights='CC BY-SA 4.0 International; adapted question and checked key licensed CC BY-SA 4.0; https://creativecommons.org/licenses/by-sa/4.0/'
+// Only three exactly reviewed new editions and their applicable licenses.
+// Do not allow an entire origin, another year/edition, or a mutable Git ref.
+const ccBy4TranslatedRights='CC BY 4.0 International; translated question and independently checked key; https://creativecommons.org/licenses/by/4.0/'
+const distinctReviewedEditions:readonly BankSource[]=[
+  {title:'Discrete Mathematics: An Open Introduction',author:'Oscar Levin',edition:'Third edition (2019), exact dmoi3 edition',rights:ccBySaRights,url:'https://discrete.openmathbooks.org/dmoi3.html'},
+  {title:'Active Calculus Multivariable',author:'Nicholas Long, Mitchel T. Keller, Steven Schlicker',edition:'Second edition, August 2026, published author HTML',rights:ccBySaRights,url:'https://activecalculus.org/multi2e/'},
+  {title:'Continuous- and Discrete-Time Signals and Systems – A Tutorial Featuring Computational Examples',author:'Frank Schultz (main author), Robert Hauser, University of Rostock',edition:'Author release v0.6 (2025)',rights:ccBy4TranslatedRights,url:'https://github.com/spatialaudio/signals-and-systems-exercises/tree/d2d9357c6ebe1c0b9e7cb23498f7e219bdf9c42e'},
+]
 function safeSource(v:unknown):boolean {
   if(!exact(v,['title','author','edition','rights','url'])||!txt(v.title,180)||!txt(v.author,180)||!txt(v.edition,180)||!txt(v.rights,240)||!txt(v.url,300))return false
-  try {const u=new URL(v.url);return !u.username&&!u.password&&!u.search&&!u.hash&&(u.origin==='https://www.gutenberg.org'&&u.pathname.startsWith('/files/')||u.href==='https://onlinestatbook.com/2/index.html'||reviewedAuthorPdfs.has(u.href)&&v.rights===ccByRights&&v.author==='Jeffrey Robert Chasnov'||u.href===reviewedJohnsonPdf&&v.rights===ccBy1Rights&&v.title==='Fundamentals of Electrical Engineering I'&&v.author==='Don H. Johnson'&&v.edition==='Rice University / Connexions, 2016 author PDF'||reviewedShareAlikePdfs.has(u.href)&&v.rights===ccBySaRights&&v.author==='Jiří Lebl'||u.href==='https://activecalculus.org/single/'&&v.rights===ccBySaRights&&v.author==='Matthew Boelkins'&&v.title==='Active Calculus Single Variable'&&v.edition==='Second edition, 2025, pinned official author repository'||u.href==='https://upload.wikimedia.org/wikipedia/commons/2/2b/Choice_and_chance%3B_an_elementary_treatise_on_permutations%2C_combinations%2C_and_probability%2C_with_640_exercises_%28IA_cu31924002940280%29.pdf')}catch{return false}
+  try {const u=new URL(v.url);return !u.username&&!u.password&&!u.search&&!u.hash&&(distinctReviewedEditions.some(s=>s.url===u.href&&s.title===v.title&&s.author===v.author&&s.edition===v.edition&&s.rights===v.rights)||u.origin==='https://www.gutenberg.org'&&u.pathname.startsWith('/files/')||u.href==='https://onlinestatbook.com/2/index.html'||reviewedAuthorPdfs.has(u.href)&&v.rights===ccByRights&&v.author==='Jeffrey Robert Chasnov'||u.href===reviewedJohnsonPdf&&v.rights===ccBy1Rights&&v.title==='Fundamentals of Electrical Engineering I'&&v.author==='Don H. Johnson'&&v.edition==='Rice University / Connexions, 2016 author PDF'||reviewedShareAlikePdfs.has(u.href)&&v.rights===ccBySaRights&&v.author==='Jiří Lebl'||u.href==='https://activecalculus.org/single/'&&v.rights===ccBySaRights&&v.author==='Matthew Boelkins'&&v.title==='Active Calculus Single Variable'&&v.edition==='Second edition, 2025, pinned official author repository'||u.href==='https://upload.wikimedia.org/wikipedia/commons/2/2b/Choice_and_chance%3B_an_elementary_treatise_on_permutations%2C_combinations%2C_and_probability%2C_with_640_exercises_%28IA_cu31924002940280%29.pdf')}catch{return false}
 }
 export function decodeBankCatalogue(value:unknown):BankCatalogue{
   if(!(exact(value,['schema_version','revision','count','sources','branches','topics','matching'])||exact(value,['schema_version','revision','count','sources','branches','topics','matching','source_summary']))||value.schema_version!==1||!rev(value.revision)||!count(value.count,1)||!count(value.sources,1,100)||!Array.isArray(value.branches)||![5,6].includes(value.branches.length)||!Array.isArray(value.topics)||value.topics.length>120||!Array.isArray(value.matching)||value.matching.length!==value.count)return bad()
@@ -201,6 +209,17 @@ const topicKeywords:Readonly<Record<string,readonly string[]>>={
   'statistics-confidence':['confidence interval'],'statistics-regression':['linear regression','regression line'],
   'letter-probability':['finite sample space','letter probability'],'position-probability':['position probability','adjacent positions'],
   'binomial-probability':['binomial distribution','bernoulli trial'],'multinomial-probability':['multinomial distribution'],
+  'discrete-linear-recurrences':['recurrence relation','recurrence equations','characteristic roots','repeated root'],
+  'discrete-generating-functions':['generating function','generating functions','formal power series'],
+  'discrete-divisibility-proofs':['divisibility proof','congruence proof'],
+  'discrete-modular-arithmetic':['modular arithmetic','modular exponentiation','residue class','modulo'],
+  'discrete-diophantine-equations':['diophantine','integer equation'],
+  'calculus-triple-integrals':['triple integral','iterated integral','cylindrical coordinates','spherical coordinates'],
+  'calculus-volume-centroid':['solid centroid','center of mass','volume integral'],
+  'calculus-change-variables':['jacobian','change of variables','multiple integral'],
+  'calculus-lagrange-optimization':['lagrange multiplier','constrained optimization','cobb-douglas'],
+  'eng-z-transform-causal':['z-transform','z transform','region of convergence','pole-zero diagram'],
+  'eng-z-transfer-response':['z-domain','z domain','unit step response','impulse response','transfer function'],
   'number-divisibility':['greatest common divisor','least common multiple','euclidean algorithm'],
   'combinatorial-counting':['permutations and combinations','combinatorial counting'],'combinatorial-parity':['parity','odd sum','even sum']
 }

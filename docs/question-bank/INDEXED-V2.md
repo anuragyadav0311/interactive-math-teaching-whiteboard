@@ -2,12 +2,13 @@
 
 The existing v1 catalogue, compiler input and SHA pin remain exactly 544
 questions / 73 topics / 15 source works. This optional exact corpus contains
-790 verified records / 111 topics / 16 actual source works in v2:
+876 verified records / 122 topics / 19 actual source works in v2:
 544 unchanged record objects plus the previous 64 independently reviewed
 exercise parts (43 Jiří Lebl, 21 Matthew Boelkins) and 114 additional
 independently reviewed Jiří Lebl exercise parts, plus 68 checked authored
 parts from Lebl wave equations and Jeffrey Robert Chasnov vector calculus
-and numerical methods. This is not the entire
+and numerical methods, plus 86 from three newly reviewed distinct source
+editions (Levin, Active Calculus Multivariable and Schultz). This is not the entire
 853-unit pending source inventory, a claim all textbooks were ingested, or
 a generated-question count. Raw pending material is never served.
 
@@ -224,3 +225,28 @@ and ordinary hosted CI before considering source ready. This document records
 design and exact candidate source only; final run receipts must distinguish
 completed checks from outstanding acceptance. Model/OCR/physical Windows
 acceptance and broader raw/source curation remain independently deferred.
+
+
+## Fifth distinct authored source pack (86 eligible parts)
+
+See [distinct-author-review](distinct-author-review/README.md) and its
+[separate edition-specific data licenses](distinct-author-review/LICENSES.md).
+The new 110,418-byte compiled artifact `reviewed-distinct-author-86.json`, SHA
+`68d050295994904e268dedf60a70f1084ea28b2ecbcdbc56fcb065a639d8fbba`,
+retains 49 authored Levin tasks, 30 independently checked *Active Calculus
+Multivariable* tasks, and 7 direct Rostock Z-transform tasks. Six verified
+but diagram-dependent author parts remain inactive rather than rendered as
+something other than the original circuit exercise. Source fixture and all
+92 independent review receipts are digest-pinned and replayable. All earlier
+790 records/4 packs and unchanged v1 544 records are exactly preserved.
+Current optional indexed total **876** / **122** topics / **19** source
+works, by branch calculus178, algebra61, linear219, statistics53,
+proofs/discrete73, engineering292; difficulty Easy200, Standard433,
+Challenge243. No AI generation required for retrieval. Exactly pinned
+new manifest SHA `871c404a403d768635a330baf6950c6a2499aaa734e0e01bccdca1d14dbfd922`.
+All six branch filters and zero-count tiers remain accurate; teacher source
+metadata includes exact third edition, official second edition or immutable
+Rostock commit, not blanket URL permissions. Student and teacher printable
+citations distinguish adapted CC BY-SA4 and translated CC BY4 from previous
+CC BY3 HK source. The private key does not enter the student worksheet or
+matching index. Default-off and no deployment.

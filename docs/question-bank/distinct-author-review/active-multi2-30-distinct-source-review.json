@@ -1,0 +1,1146 @@
+{
+  "active": false,
+  "counts": {
+    "author_key_parts_confirmed": 0,
+    "reviewed_parts": 30,
+    "source_units": 9,
+    "wrong_controls_refused": 30
+  },
+  "note": "The official published static author tasks have no author key displayed. Independent solution evidence only, not an authored-key concordance claim. Review-only; chart/standalone display and semantic overlap gates remain required. No external WeBWorK/protected source variants included.",
+  "records": [
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "checked_key": {
+        "iterated_integrals": "V=integral_0^(2*pi) integral_0^sqrt(3) integral_1^sqrt(4-r^2) r dz dr dtheta; Mz same with z*r",
+        "volume": "5*pi/3",
+        "z_centroid": "27/20"
+      },
+      "independent_certificate": "Independent cylindrical and horizontal cross-section integrals agree exactly for volume and first moment.",
+      "operation": "sphere-cap-volume-centroid",
+      "rights": "CC BY-SA 4.0 International",
+      "source_article_id": "S-11-8-Triple-Integrals-Cylindrical-Spherical-7-22",
+      "source_article_sha256": "c093e49ba62b7ace367506eb14147ecd28c812578cccb43d2d82ef196c6d7ccd",
+      "source_basis": "official August 2026 published second-edition HTML, original author colophon",
+      "source_id": "active-multi2-2026",
+      "source_page_sha256": "8f10b23a891ce20a6b106e91797aea5a9f500f56f8ea4eb72d027eee26d60b04",
+      "source_printed_exercise": 21,
+      "source_prompt": "21 . In each of the following questions, set up an iterated integral expression whose value determines the desired result. Then, evaluate the integral first by hand, and then using appropriate technology. \ud83d\udd17 (a) Find the volume of the \u201ccap\u201d cut from the solid sphere \\(x^2 + y^2 + z^2 = 4\\) by the plane \\(z=1\\text{,}\\) as well as the \\(z\\) -coordinate of its centroid. \ud83d\udd17 \ud83d\udd17 (b) Find the \\(x\\) -coordinate of the center of mass of the portion of the unit sphere that lies in the first octant (i.e., where \\(x\\text{,}\\) \\(y\\text{,}\\) and \\(z\\) are all nonnegative). Assume that the density of the solid given by \\(\\delta(x,y,z) = \\frac{1}{1+x^2+y^2+z^2}\\text{.}\\) \ud83d\udd17 \ud83d\udd17 (c) Find the volume of the solid bounded below by the \\(xy\\) -plane, on the sides by the sphere \\(\\rho=2\\text{,}\\) and above by the cone \\(\\phi = \\pi/3\\text{.}\\) \ud83d\udd17 \ud83d\udd17 (d) Find the \\(z\\) coordinate of the center of mass of the region that is bounded above by the surface \\(z = \\sqrt{\\sqrt{x^2 + y^2}}\\text{,}\\) on the sides by the cylinder \\(x^2 + y^2 = 4\\text{,}\\) and below by the \\(xy\\) -plane. Assume that the density of the solid is uniform and constant. \ud83d\udd17 \ud83d\udd17 (e) Find the volume of the solid that lies outside the sphere \\(x^2 + y^2 + z^2 = 1\\) and inside the sphere \\(x^2 + y^2 + z^2 = 2z\\text{.}\\) \ud83d\udd17 \ud83d\udd17 \ud83d\udd17",
+      "source_prompt_subpart": "(a) Find the volume of the \u201ccap\u201d cut from the solid sphere \\(x^2 + y^2 + z^2 = 4\\) by the plane \\(z=1\\text{,}\\) as well as the \\(z\\) -coordinate of its centroid. \ud83d\udd17 \ud83d\udd17",
+      "source_subpart": "a",
+      "source_subpart_sha256": "7436164f4f1c427329c7bc9878f493b4304f46e92122b2a0c5a086bee2475255",
+      "source_url": "https://activecalculus.org/multi2e/S-11-8-Triple-Integrals-Cylindrical-Spherical.html#S-11-8-Triple-Integrals-Cylindrical-Spherical-7-22",
+      "task": {
+        "plane": "z=1",
+        "region": "cap above plane",
+        "sphere_radius": 2
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "checked_key": {
+        "integrals": "M: rho^2*sin(phi)/(1+rho^2); Mx: rho^3*sin(phi)^2*cos(theta)/(1+rho^2), rho in [0,1], theta,phi in [0,pi/2]",
+        "mass": "pi*(4 - pi)/8",
+        "x_center": "(1 - log(2))/(4 - pi)",
+        "x_first_moment": "pi*(1 - log(2))/8"
+      },
+      "independent_certificate": "Separate exact spherical radial/angular integrals; check density normalization and coordinate range, all three coordinates equal by permutation symmetry.",
+      "operation": "first-octant-density-centroid",
+      "rights": "CC BY-SA 4.0 International",
+      "source_article_id": "S-11-8-Triple-Integrals-Cylindrical-Spherical-7-22",
+      "source_article_sha256": "c093e49ba62b7ace367506eb14147ecd28c812578cccb43d2d82ef196c6d7ccd",
+      "source_basis": "official August 2026 published second-edition HTML, original author colophon",
+      "source_id": "active-multi2-2026",
+      "source_page_sha256": "8f10b23a891ce20a6b106e91797aea5a9f500f56f8ea4eb72d027eee26d60b04",
+      "source_printed_exercise": 21,
+      "source_prompt": "21 . In each of the following questions, set up an iterated integral expression whose value determines the desired result. Then, evaluate the integral first by hand, and then using appropriate technology. \ud83d\udd17 (a) Find the volume of the \u201ccap\u201d cut from the solid sphere \\(x^2 + y^2 + z^2 = 4\\) by the plane \\(z=1\\text{,}\\) as well as the \\(z\\) -coordinate of its centroid. \ud83d\udd17 \ud83d\udd17 (b) Find the \\(x\\) -coordinate of the center of mass of the portion of the unit sphere that lies in the first octant (i.e., where \\(x\\text{,}\\) \\(y\\text{,}\\) and \\(z\\) are all nonnegative). Assume that the density of the solid given by \\(\\delta(x,y,z) = \\frac{1}{1+x^2+y^2+z^2}\\text{.}\\) \ud83d\udd17 \ud83d\udd17 (c) Find the volume of the solid bounded below by the \\(xy\\) -plane, on the sides by the sphere \\(\\rho=2\\text{,}\\) and above by the cone \\(\\phi = \\pi/3\\text{.}\\) \ud83d\udd17 \ud83d\udd17 (d) Find the \\(z\\) coordinate of the center of mass of the region that is bounded above by the surface \\(z = \\sqrt{\\sqrt{x^2 + y^2}}\\text{,}\\) on the sides by the cylinder \\(x^2 + y^2 = 4\\text{,}\\) and below by the \\(xy\\) -plane. Assume that the density of the solid is uniform and constant. \ud83d\udd17 \ud83d\udd17 (e) Find the volume of the solid that lies outside the sphere \\(x^2 + y^2 + z^2 = 1\\) and inside the sphere \\(x^2 + y^2 + z^2 = 2z\\text{.}\\) \ud83d\udd17 \ud83d\udd17 \ud83d\udd17",
+      "source_prompt_subpart": "(b) Find the \\(x\\) -coordinate of the center of mass of the portion of the unit sphere that lies in the first octant (i.e., where \\(x\\text{,}\\) \\(y\\text{,}\\) and \\(z\\) are all nonnegative). Assume that the density of the solid given by \\(\\delta(x,y,z) = \\frac{1}{1+x^2+y^2+z^2}\\text{.}\\) \ud83d\udd17 \ud83d\udd17",
+      "source_subpart": "b",
+      "source_subpart_sha256": "04c77b9ad0d6c36b3c150bee6626168b31291646db6e5bb76d2e48bd7ea54bc7",
+      "source_url": "https://activecalculus.org/multi2e/S-11-8-Triple-Integrals-Cylindrical-Spherical.html#S-11-8-Triple-Integrals-Cylindrical-Spherical-7-22",
+      "task": {
+        "density": "1/(1+x^2+y^2+z^2)",
+        "region": "first octant",
+        "unit_sphere": true
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "checked_key": {
+        "spherical_bounds": "rho 0..2, phi pi/3..pi/2, theta 0..2*pi; integrand rho^2*sin(phi)",
+        "volume": "8*pi/3"
+      },
+      "independent_certificate": "Exact spherical sector and independent cylindrical split at r=sqrt(3). Incorrect complementary cone sector rejected.",
+      "operation": "sphere-cone-sector-volume",
+      "rights": "CC BY-SA 4.0 International",
+      "source_article_id": "S-11-8-Triple-Integrals-Cylindrical-Spherical-7-22",
+      "source_article_sha256": "c093e49ba62b7ace367506eb14147ecd28c812578cccb43d2d82ef196c6d7ccd",
+      "source_basis": "official August 2026 published second-edition HTML, original author colophon",
+      "source_id": "active-multi2-2026",
+      "source_page_sha256": "8f10b23a891ce20a6b106e91797aea5a9f500f56f8ea4eb72d027eee26d60b04",
+      "source_printed_exercise": 21,
+      "source_prompt": "21 . In each of the following questions, set up an iterated integral expression whose value determines the desired result. Then, evaluate the integral first by hand, and then using appropriate technology. \ud83d\udd17 (a) Find the volume of the \u201ccap\u201d cut from the solid sphere \\(x^2 + y^2 + z^2 = 4\\) by the plane \\(z=1\\text{,}\\) as well as the \\(z\\) -coordinate of its centroid. \ud83d\udd17 \ud83d\udd17 (b) Find the \\(x\\) -coordinate of the center of mass of the portion of the unit sphere that lies in the first octant (i.e., where \\(x\\text{,}\\) \\(y\\text{,}\\) and \\(z\\) are all nonnegative). Assume that the density of the solid given by \\(\\delta(x,y,z) = \\frac{1}{1+x^2+y^2+z^2}\\text{.}\\) \ud83d\udd17 \ud83d\udd17 (c) Find the volume of the solid bounded below by the \\(xy\\) -plane, on the sides by the sphere \\(\\rho=2\\text{,}\\) and above by the cone \\(\\phi = \\pi/3\\text{.}\\) \ud83d\udd17 \ud83d\udd17 (d) Find the \\(z\\) coordinate of the center of mass of the region that is bounded above by the surface \\(z = \\sqrt{\\sqrt{x^2 + y^2}}\\text{,}\\) on the sides by the cylinder \\(x^2 + y^2 = 4\\text{,}\\) and below by the \\(xy\\) -plane. Assume that the density of the solid is uniform and constant. \ud83d\udd17 \ud83d\udd17 (e) Find the volume of the solid that lies outside the sphere \\(x^2 + y^2 + z^2 = 1\\) and inside the sphere \\(x^2 + y^2 + z^2 = 2z\\text{.}\\) \ud83d\udd17 \ud83d\udd17 \ud83d\udd17",
+      "source_prompt_subpart": "(c) Find the volume of the solid bounded below by the \\(xy\\) -plane, on the sides by the sphere \\(\\rho=2\\text{,}\\) and above by the cone \\(\\phi = \\pi/3\\text{.}\\) \ud83d\udd17 \ud83d\udd17",
+      "source_subpart": "c",
+      "source_subpart_sha256": "8d4fc59c4857dea6abf423ba5c51dd5e8955b9cd10258bf4d40a5f2bf964ce66",
+      "source_url": "https://activecalculus.org/multi2e/S-11-8-Triple-Integrals-Cylindrical-Spherical.html#S-11-8-Triple-Integrals-Cylindrical-Spherical-7-22",
+      "task": {
+        "phi_range": [
+          "pi/3",
+          "pi/2"
+        ],
+        "radius": 2
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "checked_key": {
+        "cylindrical_bounds": "r 0..2, z 0..sqrt(r), theta 0..2*pi",
+        "volume": "16*sqrt(2)*pi/5",
+        "z_center": "5*sqrt(2)/12",
+        "z_first_moment": "8*pi/3"
+      },
+      "independent_certificate": "Exact cylindrical first moment and independent horizontal annular cross-sections agree.",
+      "operation": "cylinder-radial-roof-centroid",
+      "rights": "CC BY-SA 4.0 International",
+      "source_article_id": "S-11-8-Triple-Integrals-Cylindrical-Spherical-7-22",
+      "source_article_sha256": "c093e49ba62b7ace367506eb14147ecd28c812578cccb43d2d82ef196c6d7ccd",
+      "source_basis": "official August 2026 published second-edition HTML, original author colophon",
+      "source_id": "active-multi2-2026",
+      "source_page_sha256": "8f10b23a891ce20a6b106e91797aea5a9f500f56f8ea4eb72d027eee26d60b04",
+      "source_printed_exercise": 21,
+      "source_prompt": "21 . In each of the following questions, set up an iterated integral expression whose value determines the desired result. Then, evaluate the integral first by hand, and then using appropriate technology. \ud83d\udd17 (a) Find the volume of the \u201ccap\u201d cut from the solid sphere \\(x^2 + y^2 + z^2 = 4\\) by the plane \\(z=1\\text{,}\\) as well as the \\(z\\) -coordinate of its centroid. \ud83d\udd17 \ud83d\udd17 (b) Find the \\(x\\) -coordinate of the center of mass of the portion of the unit sphere that lies in the first octant (i.e., where \\(x\\text{,}\\) \\(y\\text{,}\\) and \\(z\\) are all nonnegative). Assume that the density of the solid given by \\(\\delta(x,y,z) = \\frac{1}{1+x^2+y^2+z^2}\\text{.}\\) \ud83d\udd17 \ud83d\udd17 (c) Find the volume of the solid bounded below by the \\(xy\\) -plane, on the sides by the sphere \\(\\rho=2\\text{,}\\) and above by the cone \\(\\phi = \\pi/3\\text{.}\\) \ud83d\udd17 \ud83d\udd17 (d) Find the \\(z\\) coordinate of the center of mass of the region that is bounded above by the surface \\(z = \\sqrt{\\sqrt{x^2 + y^2}}\\text{,}\\) on the sides by the cylinder \\(x^2 + y^2 = 4\\text{,}\\) and below by the \\(xy\\) -plane. Assume that the density of the solid is uniform and constant. \ud83d\udd17 \ud83d\udd17 (e) Find the volume of the solid that lies outside the sphere \\(x^2 + y^2 + z^2 = 1\\) and inside the sphere \\(x^2 + y^2 + z^2 = 2z\\text{.}\\) \ud83d\udd17 \ud83d\udd17 \ud83d\udd17",
+      "source_prompt_subpart": "(d) Find the \\(z\\) coordinate of the center of mass of the region that is bounded above by the surface \\(z = \\sqrt{\\sqrt{x^2 + y^2}}\\text{,}\\) on the sides by the cylinder \\(x^2 + y^2 = 4\\text{,}\\) and below by the \\(xy\\) -plane. Assume that the density of the solid is uniform and constant. \ud83d\udd17 \ud83d\udd17",
+      "source_subpart": "d",
+      "source_subpart_sha256": "bda67cf4ce2b26f72eb92eb9d2555ee2fe719672fe3a9e6ff1e72981bb41bc33",
+      "source_url": "https://activecalculus.org/multi2e/S-11-8-Triple-Integrals-Cylindrical-Spherical.html#S-11-8-Triple-Integrals-Cylindrical-Spherical-7-22",
+      "task": {
+        "cylinder_radius": 2,
+        "density": "uniform",
+        "roof": "z=sqrt(r)"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "checked_key": {
+        "spherical_bounds": "theta 0..2*pi, phi 0..pi/3, rho 1..2*cos(phi)",
+        "volume": "11*pi/12"
+      },
+      "independent_certificate": "Exact shell bounds arise from rho<=2cos(phi) and rho>=1; independent sphere-volume minus intersection check.",
+      "operation": "offset-sphere-outside-unit-ball",
+      "rights": "CC BY-SA 4.0 International",
+      "source_article_id": "S-11-8-Triple-Integrals-Cylindrical-Spherical-7-22",
+      "source_article_sha256": "c093e49ba62b7ace367506eb14147ecd28c812578cccb43d2d82ef196c6d7ccd",
+      "source_basis": "official August 2026 published second-edition HTML, original author colophon",
+      "source_id": "active-multi2-2026",
+      "source_page_sha256": "8f10b23a891ce20a6b106e91797aea5a9f500f56f8ea4eb72d027eee26d60b04",
+      "source_printed_exercise": 21,
+      "source_prompt": "21 . In each of the following questions, set up an iterated integral expression whose value determines the desired result. Then, evaluate the integral first by hand, and then using appropriate technology. \ud83d\udd17 (a) Find the volume of the \u201ccap\u201d cut from the solid sphere \\(x^2 + y^2 + z^2 = 4\\) by the plane \\(z=1\\text{,}\\) as well as the \\(z\\) -coordinate of its centroid. \ud83d\udd17 \ud83d\udd17 (b) Find the \\(x\\) -coordinate of the center of mass of the portion of the unit sphere that lies in the first octant (i.e., where \\(x\\text{,}\\) \\(y\\text{,}\\) and \\(z\\) are all nonnegative). Assume that the density of the solid given by \\(\\delta(x,y,z) = \\frac{1}{1+x^2+y^2+z^2}\\text{.}\\) \ud83d\udd17 \ud83d\udd17 (c) Find the volume of the solid bounded below by the \\(xy\\) -plane, on the sides by the sphere \\(\\rho=2\\text{,}\\) and above by the cone \\(\\phi = \\pi/3\\text{.}\\) \ud83d\udd17 \ud83d\udd17 (d) Find the \\(z\\) coordinate of the center of mass of the region that is bounded above by the surface \\(z = \\sqrt{\\sqrt{x^2 + y^2}}\\text{,}\\) on the sides by the cylinder \\(x^2 + y^2 = 4\\text{,}\\) and below by the \\(xy\\) -plane. Assume that the density of the solid is uniform and constant. \ud83d\udd17 \ud83d\udd17 (e) Find the volume of the solid that lies outside the sphere \\(x^2 + y^2 + z^2 = 1\\) and inside the sphere \\(x^2 + y^2 + z^2 = 2z\\text{.}\\) \ud83d\udd17 \ud83d\udd17 \ud83d\udd17",
+      "source_prompt_subpart": "(e) Find the volume of the solid that lies outside the sphere \\(x^2 + y^2 + z^2 = 1\\) and inside the sphere \\(x^2 + y^2 + z^2 = 2z\\text{.}\\) \ud83d\udd17 \ud83d\udd17",
+      "source_subpart": "e",
+      "source_subpart_sha256": "1e9157d80be05cf7651c0cdb9207e1b074a1ce7c14672a0bd0295d7e4ed9be15",
+      "source_url": "https://activecalculus.org/multi2e/S-11-8-Triple-Integrals-Cylindrical-Spherical.html#S-11-8-Triple-Integrals-Cylindrical-Spherical-7-22",
+      "task": {
+        "excluded_unit_sphere": true,
+        "outer_sphere": "x^2+y^2+z^2=2z"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "checked_key": {
+        "cylindrical_bounds": "theta 0..pi/2, r 0..1, z r..sqrt(2-r^2)",
+        "spherical_bounds": "theta 0..pi/2, phi 0..pi/4, rho 0..sqrt(2)",
+        "spherical_integrand": "rho^4*sin(phi)^3*cos(theta)*sin(theta)",
+        "value": "-1/3 + 4*sqrt(2)/15"
+      },
+      "independent_certificate": "Independent exact spherical and cylindrical integrations agree; radial Jacobian verified and negative-sign key rejected.",
+      "operation": "triple-integral-cone-sphere",
+      "rights": "CC BY-SA 4.0 International",
+      "source_article_id": "S-11-8-Triple-Integrals-Cylindrical-Spherical-7-23",
+      "source_article_sha256": "76b5fdb1c972e2d688c7360165ea437f374132758bf0a23c85f99908c96fcce7",
+      "source_basis": "official August 2026 published second-edition HTML, original author colophon",
+      "source_id": "active-multi2-2026",
+      "source_page_sha256": "8f10b23a891ce20a6b106e91797aea5a9f500f56f8ea4eb72d027eee26d60b04",
+      "source_printed_exercise": 22,
+      "source_prompt": "22 . For each of the following questions, sketch the region of integration, \ud83d\udd17 \ud83d\udd17 change the coordinate system in which the iterated integral is written to one of the remaining two, \ud83d\udd17 \ud83d\udd17 evaluate the iterated integral you deem easiest to evaluate by hand. \ud83d\udd17 \ud83d\udd17 \ud83d\udd17 (a) \\(\\int_{0}^{1} \\int_{0}^{\\sqrt{1-x^2}} \\int_{\\sqrt{x^2 + y^2}}^{\\sqrt{2-x^2-y^2}} xy\\, dz \\, dy \\, dx\\) \ud83d\udd17 \ud83d\udd17 (b) \\(\\int_{0}^{\\pi/2} \\int_{0}^{\\pi} \\int_{0}^{1} \\rho^2 \\sin(\\phi) \\, d\\rho \\, d\\phi \\, d\\theta\\) \ud83d\udd17 \ud83d\udd17 (c) \\(\\int_{0}^{2\\pi} \\int_{0}^{1} \\int_{r}^{1} r^2 \\cos(\\theta) \\, dz \\, dr \\, d\\theta\\) \ud83d\udd17 \ud83d\udd17 \ud83d\udd17",
+      "source_prompt_subpart": "(a) \\(\\int_{0}^{1} \\int_{0}^{\\sqrt{1-x^2}} \\int_{\\sqrt{x^2 + y^2}}^{\\sqrt{2-x^2-y^2}} xy\\, dz \\, dy \\, dx\\) \ud83d\udd17 \ud83d\udd17",
+      "source_subpart": "a",
+      "source_subpart_sha256": "cf8be8ee246b3c3b7cc4c3e43b8a234f53c218f65385f1d77873ac7f4c1c6726",
+      "source_url": "https://activecalculus.org/multi2e/S-11-8-Triple-Integrals-Cylindrical-Spherical.html#S-11-8-Triple-Integrals-Cylindrical-Spherical-7-23",
+      "task": {
+        "cartesian_bounds": "x 0..1, y 0..sqrt(1-x^2), z sqrt(x^2+y^2)..sqrt(2-x^2-y^2)",
+        "integrand": "x*y"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "checked_key": {
+        "cylindrical_bounds": "theta 0..pi/2, r 0..1, z -sqrt(1-r^2)..sqrt(1-r^2)",
+        "cylindrical_integrand": "r",
+        "region": "quarter unit ball, x,y>=0, z either sign",
+        "value": "pi/3"
+      },
+      "independent_certificate": "Independent exact spherical and cylindrical volumes, one quarter of 4pi/3.",
+      "operation": "triple-integral-quarter-ball",
+      "rights": "CC BY-SA 4.0 International",
+      "source_article_id": "S-11-8-Triple-Integrals-Cylindrical-Spherical-7-23",
+      "source_article_sha256": "76b5fdb1c972e2d688c7360165ea437f374132758bf0a23c85f99908c96fcce7",
+      "source_basis": "official August 2026 published second-edition HTML, original author colophon",
+      "source_id": "active-multi2-2026",
+      "source_page_sha256": "8f10b23a891ce20a6b106e91797aea5a9f500f56f8ea4eb72d027eee26d60b04",
+      "source_printed_exercise": 22,
+      "source_prompt": "22 . For each of the following questions, sketch the region of integration, \ud83d\udd17 \ud83d\udd17 change the coordinate system in which the iterated integral is written to one of the remaining two, \ud83d\udd17 \ud83d\udd17 evaluate the iterated integral you deem easiest to evaluate by hand. \ud83d\udd17 \ud83d\udd17 \ud83d\udd17 (a) \\(\\int_{0}^{1} \\int_{0}^{\\sqrt{1-x^2}} \\int_{\\sqrt{x^2 + y^2}}^{\\sqrt{2-x^2-y^2}} xy\\, dz \\, dy \\, dx\\) \ud83d\udd17 \ud83d\udd17 (b) \\(\\int_{0}^{\\pi/2} \\int_{0}^{\\pi} \\int_{0}^{1} \\rho^2 \\sin(\\phi) \\, d\\rho \\, d\\phi \\, d\\theta\\) \ud83d\udd17 \ud83d\udd17 (c) \\(\\int_{0}^{2\\pi} \\int_{0}^{1} \\int_{r}^{1} r^2 \\cos(\\theta) \\, dz \\, dr \\, d\\theta\\) \ud83d\udd17 \ud83d\udd17 \ud83d\udd17",
+      "source_prompt_subpart": "(b) \\(\\int_{0}^{\\pi/2} \\int_{0}^{\\pi} \\int_{0}^{1} \\rho^2 \\sin(\\phi) \\, d\\rho \\, d\\phi \\, d\\theta\\) \ud83d\udd17 \ud83d\udd17",
+      "source_subpart": "b",
+      "source_subpart_sha256": "840bac807523a7ec77fb147fd161554d69607acaead1f56c9bc5213e5e19ac95",
+      "source_url": "https://activecalculus.org/multi2e/S-11-8-Triple-Integrals-Cylindrical-Spherical.html#S-11-8-Triple-Integrals-Cylindrical-Spherical-7-23",
+      "task": {
+        "integrand": "rho^2*sin(phi)",
+        "spherical_bounds": "theta 0..pi/2, phi 0..pi, rho 0..1"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "checked_key": {
+        "region": "cone z>=sqrt(x^2+y^2), z<=1",
+        "spherical_bounds": "theta 0..2*pi, phi 0..pi/4, rho 0..1/cos(phi)",
+        "spherical_integrand": "rho^3*sin(phi)^2*cos(theta)",
+        "value": "0"
+      },
+      "independent_certificate": "Both coordinate systems have full azimuth cos(theta) integral zero; odd x moment by reflection. Incorrect shortened azimuth does not vanish.",
+      "operation": "triple-integral-odd-horizontal-moment",
+      "rights": "CC BY-SA 4.0 International",
+      "source_article_id": "S-11-8-Triple-Integrals-Cylindrical-Spherical-7-23",
+      "source_article_sha256": "76b5fdb1c972e2d688c7360165ea437f374132758bf0a23c85f99908c96fcce7",
+      "source_basis": "official August 2026 published second-edition HTML, original author colophon",
+      "source_id": "active-multi2-2026",
+      "source_page_sha256": "8f10b23a891ce20a6b106e91797aea5a9f500f56f8ea4eb72d027eee26d60b04",
+      "source_printed_exercise": 22,
+      "source_prompt": "22 . For each of the following questions, sketch the region of integration, \ud83d\udd17 \ud83d\udd17 change the coordinate system in which the iterated integral is written to one of the remaining two, \ud83d\udd17 \ud83d\udd17 evaluate the iterated integral you deem easiest to evaluate by hand. \ud83d\udd17 \ud83d\udd17 \ud83d\udd17 (a) \\(\\int_{0}^{1} \\int_{0}^{\\sqrt{1-x^2}} \\int_{\\sqrt{x^2 + y^2}}^{\\sqrt{2-x^2-y^2}} xy\\, dz \\, dy \\, dx\\) \ud83d\udd17 \ud83d\udd17 (b) \\(\\int_{0}^{\\pi/2} \\int_{0}^{\\pi} \\int_{0}^{1} \\rho^2 \\sin(\\phi) \\, d\\rho \\, d\\phi \\, d\\theta\\) \ud83d\udd17 \ud83d\udd17 (c) \\(\\int_{0}^{2\\pi} \\int_{0}^{1} \\int_{r}^{1} r^2 \\cos(\\theta) \\, dz \\, dr \\, d\\theta\\) \ud83d\udd17 \ud83d\udd17 \ud83d\udd17",
+      "source_prompt_subpart": "(c) \\(\\int_{0}^{2\\pi} \\int_{0}^{1} \\int_{r}^{1} r^2 \\cos(\\theta) \\, dz \\, dr \\, d\\theta\\) \ud83d\udd17 \ud83d\udd17",
+      "source_subpart": "c",
+      "source_subpart_sha256": "069bb66563cd0a9eb1063bda33d86593cd7cd18cfb4371eb43fc3616205a6014",
+      "source_url": "https://activecalculus.org/multi2e/S-11-8-Triple-Integrals-Cylindrical-Spherical.html#S-11-8-Triple-Integrals-Cylindrical-Spherical-7-23",
+      "task": {
+        "cylindrical_bounds": "theta 0..2*pi, r 0..1, z r..1",
+        "integrand": "r^2*cos(theta)"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "checked_key": {
+        "curve": "(2*cos(t),2*sin(t),12), 0<=t<2*pi"
+      },
+      "independent_certificate": "Exact intersection equations, independent cylindrical volume and height moment versus horizontal disk cross-sections; incorrect alternative geometry/result rejected.",
+      "operation": "two-paraboloid-region",
+      "rights": "CC BY-SA 4.0 International",
+      "source_article_id": "S-11-8-Triple-Integrals-Cylindrical-Spherical-7-24",
+      "source_article_sha256": "b6eff25ad69251a6118eccffeb12bc22a55dd6b152340aca80f019036548ada2",
+      "source_basis": "official August 2026 published second-edition HTML, original author colophon",
+      "source_id": "active-multi2-2026",
+      "source_page_sha256": "8f10b23a891ce20a6b106e91797aea5a9f500f56f8ea4eb72d027eee26d60b04",
+      "source_printed_exercise": 23,
+      "source_prompt": "23 . Consider the solid region \\(S\\) bounded above by the paraboloid \\(z = 16 - x^2 - y^2\\) and below by the paraboloid \\(z = 3x^2 + 3y^2\\text{.}\\) \ud83d\udd17 (a) Describe parametrically the curve in \\(\\R^3\\) in which these two surfaces intersect. \ud83d\udd17 \ud83d\udd17 (b) In terms of \\(x\\) and \\(y\\text{,}\\) write an equation to describe the projection of the curve onto the \\(xy\\) -plane. \ud83d\udd17 \ud83d\udd17 (c) What coordinate system do you think is most natural for an iterated integral that gives the volume of the solid? \ud83d\udd17 \ud83d\udd17 (d) Set up, but do not evaluate, an iterated integral expression whose value is average \\(z\\) -value of points in the solid region \\(S\\text{.}\\) \ud83d\udd17 \ud83d\udd17 (e) Use technology to plot the two surfaces and evaluate the integral in part d. Write at least one sentence to discuss how your computations align with your intuition about where the average \\(z\\) -value of the solid should fall. \ud83d\udd17 \ud83d\udd17 \ud83d\udd17",
+      "source_prompt_subpart": "(a) Describe parametrically the curve in \\(\\R^3\\) in which these two surfaces intersect. \ud83d\udd17 \ud83d\udd17",
+      "source_subpart": "a",
+      "source_subpart_sha256": "c31c417674b0b7994733362aee54673b9daba1ce3c854fca34d5acfb82383d51",
+      "source_url": "https://activecalculus.org/multi2e/S-11-8-Triple-Integrals-Cylindrical-Spherical.html#S-11-8-Triple-Integrals-Cylindrical-Spherical-7-24",
+      "task": {
+        "lower": "z=3*x^2+3*y^2",
+        "task": "parameterized intersection",
+        "upper": "z=16-x^2-y^2"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "checked_key": {
+        "equation": "x^2+y^2=4"
+      },
+      "independent_certificate": "Exact intersection equations, independent cylindrical volume and height moment versus horizontal disk cross-sections; incorrect alternative geometry/result rejected.",
+      "operation": "two-paraboloid-region",
+      "rights": "CC BY-SA 4.0 International",
+      "source_article_id": "S-11-8-Triple-Integrals-Cylindrical-Spherical-7-24",
+      "source_article_sha256": "b6eff25ad69251a6118eccffeb12bc22a55dd6b152340aca80f019036548ada2",
+      "source_basis": "official August 2026 published second-edition HTML, original author colophon",
+      "source_id": "active-multi2-2026",
+      "source_page_sha256": "8f10b23a891ce20a6b106e91797aea5a9f500f56f8ea4eb72d027eee26d60b04",
+      "source_printed_exercise": 23,
+      "source_prompt": "23 . Consider the solid region \\(S\\) bounded above by the paraboloid \\(z = 16 - x^2 - y^2\\) and below by the paraboloid \\(z = 3x^2 + 3y^2\\text{.}\\) \ud83d\udd17 (a) Describe parametrically the curve in \\(\\R^3\\) in which these two surfaces intersect. \ud83d\udd17 \ud83d\udd17 (b) In terms of \\(x\\) and \\(y\\text{,}\\) write an equation to describe the projection of the curve onto the \\(xy\\) -plane. \ud83d\udd17 \ud83d\udd17 (c) What coordinate system do you think is most natural for an iterated integral that gives the volume of the solid? \ud83d\udd17 \ud83d\udd17 (d) Set up, but do not evaluate, an iterated integral expression whose value is average \\(z\\) -value of points in the solid region \\(S\\text{.}\\) \ud83d\udd17 \ud83d\udd17 (e) Use technology to plot the two surfaces and evaluate the integral in part d. Write at least one sentence to discuss how your computations align with your intuition about where the average \\(z\\) -value of the solid should fall. \ud83d\udd17 \ud83d\udd17 \ud83d\udd17",
+      "source_prompt_subpart": "(b) In terms of \\(x\\) and \\(y\\text{,}\\) write an equation to describe the projection of the curve onto the \\(xy\\) -plane. \ud83d\udd17 \ud83d\udd17",
+      "source_subpart": "b",
+      "source_subpart_sha256": "5303905c67db8437653498c6cb28a55321d8a821a28374d9a357822380f8dd7a",
+      "source_url": "https://activecalculus.org/multi2e/S-11-8-Triple-Integrals-Cylindrical-Spherical.html#S-11-8-Triple-Integrals-Cylindrical-Spherical-7-24",
+      "task": {
+        "lower": "z=3*x^2+3*y^2",
+        "task": "xy projection",
+        "upper": "z=16-x^2-y^2"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "checked_key": {
+        "system": "Cylindrical coordinates r,theta,z because surfaces and projection depend only on r^2."
+      },
+      "independent_certificate": "Exact intersection equations, independent cylindrical volume and height moment versus horizontal disk cross-sections; incorrect alternative geometry/result rejected.",
+      "operation": "two-paraboloid-region",
+      "rights": "CC BY-SA 4.0 International",
+      "source_article_id": "S-11-8-Triple-Integrals-Cylindrical-Spherical-7-24",
+      "source_article_sha256": "b6eff25ad69251a6118eccffeb12bc22a55dd6b152340aca80f019036548ada2",
+      "source_basis": "official August 2026 published second-edition HTML, original author colophon",
+      "source_id": "active-multi2-2026",
+      "source_page_sha256": "8f10b23a891ce20a6b106e91797aea5a9f500f56f8ea4eb72d027eee26d60b04",
+      "source_printed_exercise": 23,
+      "source_prompt": "23 . Consider the solid region \\(S\\) bounded above by the paraboloid \\(z = 16 - x^2 - y^2\\) and below by the paraboloid \\(z = 3x^2 + 3y^2\\text{.}\\) \ud83d\udd17 (a) Describe parametrically the curve in \\(\\R^3\\) in which these two surfaces intersect. \ud83d\udd17 \ud83d\udd17 (b) In terms of \\(x\\) and \\(y\\text{,}\\) write an equation to describe the projection of the curve onto the \\(xy\\) -plane. \ud83d\udd17 \ud83d\udd17 (c) What coordinate system do you think is most natural for an iterated integral that gives the volume of the solid? \ud83d\udd17 \ud83d\udd17 (d) Set up, but do not evaluate, an iterated integral expression whose value is average \\(z\\) -value of points in the solid region \\(S\\text{.}\\) \ud83d\udd17 \ud83d\udd17 (e) Use technology to plot the two surfaces and evaluate the integral in part d. Write at least one sentence to discuss how your computations align with your intuition about where the average \\(z\\) -value of the solid should fall. \ud83d\udd17 \ud83d\udd17 \ud83d\udd17",
+      "source_prompt_subpart": "(c) What coordinate system do you think is most natural for an iterated integral that gives the volume of the solid? \ud83d\udd17 \ud83d\udd17",
+      "source_subpart": "c",
+      "source_subpart_sha256": "1f549815ff71f83f8db9dea7121a163b6c5bfed1b5bf21ea7fa2a24a30127e2d",
+      "source_url": "https://activecalculus.org/multi2e/S-11-8-Triple-Integrals-Cylindrical-Spherical.html#S-11-8-Triple-Integrals-Cylindrical-Spherical-7-24",
+      "task": {
+        "lower": "z=3*x^2+3*y^2",
+        "task": "natural integration coordinate system",
+        "upper": "z=16-x^2-y^2"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "checked_key": {
+        "ratio": "[integral_0^(2*pi) integral_0^2 integral_(3*r^2)^(16-r^2) z*r dz dr dtheta] / [same bounds integral r dz dr dtheta]"
+      },
+      "independent_certificate": "Exact intersection equations, independent cylindrical volume and height moment versus horizontal disk cross-sections; incorrect alternative geometry/result rejected.",
+      "operation": "two-paraboloid-region",
+      "rights": "CC BY-SA 4.0 International",
+      "source_article_id": "S-11-8-Triple-Integrals-Cylindrical-Spherical-7-24",
+      "source_article_sha256": "b6eff25ad69251a6118eccffeb12bc22a55dd6b152340aca80f019036548ada2",
+      "source_basis": "official August 2026 published second-edition HTML, original author colophon",
+      "source_id": "active-multi2-2026",
+      "source_page_sha256": "8f10b23a891ce20a6b106e91797aea5a9f500f56f8ea4eb72d027eee26d60b04",
+      "source_printed_exercise": 23,
+      "source_prompt": "23 . Consider the solid region \\(S\\) bounded above by the paraboloid \\(z = 16 - x^2 - y^2\\) and below by the paraboloid \\(z = 3x^2 + 3y^2\\text{.}\\) \ud83d\udd17 (a) Describe parametrically the curve in \\(\\R^3\\) in which these two surfaces intersect. \ud83d\udd17 \ud83d\udd17 (b) In terms of \\(x\\) and \\(y\\text{,}\\) write an equation to describe the projection of the curve onto the \\(xy\\) -plane. \ud83d\udd17 \ud83d\udd17 (c) What coordinate system do you think is most natural for an iterated integral that gives the volume of the solid? \ud83d\udd17 \ud83d\udd17 (d) Set up, but do not evaluate, an iterated integral expression whose value is average \\(z\\) -value of points in the solid region \\(S\\text{.}\\) \ud83d\udd17 \ud83d\udd17 (e) Use technology to plot the two surfaces and evaluate the integral in part d. Write at least one sentence to discuss how your computations align with your intuition about where the average \\(z\\) -value of the solid should fall. \ud83d\udd17 \ud83d\udd17 \ud83d\udd17",
+      "source_prompt_subpart": "(d) Set up, but do not evaluate, an iterated integral expression whose value is average \\(z\\) -value of points in the solid region \\(S\\text{.}\\) \ud83d\udd17 \ud83d\udd17",
+      "source_subpart": "d",
+      "source_subpart_sha256": "3d1ae9c65e9ba720e3dcddcda3ed2e31346d7df64f7401aa0a74032184f018dd",
+      "source_url": "https://activecalculus.org/multi2e/S-11-8-Triple-Integrals-Cylindrical-Spherical.html#S-11-8-Triple-Integrals-Cylindrical-Spherical-7-24",
+      "task": {
+        "lower": "z=3*x^2+3*y^2",
+        "task": "set up average z integral, no evaluation",
+        "upper": "z=16-x^2-y^2"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "checked_key": {
+        "interpretation": "Mean is about 9.333, below intersection height 12; horizontal slice volumes tilt below z=12.",
+        "mean_z": "28/3",
+        "plot_region": "x^2+y^2<=4; intersect at z=12, r=2",
+        "plot_surfaces": [
+          "z=16-x^2-y^2",
+          "z=3*x^2+3*y^2"
+        ],
+        "volume": "32*pi"
+      },
+      "independent_certificate": "Exact intersection equations, independent cylindrical volume and height moment versus horizontal disk cross-sections; incorrect alternative geometry/result rejected.",
+      "operation": "two-paraboloid-region",
+      "rights": "CC BY-SA 4.0 International",
+      "source_article_id": "S-11-8-Triple-Integrals-Cylindrical-Spherical-7-24",
+      "source_article_sha256": "b6eff25ad69251a6118eccffeb12bc22a55dd6b152340aca80f019036548ada2",
+      "source_basis": "official August 2026 published second-edition HTML, original author colophon",
+      "source_id": "active-multi2-2026",
+      "source_page_sha256": "8f10b23a891ce20a6b106e91797aea5a9f500f56f8ea4eb72d027eee26d60b04",
+      "source_printed_exercise": 23,
+      "source_prompt": "23 . Consider the solid region \\(S\\) bounded above by the paraboloid \\(z = 16 - x^2 - y^2\\) and below by the paraboloid \\(z = 3x^2 + 3y^2\\text{.}\\) \ud83d\udd17 (a) Describe parametrically the curve in \\(\\R^3\\) in which these two surfaces intersect. \ud83d\udd17 \ud83d\udd17 (b) In terms of \\(x\\) and \\(y\\text{,}\\) write an equation to describe the projection of the curve onto the \\(xy\\) -plane. \ud83d\udd17 \ud83d\udd17 (c) What coordinate system do you think is most natural for an iterated integral that gives the volume of the solid? \ud83d\udd17 \ud83d\udd17 (d) Set up, but do not evaluate, an iterated integral expression whose value is average \\(z\\) -value of points in the solid region \\(S\\text{.}\\) \ud83d\udd17 \ud83d\udd17 (e) Use technology to plot the two surfaces and evaluate the integral in part d. Write at least one sentence to discuss how your computations align with your intuition about where the average \\(z\\) -value of the solid should fall. \ud83d\udd17 \ud83d\udd17 \ud83d\udd17",
+      "source_prompt_subpart": "(e) Use technology to plot the two surfaces and evaluate the integral in part d. Write at least one sentence to discuss how your computations align with your intuition about where the average \\(z\\) -value of the solid should fall. \ud83d\udd17 \ud83d\udd17",
+      "source_subpart": "e",
+      "source_subpart_sha256": "6bebd9a0d0dc010dca9dbc8f7ae1ab8a62a2cb32d6ab6a5a74e8fa3ad813b295",
+      "source_url": "https://activecalculus.org/multi2e/S-11-8-Triple-Integrals-Cylindrical-Spherical.html#S-11-8-Triple-Integrals-Cylindrical-Spherical-7-24",
+      "task": {
+        "lower": "z=3*x^2+3*y^2",
+        "task": "plot surfaces and evaluate mean",
+        "upper": "z=16-x^2-y^2"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "checked_key": {
+        "edges": "Connect cyclically",
+        "vertices_in_boundary_order": [
+          [
+            3,
+            3
+          ],
+          [
+            5,
+            4
+          ],
+          [
+            6,
+            6
+          ],
+          [
+            4,
+            5
+          ]
+        ]
+      },
+      "independent_certificate": "Exact inverse matrix and rectangular preimage, determinant/area, independent three-piece Cartesian integral and centroid check; wrong determinant or vertex rejected.",
+      "operation": "linear-change-of-variables-parallelogram",
+      "rights": "CC BY-SA 4.0 International",
+      "source_article_id": "S-11-9-Change-of-Variable-8-17",
+      "source_article_sha256": "3ae38c7c6eb5cdd49c3e41902227beda730e3b303278234012f48fff4d3a6cee",
+      "source_basis": "official August 2026 published second-edition HTML, original author colophon",
+      "source_id": "active-multi2-2026",
+      "source_page_sha256": "f662057fd074391da6ada1cd120a2fcc8448a66b685d8e4d8e52499d742f8eb5",
+      "source_printed_exercise": 17,
+      "source_prompt": "17 . Let \\(D'\\) be the region in the \\(xy\\) -plane that is the parallelogram with vertices \\((3,3)\\text{,}\\) \\((4,5)\\text{,}\\) \\((5,4)\\text{,}\\) and \\((6,6)\\text{.}\\) \ud83d\udd17 (a) Sketch and label the region \\(D'\\) in the \\(xy\\) -plane. \ud83d\udd17 \ud83d\udd17 (b) Consider the integral \\(\\iint_{D'} (x+y) \\, dA\\text{.}\\) Explain why this integral would be difficult to set up as an iterated integral. \ud83d\udd17 \ud83d\udd17 (c) Let a change of variables be given by \\(x = 2u + v\\text{,}\\) \\(y = u + 2v\\text{.}\\) Using substitution or elimination, solve this system of equations for \\(u\\) and \\(v\\) in terms of \\(x\\) and \\(y\\text{.}\\) \ud83d\udd17 \ud83d\udd17 (d) Use your work in (c) to find the pre-image, \\(D\\text{,}\\) which lies in the \\(uv\\) -plane, of the originally given region \\(D'\\text{,}\\) which lies in the \\(xy\\) -plane. For instance, what \\(uv\\) point corresponds to \\((3,3)\\) in the \\(xy\\) -plane? \ud83d\udd17 \ud83d\udd17 (e) Use the change of variables in (c) and your other work to write a new iterated integral in \\(u\\) and \\(v\\) that is equivalent to the original \\(xy\\) integral \\(\\iint_{D'} (x+y) \\, dA\\text{.}\\) \ud83d\udd17 \ud83d\udd17 (f) Finally, evaluate the \\(uv\\) integral, and write a sentence to explain why the change of variables made the integration easier. \ud83d\udd17 \ud83d\udd17 \ud83d\udd17",
+      "source_prompt_subpart": "(a) Sketch and label the region \\(D'\\) in the \\(xy\\) -plane. \ud83d\udd17 \ud83d\udd17",
+      "source_subpart": "a",
+      "source_subpart_sha256": "18923a539139e86e853f693fd8481c9eed14154c1f1952c215c32ac107765e7f",
+      "source_url": "https://activecalculus.org/multi2e/S-11-9-Change-of-Variable.html#S-11-9-Change-of-Variable-8-17",
+      "task": {
+        "integrand": "x+y",
+        "map": [
+          "x=2u+v",
+          "y=u+2v"
+        ],
+        "task": "sketch",
+        "vertices": [
+          [
+            3,
+            3
+          ],
+          [
+            5,
+            4
+          ],
+          [
+            6,
+            6
+          ],
+          [
+            4,
+            5
+          ]
+        ]
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "checked_key": {
+        "bounds": "3..4:(x+3)/2..2x-3; 4..5:(x+3)/2..(x+6)/2; 5..6:2x-6..(x+6)/2",
+        "x_splits": [
+          3,
+          4,
+          5,
+          6
+        ]
+      },
+      "independent_certificate": "Exact inverse matrix and rectangular preimage, determinant/area, independent three-piece Cartesian integral and centroid check; wrong determinant or vertex rejected.",
+      "operation": "linear-change-of-variables-parallelogram",
+      "rights": "CC BY-SA 4.0 International",
+      "source_article_id": "S-11-9-Change-of-Variable-8-17",
+      "source_article_sha256": "3ae38c7c6eb5cdd49c3e41902227beda730e3b303278234012f48fff4d3a6cee",
+      "source_basis": "official August 2026 published second-edition HTML, original author colophon",
+      "source_id": "active-multi2-2026",
+      "source_page_sha256": "f662057fd074391da6ada1cd120a2fcc8448a66b685d8e4d8e52499d742f8eb5",
+      "source_printed_exercise": 17,
+      "source_prompt": "17 . Let \\(D'\\) be the region in the \\(xy\\) -plane that is the parallelogram with vertices \\((3,3)\\text{,}\\) \\((4,5)\\text{,}\\) \\((5,4)\\text{,}\\) and \\((6,6)\\text{.}\\) \ud83d\udd17 (a) Sketch and label the region \\(D'\\) in the \\(xy\\) -plane. \ud83d\udd17 \ud83d\udd17 (b) Consider the integral \\(\\iint_{D'} (x+y) \\, dA\\text{.}\\) Explain why this integral would be difficult to set up as an iterated integral. \ud83d\udd17 \ud83d\udd17 (c) Let a change of variables be given by \\(x = 2u + v\\text{,}\\) \\(y = u + 2v\\text{.}\\) Using substitution or elimination, solve this system of equations for \\(u\\) and \\(v\\) in terms of \\(x\\) and \\(y\\text{.}\\) \ud83d\udd17 \ud83d\udd17 (d) Use your work in (c) to find the pre-image, \\(D\\text{,}\\) which lies in the \\(uv\\) -plane, of the originally given region \\(D'\\text{,}\\) which lies in the \\(xy\\) -plane. For instance, what \\(uv\\) point corresponds to \\((3,3)\\) in the \\(xy\\) -plane? \ud83d\udd17 \ud83d\udd17 (e) Use the change of variables in (c) and your other work to write a new iterated integral in \\(u\\) and \\(v\\) that is equivalent to the original \\(xy\\) integral \\(\\iint_{D'} (x+y) \\, dA\\text{.}\\) \ud83d\udd17 \ud83d\udd17 (f) Finally, evaluate the \\(uv\\) integral, and write a sentence to explain why the change of variables made the integration easier. \ud83d\udd17 \ud83d\udd17 \ud83d\udd17",
+      "source_prompt_subpart": "(b) Consider the integral \\(\\iint_{D'} (x+y) \\, dA\\text{.}\\) Explain why this integral would be difficult to set up as an iterated integral. \ud83d\udd17 \ud83d\udd17",
+      "source_subpart": "b",
+      "source_subpart_sha256": "3573067ee4f96545df3ed2fa47dfd501536181f0b0cd9e2814d1ccf4715dfcff",
+      "source_url": "https://activecalculus.org/multi2e/S-11-9-Change-of-Variable.html#S-11-9-Change-of-Variable-8-17",
+      "task": {
+        "integrand": "x+y",
+        "map": [
+          "x=2u+v",
+          "y=u+2v"
+        ],
+        "task": "explain Cartesian difficulty",
+        "vertices": [
+          [
+            3,
+            3
+          ],
+          [
+            5,
+            4
+          ],
+          [
+            6,
+            6
+          ],
+          [
+            4,
+            5
+          ]
+        ]
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "checked_key": {
+        "u": "(2*x-y)/3",
+        "v": "(2*y-x)/3"
+      },
+      "independent_certificate": "Exact inverse matrix and rectangular preimage, determinant/area, independent three-piece Cartesian integral and centroid check; wrong determinant or vertex rejected.",
+      "operation": "linear-change-of-variables-parallelogram",
+      "rights": "CC BY-SA 4.0 International",
+      "source_article_id": "S-11-9-Change-of-Variable-8-17",
+      "source_article_sha256": "3ae38c7c6eb5cdd49c3e41902227beda730e3b303278234012f48fff4d3a6cee",
+      "source_basis": "official August 2026 published second-edition HTML, original author colophon",
+      "source_id": "active-multi2-2026",
+      "source_page_sha256": "f662057fd074391da6ada1cd120a2fcc8448a66b685d8e4d8e52499d742f8eb5",
+      "source_printed_exercise": 17,
+      "source_prompt": "17 . Let \\(D'\\) be the region in the \\(xy\\) -plane that is the parallelogram with vertices \\((3,3)\\text{,}\\) \\((4,5)\\text{,}\\) \\((5,4)\\text{,}\\) and \\((6,6)\\text{.}\\) \ud83d\udd17 (a) Sketch and label the region \\(D'\\) in the \\(xy\\) -plane. \ud83d\udd17 \ud83d\udd17 (b) Consider the integral \\(\\iint_{D'} (x+y) \\, dA\\text{.}\\) Explain why this integral would be difficult to set up as an iterated integral. \ud83d\udd17 \ud83d\udd17 (c) Let a change of variables be given by \\(x = 2u + v\\text{,}\\) \\(y = u + 2v\\text{.}\\) Using substitution or elimination, solve this system of equations for \\(u\\) and \\(v\\) in terms of \\(x\\) and \\(y\\text{.}\\) \ud83d\udd17 \ud83d\udd17 (d) Use your work in (c) to find the pre-image, \\(D\\text{,}\\) which lies in the \\(uv\\) -plane, of the originally given region \\(D'\\text{,}\\) which lies in the \\(xy\\) -plane. For instance, what \\(uv\\) point corresponds to \\((3,3)\\) in the \\(xy\\) -plane? \ud83d\udd17 \ud83d\udd17 (e) Use the change of variables in (c) and your other work to write a new iterated integral in \\(u\\) and \\(v\\) that is equivalent to the original \\(xy\\) integral \\(\\iint_{D'} (x+y) \\, dA\\text{.}\\) \ud83d\udd17 \ud83d\udd17 (f) Finally, evaluate the \\(uv\\) integral, and write a sentence to explain why the change of variables made the integration easier. \ud83d\udd17 \ud83d\udd17 \ud83d\udd17",
+      "source_prompt_subpart": "(c) Let a change of variables be given by \\(x = 2u + v\\text{,}\\) \\(y = u + 2v\\text{.}\\) Using substitution or elimination, solve this system of equations for \\(u\\) and \\(v\\) in terms of \\(x\\) and \\(y\\text{.}\\) \ud83d\udd17 \ud83d\udd17",
+      "source_subpart": "c",
+      "source_subpart_sha256": "c08beb635fdd34aebeb1883e31babc735284478ef034cb07dbd378cb6d842a92",
+      "source_url": "https://activecalculus.org/multi2e/S-11-9-Change-of-Variable.html#S-11-9-Change-of-Variable-8-17",
+      "task": {
+        "integrand": "x+y",
+        "map": [
+          "x=2u+v",
+          "y=u+2v"
+        ],
+        "task": "solve for u,v",
+        "vertices": [
+          [
+            3,
+            3
+          ],
+          [
+            5,
+            4
+          ],
+          [
+            6,
+            6
+          ],
+          [
+            4,
+            5
+          ]
+        ]
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "checked_key": {
+        "region": "[1,2] x [1,2]",
+        "vertices": [
+          [
+            1,
+            1
+          ],
+          [
+            2,
+            1
+          ],
+          [
+            2,
+            2
+          ],
+          [
+            1,
+            2
+          ]
+        ]
+      },
+      "independent_certificate": "Exact inverse matrix and rectangular preimage, determinant/area, independent three-piece Cartesian integral and centroid check; wrong determinant or vertex rejected.",
+      "operation": "linear-change-of-variables-parallelogram",
+      "rights": "CC BY-SA 4.0 International",
+      "source_article_id": "S-11-9-Change-of-Variable-8-17",
+      "source_article_sha256": "3ae38c7c6eb5cdd49c3e41902227beda730e3b303278234012f48fff4d3a6cee",
+      "source_basis": "official August 2026 published second-edition HTML, original author colophon",
+      "source_id": "active-multi2-2026",
+      "source_page_sha256": "f662057fd074391da6ada1cd120a2fcc8448a66b685d8e4d8e52499d742f8eb5",
+      "source_printed_exercise": 17,
+      "source_prompt": "17 . Let \\(D'\\) be the region in the \\(xy\\) -plane that is the parallelogram with vertices \\((3,3)\\text{,}\\) \\((4,5)\\text{,}\\) \\((5,4)\\text{,}\\) and \\((6,6)\\text{.}\\) \ud83d\udd17 (a) Sketch and label the region \\(D'\\) in the \\(xy\\) -plane. \ud83d\udd17 \ud83d\udd17 (b) Consider the integral \\(\\iint_{D'} (x+y) \\, dA\\text{.}\\) Explain why this integral would be difficult to set up as an iterated integral. \ud83d\udd17 \ud83d\udd17 (c) Let a change of variables be given by \\(x = 2u + v\\text{,}\\) \\(y = u + 2v\\text{.}\\) Using substitution or elimination, solve this system of equations for \\(u\\) and \\(v\\) in terms of \\(x\\) and \\(y\\text{.}\\) \ud83d\udd17 \ud83d\udd17 (d) Use your work in (c) to find the pre-image, \\(D\\text{,}\\) which lies in the \\(uv\\) -plane, of the originally given region \\(D'\\text{,}\\) which lies in the \\(xy\\) -plane. For instance, what \\(uv\\) point corresponds to \\((3,3)\\) in the \\(xy\\) -plane? \ud83d\udd17 \ud83d\udd17 (e) Use the change of variables in (c) and your other work to write a new iterated integral in \\(u\\) and \\(v\\) that is equivalent to the original \\(xy\\) integral \\(\\iint_{D'} (x+y) \\, dA\\text{.}\\) \ud83d\udd17 \ud83d\udd17 (f) Finally, evaluate the \\(uv\\) integral, and write a sentence to explain why the change of variables made the integration easier. \ud83d\udd17 \ud83d\udd17 \ud83d\udd17",
+      "source_prompt_subpart": "(d) Use your work in (c) to find the pre-image, \\(D\\text{,}\\) which lies in the \\(uv\\) -plane, of the originally given region \\(D'\\text{,}\\) which lies in the \\(xy\\) -plane. For instance, what \\(uv\\) point corresponds to \\((3,3)\\) in the \\(xy\\) -plane? \ud83d\udd17 \ud83d\udd17",
+      "source_subpart": "d",
+      "source_subpart_sha256": "30538aea1d2c8509d7bb010054488e5e5f6f35d398a6f097f5759b672ef85aa2",
+      "source_url": "https://activecalculus.org/multi2e/S-11-9-Change-of-Variable.html#S-11-9-Change-of-Variable-8-17",
+      "task": {
+        "integrand": "x+y",
+        "map": [
+          "x=2u+v",
+          "y=u+2v"
+        ],
+        "task": "preimage",
+        "vertices": [
+          [
+            3,
+            3
+          ],
+          [
+            5,
+            4
+          ],
+          [
+            6,
+            6
+          ],
+          [
+            4,
+            5
+          ]
+        ]
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "checked_key": {
+        "integral": "integral_1^2 integral_1^2 9*(u+v) dv du",
+        "jacobian": 3
+      },
+      "independent_certificate": "Exact inverse matrix and rectangular preimage, determinant/area, independent three-piece Cartesian integral and centroid check; wrong determinant or vertex rejected.",
+      "operation": "linear-change-of-variables-parallelogram",
+      "rights": "CC BY-SA 4.0 International",
+      "source_article_id": "S-11-9-Change-of-Variable-8-17",
+      "source_article_sha256": "3ae38c7c6eb5cdd49c3e41902227beda730e3b303278234012f48fff4d3a6cee",
+      "source_basis": "official August 2026 published second-edition HTML, original author colophon",
+      "source_id": "active-multi2-2026",
+      "source_page_sha256": "f662057fd074391da6ada1cd120a2fcc8448a66b685d8e4d8e52499d742f8eb5",
+      "source_printed_exercise": 17,
+      "source_prompt": "17 . Let \\(D'\\) be the region in the \\(xy\\) -plane that is the parallelogram with vertices \\((3,3)\\text{,}\\) \\((4,5)\\text{,}\\) \\((5,4)\\text{,}\\) and \\((6,6)\\text{.}\\) \ud83d\udd17 (a) Sketch and label the region \\(D'\\) in the \\(xy\\) -plane. \ud83d\udd17 \ud83d\udd17 (b) Consider the integral \\(\\iint_{D'} (x+y) \\, dA\\text{.}\\) Explain why this integral would be difficult to set up as an iterated integral. \ud83d\udd17 \ud83d\udd17 (c) Let a change of variables be given by \\(x = 2u + v\\text{,}\\) \\(y = u + 2v\\text{.}\\) Using substitution or elimination, solve this system of equations for \\(u\\) and \\(v\\) in terms of \\(x\\) and \\(y\\text{.}\\) \ud83d\udd17 \ud83d\udd17 (d) Use your work in (c) to find the pre-image, \\(D\\text{,}\\) which lies in the \\(uv\\) -plane, of the originally given region \\(D'\\text{,}\\) which lies in the \\(xy\\) -plane. For instance, what \\(uv\\) point corresponds to \\((3,3)\\) in the \\(xy\\) -plane? \ud83d\udd17 \ud83d\udd17 (e) Use the change of variables in (c) and your other work to write a new iterated integral in \\(u\\) and \\(v\\) that is equivalent to the original \\(xy\\) integral \\(\\iint_{D'} (x+y) \\, dA\\text{.}\\) \ud83d\udd17 \ud83d\udd17 (f) Finally, evaluate the \\(uv\\) integral, and write a sentence to explain why the change of variables made the integration easier. \ud83d\udd17 \ud83d\udd17 \ud83d\udd17",
+      "source_prompt_subpart": "(e) Use the change of variables in (c) and your other work to write a new iterated integral in \\(u\\) and \\(v\\) that is equivalent to the original \\(xy\\) integral \\(\\iint_{D'} (x+y) \\, dA\\text{.}\\) \ud83d\udd17 \ud83d\udd17",
+      "source_subpart": "e",
+      "source_subpart_sha256": "e81abb0c1d5a38bb45573648ac8f138b3d0a7098d92827eeaf44e310e42906d6",
+      "source_url": "https://activecalculus.org/multi2e/S-11-9-Change-of-Variable.html#S-11-9-Change-of-Variable-8-17",
+      "task": {
+        "integrand": "x+y",
+        "map": [
+          "x=2u+v",
+          "y=u+2v"
+        ],
+        "task": "transform integral",
+        "vertices": [
+          [
+            3,
+            3
+          ],
+          [
+            5,
+            4
+          ],
+          [
+            6,
+            6
+          ],
+          [
+            4,
+            5
+          ]
+        ]
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "checked_key": {
+        "explanation": "The parallelogram becomes one rectangular region with constant Jacobian instead of three pieces.",
+        "value": 27
+      },
+      "independent_certificate": "Exact inverse matrix and rectangular preimage, determinant/area, independent three-piece Cartesian integral and centroid check; wrong determinant or vertex rejected.",
+      "operation": "linear-change-of-variables-parallelogram",
+      "rights": "CC BY-SA 4.0 International",
+      "source_article_id": "S-11-9-Change-of-Variable-8-17",
+      "source_article_sha256": "3ae38c7c6eb5cdd49c3e41902227beda730e3b303278234012f48fff4d3a6cee",
+      "source_basis": "official August 2026 published second-edition HTML, original author colophon",
+      "source_id": "active-multi2-2026",
+      "source_page_sha256": "f662057fd074391da6ada1cd120a2fcc8448a66b685d8e4d8e52499d742f8eb5",
+      "source_printed_exercise": 17,
+      "source_prompt": "17 . Let \\(D'\\) be the region in the \\(xy\\) -plane that is the parallelogram with vertices \\((3,3)\\text{,}\\) \\((4,5)\\text{,}\\) \\((5,4)\\text{,}\\) and \\((6,6)\\text{.}\\) \ud83d\udd17 (a) Sketch and label the region \\(D'\\) in the \\(xy\\) -plane. \ud83d\udd17 \ud83d\udd17 (b) Consider the integral \\(\\iint_{D'} (x+y) \\, dA\\text{.}\\) Explain why this integral would be difficult to set up as an iterated integral. \ud83d\udd17 \ud83d\udd17 (c) Let a change of variables be given by \\(x = 2u + v\\text{,}\\) \\(y = u + 2v\\text{.}\\) Using substitution or elimination, solve this system of equations for \\(u\\) and \\(v\\) in terms of \\(x\\) and \\(y\\text{.}\\) \ud83d\udd17 \ud83d\udd17 (d) Use your work in (c) to find the pre-image, \\(D\\text{,}\\) which lies in the \\(uv\\) -plane, of the originally given region \\(D'\\text{,}\\) which lies in the \\(xy\\) -plane. For instance, what \\(uv\\) point corresponds to \\((3,3)\\) in the \\(xy\\) -plane? \ud83d\udd17 \ud83d\udd17 (e) Use the change of variables in (c) and your other work to write a new iterated integral in \\(u\\) and \\(v\\) that is equivalent to the original \\(xy\\) integral \\(\\iint_{D'} (x+y) \\, dA\\text{.}\\) \ud83d\udd17 \ud83d\udd17 (f) Finally, evaluate the \\(uv\\) integral, and write a sentence to explain why the change of variables made the integration easier. \ud83d\udd17 \ud83d\udd17 \ud83d\udd17",
+      "source_prompt_subpart": "(f) Finally, evaluate the \\(uv\\) integral, and write a sentence to explain why the change of variables made the integration easier. \ud83d\udd17 \ud83d\udd17",
+      "source_subpart": "f",
+      "source_subpart_sha256": "75205b6e19e2455532dd3ab1a9e7630ed7392a48741ce82cfeb8e0e332d2d7b2",
+      "source_url": "https://activecalculus.org/multi2e/S-11-9-Change-of-Variable.html#S-11-9-Change-of-Variable-8-17",
+      "task": {
+        "integrand": "x+y",
+        "map": [
+          "x=2u+v",
+          "y=u+2v"
+        ],
+        "task": "evaluate integral",
+        "vertices": [
+          [
+            3,
+            3
+          ],
+          [
+            5,
+            4
+          ],
+          [
+            6,
+            6
+          ],
+          [
+            4,
+            5
+          ]
+        ]
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "checked_key": {
+        "absolute_volume_factor": "rho^2*sin(phi), rho>=0, 0<=phi<=pi",
+        "reversed_order": "rho**2*sin(phi)",
+        "signed_determinant": "-rho**2*sin(phi)"
+      },
+      "independent_certificate": "Exact symbolic determinant and independent orthogonal coordinate scale factors (1,rho*sin(phi),rho); signed input order distinguished from absolute volume factor.",
+      "operation": "spherical-coordinate-jacobian",
+      "rights": "CC BY-SA 4.0 International",
+      "source_article_id": "S-11-9-Change-of-Variable-8-18",
+      "source_article_sha256": "d56c5b5482abacc598672c297d95c4a58b2fe8d0d9089fae45cc1e7f07116c1b",
+      "source_basis": "official August 2026 published second-edition HTML, original author colophon",
+      "source_id": "active-multi2-2026",
+      "source_page_sha256": "f662057fd074391da6ada1cd120a2fcc8448a66b685d8e4d8e52499d742f8eb5",
+      "source_printed_exercise": 18,
+      "source_prompt": "18 . Consider the change of variables \\begin{equation*} x(\\rho, \\theta, \\phi) = \\rho \\sin(\\phi) \\cos(\\theta) \\ \\ \\ \\ \\ y(\\rho, \\theta, \\phi) = \\rho \\sin(\\phi) \\sin(\\theta) \\ \\ \\ \\ \\ z(\\rho, \\theta, \\phi) = \\rho \\cos(\\phi), \\end{equation*} which is the transformation from spherical coordinates to rectangular coordinates. Determine the Jacobian of the transformation. How is the result connected to our earlier work with iterated integrals in spherical coordinates? \ud83d\udd17 \ud83d\udd17",
+      "source_prompt_subpart": "18 . Consider the change of variables \\begin{equation*} x(\\rho, \\theta, \\phi) = \\rho \\sin(\\phi) \\cos(\\theta) \\ \\ \\ \\ \\ y(\\rho, \\theta, \\phi) = \\rho \\sin(\\phi) \\sin(\\theta) \\ \\ \\ \\ \\ z(\\rho, \\theta, \\phi) = \\rho \\cos(\\phi), \\end{equation*} which is the transformation from spherical coordinates to rectangular coordinates. Determine the Jacobian of the transformation. How is the result connected to our earlier work with iterated integrals in spherical coordinates? \ud83d\udd17 \ud83d\udd17",
+      "source_subpart": "",
+      "source_subpart_sha256": "d56c5b5482abacc598672c297d95c4a58b2fe8d0d9089fae45cc1e7f07116c1b",
+      "source_url": "https://activecalculus.org/multi2e/S-11-9-Change-of-Variable.html#S-11-9-Change-of-Variable-8-18",
+      "task": {
+        "input_order": [
+          "rho",
+          "theta",
+          "phi"
+        ],
+        "map": [
+          "rho*sin(phi)*cos(theta)",
+          "rho*sin(phi)*sin(theta)",
+          "rho*cos(phi)"
+        ]
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "checked_key": {
+        "integral": "8*integral_(x=0)^a integral_(y=0)^(b*sqrt(1-x^2/a^2)) integral_(z=0)^(c*sqrt(1-x^2/a^2-y^2/b^2)) dz dy dx"
+      },
+      "independent_certificate": "Exact axis scaling and independent horizontal ellipse slice integral agree with spherical volume; omission of one axis factor or one octant multiplicity rejected.",
+      "operation": "general-ellipsoid-volume-change",
+      "rights": "CC BY-SA 4.0 International",
+      "source_article_id": "S-11-9-Change-of-Variable-8-19",
+      "source_article_sha256": "5f0b811c857ba5acadef1a118cacc8ccad30ef2780731d685376897d13f04de6",
+      "source_basis": "official August 2026 published second-edition HTML, original author colophon",
+      "source_id": "active-multi2-2026",
+      "source_page_sha256": "f662057fd074391da6ada1cd120a2fcc8448a66b685d8e4d8e52499d742f8eb5",
+      "source_printed_exercise": 19,
+      "source_prompt": "19 . In this problem, our goal is to find the volume of the ellipsoid \\(\\frac{x^2}{a^2} + \\frac{y^2}{b^2} + \\frac{z^2}{c^2} = 1\\text{.}\\) \ud83d\udd17 (a) Set up an iterated integral in rectangular coordinates whose value is the volume of the ellipsoid. Do so by using symmetry and taking 8 times the volume of the ellipsoid in the first octant where \\(x\\text{,}\\) \\(y\\text{,}\\) and \\(z\\) are all nonnegative. \ud83d\udd17 \ud83d\udd17 (b) Explain why it makes sense to use the substitution \\(x = as\\text{,}\\) \\(y = bt\\text{,}\\) and \\(z = cu\\) in order to make the region of integration simpler. \ud83d\udd17 \ud83d\udd17 (c) Compute the Jacobian of the transformation given in (b). \ud83d\udd17 \ud83d\udd17 (d) Execute the given change of variables and set up the corresponding new iterated integral in \\(s\\text{,}\\) \\(t\\text{,}\\) and \\(u\\text{.}\\) \ud83d\udd17 \ud83d\udd17 (e) Explain why this new integral is better, but is still difficult to evaluate. What additional change of variables would make the resulting integral easier to evaluate? \ud83d\udd17 \ud83d\udd17 (f) Convert the integral from (d) to a new integral in spherical coordinates. \ud83d\udd17 \ud83d\udd17 (g) Finally, evaluate the iterated integral in (f) and hence determine the volume of the ellipsoid. \ud83d\udd17 \ud83d\udd17 \ud83d\udd17",
+      "source_prompt_subpart": "(a) Set up an iterated integral in rectangular coordinates whose value is the volume of the ellipsoid. Do so by using symmetry and taking 8 times the volume of the ellipsoid in the first octant where \\(x\\text{,}\\) \\(y\\text{,}\\) and \\(z\\) are all nonnegative. \ud83d\udd17 \ud83d\udd17",
+      "source_subpart": "a",
+      "source_subpart_sha256": "518c2c76432ecb07aa2425384f34e416f496bc9e18621b9bfea1263e53a37093",
+      "source_url": "https://activecalculus.org/multi2e/S-11-9-Change-of-Variable.html#S-11-9-Change-of-Variable-8-19",
+      "task": {
+        "axes": [
+          "a>0",
+          "b>0",
+          "c>0"
+        ],
+        "ellipsoid": "x^2/a^2+y^2/b^2+z^2/c^2<=1",
+        "task": "Cartesian first octant integral"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "checked_key": {
+        "map": "x=a*s, y=b*t, z=c*u",
+        "new_region": "s^2+t^2+u^2<=1, first octant"
+      },
+      "independent_certificate": "Exact axis scaling and independent horizontal ellipse slice integral agree with spherical volume; omission of one axis factor or one octant multiplicity rejected.",
+      "operation": "general-ellipsoid-volume-change",
+      "rights": "CC BY-SA 4.0 International",
+      "source_article_id": "S-11-9-Change-of-Variable-8-19",
+      "source_article_sha256": "5f0b811c857ba5acadef1a118cacc8ccad30ef2780731d685376897d13f04de6",
+      "source_basis": "official August 2026 published second-edition HTML, original author colophon",
+      "source_id": "active-multi2-2026",
+      "source_page_sha256": "f662057fd074391da6ada1cd120a2fcc8448a66b685d8e4d8e52499d742f8eb5",
+      "source_printed_exercise": 19,
+      "source_prompt": "19 . In this problem, our goal is to find the volume of the ellipsoid \\(\\frac{x^2}{a^2} + \\frac{y^2}{b^2} + \\frac{z^2}{c^2} = 1\\text{.}\\) \ud83d\udd17 (a) Set up an iterated integral in rectangular coordinates whose value is the volume of the ellipsoid. Do so by using symmetry and taking 8 times the volume of the ellipsoid in the first octant where \\(x\\text{,}\\) \\(y\\text{,}\\) and \\(z\\) are all nonnegative. \ud83d\udd17 \ud83d\udd17 (b) Explain why it makes sense to use the substitution \\(x = as\\text{,}\\) \\(y = bt\\text{,}\\) and \\(z = cu\\) in order to make the region of integration simpler. \ud83d\udd17 \ud83d\udd17 (c) Compute the Jacobian of the transformation given in (b). \ud83d\udd17 \ud83d\udd17 (d) Execute the given change of variables and set up the corresponding new iterated integral in \\(s\\text{,}\\) \\(t\\text{,}\\) and \\(u\\text{.}\\) \ud83d\udd17 \ud83d\udd17 (e) Explain why this new integral is better, but is still difficult to evaluate. What additional change of variables would make the resulting integral easier to evaluate? \ud83d\udd17 \ud83d\udd17 (f) Convert the integral from (d) to a new integral in spherical coordinates. \ud83d\udd17 \ud83d\udd17 (g) Finally, evaluate the iterated integral in (f) and hence determine the volume of the ellipsoid. \ud83d\udd17 \ud83d\udd17 \ud83d\udd17",
+      "source_prompt_subpart": "(b) Explain why it makes sense to use the substitution \\(x = as\\text{,}\\) \\(y = bt\\text{,}\\) and \\(z = cu\\) in order to make the region of integration simpler. \ud83d\udd17 \ud83d\udd17",
+      "source_subpart": "b",
+      "source_subpart_sha256": "73bcdf76eba6f01f5b8822ff82f701bbfd09d0d47a971dd1a355216ba2c741be",
+      "source_url": "https://activecalculus.org/multi2e/S-11-9-Change-of-Variable.html#S-11-9-Change-of-Variable-8-19",
+      "task": {
+        "axes": [
+          "a>0",
+          "b>0",
+          "c>0"
+        ],
+        "ellipsoid": "x^2/a^2+y^2/b^2+z^2/c^2<=1",
+        "task": "justify substitution"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "checked_key": {
+        "determinant": "a*b*c"
+      },
+      "independent_certificate": "Exact axis scaling and independent horizontal ellipse slice integral agree with spherical volume; omission of one axis factor or one octant multiplicity rejected.",
+      "operation": "general-ellipsoid-volume-change",
+      "rights": "CC BY-SA 4.0 International",
+      "source_article_id": "S-11-9-Change-of-Variable-8-19",
+      "source_article_sha256": "5f0b811c857ba5acadef1a118cacc8ccad30ef2780731d685376897d13f04de6",
+      "source_basis": "official August 2026 published second-edition HTML, original author colophon",
+      "source_id": "active-multi2-2026",
+      "source_page_sha256": "f662057fd074391da6ada1cd120a2fcc8448a66b685d8e4d8e52499d742f8eb5",
+      "source_printed_exercise": 19,
+      "source_prompt": "19 . In this problem, our goal is to find the volume of the ellipsoid \\(\\frac{x^2}{a^2} + \\frac{y^2}{b^2} + \\frac{z^2}{c^2} = 1\\text{.}\\) \ud83d\udd17 (a) Set up an iterated integral in rectangular coordinates whose value is the volume of the ellipsoid. Do so by using symmetry and taking 8 times the volume of the ellipsoid in the first octant where \\(x\\text{,}\\) \\(y\\text{,}\\) and \\(z\\) are all nonnegative. \ud83d\udd17 \ud83d\udd17 (b) Explain why it makes sense to use the substitution \\(x = as\\text{,}\\) \\(y = bt\\text{,}\\) and \\(z = cu\\) in order to make the region of integration simpler. \ud83d\udd17 \ud83d\udd17 (c) Compute the Jacobian of the transformation given in (b). \ud83d\udd17 \ud83d\udd17 (d) Execute the given change of variables and set up the corresponding new iterated integral in \\(s\\text{,}\\) \\(t\\text{,}\\) and \\(u\\text{.}\\) \ud83d\udd17 \ud83d\udd17 (e) Explain why this new integral is better, but is still difficult to evaluate. What additional change of variables would make the resulting integral easier to evaluate? \ud83d\udd17 \ud83d\udd17 (f) Convert the integral from (d) to a new integral in spherical coordinates. \ud83d\udd17 \ud83d\udd17 (g) Finally, evaluate the iterated integral in (f) and hence determine the volume of the ellipsoid. \ud83d\udd17 \ud83d\udd17 \ud83d\udd17",
+      "source_prompt_subpart": "(c) Compute the Jacobian of the transformation given in (b). \ud83d\udd17 \ud83d\udd17",
+      "source_subpart": "c",
+      "source_subpart_sha256": "7de1976206dd9745a597edbb98a7711b7947844156acfb800a3a08b2e24c68c2",
+      "source_url": "https://activecalculus.org/multi2e/S-11-9-Change-of-Variable.html#S-11-9-Change-of-Variable-8-19",
+      "task": {
+        "axes": [
+          "a>0",
+          "b>0",
+          "c>0"
+        ],
+        "ellipsoid": "x^2/a^2+y^2/b^2+z^2/c^2<=1",
+        "task": "compute Jacobian"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "checked_key": {
+        "integral": "8*a*b*c*integral_(s=0)^1 integral_(t=0)^sqrt(1-s^2) integral_(u=0)^sqrt(1-s^2-t^2) du dt ds"
+      },
+      "independent_certificate": "Exact axis scaling and independent horizontal ellipse slice integral agree with spherical volume; omission of one axis factor or one octant multiplicity rejected.",
+      "operation": "general-ellipsoid-volume-change",
+      "rights": "CC BY-SA 4.0 International",
+      "source_article_id": "S-11-9-Change-of-Variable-8-19",
+      "source_article_sha256": "5f0b811c857ba5acadef1a118cacc8ccad30ef2780731d685376897d13f04de6",
+      "source_basis": "official August 2026 published second-edition HTML, original author colophon",
+      "source_id": "active-multi2-2026",
+      "source_page_sha256": "f662057fd074391da6ada1cd120a2fcc8448a66b685d8e4d8e52499d742f8eb5",
+      "source_printed_exercise": 19,
+      "source_prompt": "19 . In this problem, our goal is to find the volume of the ellipsoid \\(\\frac{x^2}{a^2} + \\frac{y^2}{b^2} + \\frac{z^2}{c^2} = 1\\text{.}\\) \ud83d\udd17 (a) Set up an iterated integral in rectangular coordinates whose value is the volume of the ellipsoid. Do so by using symmetry and taking 8 times the volume of the ellipsoid in the first octant where \\(x\\text{,}\\) \\(y\\text{,}\\) and \\(z\\) are all nonnegative. \ud83d\udd17 \ud83d\udd17 (b) Explain why it makes sense to use the substitution \\(x = as\\text{,}\\) \\(y = bt\\text{,}\\) and \\(z = cu\\) in order to make the region of integration simpler. \ud83d\udd17 \ud83d\udd17 (c) Compute the Jacobian of the transformation given in (b). \ud83d\udd17 \ud83d\udd17 (d) Execute the given change of variables and set up the corresponding new iterated integral in \\(s\\text{,}\\) \\(t\\text{,}\\) and \\(u\\text{.}\\) \ud83d\udd17 \ud83d\udd17 (e) Explain why this new integral is better, but is still difficult to evaluate. What additional change of variables would make the resulting integral easier to evaluate? \ud83d\udd17 \ud83d\udd17 (f) Convert the integral from (d) to a new integral in spherical coordinates. \ud83d\udd17 \ud83d\udd17 (g) Finally, evaluate the iterated integral in (f) and hence determine the volume of the ellipsoid. \ud83d\udd17 \ud83d\udd17 \ud83d\udd17",
+      "source_prompt_subpart": "(d) Execute the given change of variables and set up the corresponding new iterated integral in \\(s\\text{,}\\) \\(t\\text{,}\\) and \\(u\\text{.}\\) \ud83d\udd17 \ud83d\udd17",
+      "source_subpart": "d",
+      "source_subpart_sha256": "28b5a66c2804c60fc08c1d3bd7badf992affff36bffb30c23fe751259b40f23b",
+      "source_url": "https://activecalculus.org/multi2e/S-11-9-Change-of-Variable.html#S-11-9-Change-of-Variable-8-19",
+      "task": {
+        "axes": [
+          "a>0",
+          "b>0",
+          "c>0"
+        ],
+        "ellipsoid": "x^2/a^2+y^2/b^2+z^2/c^2<=1",
+        "task": "new integral"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "checked_key": {
+        "next_map": "Spherical coordinates turn the unit-ball first-octant domain into constant radius and angle bounds."
+      },
+      "independent_certificate": "Exact axis scaling and independent horizontal ellipse slice integral agree with spherical volume; omission of one axis factor or one octant multiplicity rejected.",
+      "operation": "general-ellipsoid-volume-change",
+      "rights": "CC BY-SA 4.0 International",
+      "source_article_id": "S-11-9-Change-of-Variable-8-19",
+      "source_article_sha256": "5f0b811c857ba5acadef1a118cacc8ccad30ef2780731d685376897d13f04de6",
+      "source_basis": "official August 2026 published second-edition HTML, original author colophon",
+      "source_id": "active-multi2-2026",
+      "source_page_sha256": "f662057fd074391da6ada1cd120a2fcc8448a66b685d8e4d8e52499d742f8eb5",
+      "source_printed_exercise": 19,
+      "source_prompt": "19 . In this problem, our goal is to find the volume of the ellipsoid \\(\\frac{x^2}{a^2} + \\frac{y^2}{b^2} + \\frac{z^2}{c^2} = 1\\text{.}\\) \ud83d\udd17 (a) Set up an iterated integral in rectangular coordinates whose value is the volume of the ellipsoid. Do so by using symmetry and taking 8 times the volume of the ellipsoid in the first octant where \\(x\\text{,}\\) \\(y\\text{,}\\) and \\(z\\) are all nonnegative. \ud83d\udd17 \ud83d\udd17 (b) Explain why it makes sense to use the substitution \\(x = as\\text{,}\\) \\(y = bt\\text{,}\\) and \\(z = cu\\) in order to make the region of integration simpler. \ud83d\udd17 \ud83d\udd17 (c) Compute the Jacobian of the transformation given in (b). \ud83d\udd17 \ud83d\udd17 (d) Execute the given change of variables and set up the corresponding new iterated integral in \\(s\\text{,}\\) \\(t\\text{,}\\) and \\(u\\text{.}\\) \ud83d\udd17 \ud83d\udd17 (e) Explain why this new integral is better, but is still difficult to evaluate. What additional change of variables would make the resulting integral easier to evaluate? \ud83d\udd17 \ud83d\udd17 (f) Convert the integral from (d) to a new integral in spherical coordinates. \ud83d\udd17 \ud83d\udd17 (g) Finally, evaluate the iterated integral in (f) and hence determine the volume of the ellipsoid. \ud83d\udd17 \ud83d\udd17 \ud83d\udd17",
+      "source_prompt_subpart": "(e) Explain why this new integral is better, but is still difficult to evaluate. What additional change of variables would make the resulting integral easier to evaluate? \ud83d\udd17 \ud83d\udd17",
+      "source_subpart": "e",
+      "source_subpart_sha256": "cd80efa2b157e8335832134e107a999c981321b7ef20ef55448f287f4f86ce83",
+      "source_url": "https://activecalculus.org/multi2e/S-11-9-Change-of-Variable.html#S-11-9-Change-of-Variable-8-19",
+      "task": {
+        "axes": [
+          "a>0",
+          "b>0",
+          "c>0"
+        ],
+        "ellipsoid": "x^2/a^2+y^2/b^2+z^2/c^2<=1",
+        "task": "coordinate simplification"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "checked_key": {
+        "integral": "8*a*b*c*integral_(theta=0)^(pi/2) integral_(phi=0)^(pi/2) integral_(rho=0)^1 rho^2*sin(phi) d rho d phi d theta"
+      },
+      "independent_certificate": "Exact axis scaling and independent horizontal ellipse slice integral agree with spherical volume; omission of one axis factor or one octant multiplicity rejected.",
+      "operation": "general-ellipsoid-volume-change",
+      "rights": "CC BY-SA 4.0 International",
+      "source_article_id": "S-11-9-Change-of-Variable-8-19",
+      "source_article_sha256": "5f0b811c857ba5acadef1a118cacc8ccad30ef2780731d685376897d13f04de6",
+      "source_basis": "official August 2026 published second-edition HTML, original author colophon",
+      "source_id": "active-multi2-2026",
+      "source_page_sha256": "f662057fd074391da6ada1cd120a2fcc8448a66b685d8e4d8e52499d742f8eb5",
+      "source_printed_exercise": 19,
+      "source_prompt": "19 . In this problem, our goal is to find the volume of the ellipsoid \\(\\frac{x^2}{a^2} + \\frac{y^2}{b^2} + \\frac{z^2}{c^2} = 1\\text{.}\\) \ud83d\udd17 (a) Set up an iterated integral in rectangular coordinates whose value is the volume of the ellipsoid. Do so by using symmetry and taking 8 times the volume of the ellipsoid in the first octant where \\(x\\text{,}\\) \\(y\\text{,}\\) and \\(z\\) are all nonnegative. \ud83d\udd17 \ud83d\udd17 (b) Explain why it makes sense to use the substitution \\(x = as\\text{,}\\) \\(y = bt\\text{,}\\) and \\(z = cu\\) in order to make the region of integration simpler. \ud83d\udd17 \ud83d\udd17 (c) Compute the Jacobian of the transformation given in (b). \ud83d\udd17 \ud83d\udd17 (d) Execute the given change of variables and set up the corresponding new iterated integral in \\(s\\text{,}\\) \\(t\\text{,}\\) and \\(u\\text{.}\\) \ud83d\udd17 \ud83d\udd17 (e) Explain why this new integral is better, but is still difficult to evaluate. What additional change of variables would make the resulting integral easier to evaluate? \ud83d\udd17 \ud83d\udd17 (f) Convert the integral from (d) to a new integral in spherical coordinates. \ud83d\udd17 \ud83d\udd17 (g) Finally, evaluate the iterated integral in (f) and hence determine the volume of the ellipsoid. \ud83d\udd17 \ud83d\udd17 \ud83d\udd17",
+      "source_prompt_subpart": "(f) Convert the integral from (d) to a new integral in spherical coordinates. \ud83d\udd17 \ud83d\udd17",
+      "source_subpart": "f",
+      "source_subpart_sha256": "5767031020827f15a133c18b0f76fa0eb07cce49bbd139ca8a63b04801da5f15",
+      "source_url": "https://activecalculus.org/multi2e/S-11-9-Change-of-Variable.html#S-11-9-Change-of-Variable-8-19",
+      "task": {
+        "axes": [
+          "a>0",
+          "b>0",
+          "c>0"
+        ],
+        "ellipsoid": "x^2/a^2+y^2/b^2+z^2/c^2<=1",
+        "task": "spherical integral"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "checked_key": {
+        "volume": "4*pi*a*b*c/3"
+      },
+      "independent_certificate": "Exact axis scaling and independent horizontal ellipse slice integral agree with spherical volume; omission of one axis factor or one octant multiplicity rejected.",
+      "operation": "general-ellipsoid-volume-change",
+      "rights": "CC BY-SA 4.0 International",
+      "source_article_id": "S-11-9-Change-of-Variable-8-19",
+      "source_article_sha256": "5f0b811c857ba5acadef1a118cacc8ccad30ef2780731d685376897d13f04de6",
+      "source_basis": "official August 2026 published second-edition HTML, original author colophon",
+      "source_id": "active-multi2-2026",
+      "source_page_sha256": "f662057fd074391da6ada1cd120a2fcc8448a66b685d8e4d8e52499d742f8eb5",
+      "source_printed_exercise": 19,
+      "source_prompt": "19 . In this problem, our goal is to find the volume of the ellipsoid \\(\\frac{x^2}{a^2} + \\frac{y^2}{b^2} + \\frac{z^2}{c^2} = 1\\text{.}\\) \ud83d\udd17 (a) Set up an iterated integral in rectangular coordinates whose value is the volume of the ellipsoid. Do so by using symmetry and taking 8 times the volume of the ellipsoid in the first octant where \\(x\\text{,}\\) \\(y\\text{,}\\) and \\(z\\) are all nonnegative. \ud83d\udd17 \ud83d\udd17 (b) Explain why it makes sense to use the substitution \\(x = as\\text{,}\\) \\(y = bt\\text{,}\\) and \\(z = cu\\) in order to make the region of integration simpler. \ud83d\udd17 \ud83d\udd17 (c) Compute the Jacobian of the transformation given in (b). \ud83d\udd17 \ud83d\udd17 (d) Execute the given change of variables and set up the corresponding new iterated integral in \\(s\\text{,}\\) \\(t\\text{,}\\) and \\(u\\text{.}\\) \ud83d\udd17 \ud83d\udd17 (e) Explain why this new integral is better, but is still difficult to evaluate. What additional change of variables would make the resulting integral easier to evaluate? \ud83d\udd17 \ud83d\udd17 (f) Convert the integral from (d) to a new integral in spherical coordinates. \ud83d\udd17 \ud83d\udd17 (g) Finally, evaluate the iterated integral in (f) and hence determine the volume of the ellipsoid. \ud83d\udd17 \ud83d\udd17 \ud83d\udd17",
+      "source_prompt_subpart": "(g) Finally, evaluate the iterated integral in (f) and hence determine the volume of the ellipsoid. \ud83d\udd17 \ud83d\udd17",
+      "source_subpart": "g",
+      "source_subpart_sha256": "e0299115e89700727ded4db9cd9f1586b9664a6dddb4307446946752c7560bab",
+      "source_url": "https://activecalculus.org/multi2e/S-11-9-Change-of-Variable.html#S-11-9-Change-of-Variable-8-19",
+      "task": {
+        "axes": [
+          "a>0",
+          "b>0",
+          "c>0"
+        ],
+        "ellipsoid": "x^2/a^2+y^2/b^2+z^2/c^2<=1",
+        "task": "evaluate volume"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "checked_key": {
+        "equipment_dollars": 900000,
+        "labor_dollars": 600000,
+        "maximum_productivity": "15000000*2**(2/5)*3**(3/5)"
+      },
+      "independent_certificate": "Lagrange equality of marginal objective derivatives and independent strictly concave log-optimization on positive simplex with zero-product boundary; budget perturbation rejected.",
+      "operation": "cobb-douglas-constrained-budget",
+      "rights": "CC BY-SA 4.0 International",
+      "source_article_id": "S-mv_deriv-lagrange-6-12",
+      "source_article_sha256": "7eeb6d9a4548dc9b3d5026793b874cbbcd023404983bf60f0ff254ccd83988eb",
+      "source_basis": "official August 2026 published second-edition HTML, original author colophon",
+      "source_id": "active-multi2-2026",
+      "source_page_sha256": "0ca572ece71380757567c41b3f0af33150e24052cbfef790467e647c16c64055",
+      "source_printed_exercise": 12,
+      "source_prompt": "12 . The Cobb-Douglas production function is used in economics to model production levels based on labor and equipment. Suppose we have a specific Cobb-Douglas function of the form \\begin{equation*} f(x, y) = 50 x^{0.4}y^{0.6}, \\end{equation*} where \\(x\\) is the dollar amount spent on labor and \\(y\\) the dollar amount spent on equipment. Use the method of Lagrange multipliers to determine how much should be spent on labor and how much on equipment to maximize productivity if we have a total of 1.5 million dollars to invest in labor and equipment. \ud83d\udd17 \ud83d\udd17",
+      "source_prompt_subpart": "12 . The Cobb-Douglas production function is used in economics to model production levels based on labor and equipment. Suppose we have a specific Cobb-Douglas function of the form \\begin{equation*} f(x, y) = 50 x^{0.4}y^{0.6}, \\end{equation*} where \\(x\\) is the dollar amount spent on labor and \\(y\\) the dollar amount spent on equipment. Use the method of Lagrange multipliers to determine how much should be spent on labor and how much on equipment to maximize productivity if we have a total of 1.5 million dollars to invest in labor and equipment. \ud83d\udd17 \ud83d\udd17",
+      "source_subpart": "",
+      "source_subpart_sha256": "7eeb6d9a4548dc9b3d5026793b874cbbcd023404983bf60f0ff254ccd83988eb",
+      "source_url": "https://activecalculus.org/multi2e/S-mv_deriv-lagrange.html#S-mv_deriv-lagrange-6-12",
+      "task": {
+        "budget": 1500000,
+        "objective": "50*x^(2/5)*y^(3/5)"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "checked_key": {
+        "distance": "2*sqrt(5)",
+        "distance_squared": "(x-1)^2+(y-3)^2",
+        "distance_squared_min": 20,
+        "lagrange_equations": [
+          "2*(x-1)=lambda",
+          "2*(y-3)=-2*lambda",
+          "x-2*y=5"
+        ],
+        "nearest": [
+          3,
+          -1
+        ]
+      },
+      "independent_certificate": "Exact Lagrange system, independent perpendicular projection and convex one-variable restriction; alternative constrained point rejected.",
+      "operation": "closest-point-on-line",
+      "rights": "CC BY-SA 4.0 International",
+      "source_article_id": "S-mv_deriv-lagrange-6-13",
+      "source_article_sha256": "75607ef5c66095ec139bdd569e3350aeea6ad02b6ce59b5c9ee278682363c1ab",
+      "source_basis": "official August 2026 published second-edition HTML, original author colophon",
+      "source_id": "active-multi2-2026",
+      "source_page_sha256": "0ca572ece71380757567c41b3f0af33150e24052cbfef790467e647c16c64055",
+      "source_printed_exercise": 13,
+      "source_prompt": "13 . Use the method of Lagrange multipliers to find the point on the line \\(x-2y=5\\) that is closest to the point \\((1,3)\\text{.}\\) To do so, respond to the following prompts. Write the function \\(f=f(x,y)\\) that measures the square of the distance from \\((x,y)\\) to \\((1,3)\\text{.}\\) (The extrema of this function are the same as the extrema of the distance function, but \\(f(x,y)\\) is simpler to work with.) \ud83d\udd17 \ud83d\udd17 What is the constraint \\(g(x,y) = c\\text{?}\\) \ud83d\udd17 \ud83d\udd17 Write the equations resulting from \\(\\nabla f = \\lambda \\nabla g\\) and the constraint. Find all the points \\((x,y)\\) satisfying these equations. \ud83d\udd17 \ud83d\udd17 Test all the points you found to determine the extrema. \ud83d\udd17 \ud83d\udd17 \ud83d\udd17 \ud83d\udd17",
+      "source_prompt_subpart": "13 . Use the method of Lagrange multipliers to find the point on the line \\(x-2y=5\\) that is closest to the point \\((1,3)\\text{.}\\) To do so, respond to the following prompts. Write the function \\(f=f(x,y)\\) that measures the square of the distance from \\((x,y)\\) to \\((1,3)\\text{.}\\) (The extrema of this function are the same as the extrema of the distance function, but \\(f(x,y)\\) is simpler to work with.) \ud83d\udd17 \ud83d\udd17 What is the constraint \\(g(x,y) = c\\text{?}\\) \ud83d\udd17 \ud83d\udd17 Write the equations resulting from \\(\\nabla f = \\lambda \\nabla g\\) and the constraint. Find all the points \\((x,y)\\) satisfying these equations. \ud83d\udd17 \ud83d\udd17 Test all the points you found to determine the extrema. \ud83d\udd17 \ud83d\udd17 \ud83d\udd17 \ud83d\udd17",
+      "source_subpart": "",
+      "source_subpart_sha256": "75607ef5c66095ec139bdd569e3350aeea6ad02b6ce59b5c9ee278682363c1ab",
+      "source_url": "https://activecalculus.org/multi2e/S-mv_deriv-lagrange.html#S-mv_deriv-lagrange-6-13",
+      "task": {
+        "constraint": "x-2*y=5",
+        "point": [
+          1,
+          3
+        ]
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": null,
+      "author_key_confirmed": false,
+      "checked_key": {
+        "ball_max": "(4 + sqrt(38))**2",
+        "ball_max_point": [
+          "6*sqrt(38)/19 + 3",
+          "-2 - 4*sqrt(38)/19",
+          "10*sqrt(38)/19 + 5"
+        ],
+        "ball_min": "(4 - sqrt(38))**2",
+        "ball_min_point": [
+          "3 - 6*sqrt(38)/19",
+          "-2 + 4*sqrt(38)/19",
+          "5 - 10*sqrt(38)/19"
+        ],
+        "circle_max": "(sqrt(5) + 4)**2",
+        "circle_max_point": [
+          "-4*sqrt(5)/5",
+          "-8*sqrt(5)/5"
+        ],
+        "circle_min": "(4 - sqrt(5))**2",
+        "circle_min_point": [
+          "4*sqrt(5)/5",
+          "8*sqrt(5)/5"
+        ],
+        "sphere_farthest": [
+          "-6*sqrt(11)/11",
+          "-2*sqrt(11)/11",
+          "2*sqrt(11)/11"
+        ],
+        "sphere_nearest": [
+          "6*sqrt(11)/11",
+          "2*sqrt(11)/11",
+          "-2*sqrt(11)/11"
+        ]
+      },
+      "independent_certificate": "Exact Lagrange parallel-gradient extrema with independent Cauchy-Schwarz distance bounds, original constraints and exclusion of the origin in the translated ball; reversed nearest/farthest key rejected.",
+      "operation": "three-distance-constrained-optimization",
+      "rights": "CC BY-SA 4.0 International",
+      "source_article_id": "S-mv_deriv-lagrange-6-14",
+      "source_article_sha256": "dfb6d08b81c7cc08bde60dfaf80619cc029ac9774b3da7be54df80de39039a93",
+      "source_basis": "official August 2026 published second-edition HTML, original author colophon",
+      "source_id": "active-multi2-2026",
+      "source_page_sha256": "0ca572ece71380757567c41b3f0af33150e24052cbfef790467e647c16c64055",
+      "source_printed_exercise": 14,
+      "source_prompt": "14 . Apply the Method of Lagrange Multipliers to solve each of the following constrained optimization problems. Determine the absolute maximum and absolute minimum values of \\(f(x,y) = (x-1)^2 + (y-2)^2\\) subject to the constraint that \\(x^2 + y^2 = 16\\text{.}\\) \ud83d\udd17 \ud83d\udd17 Determine the points on the sphere \\(x^2 + y^2 + z^2 = 4\\) that are closest to and farthest from the point \\((3,1,-1)\\text{.}\\) (As in the preceding exercise, you may find it simpler to work with the square of the distance formula, rather than the distance formula itself.) \ud83d\udd17 \ud83d\udd17 Find the absolute maximum and minimum of \\(f(x,y,z) = x^2 + y^2 + z^2\\) subject to the constraint that \\((x-3)^2 + (y+2)^2 + (z-5)^2 \\le 16\\text{.}\\) (Hint: here the constraint is a closed, bounded region. Use the boundary of that region for applying Lagrange Multipliers, but don\u2019t forget to also test any critical values of the function that lie in the interior of the region.) \ud83d\udd17 \ud83d\udd17 \ud83d\udd17 \ud83d\udd17",
+      "source_prompt_subpart": "14 . Apply the Method of Lagrange Multipliers to solve each of the following constrained optimization problems. Determine the absolute maximum and absolute minimum values of \\(f(x,y) = (x-1)^2 + (y-2)^2\\) subject to the constraint that \\(x^2 + y^2 = 16\\text{.}\\) \ud83d\udd17 \ud83d\udd17 Determine the points on the sphere \\(x^2 + y^2 + z^2 = 4\\) that are closest to and farthest from the point \\((3,1,-1)\\text{.}\\) (As in the preceding exercise, you may find it simpler to work with the square of the distance formula, rather than the distance formula itself.) \ud83d\udd17 \ud83d\udd17 Find the absolute maximum and minimum of \\(f(x,y,z) = x^2 + y^2 + z^2\\) subject to the constraint that \\((x-3)^2 + (y+2)^2 + (z-5)^2 \\le 16\\text{.}\\) (Hint: here the constraint is a closed, bounded region. Use the boundary of that region for applying Lagrange Multipliers, but don\u2019t forget to also test any critical values of the function that lie in the interior of the region.) \ud83d\udd17 \ud83d\udd17 \ud83d\udd17 \ud83d\udd17",
+      "source_subpart": "",
+      "source_subpart_sha256": "dfb6d08b81c7cc08bde60dfaf80619cc029ac9774b3da7be54df80de39039a93",
+      "source_url": "https://activecalculus.org/multi2e/S-mv_deriv-lagrange.html#S-mv_deriv-lagrange-6-14",
+      "task": {
+        "ball_center": [
+          3,
+          -2,
+          5
+        ],
+        "ball_radius": 4,
+        "circle_radius": 4,
+        "distance_target": [
+          1,
+          2
+        ],
+        "sphere_radius": 2,
+        "sphere_target": [
+          3,
+          1,
+          -1
+        ]
+      },
+      "wrong_key_control_refused": true
+    }
+  ],
+  "review_only": true,
+  "schema": 1
+}

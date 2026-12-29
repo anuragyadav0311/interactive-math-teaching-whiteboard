@@ -1,0 +1,2078 @@
+{
+  "duplicate_ids": [],
+  "questions": [
+    {
+      "answer": [
+        "Next terms: 171, 341.",
+        "a_n=a_(n-1)+2*a_(n-2), a_0=3, a_1=5.",
+        "Characteristic roots: 2 and -1.",
+        "a_n=(8/3)*2^n+(1/3)*(-1)^n."
+      ],
+      "branch": "proofs",
+      "fingerprint": "9f50a4895b309d078b5a2f60a31dcdc3c389cd232ac81c2180030794285d768d",
+      "id": "levin-discrete-seq-recurrence-1",
+      "locator": "Recurrence Relations, exercise 1, author ID maM",
+      "match_expressions": [
+        "A sequence a_n for n>=0 begins 3, 5, 11, 21, 43, 85. Assume the intended model is a constant-coefficient homogeneous second-order recurrence.",
+        "Find the next two terms, the recurrence and a closed formula using characteristic roots."
+      ],
+      "question": [
+        "A sequence a_n for n>=0 begins 3, 5, 11, 21, 43, 85. Assume the intended model is a constant-coefficient homogeneous second-order recurrence.",
+        "Find the next two terms, the recurrence and a closed formula using characteristic roots."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "levin-discrete-3e-2019",
+      "tier": "Standard",
+      "topic": "discrete-linear-recurrences",
+      "verification": "Original first six values, exact characteristic roots and independent recurrence substitution; shifted closed form fails initial values."
+    },
+    {
+      "answer": [
+        "4^n=3*4^(n-1)+4*4^(n-2). Both sides equal 16*4^(n-2)."
+      ],
+      "branch": "proofs",
+      "fingerprint": "d51159c934b8b96c514e83519cde9c743c71a8f0326f15def2db1e0cfce23d1a",
+      "id": "levin-discrete-seq-recurrence-4",
+      "locator": "Recurrence Relations, exercise 4, author ID ewn",
+      "match_expressions": [
+        "Show that a_n=4^n solves a_n=3*a_(n-1)+4*a_(n-2) for n>=2."
+      ],
+      "question": [
+        "Show that a_n=4^n solves a_n=3*a_(n-1)+4*a_(n-2) for n>=2."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "levin-discrete-3e-2019",
+      "tier": "Easy",
+      "topic": "discrete-linear-recurrences",
+      "verification": "Symbolic recurrence identity and independent wrong-base test."
+    },
+    {
+      "answer": [
+        "a_n=4*a_(n-1)+5*a_(n-2), n>=2.",
+        "a_0=1, a_1=4. The leading tile is one of 4 squares or one of 5 dominoes, leaving n-1 or n-2 positions."
+      ],
+      "branch": "proofs",
+      "fingerprint": "373d43425495d3c24b5239d4cfe935fe4f77e2857225d14033919fb88cf14b6e",
+      "id": "levin-discrete-seq-recurrence-10a",
+      "locator": "Recurrence Relations, exercise 10(a), author ID Pnp",
+      "match_expressions": [
+        "Let a_n count tilings of a 1-by-n strip using 1-by-1 tiles in 4 colors and 1-by-2 dominoes in 5 colors.",
+        "Derive and explain the recurrence relation, including initial values."
+      ],
+      "question": [
+        "Let a_n count tilings of a 1-by-n strip using 1-by-1 tiles in 4 colors and 1-by-2 dominoes in 5 colors.",
+        "Derive and explain the recurrence relation, including initial values."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "levin-discrete-3e-2019",
+      "tier": "Standard",
+      "topic": "discrete-linear-recurrences",
+      "verification": "Independent exact combinatorial sum by domino count and characteristic recurrence; altered term fails."
+    },
+    {
+      "answer": [
+        "a_1 through a_6: 4, 21, 104, 521, 2604, 13021."
+      ],
+      "branch": "proofs",
+      "fingerprint": "8fa80fbc8ae516f380c746359fea67f4911309f05eb156540dc48443149b841c",
+      "id": "levin-discrete-seq-recurrence-10b",
+      "locator": "Recurrence Relations, exercise 10(b), author ID Pnp",
+      "match_expressions": [
+        "Let a_n count tilings of a 1-by-n strip using 1-by-1 tiles in 4 colors and 1-by-2 dominoes in 5 colors.",
+        "Using a_0=1 and a_1=4, compute a_1 through a_6."
+      ],
+      "question": [
+        "Let a_n count tilings of a 1-by-n strip using 1-by-1 tiles in 4 colors and 1-by-2 dominoes in 5 colors.",
+        "Using a_0=1 and a_1=4, compute a_1 through a_6."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "levin-discrete-3e-2019",
+      "tier": "Easy",
+      "topic": "discrete-linear-recurrences",
+      "verification": "Independent exact combinatorial sum by domino count and characteristic recurrence; altered term fails."
+    },
+    {
+      "answer": [
+        "Roots: 5 and -1.",
+        "a_n=(5/6)*5^n+(1/6)*(-1)^n."
+      ],
+      "branch": "proofs",
+      "fingerprint": "9810db6c752bca7cdec0167a33f650717b62dfa2fbb91d8f2254f8b3bd741723",
+      "id": "levin-discrete-seq-recurrence-10c",
+      "locator": "Recurrence Relations, exercise 10(c), author ID Pnp",
+      "match_expressions": [
+        "Let a_n count tilings of a 1-by-n strip using 1-by-1 tiles in 4 colors and 1-by-2 dominoes in 5 colors.",
+        "Given a_n=4*a_(n-1)+5*a_(n-2), a_0=1, a_1=4, solve for a closed formula."
+      ],
+      "question": [
+        "Let a_n count tilings of a 1-by-n strip using 1-by-1 tiles in 4 colors and 1-by-2 dominoes in 5 colors.",
+        "Given a_n=4*a_(n-1)+5*a_(n-2), a_0=1, a_1=4, solve for a closed formula."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "levin-discrete-3e-2019",
+      "tier": "Standard",
+      "topic": "discrete-linear-recurrences",
+      "verification": "Independent exact combinatorial sum by domino count and characteristic recurrence; altered term fails."
+    },
+    {
+      "answer": [
+        "Repeated root 1; a_n=1+n."
+      ],
+      "branch": "proofs",
+      "fingerprint": "d392f9457d48a4cec3444e92c09e1a561125f946bb3aa9346b2b75bbbc707bbc",
+      "id": "levin-discrete-seq-recurrence-12a",
+      "locator": "Recurrence Relations, exercise 12(a), author ID bBH",
+      "match_expressions": [
+        "Consider a_n=2*a_(n-1)-a_(n-2) for n>=2.",
+        "Find the closed formula if a_0=1 and a_1=2."
+      ],
+      "question": [
+        "Consider a_n=2*a_(n-1)-a_(n-2) for n>=2.",
+        "Find the closed formula if a_0=1 and a_1=2."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "levin-discrete-3e-2019",
+      "tier": "Standard",
+      "topic": "discrete-linear-recurrences",
+      "verification": "Exact repeated characteristic root and general linear sequence; check target at n=9, altered example rejected."
+    },
+    {
+      "answer": [
+        "Write a_n=A+B*n. Then A+9*B=30.",
+        "a_0=30-9*B and a_1=30-8*B. Example: a_0=21, a_1=22."
+      ],
+      "branch": "proofs",
+      "fingerprint": "d12e52bc8cd49c50effce130ab1866a227ab5baa16520241616540d470dd79c3",
+      "id": "levin-discrete-seq-recurrence-12b",
+      "locator": "Recurrence Relations, exercise 12(b), author ID bBH",
+      "match_expressions": [
+        "Consider a_n=2*a_(n-1)-a_(n-2) for n>=2.",
+        "What initial values a_0,a_1 make a_9=30? Give an example and the general condition."
+      ],
+      "question": [
+        "Consider a_n=2*a_(n-1)-a_(n-2) for n>=2.",
+        "What initial values a_0,a_1 make a_9=30? Give an example and the general condition."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "levin-discrete-3e-2019",
+      "tier": "Challenge",
+      "topic": "discrete-linear-recurrences",
+      "verification": "Exact repeated characteristic root and general linear sequence; check target at n=9, altered example rejected."
+    },
+    {
+      "answer": [
+        "For every real x if initial terms are real (every integer x if they are integers).",
+        "Take a_0=x-9 and a_1=x-8; then a_n=x-9+n."
+      ],
+      "branch": "proofs",
+      "fingerprint": "6aff4c62d88261fcda279d3edec5fd97d61b6219b9eae2b0d61fc896e95bf157",
+      "id": "levin-discrete-seq-recurrence-12c",
+      "locator": "Recurrence Relations, exercise 12(c), author ID bBH",
+      "match_expressions": [
+        "Consider a_n=2*a_(n-1)-a_(n-2) for n>=2.",
+        "For which x can initial terms be chosen so that a_9=x? Give a construction."
+      ],
+      "question": [
+        "Consider a_n=2*a_(n-1)-a_(n-2) for n>=2.",
+        "For which x can initial terms be chosen so that a_9=x? Give a construction."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "levin-discrete-3e-2019",
+      "tier": "Standard",
+      "topic": "discrete-linear-recurrences",
+      "verification": "Exact repeated characteristic root and general linear sequence; check target at n=9, altered example rejected."
+    },
+    {
+      "answer": [
+        "A(x) = -4/(x - 1).",
+        "Check coefficients a_0 through a_5: 4, 4, 4, 4, 4, 4."
+      ],
+      "branch": "proofs",
+      "fingerprint": "a79f980036eef9353d30dcdf7926971a3d9d856b4a100d85603b9e08b3a97a7b",
+      "id": "levin-discrete-addtops-genfun-1a",
+      "locator": "Generating Functions, exercise 1(a), author ID Gtg",
+      "match_expressions": [
+        "Use the ordinary generating function A(x)=sum_(n>=0) a_n*x^n.",
+        "Find the generating function of 4,4,4,.... Continue the indicated pattern and relate it to a known generating function."
+      ],
+      "question": [
+        "Use the ordinary generating function A(x)=sum_(n>=0) a_n*x^n.",
+        "Find the generating function of 4,4,4,.... Continue the indicated pattern and relate it to a known generating function."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "levin-discrete-3e-2019",
+      "tier": "Easy",
+      "topic": "discrete-generating-functions",
+      "verification": "Exact rational generating-function identity from stated sequence law, independent polynomial denominator coefficient recurrence for 16 prefix values; coefficient corruption rejected."
+    },
+    {
+      "answer": [
+        "A(x) = 2/(x - 1)^2.",
+        "Check coefficients a_0 through a_5: 2, 4, 6, 8, 10, 12."
+      ],
+      "branch": "proofs",
+      "fingerprint": "04a7c7f9783c255f1236d4e9cb957ba0a915104aa5bc53952e2b8f337bf5ef3f",
+      "id": "levin-discrete-addtops-genfun-1b",
+      "locator": "Generating Functions, exercise 1(b), author ID Gtg",
+      "match_expressions": [
+        "Use the ordinary generating function A(x)=sum_(n>=0) a_n*x^n.",
+        "Find the generating function of 2,4,6,8,.... Continue the indicated pattern and relate it to a known generating function."
+      ],
+      "question": [
+        "Use the ordinary generating function A(x)=sum_(n>=0) a_n*x^n.",
+        "Find the generating function of 2,4,6,8,.... Continue the indicated pattern and relate it to a known generating function."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "levin-discrete-3e-2019",
+      "tier": "Standard",
+      "topic": "discrete-generating-functions",
+      "verification": "Exact rational generating-function identity from stated sequence law, independent polynomial denominator coefficient recurrence for 16 prefix values; coefficient corruption rejected."
+    },
+    {
+      "answer": [
+        "A(x) = 2*x^3/(x - 1)^2.",
+        "Check coefficients a_0 through a_5: 0, 0, 0, 2, 4, 6."
+      ],
+      "branch": "proofs",
+      "fingerprint": "ebed046826e518ee1c548f868f9f74d5bc6cf37bc28b485c5a838acbc714edcf",
+      "id": "levin-discrete-addtops-genfun-1c",
+      "locator": "Generating Functions, exercise 1(c), author ID Gtg",
+      "match_expressions": [
+        "Use the ordinary generating function A(x)=sum_(n>=0) a_n*x^n.",
+        "Find the generating function of 0,0,0,2,4,6,.... Continue the indicated pattern and relate it to a known generating function."
+      ],
+      "question": [
+        "Use the ordinary generating function A(x)=sum_(n>=0) a_n*x^n.",
+        "Find the generating function of 0,0,0,2,4,6,.... Continue the indicated pattern and relate it to a known generating function."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "levin-discrete-3e-2019",
+      "tier": "Standard",
+      "topic": "discrete-generating-functions",
+      "verification": "Exact rational generating-function identity from stated sequence law, independent polynomial denominator coefficient recurrence for 16 prefix values; coefficient corruption rejected."
+    },
+    {
+      "answer": [
+        "A(x) = -1/(5*x - 1).",
+        "Check coefficients a_0 through a_5: 1, 5, 25, 125, 625, 3125."
+      ],
+      "branch": "proofs",
+      "fingerprint": "f33a9312ebba9ba63237524144a06890da3a44302e38e8e38a72684a5d029e01",
+      "id": "levin-discrete-addtops-genfun-1d",
+      "locator": "Generating Functions, exercise 1(d), author ID Gtg",
+      "match_expressions": [
+        "Use the ordinary generating function A(x)=sum_(n>=0) a_n*x^n.",
+        "Find the generating function of 1,5,25,125,.... Continue the indicated pattern and relate it to a known generating function."
+      ],
+      "question": [
+        "Use the ordinary generating function A(x)=sum_(n>=0) a_n*x^n.",
+        "Find the generating function of 1,5,25,125,.... Continue the indicated pattern and relate it to a known generating function."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "levin-discrete-3e-2019",
+      "tier": "Easy",
+      "topic": "discrete-generating-functions",
+      "verification": "Exact rational generating-function identity from stated sequence law, independent polynomial denominator coefficient recurrence for 16 prefix values; coefficient corruption rejected."
+    },
+    {
+      "answer": [
+        "A(x) = 1/(3*x + 1).",
+        "Check coefficients a_0 through a_5: 1, -3, 9, -27, 81, -243."
+      ],
+      "branch": "proofs",
+      "fingerprint": "15b5435f6204522085d74df1469abb4f4102902d15e345aa764f00ce1a897147",
+      "id": "levin-discrete-addtops-genfun-1e",
+      "locator": "Generating Functions, exercise 1(e), author ID Gtg",
+      "match_expressions": [
+        "Use the ordinary generating function A(x)=sum_(n>=0) a_n*x^n.",
+        "Find the generating function of 1,-3,9,-27,.... Continue the indicated pattern and relate it to a known generating function."
+      ],
+      "question": [
+        "Use the ordinary generating function A(x)=sum_(n>=0) a_n*x^n.",
+        "Find the generating function of 1,-3,9,-27,.... Continue the indicated pattern and relate it to a known generating function."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "levin-discrete-3e-2019",
+      "tier": "Easy",
+      "topic": "discrete-generating-functions",
+      "verification": "Exact rational generating-function identity from stated sequence law, independent polynomial denominator coefficient recurrence for 16 prefix values; coefficient corruption rejected."
+    },
+    {
+      "answer": [
+        "A(x) = -1/(5*x^2 - 1).",
+        "Check coefficients a_0 through a_5: 1, 0, 5, 0, 25, 0."
+      ],
+      "branch": "proofs",
+      "fingerprint": "dad81c53d9a694b0712d735159394f7853526f71cdb42a3403a2f44d4ed3885e",
+      "id": "levin-discrete-addtops-genfun-1f",
+      "locator": "Generating Functions, exercise 1(f), author ID Gtg",
+      "match_expressions": [
+        "Use the ordinary generating function A(x)=sum_(n>=0) a_n*x^n.",
+        "Find the generating function of 1,0,5,0,25,0,.... Continue the indicated pattern and relate it to a known generating function."
+      ],
+      "question": [
+        "Use the ordinary generating function A(x)=sum_(n>=0) a_n*x^n.",
+        "Find the generating function of 1,0,5,0,25,0,.... Continue the indicated pattern and relate it to a known generating function."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "levin-discrete-3e-2019",
+      "tier": "Standard",
+      "topic": "discrete-generating-functions",
+      "verification": "Exact rational generating-function identity from stated sequence law, independent polynomial denominator coefficient recurrence for 16 prefix values; coefficient corruption rejected."
+    },
+    {
+      "answer": [
+        "A(x) = x/((x - 1)^2*(x^2 + x + 1)^2).",
+        "Check coefficients a_0 through a_5: 0, 1, 0, 0, 2, 0."
+      ],
+      "branch": "proofs",
+      "fingerprint": "caaba9d79c04744ddeb2b99b19a14be6b070b9e2f4e124f717d966ba2d164313",
+      "id": "levin-discrete-addtops-genfun-1g",
+      "locator": "Generating Functions, exercise 1(g), author ID Gtg",
+      "match_expressions": [
+        "Use the ordinary generating function A(x)=sum_(n>=0) a_n*x^n.",
+        "Find the generating function of 0,1,0,0,2,0,0,3,.... Continue the indicated pattern and relate it to a known generating function."
+      ],
+      "question": [
+        "Use the ordinary generating function A(x)=sum_(n>=0) a_n*x^n.",
+        "Find the generating function of 0,1,0,0,2,0,0,3,.... Continue the indicated pattern and relate it to a known generating function."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "levin-discrete-3e-2019",
+      "tier": "Challenge",
+      "topic": "discrete-generating-functions",
+      "verification": "Exact rational generating-function identity from stated sequence law, independent polynomial denominator coefficient recurrence for 16 prefix values; coefficient corruption rejected."
+    },
+    {
+      "answer": [
+        "a_0=0; a_n=4 for n>=1.",
+        "First eight coefficients: 0, 4, 4, 4, 4, 4, 4, 4, ..."
+      ],
+      "branch": "proofs",
+      "fingerprint": "b1b5cd436a6991a27180ee3571e56c42156cf7a257e769f0f4fc9d944a9fca35",
+      "id": "levin-discrete-addtops-genfun-2a",
+      "locator": "Generating Functions, exercise 2(a), author ID mAp",
+      "match_expressions": [
+        "Use the ordinary generating function indexed from a_0.",
+        "Find the sequence generated by A(x)=4*x/(1 - x)."
+      ],
+      "question": [
+        "Use the ordinary generating function indexed from a_0.",
+        "Find the sequence generated by A(x)=4*x/(1 - x)."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "levin-discrete-3e-2019",
+      "tier": "Easy",
+      "topic": "discrete-generating-functions",
+      "verification": "Exact rational generating-function identity from stated sequence law, independent polynomial denominator coefficient recurrence for 16 prefix values; coefficient corruption rejected."
+    },
+    {
+      "answer": [
+        "a_n=4^n.",
+        "First eight coefficients: 1, 4, 16, 64, 256, 1024, 4096, 16384, ..."
+      ],
+      "branch": "proofs",
+      "fingerprint": "8dccf2576f0ce822cfd6c1885e744356296a6076faa775fd075de7bad6dc3ef0",
+      "id": "levin-discrete-addtops-genfun-2b",
+      "locator": "Generating Functions, exercise 2(b), author ID mAp",
+      "match_expressions": [
+        "Use the ordinary generating function indexed from a_0.",
+        "Find the sequence generated by A(x)=1/(1 - 4*x)."
+      ],
+      "question": [
+        "Use the ordinary generating function indexed from a_0.",
+        "Find the sequence generated by A(x)=1/(1 - 4*x)."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "levin-discrete-3e-2019",
+      "tier": "Easy",
+      "topic": "discrete-generating-functions",
+      "verification": "Exact rational generating-function identity from stated sequence law, independent polynomial denominator coefficient recurrence for 16 prefix values; coefficient corruption rejected."
+    },
+    {
+      "answer": [
+        "a_0=0; a_n=(-1)^(n-1) for n>=1.",
+        "First eight coefficients: 0, 1, -1, 1, -1, 1, -1, 1, ..."
+      ],
+      "branch": "proofs",
+      "fingerprint": "0911e6f92f67a49193d1855a989a49cd7847d4218b46a5d06c4066df457d7225",
+      "id": "levin-discrete-addtops-genfun-2c",
+      "locator": "Generating Functions, exercise 2(c), author ID mAp",
+      "match_expressions": [
+        "Use the ordinary generating function indexed from a_0.",
+        "Find the sequence generated by A(x)=x/(x + 1)."
+      ],
+      "question": [
+        "Use the ordinary generating function indexed from a_0.",
+        "Find the sequence generated by A(x)=x/(x + 1)."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "levin-discrete-3e-2019",
+      "tier": "Easy",
+      "topic": "discrete-generating-functions",
+      "verification": "Exact rational generating-function identity from stated sequence law, independent polynomial denominator coefficient recurrence for 16 prefix values; coefficient corruption rejected."
+    },
+    {
+      "answer": [
+        "a_0=0; a_n=3*n*(-1)^(n-1) for n>=1.",
+        "First eight coefficients: 0, 3, -6, 9, -12, 15, -18, 21, ..."
+      ],
+      "branch": "proofs",
+      "fingerprint": "9f962a440c00f5778b54a1273bf1365baafc735e76e20b2839343218716f2cfa",
+      "id": "levin-discrete-addtops-genfun-2d",
+      "locator": "Generating Functions, exercise 2(d), author ID mAp",
+      "match_expressions": [
+        "Use the ordinary generating function indexed from a_0.",
+        "Find the sequence generated by A(x)=3*x/(x + 1)^2."
+      ],
+      "question": [
+        "Use the ordinary generating function indexed from a_0.",
+        "Find the sequence generated by A(x)=3*x/(x + 1)^2."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "levin-discrete-3e-2019",
+      "tier": "Standard",
+      "topic": "discrete-generating-functions",
+      "verification": "Exact rational generating-function identity from stated sequence law, independent polynomial denominator coefficient recurrence for 16 prefix values; coefficient corruption rejected."
+    },
+    {
+      "answer": [
+        "a_0=1; a_n=3*n for n>=1.",
+        "First eight coefficients: 1, 3, 6, 9, 12, 15, 18, 21, ..."
+      ],
+      "branch": "proofs",
+      "fingerprint": "a981129db482f893b93a2eaf4de811ea37b387ddbc7ce697d28315d2e64f2f48",
+      "id": "levin-discrete-addtops-genfun-2e",
+      "locator": "Generating Functions, exercise 2(e), author ID mAp",
+      "match_expressions": [
+        "Use the ordinary generating function indexed from a_0.",
+        "Find the sequence generated by A(x)=(x^2 + x + 1)/(1 - x)^2."
+      ],
+      "question": [
+        "Use the ordinary generating function indexed from a_0.",
+        "Find the sequence generated by A(x)=(x^2 + x + 1)/(1 - x)^2."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "levin-discrete-3e-2019",
+      "tier": "Standard",
+      "topic": "discrete-generating-functions",
+      "verification": "Exact rational generating-function identity from stated sequence law, independent polynomial denominator coefficient recurrence for 16 prefix values; coefficient corruption rejected."
+    },
+    {
+      "answer": [
+        "A(x) = -(4*x^2 - 7*x + 4)/(x - 1)^3.",
+        "Differences: (1-x)A=4+x/(1-x)^2."
+      ],
+      "branch": "proofs",
+      "fingerprint": "f897886615283df2569c5eaa05f0a7f6189cc20b9811df130c4979daf16ba7a9",
+      "id": "levin-discrete-addtops-genfun-4",
+      "locator": "Generating Functions, exercise 4, author ID yOH",
+      "match_expressions": [
+        "Use the ordinary generating function A(x)=sum_(n>=0) a_n*x^n.",
+        "Use differencing to find the generating function of 4,5,7,10,14,19,25,.... Assume successive differences are 1,2,3,... ."
+      ],
+      "question": [
+        "Use the ordinary generating function A(x)=sum_(n>=0) a_n*x^n.",
+        "Use differencing to find the generating function of 4,5,7,10,14,19,25,.... Assume successive differences are 1,2,3,... ."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "levin-discrete-3e-2019",
+      "tier": "Challenge",
+      "topic": "discrete-generating-functions",
+      "verification": "Exact rational generating-function identity from stated sequence law, independent polynomial denominator coefficient recurrence for 16 prefix values; coefficient corruption rejected."
+    },
+    {
+      "answer": [
+        "A(x) = (2*x + 1)/(x^2 - 3*x + 1).",
+        "(1-3x+x^2)A=1+2x."
+      ],
+      "branch": "proofs",
+      "fingerprint": "e7f3629decf25e80d3983f13a9c3048a5b265da663df2bd648ab44e405879400",
+      "id": "levin-discrete-addtops-genfun-5",
+      "locator": "Generating Functions, exercise 5, author ID eVQ",
+      "match_expressions": [
+        "Use the ordinary generating function A(x)=sum_(n>=0) a_n*x^n.",
+        "Find A(x) for a_n=3*a_(n-1)-a_(n-2), n>=2, a_0=1, a_1=5."
+      ],
+      "question": [
+        "Use the ordinary generating function A(x)=sum_(n>=0) a_n*x^n.",
+        "Find A(x) for a_n=3*a_(n-1)-a_(n-2), n>=2, a_0=1, a_1=5."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "levin-discrete-3e-2019",
+      "tier": "Challenge",
+      "topic": "discrete-generating-functions",
+      "verification": "Exact rational generating-function identity from stated sequence law, independent polynomial denominator coefficient recurrence for 16 prefix values; coefficient corruption rejected."
+    },
+    {
+      "answer": [
+        "A(x) = -x/(x^2 + x - 1).",
+        "(1-x-x^2)A=x."
+      ],
+      "branch": "proofs",
+      "fingerprint": "74094c02de9b567b631bb0ca89c7c3d4df1a8f184e1e1a4c64b9af9382fdc333",
+      "id": "levin-discrete-addtops-genfun-6",
+      "locator": "Generating Functions, exercise 6, author ID LcZ",
+      "match_expressions": [
+        "Use the ordinary generating function A(x)=sum_(n>=0) a_n*x^n.",
+        "Use F_0=0, F_1=1, F_n=F_(n-1)+F_(n-2) to find the Fibonacci generating function."
+      ],
+      "question": [
+        "Use the ordinary generating function A(x)=sum_(n>=0) a_n*x^n.",
+        "Use F_0=0, F_1=1, F_n=F_(n-1)+F_(n-2) to find the Fibonacci generating function."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "levin-discrete-3e-2019",
+      "tier": "Standard",
+      "topic": "discrete-generating-functions",
+      "verification": "Exact rational generating-function identity from stated sequence law, independent polynomial denominator coefficient recurrence for 16 prefix values; coefficient corruption rejected."
+    },
+    {
+      "answer": [
+        "A(x) = x/((x - 1)*(x^2 + x - 1)).",
+        "Multiply x/(1-x-x^2) by 1/(1-x)."
+      ],
+      "branch": "proofs",
+      "fingerprint": "dacb00c364eea1def02fe0c7b6a560d5f87ecea113e2dbdfd7071d3ae3561c6e",
+      "id": "levin-discrete-addtops-genfun-7",
+      "locator": "Generating Functions, exercise 7, author ID rki",
+      "match_expressions": [
+        "Use the ordinary generating function A(x)=sum_(n>=0) a_n*x^n.",
+        "Let F_0=0, F_1=1, F_n=F_(n-1)+F_(n-2). Find the generating function of S_n=sum_(j=0)^n F_j using multiplication."
+      ],
+      "question": [
+        "Use the ordinary generating function A(x)=sum_(n>=0) a_n*x^n.",
+        "Let F_0=0, F_1=1, F_n=F_(n-1)+F_(n-2). Find the generating function of S_n=sum_(j=0)^n F_j using multiplication."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "levin-discrete-3e-2019",
+      "tier": "Challenge",
+      "topic": "discrete-generating-functions",
+      "verification": "Exact rational generating-function identity from stated sequence law, independent polynomial denominator coefficient recurrence for 16 prefix values; coefficient corruption rejected."
+    },
+    {
+      "answer": [
+        "A(x) = (29*x - 9)/((3*x + 1)*(5*x - 1)).",
+        "Add 2/(1-5x) and 7/(1+3x)."
+      ],
+      "branch": "proofs",
+      "fingerprint": "58b9c14761462a18901e1c3ae6c1bdb4ec69bef1b9d901a8b75da8a3d2275ecf",
+      "id": "levin-discrete-addtops-genfun-8",
+      "locator": "Generating Functions, exercise 8, author ID Xrr",
+      "match_expressions": [
+        "Use the ordinary generating function A(x)=sum_(n>=0) a_n*x^n.",
+        "Find A(x) for a_n=2*5^n+7*(-3)^n."
+      ],
+      "question": [
+        "Use the ordinary generating function A(x)=sum_(n>=0) a_n*x^n.",
+        "Find A(x) for a_n=2*5^n+7*(-3)^n."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "levin-discrete-3e-2019",
+      "tier": "Standard",
+      "topic": "discrete-generating-functions",
+      "verification": "Exact rational generating-function identity from stated sequence law, independent polynomial denominator coefficient recurrence for 16 prefix values; coefficient corruption rejected."
+    },
+    {
+      "answer": [
+        "a_0=1; a_n=1+3*4^(n-1) for n>=1.",
+        "Expand each geometric series and combine coefficients."
+      ],
+      "branch": "proofs",
+      "fingerprint": "4d0436f2043fd709ad1226226d29afa5100002c1ebb956c103716cd60ad1c138",
+      "id": "levin-discrete-addtops-genfun-9",
+      "locator": "Generating Functions, exercise 9, author ID DyA",
+      "match_expressions": [
+        "For A(x)=3*x/(1-4*x)+1/(1-x), find a closed formula for the n-th coefficient (n>=0)."
+      ],
+      "question": [
+        "For A(x)=3*x/(1-4*x)+1/(1-x), find a closed formula for the n-th coefficient (n>=0)."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "levin-discrete-3e-2019",
+      "tier": "Standard",
+      "topic": "discrete-generating-functions",
+      "verification": "Exact rational generating-function identity from stated sequence law, independent polynomial denominator coefficient recurrence for 16 prefix values; coefficient corruption rejected."
+    },
+    {
+      "answer": [
+        "A(x) = 1/((x - 1)^2*(x + 1)^2).",
+        "Check coefficients a_0 through a_5: 1, 0, 2, 0, 3, 0."
+      ],
+      "branch": "proofs",
+      "fingerprint": "ac9cf0ac58f3ea9e616fbd7e29501a16c445ba9358574757b56bd88a4c2e4b8e",
+      "id": "levin-discrete-addtops-genfun-12a",
+      "locator": "Generating Functions, exercise 12(a), author ID cbk",
+      "match_expressions": [
+        "Use the ordinary generating function A(x)=sum_(n>=0) a_n*x^n.",
+        "Use the known generating function 1/(1-x)^2 for 1,2,3,4,... to find the generating function of 1,0,2,0,3,0,...."
+      ],
+      "question": [
+        "Use the ordinary generating function A(x)=sum_(n>=0) a_n*x^n.",
+        "Use the known generating function 1/(1-x)^2 for 1,2,3,4,... to find the generating function of 1,0,2,0,3,0,...."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "levin-discrete-3e-2019",
+      "tier": "Standard",
+      "topic": "discrete-generating-functions",
+      "verification": "Exact rational generating-function identity from stated sequence law, independent polynomial denominator coefficient recurrence for 16 prefix values; coefficient corruption rejected."
+    },
+    {
+      "answer": [
+        "A(x) = (x + 1)^(-2).",
+        "Check coefficients a_0 through a_5: 1, -2, 3, -4, 5, -6."
+      ],
+      "branch": "proofs",
+      "fingerprint": "47cb58cfb6548140cdc23a7583783249364bfa2f177c791d1242f33194cc8d7d",
+      "id": "levin-discrete-addtops-genfun-12b",
+      "locator": "Generating Functions, exercise 12(b), author ID cbk",
+      "match_expressions": [
+        "Use the ordinary generating function A(x)=sum_(n>=0) a_n*x^n.",
+        "Use the known generating function 1/(1-x)^2 for 1,2,3,4,... to find the generating function of 1,-2,3,-4,5,...."
+      ],
+      "question": [
+        "Use the ordinary generating function A(x)=sum_(n>=0) a_n*x^n.",
+        "Use the known generating function 1/(1-x)^2 for 1,2,3,4,... to find the generating function of 1,-2,3,-4,5,...."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "levin-discrete-3e-2019",
+      "tier": "Standard",
+      "topic": "discrete-generating-functions",
+      "verification": "Exact rational generating-function identity from stated sequence law, independent polynomial denominator coefficient recurrence for 16 prefix values; coefficient corruption rejected."
+    },
+    {
+      "answer": [
+        "A(x) = 3*x/(x - 1)^2.",
+        "Check coefficients a_0 through a_5: 0, 3, 6, 9, 12, 15."
+      ],
+      "branch": "proofs",
+      "fingerprint": "084978cd0b2a6ee441866f6b4fa4e18259067c0dba8374b36da87ce1f216c785",
+      "id": "levin-discrete-addtops-genfun-12c",
+      "locator": "Generating Functions, exercise 12(c), author ID cbk",
+      "match_expressions": [
+        "Use the ordinary generating function A(x)=sum_(n>=0) a_n*x^n.",
+        "Use the known generating function 1/(1-x)^2 for 1,2,3,4,... to find the generating function of 0,3,6,9,...."
+      ],
+      "question": [
+        "Use the ordinary generating function A(x)=sum_(n>=0) a_n*x^n.",
+        "Use the known generating function 1/(1-x)^2 for 1,2,3,4,... to find the generating function of 0,3,6,9,...."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "levin-discrete-3e-2019",
+      "tier": "Standard",
+      "topic": "discrete-generating-functions",
+      "verification": "Exact rational generating-function identity from stated sequence law, independent polynomial denominator coefficient recurrence for 16 prefix values; coefficient corruption rejected."
+    },
+    {
+      "answer": [
+        "A(x) = -3*x/(x - 1)^3.",
+        "Check coefficients a_0 through a_5: 0, 3, 9, 18, 30, 45."
+      ],
+      "branch": "proofs",
+      "fingerprint": "053e7284b0f68f902d4bf2be3ec5e024d634659177df67aba5288cb4d68c6bf2",
+      "id": "levin-discrete-addtops-genfun-12d",
+      "locator": "Generating Functions, exercise 12(d), author ID cbk",
+      "match_expressions": [
+        "Use the ordinary generating function A(x)=sum_(n>=0) a_n*x^n.",
+        "Use the known generating function 1/(1-x)^2 for 1,2,3,4,... to find the generating function of 0,3,9,18,30,...."
+      ],
+      "question": [
+        "Use the ordinary generating function A(x)=sum_(n>=0) a_n*x^n.",
+        "Use the known generating function 1/(1-x)^2 for 1,2,3,4,... to find the generating function of 0,3,9,18,30,...."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "levin-discrete-3e-2019",
+      "tier": "Challenge",
+      "topic": "discrete-generating-functions",
+      "verification": "Exact rational generating-function identity from stated sequence law, independent polynomial denominator coefficient recurrence for 16 prefix values; coefficient corruption rejected."
+    },
+    {
+      "answer": [
+        "a_0=a_1=0; a_n=F_(n-1) for n>=2.",
+        "First eight coefficients: 0, 0, 1, 1, 2, 3, 5, 8, ..."
+      ],
+      "branch": "proofs",
+      "fingerprint": "ce351f2152e0c3fe860da1e11e68fbc623ddcffc8a1dc3d4516bccdff2d690d0",
+      "id": "levin-discrete-addtops-genfun-13a",
+      "locator": "Generating Functions, exercise 13(a), author ID Iit",
+      "match_expressions": [
+        "You may use 1/(1-x-x^2) as the generating function of 1,1,2,3,5,... (F_0=0, F_1=1).",
+        "Find the sequence generated by A(x)=x^2/(-x^2 - x + 1)."
+      ],
+      "question": [
+        "You may use 1/(1-x-x^2) as the generating function of 1,1,2,3,5,... (F_0=0, F_1=1).",
+        "Find the sequence generated by A(x)=x^2/(-x^2 - x + 1)."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "levin-discrete-3e-2019",
+      "tier": "Standard",
+      "topic": "discrete-generating-functions",
+      "verification": "Exact rational generating-function identity from stated sequence law, independent polynomial denominator coefficient recurrence for 16 prefix values; coefficient corruption rejected."
+    },
+    {
+      "answer": [
+        "a_(2j)=F_(j+1); a_(2j+1)=0.",
+        "First eight coefficients: 1, 0, 1, 0, 2, 0, 3, 0, ..."
+      ],
+      "branch": "proofs",
+      "fingerprint": "85b008e92c23a62acbbb0aff115e972b65df0d277d2f402f0a34742291d3d266",
+      "id": "levin-discrete-addtops-genfun-13b",
+      "locator": "Generating Functions, exercise 13(b), author ID Iit",
+      "match_expressions": [
+        "You may use 1/(1-x-x^2) as the generating function of 1,1,2,3,5,... (F_0=0, F_1=1).",
+        "Find the sequence generated by A(x)=1/(-x^4 - x^2 + 1)."
+      ],
+      "question": [
+        "You may use 1/(1-x-x^2) as the generating function of 1,1,2,3,5,... (F_0=0, F_1=1).",
+        "Find the sequence generated by A(x)=1/(-x^4 - x^2 + 1)."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "levin-discrete-3e-2019",
+      "tier": "Standard",
+      "topic": "discrete-generating-functions",
+      "verification": "Exact rational generating-function identity from stated sequence law, independent polynomial denominator coefficient recurrence for 16 prefix values; coefficient corruption rejected."
+    },
+    {
+      "answer": [
+        "a_n=3^n*F_(n+1).",
+        "First eight coefficients: 1, 3, 18, 81, 405, 1944, 9477, 45927, ..."
+      ],
+      "branch": "proofs",
+      "fingerprint": "0abba1f3bd6b4534fc0b11748fba4066ae4b86207cab000440f4e19a93ce8904",
+      "id": "levin-discrete-addtops-genfun-13c",
+      "locator": "Generating Functions, exercise 13(c), author ID Iit",
+      "match_expressions": [
+        "You may use 1/(1-x-x^2) as the generating function of 1,1,2,3,5,... (F_0=0, F_1=1).",
+        "Find the sequence generated by A(x)=1/(-9*x^2 - 3*x + 1)."
+      ],
+      "question": [
+        "You may use 1/(1-x-x^2) as the generating function of 1,1,2,3,5,... (F_0=0, F_1=1).",
+        "Find the sequence generated by A(x)=1/(-9*x^2 - 3*x + 1)."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "levin-discrete-3e-2019",
+      "tier": "Standard",
+      "topic": "discrete-generating-functions",
+      "verification": "Exact rational generating-function identity from stated sequence law, independent polynomial denominator coefficient recurrence for 16 prefix values; coefficient corruption rejected."
+    },
+    {
+      "answer": [
+        "a_n=sum_(j=1)^(n+1) F_j=F_(n+3)-1.",
+        "First eight coefficients: 1, 2, 4, 7, 12, 20, 33, 54, ..."
+      ],
+      "branch": "proofs",
+      "fingerprint": "791535838bbf14217b2220f0be84e68437bf008be223b6f837b7f135ff9b6f2b",
+      "id": "levin-discrete-addtops-genfun-13d",
+      "locator": "Generating Functions, exercise 13(d), author ID Iit",
+      "match_expressions": [
+        "You may use 1/(1-x-x^2) as the generating function of 1,1,2,3,5,... (F_0=0, F_1=1).",
+        "Find the sequence generated by A(x)=1/((1 - x)*(-x^2 - x + 1))."
+      ],
+      "question": [
+        "You may use 1/(1-x-x^2) as the generating function of 1,1,2,3,5,... (F_0=0, F_1=1).",
+        "Find the sequence generated by A(x)=1/((1 - x)*(-x^2 - x + 1))."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "levin-discrete-3e-2019",
+      "tier": "Standard",
+      "topic": "discrete-generating-functions",
+      "verification": "Exact rational generating-function identity from stated sequence law, independent polynomial denominator coefficient recurrence for 16 prefix values; coefficient corruption rejected."
+    },
+    {
+      "answer": [
+        "A(x) = (x^3 - x + 1)/(x - 1)^2.",
+        "Check coefficients a_0 through a_5: 1, 1, 1, 2, 3, 4."
+      ],
+      "branch": "proofs",
+      "fingerprint": "3688aaeadcd0dd7b1a51061b5153393233f30422a322dc8106c4814011a618c9",
+      "id": "levin-discrete-addtops-genfun-15",
+      "locator": "Generating Functions, exercise 15, author ID UwL",
+      "match_expressions": [
+        "Use the ordinary generating function A(x)=sum_(n>=0) a_n*x^n.",
+        "Find the generating function of 1,1,1,2,3,4,5,.... Continue the indicated pattern."
+      ],
+      "question": [
+        "Use the ordinary generating function A(x)=sum_(n>=0) a_n*x^n.",
+        "Find the generating function of 1,1,1,2,3,4,5,.... Continue the indicated pattern."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "levin-discrete-3e-2019",
+      "tier": "Standard",
+      "topic": "discrete-generating-functions",
+      "verification": "Exact rational generating-function identity from stated sequence law, independent polynomial denominator coefficient recurrence for 16 prefix values; coefficient corruption rejected."
+    },
+    {
+      "answer": [
+        "b=a*k for integer k. Then b*c=a*(k*c), so a divides b*c."
+      ],
+      "branch": "proofs",
+      "fingerprint": "47451e7a3816377e1256b3f24231d5a4f4dfd20f982655e173d4a6a73996234d",
+      "id": "levin-discrete-addtops-numbth-1",
+      "locator": "Number Theory, exercise 1, author ID OVU",
+      "match_expressions": [
+        "Let a,b,c be integers. Prove that if a divides b, then a divides b*c."
+      ],
+      "question": [
+        "Let a,b,c be integers. Prove that if a divides b, then a divides b*c."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "levin-discrete-3e-2019",
+      "tier": "Easy",
+      "topic": "discrete-divisibility-proofs",
+      "verification": "Exact integer factorization proof; altered cofactor does not give the original product for nonzero a."
+    },
+    {
+      "answer": [
+        "Class 0: {4*k+0 : k is an integer}.",
+        "Class 1: {4*k+1 : k is an integer}.",
+        "Class 2: {4*k+2 : k is an integer}.",
+        "Class 3: {4*k+3 : k is an integer}."
+      ],
+      "branch": "proofs",
+      "fingerprint": "d5ae0e84e621c2c771aee1ee3d36cac0a23b1c5dc47392159eaf13ba7d3438f5",
+      "id": "levin-discrete-addtops-numbth-3",
+      "locator": "Number Theory, exercise 3, author ID bkm",
+      "match_expressions": [
+        "Write all four remainder classes modulo 4, including negative integers."
+      ],
+      "question": [
+        "Write all four remainder classes modulo 4, including negative integers."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "levin-discrete-3e-2019",
+      "tier": "Easy",
+      "topic": "discrete-modular-arithmetic",
+      "verification": "Division algorithm gives every integer a unique remainder in 0..3; independent negative/positive enumeration."
+    },
+    {
+      "answer": [
+        "a=b+k*n and c=d+j*n; hence a-c=b-d+(k-j)*n.",
+        "The difference is a multiple of n, which proves the desired congruence."
+      ],
+      "branch": "proofs",
+      "fingerprint": "afe2fc0e76d022af1b5a627b0673cd19754e175bf470b7900a8dc8906a397f8b",
+      "id": "levin-discrete-addtops-numbth-5",
+      "locator": "Number Theory, exercise 5, author ID nyE",
+      "match_expressions": [
+        "Let a,b,c,d be integers and n a positive integer. Prove that if a is congruent to b mod n and c is congruent to d mod n, then a-c is congruent to b-d mod n."
+      ],
+      "question": [
+        "Let a,b,c,d be integers and n a positive integer. Prove that if a is congruent to b mod n and c is congruent to d mod n, then a-c is congruent to b-d mod n."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "levin-discrete-3e-2019",
+      "tier": "Standard",
+      "topic": "discrete-divisibility-proofs",
+      "verification": "Exact integer subtraction identity. Changed remainder by 1 fails for modulus greater than 1."
+    },
+    {
+      "answer": [
+        "3 is congruent to 1 mod 2. Remainder: 1."
+      ],
+      "branch": "proofs",
+      "fingerprint": "3e8f7c0f390b40d2d973a62d0c1a25467aa5d7ffde529ed11b3a1a71dbae47d4",
+      "id": "levin-discrete-addtops-numbth-6a",
+      "locator": "Number Theory, exercise 6(a), author ID TFN",
+      "match_expressions": [
+        "Find the remainder when 3^456 is divided by 2."
+      ],
+      "question": [
+        "Find the remainder when 3^456 is divided by 2."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "levin-discrete-3e-2019",
+      "tier": "Easy",
+      "topic": "discrete-modular-arithmetic",
+      "verification": "Modular repeated multiplication and independent fast modular exponentiation; altered residue rejected."
+    },
+    {
+      "answer": [
+        "3^2 is congruent to -1 mod 5; 456/2=228 is even. Remainder: 1."
+      ],
+      "branch": "proofs",
+      "fingerprint": "082602462790898ec5bafde4fa4583809e8d16ea94052062796db232b973bfcd",
+      "id": "levin-discrete-addtops-numbth-6b",
+      "locator": "Number Theory, exercise 6(b), author ID TFN",
+      "match_expressions": [
+        "Find the remainder when 3^456 is divided by 5."
+      ],
+      "question": [
+        "Find the remainder when 3^456 is divided by 5."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "levin-discrete-3e-2019",
+      "tier": "Standard",
+      "topic": "discrete-modular-arithmetic",
+      "verification": "Modular repeated multiplication and independent fast modular exponentiation; altered residue rejected."
+    },
+    {
+      "answer": [
+        "3^2 is congruent to 2 mod 7, and 2^3 is congruent to 1 mod 7; 456=6*76. Remainder: 1."
+      ],
+      "branch": "proofs",
+      "fingerprint": "a2d7fbe996f041b8d31167197525ce16657ec4dac75118b4684ec7b20f385311",
+      "id": "levin-discrete-addtops-numbth-6c",
+      "locator": "Number Theory, exercise 6(c), author ID TFN",
+      "match_expressions": [
+        "Find the remainder when 3^456 is divided by 7."
+      ],
+      "question": [
+        "Find the remainder when 3^456 is divided by 7."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "levin-discrete-3e-2019",
+      "tier": "Standard",
+      "topic": "discrete-modular-arithmetic",
+      "verification": "Modular repeated multiplication and independent fast modular exponentiation; altered residue rejected."
+    },
+    {
+      "answer": [
+        "3^2 is a multiple of 9. Remainder: 0."
+      ],
+      "branch": "proofs",
+      "fingerprint": "f23fe925e39c53c6e2a95b7dcc658a0a86e27ee18efb8f8c58198cfd66c1a087",
+      "id": "levin-discrete-addtops-numbth-6d",
+      "locator": "Number Theory, exercise 6(d), author ID TFN",
+      "match_expressions": [
+        "Find the remainder when 3^456 is divided by 9."
+      ],
+      "question": [
+        "Find the remainder when 3^456 is divided by 9."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "levin-discrete-3e-2019",
+      "tier": "Easy",
+      "topic": "discrete-modular-arithmetic",
+      "verification": "Modular repeated multiplication and independent fast modular exponentiation; altered residue rejected."
+    },
+    {
+      "answer": [
+        "Solutions: none."
+      ],
+      "branch": "proofs",
+      "fingerprint": "2c2b7944bcb45b3a987b02d2f2ca4a3db240156fe75af029c79eebd59c892d4f",
+      "id": "levin-discrete-addtops-numbth-8a",
+      "locator": "Number Theory, exercise 8(a), author ID fUf",
+      "match_expressions": [
+        "Determine all solutions, if any, to 4x=5 (mod 6) among residues from 0 through 5, by trial and error."
+      ],
+      "question": [
+        "Determine all solutions, if any, to 4x=5 (mod 6) among residues from 0 through 5, by trial and error."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "levin-discrete-3e-2019",
+      "tier": "Easy",
+      "topic": "discrete-modular-arithmetic",
+      "verification": "Complete exhaustive canonical residue check, with actual congruence substitution; wrong list including a non-solution rejected."
+    },
+    {
+      "answer": [
+        "Solutions: 2, 5, 8."
+      ],
+      "branch": "proofs",
+      "fingerprint": "f112cb6b0e8f554af6b3ed1612a83170fafcaacf4f10e4bb23cc26edf858c886",
+      "id": "levin-discrete-addtops-numbth-8b",
+      "locator": "Number Theory, exercise 8(b), author ID fUf",
+      "match_expressions": [
+        "Determine all solutions, if any, to 6x=3 (mod 9) among residues from 0 through 8, by trial and error."
+      ],
+      "question": [
+        "Determine all solutions, if any, to 6x=3 (mod 9) among residues from 0 through 8, by trial and error."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "levin-discrete-3e-2019",
+      "tier": "Easy",
+      "topic": "discrete-modular-arithmetic",
+      "verification": "Complete exhaustive canonical residue check, with actual congruence substitution; wrong list including a non-solution rejected."
+    },
+    {
+      "answer": [
+        "Solutions: none."
+      ],
+      "branch": "proofs",
+      "fingerprint": "e0132351d392725e26cbb2f61990b279bec8716694ec94f25cdbc78674d57aaf",
+      "id": "levin-discrete-addtops-numbth-8c",
+      "locator": "Number Theory, exercise 8(c), author ID fUf",
+      "match_expressions": [
+        "Determine all solutions, if any, to x^2=2 (mod 4) among residues from 0 through 3, by trial and error."
+      ],
+      "question": [
+        "Determine all solutions, if any, to x^2=2 (mod 4) among residues from 0 through 3, by trial and error."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "levin-discrete-3e-2019",
+      "tier": "Easy",
+      "topic": "discrete-modular-arithmetic",
+      "verification": "Complete exhaustive canonical residue check, with actual congruence substitution; wrong list including a non-solution rejected."
+    },
+    {
+      "answer": [
+        "General solution: x=5+22*k, k an integer.",
+        "Canonical residues modulo 22: 5."
+      ],
+      "branch": "proofs",
+      "fingerprint": "b309d1e719eec1576fc55d8b96e6541b09e119e97e287cac7e4ea7f404922d69",
+      "id": "levin-discrete-addtops-numbth-10",
+      "locator": "Number Theory, exercise 10, author ID six",
+      "match_expressions": [
+        "Find the general integer solution of the congruence 5x+8=11 (mod 22)."
+      ],
+      "question": [
+        "Find the general integer solution of the congruence 5x+8=11 (mod 22)."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "levin-discrete-3e-2019",
+      "tier": "Standard",
+      "topic": "discrete-modular-arithmetic",
+      "verification": "Independent gcd/modular inverse and complete residue enumeration; shifted candidate rejected."
+    },
+    {
+      "answer": [
+        "General solution: x=6+15*k, k an integer.",
+        "Canonical residues modulo 30: 6, 21."
+      ],
+      "branch": "proofs",
+      "fingerprint": "5dfd823b4d5dd899d073fb82607365a207a24d8b6222bdf4f0435858138e7b57",
+      "id": "levin-discrete-addtops-numbth-12",
+      "locator": "Number Theory, exercise 12, author ID EwP",
+      "match_expressions": [
+        "Find the general integer solution of the congruence 4x=24 (mod 30)."
+      ],
+      "question": [
+        "Find the general integer solution of the congruence 4x=24 (mod 30)."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "levin-discrete-3e-2019",
+      "tier": "Standard",
+      "topic": "discrete-modular-arithmetic",
+      "verification": "Independent gcd/modular inverse and complete residue enumeration; shifted candidate rejected."
+    },
+    {
+      "answer": [
+        "7x+5 is congruent to 2 mod 11, hence x is congruent to 9 mod 11.",
+        "Remainder: 9."
+      ],
+      "branch": "proofs",
+      "fingerprint": "ed834dd5a312da1a622c11a8d8e154df2bf7263e907d9934ef1109dd87c32244",
+      "id": "levin-discrete-addtops-numbth-14",
+      "locator": "Number Theory, exercise 14, author ID QLh",
+      "match_expressions": [
+        "An integer is multiplied by 7, increased by 5, and then gives remainder 2 on division by 11.",
+        "What remainder does the original integer give on division by 11?"
+      ],
+      "question": [
+        "An integer is multiplied by 7, increased by 5, and then gives remainder 2 on division by 11.",
+        "What remainder does the original integer give on division by 11?"
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "levin-discrete-3e-2019",
+      "tier": "Standard",
+      "topic": "discrete-modular-arithmetic",
+      "verification": "Independent gcd/modular inverse and complete residue enumeration; shifted candidate rejected."
+    },
+    {
+      "answer": [
+        "Divide by 2: 3x+5y=16. Modulo 3 gives 2y=1 (mod 3), so y=2+3k.",
+        "Substitution gives x=2-5k. Thus (x,y)=(2-5k, 2+3k), k any integer."
+      ],
+      "branch": "proofs",
+      "fingerprint": "f1f3ba6a70e591d090b4cc55c74a09f7d4bc40c46f6f8a07dd2fa7efef54525d",
+      "id": "levin-discrete-addtops-numbth-15",
+      "locator": "Number Theory, exercise 15, author ID wSq",
+      "match_expressions": [
+        "Solve 6x+10y=32 in integers using modular arithmetic, and give all solutions."
+      ],
+      "question": [
+        "Solve 6x+10y=32 in integers using modular arithmetic, and give all solutions."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "levin-discrete-3e-2019",
+      "tier": "Standard",
+      "topic": "discrete-diophantine-equations",
+      "verification": "Exact modular completeness from y=2 mod 3 and independent symbolic substitution, bounded integer enumeration and altered pair rejection."
+    },
+    {
+      "answer": [
+        "V=integral_0^(2*pi) integral_0^sqrt(3) integral_1^sqrt(4-r^2) r dz dr dtheta.",
+        "First moment about xy-plane: same bounds with integrand z*r.",
+        "V=5*pi/3; Mz=9*pi/4; z_bar=27/20."
+      ],
+      "branch": "calculus",
+      "fingerprint": "aed752637f102c0facb9fdd46ac831a3e07e97d58808b52c264e9fdc3301351f",
+      "id": "active-multi2-triple-integrals-21a",
+      "locator": "Triple Integrals, exercise 21(a), author ID S-11-8-Triple-Integrals-Cylindrical-Spherical-7-22",
+      "match_expressions": [
+        "Find the volume and z-coordinate of the centroid of the spherical cap of x^2+y^2+z^2<=4 cut off above z=1.",
+        "Set up iterated integrals, then evaluate by hand and verify with technology."
+      ],
+      "question": [
+        "Find the volume and z-coordinate of the centroid of the spherical cap of x^2+y^2+z^2<=4 cut off above z=1.",
+        "Set up iterated integrals, then evaluate by hand and verify with technology."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "active-multi2-2026",
+      "tier": "Challenge",
+      "topic": "calculus-volume-centroid",
+      "verification": "Independent cylindrical and horizontal cross-section integrals agree exactly for volume and first moment."
+    },
+    {
+      "answer": [
+        "Spherical ranges: rho 0..1, phi 0..pi/2, theta 0..pi/2.",
+        "Mass integrand rho^2*sin(phi)/(1+rho^2); x-moment integrand rho^3*sin(phi)^2*cos(theta)/(1+rho^2).",
+        "M=pi*(4-pi)/8; Mx=pi*(1-log(2))/8; x_bar=(1-log(2))/(4-pi)."
+      ],
+      "branch": "calculus",
+      "fingerprint": "a95ced63f1c02b774cedc44817a56cac70dca771df3b4a1e5772ec74ec3dbd49",
+      "id": "active-multi2-triple-integrals-21b",
+      "locator": "Triple Integrals, exercise 21(b), author ID S-11-8-Triple-Integrals-Cylindrical-Spherical-7-22",
+      "match_expressions": [
+        "Find the x-coordinate of the center of mass of x^2+y^2+z^2<=1 in the first octant, density 1/(1+x^2+y^2+z^2).",
+        "Set up iterated integrals, evaluate by hand and check with technology."
+      ],
+      "question": [
+        "Find the x-coordinate of the center of mass of x^2+y^2+z^2<=1 in the first octant, density 1/(1+x^2+y^2+z^2).",
+        "Set up iterated integrals, evaluate by hand and check with technology."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "active-multi2-2026",
+      "tier": "Challenge",
+      "topic": "calculus-volume-centroid",
+      "verification": "Separate exact spherical radial/angular integrals; check density normalization and coordinate range, all three coordinates equal by permutation symmetry."
+    },
+    {
+      "answer": [
+        "V=integral_(theta=0)^(2*pi) integral_(phi=pi/3)^(pi/2) integral_(rho=0)^2 rho^2*sin(phi) d rho d phi d theta.",
+        "Volume: 8*pi/3."
+      ],
+      "branch": "calculus",
+      "fingerprint": "7047e881514ac6832e716d281ffe0ef85b974cdbf2a073e3433812e2a547557c",
+      "id": "active-multi2-triple-integrals-21c",
+      "locator": "Triple Integrals, exercise 21(c), author ID S-11-8-Triple-Integrals-Cylindrical-Spherical-7-22",
+      "match_expressions": [
+        "Find the volume inside rho=2, above the xy-plane and below the cone phi=pi/3, with standard spherical angles.",
+        "Set up and evaluate the iterated integral. Check by technology."
+      ],
+      "question": [
+        "Find the volume inside rho=2, above the xy-plane and below the cone phi=pi/3, with standard spherical angles.",
+        "Set up and evaluate the iterated integral. Check by technology."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "active-multi2-2026",
+      "tier": "Standard",
+      "topic": "calculus-volume-centroid",
+      "verification": "Exact spherical sector and independent cylindrical split at r=sqrt(3). Incorrect complementary cone sector rejected."
+    },
+    {
+      "answer": [
+        "Cylindrical bounds: theta 0..2*pi, r 0..2, z 0..sqrt(r). Integrate r for volume and z*r for moment.",
+        "V=16*sqrt(2)*pi/5; Mz=8*pi/3; z_bar=5*sqrt(2)/12."
+      ],
+      "branch": "calculus",
+      "fingerprint": "fb397fd3f96d7c058e6d3d216e9700d21b100a1bd2eb43416c736da9f282a232",
+      "id": "active-multi2-triple-integrals-21d",
+      "locator": "Triple Integrals, exercise 21(d), author ID S-11-8-Triple-Integrals-Cylindrical-Spherical-7-22",
+      "match_expressions": [
+        "A solid of uniform density lies above z=0, below z=(x^2+y^2)^(1/4) and inside x^2+y^2<=4.",
+        "Set up and evaluate the integrals giving the z-coordinate of its center of mass. Check by technology."
+      ],
+      "question": [
+        "A solid of uniform density lies above z=0, below z=(x^2+y^2)^(1/4) and inside x^2+y^2<=4.",
+        "Set up and evaluate the integrals giving the z-coordinate of its center of mass. Check by technology."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "active-multi2-2026",
+      "tier": "Challenge",
+      "topic": "calculus-volume-centroid",
+      "verification": "Exact cylindrical first moment and independent horizontal annular cross-sections agree."
+    },
+    {
+      "answer": [
+        "Outer sphere rho=2*cos(phi); to be outside unit ball rho>=1 gives phi<=pi/3.",
+        "Spherical bounds theta 0..2*pi, phi 0..pi/3, rho 1..2*cos(phi). Integrand rho^2*sin(phi).",
+        "Volume: 11*pi/12."
+      ],
+      "branch": "calculus",
+      "fingerprint": "e352ef951b75fa76b1f4a264c1816befc108204489a4fb99599a12abb1f2e52a",
+      "id": "active-multi2-triple-integrals-21e",
+      "locator": "Triple Integrals, exercise 21(e), author ID S-11-8-Triple-Integrals-Cylindrical-Spherical-7-22",
+      "match_expressions": [
+        "Find the volume outside x^2+y^2+z^2=1 but inside x^2+y^2+z^2=2z.",
+        "Set up and evaluate an iterated integral and verify with technology."
+      ],
+      "question": [
+        "Find the volume outside x^2+y^2+z^2=1 but inside x^2+y^2+z^2=2z.",
+        "Set up and evaluate an iterated integral and verify with technology."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "active-multi2-2026",
+      "tier": "Challenge",
+      "topic": "calculus-volume-centroid",
+      "verification": "Exact shell bounds arise from rho<=2cos(phi) and rho>=1; independent sphere-volume minus intersection check."
+    },
+    {
+      "answer": [
+        "Region: above cone z=sqrt(x^2+y^2), inside sphere radius sqrt(2), x,y>=0.",
+        "Spherical ranges theta 0..pi/2, phi 0..pi/4, rho 0..sqrt(2). Integrand rho^4*sin(phi)^3*cos(theta)*sin(theta).",
+        "Value: -1/3+4*sqrt(2)/15."
+      ],
+      "branch": "calculus",
+      "fingerprint": "7f280d155a314c31636bd45446a9a81249eba171884d34f86c30a9a43832bc75",
+      "id": "active-multi2-triple-integrals-22a",
+      "locator": "Triple Integrals, exercise 22(a), author ID S-11-8-Triple-Integrals-Cylindrical-Spherical-7-23",
+      "match_expressions": [
+        "Sketch the integration region, convert to cylindrical or spherical coordinates, and evaluate by hand:",
+        "integral_(x=0)^1 integral_(y=0)^sqrt(1-x^2) integral_(z=sqrt(x^2+y^2))^sqrt(2-x^2-y^2) x*y dz dy dx."
+      ],
+      "question": [
+        "Sketch the integration region, convert to cylindrical or spherical coordinates, and evaluate by hand:",
+        "integral_(x=0)^1 integral_(y=0)^sqrt(1-x^2) integral_(z=sqrt(x^2+y^2))^sqrt(2-x^2-y^2) x*y dz dy dx."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "active-multi2-2026",
+      "tier": "Challenge",
+      "topic": "calculus-triple-integrals",
+      "verification": "Independent exact spherical and cylindrical integrations agree; radial Jacobian verified and negative-sign key rejected."
+    },
+    {
+      "answer": [
+        "Region: quarter unit ball with x>=0, y>=0 and either sign of z.",
+        "Cylindrical theta 0..pi/2, r 0..1, z -sqrt(1-r^2)..sqrt(1-r^2). Integrand r.",
+        "Value: pi/3."
+      ],
+      "branch": "calculus",
+      "fingerprint": "a4be512db8189eb21924923a6da41a237f03d1852212b1c06ae996015477a885",
+      "id": "active-multi2-triple-integrals-22b",
+      "locator": "Triple Integrals, exercise 22(b), author ID S-11-8-Triple-Integrals-Cylindrical-Spherical-7-23",
+      "match_expressions": [
+        "Sketch the region, convert into cylindrical or rectangular coordinates, and evaluate:",
+        "integral_(theta=0)^(pi/2) integral_(phi=0)^pi integral_(rho=0)^1 rho^2*sin(phi) d rho d phi d theta."
+      ],
+      "question": [
+        "Sketch the region, convert into cylindrical or rectangular coordinates, and evaluate:",
+        "integral_(theta=0)^(pi/2) integral_(phi=0)^pi integral_(rho=0)^1 rho^2*sin(phi) d rho d phi d theta."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "active-multi2-2026",
+      "tier": "Standard",
+      "topic": "calculus-triple-integrals",
+      "verification": "Independent exact spherical and cylindrical volumes, one quarter of 4pi/3."
+    },
+    {
+      "answer": [
+        "Region: cone z>=sqrt(x^2+y^2), bounded by z<=1.",
+        "Spherical theta 0..2*pi, phi 0..pi/4, rho 0..1/cos(phi). Integrand rho^3*sin(phi)^2*cos(theta).",
+        "Value: 0 (odd in x, or integral of cos(theta) over a full revolution)."
+      ],
+      "branch": "calculus",
+      "fingerprint": "701351ebe987e14bc95f8f853dedaf639a92355cb1388099d35bcc82cb1386c6",
+      "id": "active-multi2-triple-integrals-22c",
+      "locator": "Triple Integrals, exercise 22(c), author ID S-11-8-Triple-Integrals-Cylindrical-Spherical-7-23",
+      "match_expressions": [
+        "Sketch the integration region, convert to spherical coordinates and evaluate:",
+        "integral_(theta=0)^(2*pi) integral_(r=0)^1 integral_(z=r)^1 r^2*cos(theta) dz dr dtheta."
+      ],
+      "question": [
+        "Sketch the integration region, convert to spherical coordinates and evaluate:",
+        "integral_(theta=0)^(2*pi) integral_(r=0)^1 integral_(z=r)^1 r^2*cos(theta) dz dr dtheta."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "active-multi2-2026",
+      "tier": "Standard",
+      "topic": "calculus-triple-integrals",
+      "verification": "Both coordinate systems have full azimuth cos(theta) integral zero; odd x moment by reflection. Incorrect shortened azimuth does not vanish."
+    },
+    {
+      "answer": [
+        "x^2+y^2=4 and z=12: (2*cos(t),2*sin(t),12), 0<=t<2*pi."
+      ],
+      "branch": "calculus",
+      "fingerprint": "a30e6edf2d2325f8ec9b32a2f7c5688668cd1df306ec42f24b0024e6ef385dc8",
+      "id": "active-multi2-triple-integrals-23a",
+      "locator": "Triple Integrals, exercise 23(a), author ID S-11-8-Triple-Integrals-Cylindrical-Spherical-7-24",
+      "match_expressions": [
+        "Let S be bounded above by z=16-x^2-y^2 and below by z=3x^2+3y^2.",
+        "Parametrize the curve in R^3 where the surfaces intersect."
+      ],
+      "question": [
+        "Let S be bounded above by z=16-x^2-y^2 and below by z=3x^2+3y^2.",
+        "Parametrize the curve in R^3 where the surfaces intersect."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "active-multi2-2026",
+      "tier": "Standard",
+      "topic": "calculus-triple-integrals",
+      "verification": "Exact intersection equations, independent cylindrical volume and height moment versus horizontal disk cross-sections; incorrect alternative geometry/result rejected."
+    },
+    {
+      "answer": [
+        "x^2+y^2=4."
+      ],
+      "branch": "calculus",
+      "fingerprint": "85717caa6ba2af1cef2d23b2f4217f72560f26a48539d52ce20efecc5d010d8b",
+      "id": "active-multi2-triple-integrals-23b",
+      "locator": "Triple Integrals, exercise 23(b), author ID S-11-8-Triple-Integrals-Cylindrical-Spherical-7-24",
+      "match_expressions": [
+        "Let S be bounded above by z=16-x^2-y^2 and below by z=3x^2+3y^2.",
+        "Give an equation for the projection of the intersection curve onto the xy-plane."
+      ],
+      "question": [
+        "Let S be bounded above by z=16-x^2-y^2 and below by z=3x^2+3y^2.",
+        "Give an equation for the projection of the intersection curve onto the xy-plane."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "active-multi2-2026",
+      "tier": "Easy",
+      "topic": "calculus-triple-integrals",
+      "verification": "Exact intersection equations, independent cylindrical volume and height moment versus horizontal disk cross-sections; incorrect alternative geometry/result rejected."
+    },
+    {
+      "answer": [
+        "Cylindrical coordinates r,theta,z because surfaces and projection depend only on r^2. The projection is the disk 0<=r<=2."
+      ],
+      "branch": "calculus",
+      "fingerprint": "983f4ce670e14e11e693c0875213e37561d424c0ab9d5e1cedf5b9ea111eeff9",
+      "id": "active-multi2-triple-integrals-23c",
+      "locator": "Triple Integrals, exercise 23(c), author ID S-11-8-Triple-Integrals-Cylindrical-Spherical-7-24",
+      "match_expressions": [
+        "Let S be bounded above by z=16-x^2-y^2 and below by z=3x^2+3y^2.",
+        "Which coordinate system is most natural for the iterated volume integral, and why?"
+      ],
+      "question": [
+        "Let S be bounded above by z=16-x^2-y^2 and below by z=3x^2+3y^2.",
+        "Which coordinate system is most natural for the iterated volume integral, and why?"
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "active-multi2-2026",
+      "tier": "Easy",
+      "topic": "calculus-triple-integrals",
+      "verification": "Exact intersection equations, independent cylindrical volume and height moment versus horizontal disk cross-sections; incorrect alternative geometry/result rejected."
+    },
+    {
+      "answer": [
+        "Mean z = Mz/V.",
+        "Mz=integral_(theta=0)^(2*pi) integral_(r=0)^2 integral_(z=3*r^2)^(16-r^2) z*r dz dr dtheta.",
+        "V: same bounds, integrand r."
+      ],
+      "branch": "calculus",
+      "fingerprint": "56fdaf5fd20a5b2ee41b0b39b03ff3338a690440990fe78e5d2fd5ede731f4f1",
+      "id": "active-multi2-triple-integrals-23d",
+      "locator": "Triple Integrals, exercise 23(d), author ID S-11-8-Triple-Integrals-Cylindrical-Spherical-7-24",
+      "match_expressions": [
+        "Let S be bounded above by z=16-x^2-y^2 and below by z=3x^2+3y^2.",
+        "Set up, without evaluating, an iterated integral expression for the average z-value in S."
+      ],
+      "question": [
+        "Let S be bounded above by z=16-x^2-y^2 and below by z=3x^2+3y^2.",
+        "Set up, without evaluating, an iterated integral expression for the average z-value in S."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "active-multi2-2026",
+      "tier": "Standard",
+      "topic": "calculus-triple-integrals",
+      "verification": "Exact intersection equations, independent cylindrical volume and height moment versus horizontal disk cross-sections; incorrect alternative geometry/result rejected."
+    },
+    {
+      "answer": [
+        "Plot the stated surfaces over x^2+y^2<=4; they meet at r=2 and z=12.",
+        "Cylindrical theta 0..2*pi, r 0..2, z 3*r^2..16-r^2. Integrate r and z*r.",
+        "V=32*pi; mean z=28/3 (about 9.333).",
+        "The mean is below the intersection height 12 because the horizontal cross-sections have more total weight below that height."
+      ],
+      "branch": "calculus",
+      "fingerprint": "ddca2f76fbb750100c0e73dc1ff48cd3faaa054ad1b3563d910644c50564d03b",
+      "id": "active-multi2-triple-integrals-23e",
+      "locator": "Triple Integrals, exercise 23(e), author ID S-11-8-Triple-Integrals-Cylindrical-Spherical-7-24",
+      "match_expressions": [
+        "Let S be bounded above by z=16-x^2-y^2 and below by z=3x^2+3y^2.",
+        "Plot both surfaces using technology and find the average z-value of S using an iterated integral. Discuss whether the result is intuitive."
+      ],
+      "question": [
+        "Let S be bounded above by z=16-x^2-y^2 and below by z=3x^2+3y^2.",
+        "Plot both surfaces using technology and find the average z-value of S using an iterated integral. Discuss whether the result is intuitive."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "active-multi2-2026",
+      "tier": "Challenge",
+      "topic": "calculus-triple-integrals",
+      "verification": "Exact intersection equations, independent cylindrical volume and height moment versus horizontal disk cross-sections; incorrect alternative geometry/result rejected."
+    },
+    {
+      "answer": [
+        "Join the vertices cyclically: (3,3), (5,4), (6,6), (4,5), back to (3,3)."
+      ],
+      "branch": "calculus",
+      "fingerprint": "0a6d5ff5e231b63155b1c630999d5a619db702a4a00581a138a886508d20dd96",
+      "id": "active-multi2-change-variables-17a",
+      "locator": "Change Variables, exercise 17(a), author ID S-11-9-Change-of-Variable-8-17",
+      "match_expressions": [
+        "D is the xy-plane parallelogram with vertices (3,3), (4,5), (5,4), (6,6).",
+        "Sketch and label D."
+      ],
+      "question": [
+        "D is the xy-plane parallelogram with vertices (3,3), (4,5), (5,4), (6,6).",
+        "Sketch and label D."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "active-multi2-2026",
+      "tier": "Easy",
+      "topic": "calculus-change-variables",
+      "verification": "Exact inverse matrix and rectangular preimage, determinant/area, independent three-piece Cartesian integral and centroid check; wrong determinant or vertex rejected."
+    },
+    {
+      "answer": [
+        "Vertical slices need three pieces: x from 3..4, y from (x+3)/2 to 2x-3; x from 4..5, y from (x+3)/2 to (x+6)/2.",
+        "x from 5..6, y from 2x-6 to (x+6)/2."
+      ],
+      "branch": "calculus",
+      "fingerprint": "1e35b932dc99adcd4bb906a840c53f811bda0041ea9208b5aabcf0dcd580c319",
+      "id": "active-multi2-change-variables-17b",
+      "locator": "Change Variables, exercise 17(b), author ID S-11-9-Change-of-Variable-8-17",
+      "match_expressions": [
+        "D is the xy-plane parallelogram with vertices (3,3), (4,5), (5,4), (6,6).",
+        "Explain why setting up the integral of x+y over D in rectangular coordinates is difficult."
+      ],
+      "question": [
+        "D is the xy-plane parallelogram with vertices (3,3), (4,5), (5,4), (6,6).",
+        "Explain why setting up the integral of x+y over D in rectangular coordinates is difficult."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "active-multi2-2026",
+      "tier": "Standard",
+      "topic": "calculus-change-variables",
+      "verification": "Exact inverse matrix and rectangular preimage, determinant/area, independent three-piece Cartesian integral and centroid check; wrong determinant or vertex rejected."
+    },
+    {
+      "answer": [
+        "u=(2x-y)/3; v=(2y-x)/3."
+      ],
+      "branch": "calculus",
+      "fingerprint": "532fdcf354f123b244359670b6d7ffe130516056e91aa73e84157b216950c626",
+      "id": "active-multi2-change-variables-17c",
+      "locator": "Change Variables, exercise 17(c), author ID S-11-9-Change-of-Variable-8-17",
+      "match_expressions": [
+        "Use x=2u+v and y=u+2v.",
+        "Using elimination or substitution, solve for u,v in terms of x,y."
+      ],
+      "question": [
+        "Use x=2u+v and y=u+2v.",
+        "Using elimination or substitution, solve for u,v in terms of x,y."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "active-multi2-2026",
+      "tier": "Easy",
+      "topic": "calculus-change-variables",
+      "verification": "Exact inverse matrix and rectangular preimage, determinant/area, independent three-piece Cartesian integral and centroid check; wrong determinant or vertex rejected."
+    },
+    {
+      "answer": [
+        "Vertices: (1,1), (2,1), (2,2), (1,2). Region: [1,2] x [1,2]. The point (3,3) maps to (1,1)."
+      ],
+      "branch": "calculus",
+      "fingerprint": "fc513efd39942626f19c09a0c25cceeed7b7319ec9eeacaf1c7ee43f818ff22d",
+      "id": "active-multi2-change-variables-17d",
+      "locator": "Change Variables, exercise 17(d), author ID S-11-9-Change-of-Variable-8-17",
+      "match_expressions": [
+        "D is the xy-plane parallelogram with vertices (3,3), (4,5), (5,4), (6,6).",
+        "Use x=2u+v and y=u+2v.",
+        "Find the preimage of D in the uv-plane, including the point corresponding to (3,3)."
+      ],
+      "question": [
+        "D is the xy-plane parallelogram with vertices (3,3), (4,5), (5,4), (6,6).",
+        "Use x=2u+v and y=u+2v.",
+        "Find the preimage of D in the uv-plane, including the point corresponding to (3,3)."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "active-multi2-2026",
+      "tier": "Standard",
+      "topic": "calculus-change-variables",
+      "verification": "Exact inverse matrix and rectangular preimage, determinant/area, independent three-piece Cartesian integral and centroid check; wrong determinant or vertex rejected."
+    },
+    {
+      "answer": [
+        "Absolute Jacobian=3; x+y=3(u+v). Preimage [1,2] x [1,2].",
+        "Integral: integral_(u=1)^2 integral_(v=1)^2 9*(u+v) dv du."
+      ],
+      "branch": "calculus",
+      "fingerprint": "10435c2244f5b5e5677e0040de99207c21831f9d99dbb2ea4efb2d6acae113a7",
+      "id": "active-multi2-change-variables-17e",
+      "locator": "Change Variables, exercise 17(e), author ID S-11-9-Change-of-Variable-8-17",
+      "match_expressions": [
+        "D is the xy-plane parallelogram with vertices (3,3), (4,5), (5,4), (6,6).",
+        "Use x=2u+v and y=u+2v.",
+        "Write the equivalent iterated integral in u,v for the integral of x+y over D."
+      ],
+      "question": [
+        "D is the xy-plane parallelogram with vertices (3,3), (4,5), (5,4), (6,6).",
+        "Use x=2u+v and y=u+2v.",
+        "Write the equivalent iterated integral in u,v for the integral of x+y over D."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "active-multi2-2026",
+      "tier": "Standard",
+      "topic": "calculus-change-variables",
+      "verification": "Exact inverse matrix and rectangular preimage, determinant/area, independent three-piece Cartesian integral and centroid check; wrong determinant or vertex rejected."
+    },
+    {
+      "answer": [
+        "Evaluate integral_(u=1)^2 integral_(v=1)^2 9*(u+v) dv du = 27.",
+        "The mapped domain is a single rectangle with constant Jacobian instead of three Cartesian pieces."
+      ],
+      "branch": "calculus",
+      "fingerprint": "58a527b4d23f21cba3d3062441ced775536ca12e16b0b9cb766531ed37573d08",
+      "id": "active-multi2-change-variables-17f",
+      "locator": "Change Variables, exercise 17(f), author ID S-11-9-Change-of-Variable-8-17",
+      "match_expressions": [
+        "D is the xy-plane parallelogram with vertices (3,3), (4,5), (5,4), (6,6).",
+        "Use x=2u+v and y=u+2v.",
+        "Evaluate the integral of x+y over D using the uv-plane and explain why it is easier."
+      ],
+      "question": [
+        "D is the xy-plane parallelogram with vertices (3,3), (4,5), (5,4), (6,6).",
+        "Use x=2u+v and y=u+2v.",
+        "Evaluate the integral of x+y over D using the uv-plane and explain why it is easier."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "active-multi2-2026",
+      "tier": "Standard",
+      "topic": "calculus-change-variables",
+      "verification": "Exact inverse matrix and rectangular preimage, determinant/area, independent three-piece Cartesian integral and centroid check; wrong determinant or vertex rejected."
+    },
+    {
+      "answer": [
+        "Signed determinant in column order (rho,theta,phi): -rho^2*sin(phi).",
+        "The absolute value is rho^2*sin(phi), which is the spherical volume factor. Reversing theta and phi changes determinant sign."
+      ],
+      "branch": "calculus",
+      "fingerprint": "d4b3b0e17903b7155ec7183485cdc95f216918d503ac9bd1e99fa95629a3d4f0",
+      "id": "active-multi2-change-variables-18",
+      "locator": "Change Variables, exercise 18, author ID S-11-9-Change-of-Variable-8-18",
+      "match_expressions": [
+        "Given x=rho*sin(phi)*cos(theta), y=rho*sin(phi)*sin(theta), z=rho*cos(phi), find the signed Jacobian determinant with column order (rho,theta,phi).",
+        "Explain its relation to the positive volume element for rho>=0, 0<=phi<=pi."
+      ],
+      "question": [
+        "Given x=rho*sin(phi)*cos(theta), y=rho*sin(phi)*sin(theta), z=rho*cos(phi), find the signed Jacobian determinant with column order (rho,theta,phi).",
+        "Explain its relation to the positive volume element for rho>=0, 0<=phi<=pi."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "active-multi2-2026",
+      "tier": "Standard",
+      "topic": "calculus-change-variables",
+      "verification": "Exact symbolic determinant and independent orthogonal coordinate scale factors (1,rho*sin(phi),rho); signed input order distinguished from absolute volume factor."
+    },
+    {
+      "answer": [
+        "V=8*integral_(x=0)^a integral_(y=0)^(b*sqrt(1-x^2/a^2)) integral_(z=0)^(c*sqrt(1-x^2/a^2-y^2/b^2)) dz dy dx."
+      ],
+      "branch": "calculus",
+      "fingerprint": "f25009858609e1f3661f4cc79c103e72cc4e2522951b5fae790e3b75abbd9b81",
+      "id": "active-multi2-change-variables-19a",
+      "locator": "Change Variables, exercise 19(a), author ID S-11-9-Change-of-Variable-8-19",
+      "match_expressions": [
+        "Consider the solid ellipsoid x^2/a^2+y^2/b^2+z^2/c^2<=1 with a,b,c>0.",
+        "Set up the rectangular-coordinate volume integral using 8 times the first-octant volume."
+      ],
+      "question": [
+        "Consider the solid ellipsoid x^2/a^2+y^2/b^2+z^2/c^2<=1 with a,b,c>0.",
+        "Set up the rectangular-coordinate volume integral using 8 times the first-octant volume."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "active-multi2-2026",
+      "tier": "Standard",
+      "topic": "calculus-change-variables",
+      "verification": "Exact axis scaling and independent horizontal ellipse slice integral agree with spherical volume; omission of one axis factor or one octant multiplicity rejected."
+    },
+    {
+      "answer": [
+        "The first octant maps onto s^2+t^2+u^2<=1, s,t,u>=0, independent of the axis lengths."
+      ],
+      "branch": "calculus",
+      "fingerprint": "4f2d19752d0dd3a161bc27c290e164c722f7782166588808485846326961c2f8",
+      "id": "active-multi2-change-variables-19b",
+      "locator": "Change Variables, exercise 19(b), author ID S-11-9-Change-of-Variable-8-19",
+      "match_expressions": [
+        "Consider the solid ellipsoid x^2/a^2+y^2/b^2+z^2/c^2<=1 with a,b,c>0.",
+        "Use x=a*s, y=b*t, z=c*u and symmetry over the eight octants.",
+        "Explain why the proposed substitution makes the region easier."
+      ],
+      "question": [
+        "Consider the solid ellipsoid x^2/a^2+y^2/b^2+z^2/c^2<=1 with a,b,c>0.",
+        "Use x=a*s, y=b*t, z=c*u and symmetry over the eight octants.",
+        "Explain why the proposed substitution makes the region easier."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "active-multi2-2026",
+      "tier": "Easy",
+      "topic": "calculus-change-variables",
+      "verification": "Exact axis scaling and independent horizontal ellipse slice integral agree with spherical volume; omission of one axis factor or one octant multiplicity rejected."
+    },
+    {
+      "answer": [
+        "Jacobian matrix diag(a,b,c), so determinant=a*b*c>0."
+      ],
+      "branch": "calculus",
+      "fingerprint": "59c05d9b223f642faf0b9703d517e7b2c1f664e8110777c5a7c63203f649ca64",
+      "id": "active-multi2-change-variables-19c",
+      "locator": "Change Variables, exercise 19(c), author ID S-11-9-Change-of-Variable-8-19",
+      "match_expressions": [
+        "Consider the solid ellipsoid x^2/a^2+y^2/b^2+z^2/c^2<=1 with a,b,c>0.",
+        "Use x=a*s, y=b*t, z=c*u and symmetry over the eight octants.",
+        "Compute the Jacobian determinant of the given change of variables."
+      ],
+      "question": [
+        "Consider the solid ellipsoid x^2/a^2+y^2/b^2+z^2/c^2<=1 with a,b,c>0.",
+        "Use x=a*s, y=b*t, z=c*u and symmetry over the eight octants.",
+        "Compute the Jacobian determinant of the given change of variables."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "active-multi2-2026",
+      "tier": "Easy",
+      "topic": "calculus-change-variables",
+      "verification": "Exact axis scaling and independent horizontal ellipse slice integral agree with spherical volume; omission of one axis factor or one octant multiplicity rejected."
+    },
+    {
+      "answer": [
+        "V=8*a*b*c*integral_(s=0)^1 integral_(t=0)^sqrt(1-s^2) integral_(u=0)^sqrt(1-s^2-t^2) du dt ds."
+      ],
+      "branch": "calculus",
+      "fingerprint": "bf3665640ed7f54b37fd37bddb572e7a25c5b8ddd9dabb15931a8748f5f66ad3",
+      "id": "active-multi2-change-variables-19d",
+      "locator": "Change Variables, exercise 19(d), author ID S-11-9-Change-of-Variable-8-19",
+      "match_expressions": [
+        "Consider the solid ellipsoid x^2/a^2+y^2/b^2+z^2/c^2<=1 with a,b,c>0.",
+        "Use x=a*s, y=b*t, z=c*u and symmetry over the eight octants.",
+        "Set up the volume integral in s,t,u."
+      ],
+      "question": [
+        "Consider the solid ellipsoid x^2/a^2+y^2/b^2+z^2/c^2<=1 with a,b,c>0.",
+        "Use x=a*s, y=b*t, z=c*u and symmetry over the eight octants.",
+        "Set up the volume integral in s,t,u."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "active-multi2-2026",
+      "tier": "Standard",
+      "topic": "calculus-change-variables",
+      "verification": "Exact axis scaling and independent horizontal ellipse slice integral agree with spherical volume; omission of one axis factor or one octant multiplicity rejected."
+    },
+    {
+      "answer": [
+        "The scaled solid is the unit ball, but rectangular bounds still contain square roots. Use spherical coordinates with constant radius and both angle bounds in the first octant."
+      ],
+      "branch": "calculus",
+      "fingerprint": "a37e95653c3a1a01d309f87512a28d8105ced7004d55a6acdfccfc73e87378be",
+      "id": "active-multi2-change-variables-19e",
+      "locator": "Change Variables, exercise 19(e), author ID S-11-9-Change-of-Variable-8-19",
+      "match_expressions": [
+        "Consider the solid ellipsoid x^2/a^2+y^2/b^2+z^2/c^2<=1 with a,b,c>0.",
+        "Use x=a*s, y=b*t, z=c*u and symmetry over the eight octants.",
+        "Why is the resulting rectangular integral easier but still awkward? Which additional change of variables would simplify it?"
+      ],
+      "question": [
+        "Consider the solid ellipsoid x^2/a^2+y^2/b^2+z^2/c^2<=1 with a,b,c>0.",
+        "Use x=a*s, y=b*t, z=c*u and symmetry over the eight octants.",
+        "Why is the resulting rectangular integral easier but still awkward? Which additional change of variables would simplify it?"
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "active-multi2-2026",
+      "tier": "Easy",
+      "topic": "calculus-change-variables",
+      "verification": "Exact axis scaling and independent horizontal ellipse slice integral agree with spherical volume; omission of one axis factor or one octant multiplicity rejected."
+    },
+    {
+      "answer": [
+        "V=8*a*b*c*integral_(theta=0)^(pi/2) integral_(phi=0)^(pi/2) integral_(rho=0)^1 rho^2*sin(phi) d rho d phi d theta."
+      ],
+      "branch": "calculus",
+      "fingerprint": "dd175b1ffbb7c909cae742a784dcdb6059a5998cc991cf57474ff3b678441b2b",
+      "id": "active-multi2-change-variables-19f",
+      "locator": "Change Variables, exercise 19(f), author ID S-11-9-Change-of-Variable-8-19",
+      "match_expressions": [
+        "Consider the solid ellipsoid x^2/a^2+y^2/b^2+z^2/c^2<=1 with a,b,c>0.",
+        "Use x=a*s, y=b*t, z=c*u and symmetry over the eight octants.",
+        "Convert the scaled first-octant volume integral into spherical coordinates."
+      ],
+      "question": [
+        "Consider the solid ellipsoid x^2/a^2+y^2/b^2+z^2/c^2<=1 with a,b,c>0.",
+        "Use x=a*s, y=b*t, z=c*u and symmetry over the eight octants.",
+        "Convert the scaled first-octant volume integral into spherical coordinates."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "active-multi2-2026",
+      "tier": "Standard",
+      "topic": "calculus-change-variables",
+      "verification": "Exact axis scaling and independent horizontal ellipse slice integral agree with spherical volume; omission of one axis factor or one octant multiplicity rejected."
+    },
+    {
+      "answer": [
+        "V=8*a*b*c*(pi/2)*1*(1/3)=4*pi*a*b*c/3."
+      ],
+      "branch": "calculus",
+      "fingerprint": "3fcdaff3eb7447c918b01d9b30bcfdb977cdbd0d42a1fee3e9f168e5dae96555",
+      "id": "active-multi2-change-variables-19g",
+      "locator": "Change Variables, exercise 19(g), author ID S-11-9-Change-of-Variable-8-19",
+      "match_expressions": [
+        "Consider the solid ellipsoid x^2/a^2+y^2/b^2+z^2/c^2<=1 with a,b,c>0.",
+        "Use x=a*s, y=b*t, z=c*u and symmetry over the eight octants.",
+        "Evaluate the volume by using an iterated spherical-coordinate integral."
+      ],
+      "question": [
+        "Consider the solid ellipsoid x^2/a^2+y^2/b^2+z^2/c^2<=1 with a,b,c>0.",
+        "Use x=a*s, y=b*t, z=c*u and symmetry over the eight octants.",
+        "Evaluate the volume by using an iterated spherical-coordinate integral."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "active-multi2-2026",
+      "tier": "Standard",
+      "topic": "calculus-change-variables",
+      "verification": "Exact axis scaling and independent horizontal ellipse slice integral agree with spherical volume; omission of one axis factor or one octant multiplicity rejected."
+    },
+    {
+      "answer": [
+        "Interior optimum obeys f_x=f_y, so (2/5)*y=(3/5)*x and y=3*x/2.",
+        "Labor x=600,000 dollars; equipment y=900,000 dollars. Boundary productivity is zero.",
+        "Maximum productivity: 15000000*2^(2/5)*3^(3/5)."
+      ],
+      "branch": "calculus",
+      "fingerprint": "5c8c017352c9ebbd2334f7abff8a670ab9f86e98907b9a46e61bf25cf6e5cb84",
+      "id": "active-multi2-lagrange-12",
+      "locator": "Lagrange, exercise 12, author ID S-mv_deriv-lagrange-6-12",
+      "match_expressions": [
+        "Productivity f(x,y)=50*x^(2/5)*y^(3/5), x dollars spent on labor and y dollars on equipment, x,y>=0.",
+        "Use Lagrange multipliers to optimize spending under x+y=1,500,000."
+      ],
+      "question": [
+        "Productivity f(x,y)=50*x^(2/5)*y^(3/5), x dollars spent on labor and y dollars on equipment, x,y>=0.",
+        "Use Lagrange multipliers to optimize spending under x+y=1,500,000."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "active-multi2-2026",
+      "tier": "Challenge",
+      "topic": "calculus-lagrange-optimization",
+      "verification": "Lagrange equality of marginal objective derivatives and independent strictly concave log-optimization on positive simplex with zero-product boundary; budget perturbation rejected."
+    },
+    {
+      "answer": [
+        "Minimize (x-1)^2+(y-3)^2 under x-2y=5.",
+        "2(x-1)=lambda, 2(y-3)=-2lambda, x-2y=5.",
+        "Unique point (3,-1), minimum squared distance 20 and distance 2*sqrt(5). The squared distance along the line is strictly convex."
+      ],
+      "branch": "calculus",
+      "fingerprint": "39e17bb17e4af9b98aafe1ac34272ad5e8076b6766bfad47f35fcb64a2ffdbbb",
+      "id": "active-multi2-lagrange-13",
+      "locator": "Lagrange, exercise 13, author ID S-mv_deriv-lagrange-6-13",
+      "match_expressions": [
+        "Use Lagrange multipliers to find the closest point on x-2y=5 to (1,3).",
+        "Write squared distance and constraint, derive and solve the multiplier equations, then determine the extremum."
+      ],
+      "question": [
+        "Use Lagrange multipliers to find the closest point on x-2y=5 to (1,3).",
+        "Write squared distance and constraint, derive and solve the multiplier equations, then determine the extremum."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "active-multi2-2026",
+      "tier": "Standard",
+      "topic": "calculus-lagrange-optimization",
+      "verification": "Exact Lagrange system, independent perpendicular projection and convex one-variable restriction; alternative constrained point rejected."
+    },
+    {
+      "answer": [
+        "(1) Gradients imply the point is parallel to (1,2).",
+        "Min (4 - sqrt(5))^2 at (4*sqrt(5)/5, 8*sqrt(5)/5); max (sqrt(5) + 4)^2 at (-4*sqrt(5)/5, -8*sqrt(5)/5).",
+        "(2) Points parallel to (3,1,-1). Nearest (6*sqrt(11)/11, 2*sqrt(11)/11, -2*sqrt(11)/11); farthest (-6*sqrt(11)/11, -2*sqrt(11)/11, 2*sqrt(11)/11).",
+        "(3) The only interior critical point of squared norm is the origin, which is outside the ball. Boundary extrema lie on the center-to-origin line.",
+        "Min (4 - sqrt(38))^2 at (3 - 6*sqrt(38)/19, -2 + 4*sqrt(38)/19, 5 - 10*sqrt(38)/19).",
+        "Max (4 + sqrt(38))^2 at (6*sqrt(38)/19 + 3, -2 - 4*sqrt(38)/19, 10*sqrt(38)/19 + 5)."
+      ],
+      "branch": "calculus",
+      "fingerprint": "09c8674a89760d2f125c7ad40f8e20dd9db5fccfb595570efa500e5e7ef0f837",
+      "id": "active-multi2-lagrange-14",
+      "locator": "Lagrange, exercise 14, author ID S-mv_deriv-lagrange-6-14",
+      "match_expressions": [
+        "Use Lagrange multipliers to solve all three constrained optimization problems:",
+        "(1) Minimize and maximize (x-1)^2+(y-2)^2 on x^2+y^2=16.",
+        "(2) Find points on x^2+y^2+z^2=4 closest to and farthest from (3,1,-1).",
+        "(3) Find min and max of x^2+y^2+z^2 on (x-3)^2+(y+2)^2+(z-5)^2<=16, including interior critical points."
+      ],
+      "question": [
+        "Use Lagrange multipliers to solve all three constrained optimization problems:",
+        "(1) Minimize and maximize (x-1)^2+(y-2)^2 on x^2+y^2=16.",
+        "(2) Find points on x^2+y^2+z^2=4 closest to and farthest from (3,1,-1).",
+        "(3) Find min and max of x^2+y^2+z^2 on (x-3)^2+(y+2)^2+(z-5)^2<=16, including interior critical points."
+      ],
+      "review_note": "Adapted exact author question; separate independently checked teacher solution. No generated variant.",
+      "source_id": "active-multi2-2026",
+      "tier": "Challenge",
+      "topic": "calculus-lagrange-optimization",
+      "verification": "Exact Lagrange parallel-gradient extrema with independent Cauchy-Schwarz distance bounds, original constraints and exclusion of the origin in the translated ball; reversed nearest/farthest key rejected."
+    },
+    {
+      "answer": [
+        "X_+(z)=z/(z-(1+i)/sqrt(2)), X_-(z)=z/(z-(1-i)/sqrt(2)). Each has zero 0 and indicated pole.",
+        "X(z)=2*(z^2-z/sqrt(2))/(z^2-sqrt(2)*z+1).",
+        "Sum zeros: 0, 1/sqrt(2); conjugate poles (1+i)/sqrt(2), (1-i)/sqrt(2); gain 2. All ROCs |z|>1.",
+        "Time sketches: zero for k<0; for k>=0 real parts cos(pi*k/4), imaginary parts +/-sin(pi*k/4); sum 2*cos(pi*k/4). Repeat every eight nonnegative samples."
+      ],
+      "branch": "engineering",
+      "fingerprint": "d03dd666eea80851f097350266c73ba0db5f20d54521b9776f820cd51ed63124",
+      "id": "schultz-signals-z-542fa69517",
+      "locator": "Chapter 9, exercise 542FA69517",
+      "match_expressions": [
+        "Causal signals x_+[k]=exp(i*pi*k/4)*u[k] and x_-[k]=exp(-i*pi*k/4)*u[k], where u[k]=1 for k>=0 and 0 otherwise.",
+        "Give pole-zero diagrams of X_+(z), X_-(z) and their sum X(z), and sketch all three time signals."
+      ],
+      "question": [
+        "Causal signals x_+[k]=exp(i*pi*k/4)*u[k] and x_-[k]=exp(-i*pi*k/4)*u[k], where u[k]=1 for k>=0 and 0 otherwise.",
+        "Give pole-zero diagrams of X_+(z), X_-(z) and their sum X(z), and sketch all three time signals."
+      ],
+      "review_note": "Translated exact German author exercise; separate independently checked teacher solution. No generated variant.",
+      "source_id": "schultz-rostock-signals-2025-v06",
+      "tier": "Challenge",
+      "topic": "eng-z-transform-causal",
+      "verification": "Both independent geometric-series coefficients and rational sum recurrence match 17 causal samples exactly; roots and modulus independently checked."
+    },
+    {
+      "answer": [
+        "X(z)=(3*sqrt(3)/4)*z/(z^2-3*z/4+9/16).",
+        "Zero 0; conjugate poles 3/8 +/- 3*i*sqrt(3)/8; gain 3*sqrt(3)/4. ROC |z|>3/4.",
+        "Draw conjugate poles on a circle of radius 3/4 at angles +/-pi/3, zero at origin and exterior ROC."
+      ],
+      "branch": "engineering",
+      "fingerprint": "8242fae2816c478292719136c97775c3954f0f129fcd012d8573463943f7e62d",
+      "id": "schultz-signals-z-ef72605a91",
+      "locator": "Chapter 9, exercise EF72605A91",
+      "match_expressions": [
+        "Find the Z-transform of x[k]=2*(3/4)^k*sin(pi*k/3)*u[k], where u[k] is the causal unit step.",
+        "Sketch the pole-zero diagram and indicate the region of convergence."
+      ],
+      "question": [
+        "Find the Z-transform of x[k]=2*(3/4)^k*sin(pi*k/3)*u[k], where u[k] is the causal unit step.",
+        "Sketch the pole-zero diagram and indicate the region of convergence."
+      ],
+      "review_note": "Translated exact German author exercise; separate independently checked teacher solution. No generated variant.",
+      "source_id": "schultz-rostock-signals-2025-v06",
+      "tier": "Standard",
+      "topic": "eng-z-transform-causal",
+      "verification": "Independent conjugate geometric sums, denominator roots/radius and first 17 exact time coefficients."
+    },
+    {
+      "answer": [
+        "H(z)=z/(z-1/2), ROC |z|>1/2.",
+        "Impulse response h[k]=(1/2)^k*u[k].",
+        "Unit-step response s[k]=(2-(1/2)^k)*u[k].",
+        "Step transform z^2/((z-1/2)*(z-1)), ROC |z|>1."
+      ],
+      "branch": "engineering",
+      "fingerprint": "6b061cb170f921181ccac0cdd4e3f244cca1c9b229cb4c7c61613e792ed19641",
+      "id": "schultz-signals-z-a1d74a9e5b",
+      "locator": "Chapter 9, exercise A1D74A9E5B",
+      "match_expressions": [
+        "A causal LTI system satisfies y[k]=x[k]+(1/2)*y[k-1], k>=0, y[-1]=0.",
+        "Find impulse and step responses directly in time and using the Z-transform."
+      ],
+      "question": [
+        "A causal LTI system satisfies y[k]=x[k]+(1/2)*y[k-1], k>=0, y[-1]=0.",
+        "Find impulse and step responses directly in time and using the Z-transform."
+      ],
+      "review_note": "Translated exact German author exercise; separate independently checked teacher solution. No generated variant.",
+      "source_id": "schultz-rostock-signals-2025-v06",
+      "tier": "Standard",
+      "topic": "eng-z-transfer-response",
+      "verification": "Exact zero-state recurrence for impulse/step; equivalent partial fractions and 17 matching samples."
+    },
+    {
+      "answer": [
+        "H(z)=1-z^(-2)=(z^2-1)/z^2."
+      ],
+      "branch": "engineering",
+      "fingerprint": "c0869ec227a6b3212679e741f7e2dfdaa441c28ac89dcf17d8f653426e9450c0",
+      "id": "schultz-signals-z-f0ef9c3fa6b",
+      "locator": "Chapter 9, exercise F0EF9C3FA6(b)",
+      "match_expressions": [
+        "A causal discrete-time LTI system satisfies y[k]=x[k]-x[k-2], with zero initial state.",
+        "Find the transfer function H(z)."
+      ],
+      "question": [
+        "A causal discrete-time LTI system satisfies y[k]=x[k]-x[k-2], with zero initial state.",
+        "Find the transfer function H(z)."
+      ],
+      "review_note": "Translated exact German author exercise; separate independently checked teacher solution. No generated variant.",
+      "source_id": "schultz-rostock-signals-2025-v06",
+      "tier": "Easy",
+      "topic": "eng-z-transfer-response",
+      "verification": "Exact delay algebra and finite impulse coefficient sequence."
+    },
+    {
+      "answer": [
+        "H(z)=(z-1)*(z+1)/z^2. Poles: double at 0. Zeros: +1 and -1. Gain 1. ROC |z|>0.",
+        "Mark double pole at origin, zeros at both real unit-circle points; ROC excludes only origin."
+      ],
+      "branch": "engineering",
+      "fingerprint": "eec72dd4cb8bd7203ff856dd9803a02576112db34e059ec983c728df7f50087a",
+      "id": "schultz-signals-z-f0ef9c3fa6c",
+      "locator": "Chapter 9, exercise F0EF9C3FA6(c)",
+      "match_expressions": [
+        "A causal discrete-time LTI system satisfies y[k]=x[k]-x[k-2], with zero initial state.",
+        "Give poles, zeros, gain, ROC and sketch the pole-zero diagram."
+      ],
+      "question": [
+        "A causal discrete-time LTI system satisfies y[k]=x[k]-x[k-2], with zero initial state.",
+        "Give poles, zeros, gain, ROC and sketch the pole-zero diagram."
+      ],
+      "review_note": "Translated exact German author exercise; separate independently checked teacher solution. No generated variant.",
+      "source_id": "schultz-rostock-signals-2025-v06",
+      "tier": "Standard",
+      "topic": "eng-z-transfer-response",
+      "verification": "Exact factored rational expression with denominator z\u00b2 and no cancellation; finite causal sequence has finite transforms for every z except origin."
+    },
+    {
+      "answer": [
+        "h[k]=delta[k]-delta[k-2]. Nonzero stem values: h[0]=1, h[2]=-1; all other samples zero."
+      ],
+      "branch": "engineering",
+      "fingerprint": "6d77347c3caa83091adc34d58e5de7ec75ee0ad038f6163661122c47b69551ae",
+      "id": "schultz-signals-z-f0ef9c3fa6d",
+      "locator": "Chapter 9, exercise F0EF9C3FA6(d)",
+      "match_expressions": [
+        "A causal discrete-time LTI system satisfies y[k]=x[k]-x[k-2], with zero initial state.",
+        "Find and sketch impulse response h[k]."
+      ],
+      "question": [
+        "A causal discrete-time LTI system satisfies y[k]=x[k]-x[k-2], with zero initial state.",
+        "Find and sketch impulse response h[k]."
+      ],
+      "review_note": "Translated exact German author exercise; separate independently checked teacher solution. No generated variant.",
+      "source_id": "schultz-rostock-signals-2025-v06",
+      "tier": "Easy",
+      "topic": "eng-z-transfer-response",
+      "verification": "Direct delta substitution and exact transfer series agree for all samples by finite support."
+    },
+    {
+      "answer": [
+        "s[k]=u[k]-u[k-2]; s[0]=s[1]=1, all other samples zero.",
+        "Step transform H(z)*z/(z-1)=1+z^(-1)."
+      ],
+      "branch": "engineering",
+      "fingerprint": "4ffe8e98f31b81996ca940a93041a9a7be04f04298e3ce7fad715ead224dc448",
+      "id": "schultz-signals-z-f0ef9c3fa6e",
+      "locator": "Chapter 9, exercise F0EF9C3FA6(e)",
+      "match_expressions": [
+        "A causal discrete-time LTI system satisfies y[k]=x[k]-x[k-2], with zero initial state.",
+        "Find and sketch the response to a unit step."
+      ],
+      "question": [
+        "A causal discrete-time LTI system satisfies y[k]=x[k]-x[k-2], with zero initial state.",
+        "Find and sketch the response to a unit step."
+      ],
+      "review_note": "Translated exact German author exercise; separate independently checked teacher solution. No generated variant.",
+      "source_id": "schultz-rostock-signals-2025-v06",
+      "tier": "Easy",
+      "topic": "eng-z-transfer-response",
+      "verification": "Direct step substitution and exact polynomial cancellation with H(w)/(1\u2212w); finite sequence independently checked."
+    }
+  ],
+  "review_sha256": "9b4bfbe7cd72098da033d6e349c02a2f42d9c641c1444df837b4e20b96690aed",
+  "schema": 1,
+  "sources": [
+    {
+      "author": "Oscar Levin",
+      "edition": "Third edition (2019), exact dmoi3 edition",
+      "id": "levin-discrete-3e-2019",
+      "reviewed": "2026-12-29",
+      "rights": "CC BY-SA 4.0 International; adapted question and checked key licensed CC BY-SA 4.0; https://creativecommons.org/licenses/by-sa/4.0/",
+      "rights_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "source_url": "https://discrete.openmathbooks.org/dmoi3.html",
+      "title": "Discrete Mathematics: An Open Introduction",
+      "year": 2019
+    },
+    {
+      "author": "Nicholas Long, Mitchel T. Keller, Steven Schlicker",
+      "edition": "Second edition, August 2026, published author HTML",
+      "id": "active-multi2-2026",
+      "reviewed": "2026-12-29",
+      "rights": "CC BY-SA 4.0 International; adapted question and checked key licensed CC BY-SA 4.0; https://creativecommons.org/licenses/by-sa/4.0/",
+      "rights_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "source_url": "https://activecalculus.org/multi2e/",
+      "title": "Active Calculus Multivariable",
+      "year": 2026
+    },
+    {
+      "author": "Frank Schultz (main author), Robert Hauser, University of Rostock",
+      "edition": "Author release v0.6 (2025)",
+      "id": "schultz-rostock-signals-2025-v06",
+      "reviewed": "2026-12-29",
+      "rights": "CC BY 4.0 International; translated question and independently checked key; https://creativecommons.org/licenses/by/4.0/",
+      "rights_url": "https://creativecommons.org/licenses/by/4.0/",
+      "source_url": "https://github.com/spatialaudio/signals-and-systems-exercises/tree/d2d9357c6ebe1c0b9e7cb23498f7e219bdf9c42e",
+      "title": "Continuous- and Discrete-Time Signals and Systems \u2013 A Tutorial Featuring Computational Examples",
+      "year": 2025
+    }
+  ],
+  "topics": [
+    {
+      "branch": "proofs",
+      "description": "Find and solve constant coefficient recurrences, including repeated roots and colored tilings.",
+      "id": "discrete-linear-recurrences",
+      "title": "Linear recurrence relations"
+    },
+    {
+      "branch": "proofs",
+      "description": "Exact formal power series from recurrences, shifts, interleaving and coefficient extraction.",
+      "id": "discrete-generating-functions",
+      "title": "Ordinary generating functions"
+    },
+    {
+      "branch": "proofs",
+      "description": "Prove integer divisibility and modular congruence identities.",
+      "id": "discrete-divisibility-proofs",
+      "title": "Divisibility and congruence proofs"
+    },
+    {
+      "branch": "proofs",
+      "description": "Residue classes, modular exponents and congruence solutions.",
+      "id": "discrete-modular-arithmetic",
+      "title": "Modular arithmetic and powers"
+    },
+    {
+      "branch": "proofs",
+      "description": "General integer solutions by congruences and greatest common divisors.",
+      "id": "discrete-diophantine-equations",
+      "title": "Linear Diophantine equations"
+    },
+    {
+      "branch": "calculus",
+      "description": "Exact Cartesian, cylindrical and spherical integrals and regions.",
+      "id": "calculus-triple-integrals",
+      "title": "Triple integrals and coordinate systems"
+    },
+    {
+      "branch": "calculus",
+      "description": "Mass, volume and exact first moments of three-dimensional solids.",
+      "id": "calculus-volume-centroid",
+      "title": "Solid volumes and centroids"
+    },
+    {
+      "branch": "calculus",
+      "description": "Parallelogram mapping, Jacobian and transformed ellipsoid integrals.",
+      "id": "calculus-change-variables",
+      "title": "Multiple integrals and change of variables"
+    },
+    {
+      "branch": "calculus",
+      "description": "Budget, nearest points, constrained distances and global extrema.",
+      "id": "calculus-lagrange-optimization",
+      "title": "Constrained optimization and Lagrange multipliers"
+    },
+    {
+      "branch": "engineering",
+      "description": "Causal discrete exponential/sinusoidal sequences, poles, zeros and exact regions of convergence.",
+      "id": "eng-z-transform-causal",
+      "title": "Direct Z-transform and regions of convergence"
+    },
+    {
+      "branch": "engineering",
+      "description": "Zero-state discrete systems, transfer functions, poles, zeros, impulse and step responses.",
+      "id": "eng-z-transfer-response",
+      "title": "Z-domain transfer functions and responses"
+    }
+  ]
+}

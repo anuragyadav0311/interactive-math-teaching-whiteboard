@@ -1,0 +1,1920 @@
+{
+  "active": false,
+  "counts": {
+    "authored_key_parts_confirmed": 49,
+    "reviewed_parts": 49,
+    "source_units": 24,
+    "wrong_key_controls_refused": 49
+  },
+  "records": [
+    {
+      "active": false,
+      "author_answer_raw": "171 and 341. a_n = a_{n-1} + 2a_{n-2} with a_0 = 3 and a_1 = 5 . Closed formula: a_n = \\frac{8}{3}2^n + \\frac{1}{3}(-1)^n . To find this solve the characteristic equation, x^2 - x - 2 = 0 , to get characteristic roots x = 2 and x=-1 . Then solve the system 3 \\amp = a + b 5 \\amp = 2a - b",
+      "author_key_confirmed": true,
+      "independent_certificate": "Original first six values, exact characteristic roots and independent recurrence substitution; shifted closed form fails initial values.",
+      "operation": "linear-recurrence-from-prefix",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "1e2e26b0be8f47c9862b756ba5d7265b60c47854",
+      "source_exercise_ordinal": 1,
+      "source_exercise_sha256": "d42d99054f88d474104a14fd5e2f8c21742270760598b390a0ea1ce8570a5b54",
+      "source_file_sha256": "9093748fd5096eaab343d05b3604a823b27ef5faaf6a702a36a1d83a7210c7dd",
+      "source_id": "levin-discrete-3e-2019",
+      "source_path": "source/exercises/seq-recurrence.ptx",
+      "source_permid": "maM",
+      "source_prompt": "Find the next two terms in (a_n)_{n\\ge 0} beginning 3, 5, 11, 21, 43, 85\\ldots . Then give a recursive definition for the sequence. Finally, use the characteristic root technique to find a closed formula for the sequence.",
+      "source_prompt_subpart": "Find the next two terms in (a_n)_{n\\ge 0} beginning 3, 5, 11, 21, 43, 85\\ldots . Then give a recursive definition for the sequence. Finally, use the characteristic root technique to find a closed formula for the sequence.",
+      "source_subpart": "",
+      "source_url": "https://discrete.openmathbooks.org/dmoi3.html",
+      "standalone_scope_note": "Finite prefix alone is underdetermined. Source-intended simple constant second-order recurrence must be stated as intended model, not the only possible continuation.",
+      "task": {
+        "index_starts": 0,
+        "prefix": [
+          3,
+          5,
+          11,
+          21,
+          43,
+          85
+        ],
+        "task": "find natural constant second-order recurrence and next two terms"
+      },
+      "verified_key": {
+        "closed": "(-1)**n/3 + 8*2**n/3",
+        "next": [
+          171,
+          341
+        ],
+        "recurrence": "a_n=a_(n-1)+2*a_(n-2)"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "We claim a_n = 4^n works. Plug it in: 4^n = 3(4^{n-1}) + 4(4^{n-2}) . This works - just simplify the right-hand side.",
+      "author_key_confirmed": true,
+      "independent_certificate": "Symbolic recurrence identity and independent wrong-base test.",
+      "operation": "verify-linear-recurrence",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "1e2e26b0be8f47c9862b756ba5d7265b60c47854",
+      "source_exercise_ordinal": 4,
+      "source_exercise_sha256": "e9583d6900b85251745d8ba65dad3ca33d7d6da222083f947021530e9f470a01",
+      "source_file_sha256": "9093748fd5096eaab343d05b3604a823b27ef5faaf6a702a36a1d83a7210c7dd",
+      "source_id": "levin-discrete-3e-2019",
+      "source_path": "source/exercises/seq-recurrence.ptx",
+      "source_permid": "ewn",
+      "source_prompt": "Show that 4^n is a solution to the recurrence relation a_n = 3a_{n-1} + 4a_{n-2} .",
+      "source_prompt_subpart": "Show that 4^n is a solution to the recurrence relation a_n = 3a_{n-1} + 4a_{n-2} .",
+      "source_subpart": "",
+      "source_url": "https://discrete.openmathbooks.org/dmoi3.html",
+      "task": {
+        "candidate": "4^n",
+        "recurrence": "a_n=3a_(n-1)+4a_(n-2)"
+      },
+      "verified_key": {
+        "identity": "4^n=3*4^(n-1)+4*4^(n-2)",
+        "result": "true"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "a_n = 4a_{n-1} + 5a_{n-2} .",
+      "author_key_confirmed": true,
+      "independent_certificate": "Independent exact combinatorial sum by domino count and characteristic recurrence; altered term fails.",
+      "operation": "colored-tiling-recurrence",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "1e2e26b0be8f47c9862b756ba5d7265b60c47854",
+      "source_exercise_ordinal": 10,
+      "source_exercise_sha256": "aaf784108a074b6c82543c35207c847b9bca97ee5dfd3dc2267d9e770193bfc3",
+      "source_file_sha256": "9093748fd5096eaab343d05b3604a823b27ef5faaf6a702a36a1d83a7210c7dd",
+      "source_id": "levin-discrete-3e-2019",
+      "source_path": "source/exercises/seq-recurrence.ptx",
+      "source_permid": "Pnp",
+      "source_prompt": "Let a_n be the number of 1 \\times n tile designs you can make using 1 \\times 1 squares available in 4 colors and 1 \\times 2 dominoes available in 5 colors. First, find a recurrence relation to describe the problem. Explain why the recurrence relation is correct (in the context of the problem). Write out the first 6 terms of the sequence a_1, a_2, \\ldots . Solve the recurrence relation. That is, find a closed formula for a_n .",
+      "source_prompt_subpart": "First, find a recurrence relation to describe the problem. Explain why the recurrence relation is correct (in the context of the problem).",
+      "source_subpart": "a",
+      "source_url": "https://discrete.openmathbooks.org/dmoi3.html",
+      "task": {
+        "domino_colors": 5,
+        "squares_colors": 4,
+        "task": "derive recurrence"
+      },
+      "verified_key": {
+        "initial": [
+          1,
+          4
+        ],
+        "reason": "first tile is one of 4 squares or one of 5 dominoes",
+        "recurrence": "a_n=4*a_(n-1)+5*a_(n-2)"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "4, 21, 104, 521, 2604, 13021",
+      "author_key_confirmed": true,
+      "independent_certificate": "Independent exact combinatorial sum by domino count and characteristic recurrence; altered term fails.",
+      "operation": "colored-tiling-recurrence",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "1e2e26b0be8f47c9862b756ba5d7265b60c47854",
+      "source_exercise_ordinal": 10,
+      "source_exercise_sha256": "aaf784108a074b6c82543c35207c847b9bca97ee5dfd3dc2267d9e770193bfc3",
+      "source_file_sha256": "9093748fd5096eaab343d05b3604a823b27ef5faaf6a702a36a1d83a7210c7dd",
+      "source_id": "levin-discrete-3e-2019",
+      "source_path": "source/exercises/seq-recurrence.ptx",
+      "source_permid": "Pnp",
+      "source_prompt": "Let a_n be the number of 1 \\times n tile designs you can make using 1 \\times 1 squares available in 4 colors and 1 \\times 2 dominoes available in 5 colors. First, find a recurrence relation to describe the problem. Explain why the recurrence relation is correct (in the context of the problem). Write out the first 6 terms of the sequence a_1, a_2, \\ldots . Solve the recurrence relation. That is, find a closed formula for a_n .",
+      "source_prompt_subpart": "Write out the first 6 terms of the sequence a_1, a_2, \\ldots .",
+      "source_subpart": "b",
+      "source_url": "https://discrete.openmathbooks.org/dmoi3.html",
+      "task": {
+        "domino_colors": 5,
+        "initial": [
+          1,
+          4
+        ],
+        "squares_colors": 4,
+        "task": "first six a1..a6"
+      },
+      "verified_key": {
+        "terms": [
+          4,
+          21,
+          104,
+          521,
+          2604,
+          13021
+        ]
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "a_n = \\frac{5}{6} 5^n + \\frac{1}{6}(-1)^n .",
+      "author_key_confirmed": true,
+      "independent_certificate": "Independent exact combinatorial sum by domino count and characteristic recurrence; altered term fails.",
+      "operation": "colored-tiling-recurrence",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "1e2e26b0be8f47c9862b756ba5d7265b60c47854",
+      "source_exercise_ordinal": 10,
+      "source_exercise_sha256": "aaf784108a074b6c82543c35207c847b9bca97ee5dfd3dc2267d9e770193bfc3",
+      "source_file_sha256": "9093748fd5096eaab343d05b3604a823b27ef5faaf6a702a36a1d83a7210c7dd",
+      "source_id": "levin-discrete-3e-2019",
+      "source_path": "source/exercises/seq-recurrence.ptx",
+      "source_permid": "Pnp",
+      "source_prompt": "Let a_n be the number of 1 \\times n tile designs you can make using 1 \\times 1 squares available in 4 colors and 1 \\times 2 dominoes available in 5 colors. First, find a recurrence relation to describe the problem. Explain why the recurrence relation is correct (in the context of the problem). Write out the first 6 terms of the sequence a_1, a_2, \\ldots . Solve the recurrence relation. That is, find a closed formula for a_n .",
+      "source_prompt_subpart": "Solve the recurrence relation. That is, find a closed formula for a_n .",
+      "source_subpart": "c",
+      "source_url": "https://discrete.openmathbooks.org/dmoi3.html",
+      "task": {
+        "initial": [
+          1,
+          4
+        ],
+        "recurrence": "a_n=4*a_(n-1)+5*a_(n-2)",
+        "task": "closed formula colored tilings"
+      },
+      "verified_key": {
+        "closed": "(-1)**n/6 + 5*5**n/6"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "a_n = 1 + n .",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact repeated characteristic root and general linear sequence; check target at n=9, altered example rejected.",
+      "operation": "repeated-root-recurrence",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "1e2e26b0be8f47c9862b756ba5d7265b60c47854",
+      "source_exercise_ordinal": 12,
+      "source_exercise_sha256": "dc9553dc319421feffd24de456770d72e249722062499ac3c754e5fcd41fd72b",
+      "source_file_sha256": "9093748fd5096eaab343d05b3604a823b27ef5faaf6a702a36a1d83a7210c7dd",
+      "source_id": "levin-discrete-3e-2019",
+      "source_path": "source/exercises/seq-recurrence.ptx",
+      "source_permid": "bBH",
+      "source_prompt": "Solve the recurrence relation a_n = 2a_{n-1} - a_{n-2} . What is the solution if the initial terms are a_0 = 1 and a_1 = 2 ? What do the initial terms need to be in order for a_9 = 30 ? For which x are there initial terms which make a_9 = x ?",
+      "source_prompt_subpart": "What is the solution if the initial terms are a_0 = 1 and a_1 = 2 ?",
+      "source_subpart": "a",
+      "source_url": "https://discrete.openmathbooks.org/dmoi3.html",
+      "task": {
+        "initial": [
+          1,
+          2
+        ],
+        "recurrence": "a_n=2*a_(n-1)-a_(n-2)"
+      },
+      "verified_key": {
+        "closed": "1+n"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "For example, we could have a_0 = 21 and a_1 = 22 .",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact repeated characteristic root and general linear sequence; check target at n=9, altered example rejected.",
+      "operation": "repeated-root-recurrence",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "1e2e26b0be8f47c9862b756ba5d7265b60c47854",
+      "source_exercise_ordinal": 12,
+      "source_exercise_sha256": "dc9553dc319421feffd24de456770d72e249722062499ac3c754e5fcd41fd72b",
+      "source_file_sha256": "9093748fd5096eaab343d05b3604a823b27ef5faaf6a702a36a1d83a7210c7dd",
+      "source_id": "levin-discrete-3e-2019",
+      "source_path": "source/exercises/seq-recurrence.ptx",
+      "source_permid": "bBH",
+      "source_prompt": "Solve the recurrence relation a_n = 2a_{n-1} - a_{n-2} . What is the solution if the initial terms are a_0 = 1 and a_1 = 2 ? What do the initial terms need to be in order for a_9 = 30 ? For which x are there initial terms which make a_9 = x ?",
+      "source_prompt_subpart": "What do the initial terms need to be in order for a_9 = 30 ?",
+      "source_subpart": "b",
+      "source_url": "https://discrete.openmathbooks.org/dmoi3.html",
+      "task": {
+        "recurrence": "a_n=2*a_(n-1)-a_(n-2)",
+        "target_a9": 30
+      },
+      "verified_key": {
+        "example": [
+          21,
+          22
+        ],
+        "family": "a_0=30-9*b; a_1=30-8*b"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "For every x . Take a_0 = x-9 and a_1 = x-8 .",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact repeated characteristic root and general linear sequence; check target at n=9, altered example rejected.",
+      "operation": "repeated-root-recurrence",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "1e2e26b0be8f47c9862b756ba5d7265b60c47854",
+      "source_exercise_ordinal": 12,
+      "source_exercise_sha256": "dc9553dc319421feffd24de456770d72e249722062499ac3c754e5fcd41fd72b",
+      "source_file_sha256": "9093748fd5096eaab343d05b3604a823b27ef5faaf6a702a36a1d83a7210c7dd",
+      "source_id": "levin-discrete-3e-2019",
+      "source_path": "source/exercises/seq-recurrence.ptx",
+      "source_permid": "bBH",
+      "source_prompt": "Solve the recurrence relation a_n = 2a_{n-1} - a_{n-2} . What is the solution if the initial terms are a_0 = 1 and a_1 = 2 ? What do the initial terms need to be in order for a_9 = 30 ? For which x are there initial terms which make a_9 = x ?",
+      "source_prompt_subpart": "For which x are there initial terms which make a_9 = x ?",
+      "source_subpart": "c",
+      "source_url": "https://discrete.openmathbooks.org/dmoi3.html",
+      "task": {
+        "recurrence": "a_n=2*a_(n-1)-a_(n-2)",
+        "target_a9": "x"
+      },
+      "verified_key": {
+        "example": "a_0=x-9; a_1=x-8",
+        "result": "Every real x for real initials, every integer x for integer initials."
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "\\dfrac{4}{1-x} .",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact rational generating-function identity from stated sequence law, independent polynomial denominator coefficient recurrence for 16 prefix values; coefficient corruption rejected.",
+      "operation": "sequence-generating-function",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "1e2e26b0be8f47c9862b756ba5d7265b60c47854",
+      "source_exercise_ordinal": 1,
+      "source_exercise_sha256": "d4fe11b0f7a7fc33210b7fe5c144adb19029166f6fa1411b601d4790d5262ac0",
+      "source_file_sha256": "0f6dcc6a9197bbe2f4963d5d2e063c020d395ee856eb8f0d683cb7b170420492",
+      "source_id": "levin-discrete-3e-2019",
+      "source_path": "source/exercises/addtops-genfun.ptx",
+      "source_permid": "Gtg",
+      "source_prompt": "Find the generating function for each of the following sequences by relating them back to a sequence with known generating function. 4,4,4,4,4,\\ldots . 2, 4, 6, 8, 10, \\ldots . 0,0,0,2,4,6,8,10,\\ldots . 1, 5, 25, 125, \\ldots . 1, -3, 9, -27, 81, \\ldots . 1, 0, 5, 0, 25, 0, 125, 0, \\ldots . 0, 1, 0, 0, 2, 0, 0, 3, 0, 0, 4, 0, 0, 5, \\ldots .",
+      "source_prompt_subpart": "4,4,4,4,4,\\ldots .",
+      "source_subpart": "a",
+      "source_url": "https://discrete.openmathbooks.org/dmoi3.html",
+      "task": {
+        "index_starts": 0,
+        "sequence": "4,4,4,..."
+      },
+      "verified_key": {
+        "first_16_coefficients": [
+          "4",
+          "4",
+          "4",
+          "4",
+          "4",
+          "4",
+          "4",
+          "4",
+          "4",
+          "4",
+          "4",
+          "4",
+          "4",
+          "4",
+          "4",
+          "4"
+        ],
+        "generating_function": "-4/(x - 1)"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "\\dfrac{2}{(1-x)^2} .",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact rational generating-function identity from stated sequence law, independent polynomial denominator coefficient recurrence for 16 prefix values; coefficient corruption rejected.",
+      "operation": "sequence-generating-function",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "1e2e26b0be8f47c9862b756ba5d7265b60c47854",
+      "source_exercise_ordinal": 1,
+      "source_exercise_sha256": "d4fe11b0f7a7fc33210b7fe5c144adb19029166f6fa1411b601d4790d5262ac0",
+      "source_file_sha256": "0f6dcc6a9197bbe2f4963d5d2e063c020d395ee856eb8f0d683cb7b170420492",
+      "source_id": "levin-discrete-3e-2019",
+      "source_path": "source/exercises/addtops-genfun.ptx",
+      "source_permid": "Gtg",
+      "source_prompt": "Find the generating function for each of the following sequences by relating them back to a sequence with known generating function. 4,4,4,4,4,\\ldots . 2, 4, 6, 8, 10, \\ldots . 0,0,0,2,4,6,8,10,\\ldots . 1, 5, 25, 125, \\ldots . 1, -3, 9, -27, 81, \\ldots . 1, 0, 5, 0, 25, 0, 125, 0, \\ldots . 0, 1, 0, 0, 2, 0, 0, 3, 0, 0, 4, 0, 0, 5, \\ldots .",
+      "source_prompt_subpart": "2, 4, 6, 8, 10, \\ldots .",
+      "source_subpart": "b",
+      "source_url": "https://discrete.openmathbooks.org/dmoi3.html",
+      "task": {
+        "index_starts": 0,
+        "sequence": "2,4,6,8,..."
+      },
+      "verified_key": {
+        "first_16_coefficients": [
+          "2",
+          "4",
+          "6",
+          "8",
+          "10",
+          "12",
+          "14",
+          "16",
+          "18",
+          "20",
+          "22",
+          "24",
+          "26",
+          "28",
+          "30",
+          "32"
+        ],
+        "generating_function": "2/(x - 1)**2"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "\\dfrac{2x^3}{(1-x)^2} .",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact rational generating-function identity from stated sequence law, independent polynomial denominator coefficient recurrence for 16 prefix values; coefficient corruption rejected.",
+      "operation": "sequence-generating-function",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "1e2e26b0be8f47c9862b756ba5d7265b60c47854",
+      "source_exercise_ordinal": 1,
+      "source_exercise_sha256": "d4fe11b0f7a7fc33210b7fe5c144adb19029166f6fa1411b601d4790d5262ac0",
+      "source_file_sha256": "0f6dcc6a9197bbe2f4963d5d2e063c020d395ee856eb8f0d683cb7b170420492",
+      "source_id": "levin-discrete-3e-2019",
+      "source_path": "source/exercises/addtops-genfun.ptx",
+      "source_permid": "Gtg",
+      "source_prompt": "Find the generating function for each of the following sequences by relating them back to a sequence with known generating function. 4,4,4,4,4,\\ldots . 2, 4, 6, 8, 10, \\ldots . 0,0,0,2,4,6,8,10,\\ldots . 1, 5, 25, 125, \\ldots . 1, -3, 9, -27, 81, \\ldots . 1, 0, 5, 0, 25, 0, 125, 0, \\ldots . 0, 1, 0, 0, 2, 0, 0, 3, 0, 0, 4, 0, 0, 5, \\ldots .",
+      "source_prompt_subpart": "0,0,0,2,4,6,8,10,\\ldots .",
+      "source_subpart": "c",
+      "source_url": "https://discrete.openmathbooks.org/dmoi3.html",
+      "task": {
+        "index_starts": 0,
+        "sequence": "0,0,0,2,4,6,..."
+      },
+      "verified_key": {
+        "first_16_coefficients": [
+          "0",
+          "0",
+          "0",
+          "2",
+          "4",
+          "6",
+          "8",
+          "10",
+          "12",
+          "14",
+          "16",
+          "18",
+          "20",
+          "22",
+          "24",
+          "26"
+        ],
+        "generating_function": "2*x**3/(x - 1)**2"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "\\dfrac{1}{1-5x} .",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact rational generating-function identity from stated sequence law, independent polynomial denominator coefficient recurrence for 16 prefix values; coefficient corruption rejected.",
+      "operation": "sequence-generating-function",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "1e2e26b0be8f47c9862b756ba5d7265b60c47854",
+      "source_exercise_ordinal": 1,
+      "source_exercise_sha256": "d4fe11b0f7a7fc33210b7fe5c144adb19029166f6fa1411b601d4790d5262ac0",
+      "source_file_sha256": "0f6dcc6a9197bbe2f4963d5d2e063c020d395ee856eb8f0d683cb7b170420492",
+      "source_id": "levin-discrete-3e-2019",
+      "source_path": "source/exercises/addtops-genfun.ptx",
+      "source_permid": "Gtg",
+      "source_prompt": "Find the generating function for each of the following sequences by relating them back to a sequence with known generating function. 4,4,4,4,4,\\ldots . 2, 4, 6, 8, 10, \\ldots . 0,0,0,2,4,6,8,10,\\ldots . 1, 5, 25, 125, \\ldots . 1, -3, 9, -27, 81, \\ldots . 1, 0, 5, 0, 25, 0, 125, 0, \\ldots . 0, 1, 0, 0, 2, 0, 0, 3, 0, 0, 4, 0, 0, 5, \\ldots .",
+      "source_prompt_subpart": "1, 5, 25, 125, \\ldots .",
+      "source_subpart": "d",
+      "source_url": "https://discrete.openmathbooks.org/dmoi3.html",
+      "task": {
+        "index_starts": 0,
+        "sequence": "1,5,25,125,..."
+      },
+      "verified_key": {
+        "first_16_coefficients": [
+          "1",
+          "5",
+          "25",
+          "125",
+          "625",
+          "3125",
+          "15625",
+          "78125",
+          "390625",
+          "1953125",
+          "9765625",
+          "48828125",
+          "244140625",
+          "1220703125",
+          "6103515625",
+          "30517578125"
+        ],
+        "generating_function": "-1/(5*x - 1)"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "\\dfrac{1}{1+3x} .",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact rational generating-function identity from stated sequence law, independent polynomial denominator coefficient recurrence for 16 prefix values; coefficient corruption rejected.",
+      "operation": "sequence-generating-function",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "1e2e26b0be8f47c9862b756ba5d7265b60c47854",
+      "source_exercise_ordinal": 1,
+      "source_exercise_sha256": "d4fe11b0f7a7fc33210b7fe5c144adb19029166f6fa1411b601d4790d5262ac0",
+      "source_file_sha256": "0f6dcc6a9197bbe2f4963d5d2e063c020d395ee856eb8f0d683cb7b170420492",
+      "source_id": "levin-discrete-3e-2019",
+      "source_path": "source/exercises/addtops-genfun.ptx",
+      "source_permid": "Gtg",
+      "source_prompt": "Find the generating function for each of the following sequences by relating them back to a sequence with known generating function. 4,4,4,4,4,\\ldots . 2, 4, 6, 8, 10, \\ldots . 0,0,0,2,4,6,8,10,\\ldots . 1, 5, 25, 125, \\ldots . 1, -3, 9, -27, 81, \\ldots . 1, 0, 5, 0, 25, 0, 125, 0, \\ldots . 0, 1, 0, 0, 2, 0, 0, 3, 0, 0, 4, 0, 0, 5, \\ldots .",
+      "source_prompt_subpart": "1, -3, 9, -27, 81, \\ldots .",
+      "source_subpart": "e",
+      "source_url": "https://discrete.openmathbooks.org/dmoi3.html",
+      "task": {
+        "index_starts": 0,
+        "sequence": "1,-3,9,-27,..."
+      },
+      "verified_key": {
+        "first_16_coefficients": [
+          "1",
+          "-3",
+          "9",
+          "-27",
+          "81",
+          "-243",
+          "729",
+          "-2187",
+          "6561",
+          "-19683",
+          "59049",
+          "-177147",
+          "531441",
+          "-1594323",
+          "4782969",
+          "-14348907"
+        ],
+        "generating_function": "1/(3*x + 1)"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "\\dfrac{1}{1-5x^2} .",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact rational generating-function identity from stated sequence law, independent polynomial denominator coefficient recurrence for 16 prefix values; coefficient corruption rejected.",
+      "operation": "sequence-generating-function",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "1e2e26b0be8f47c9862b756ba5d7265b60c47854",
+      "source_exercise_ordinal": 1,
+      "source_exercise_sha256": "d4fe11b0f7a7fc33210b7fe5c144adb19029166f6fa1411b601d4790d5262ac0",
+      "source_file_sha256": "0f6dcc6a9197bbe2f4963d5d2e063c020d395ee856eb8f0d683cb7b170420492",
+      "source_id": "levin-discrete-3e-2019",
+      "source_path": "source/exercises/addtops-genfun.ptx",
+      "source_permid": "Gtg",
+      "source_prompt": "Find the generating function for each of the following sequences by relating them back to a sequence with known generating function. 4,4,4,4,4,\\ldots . 2, 4, 6, 8, 10, \\ldots . 0,0,0,2,4,6,8,10,\\ldots . 1, 5, 25, 125, \\ldots . 1, -3, 9, -27, 81, \\ldots . 1, 0, 5, 0, 25, 0, 125, 0, \\ldots . 0, 1, 0, 0, 2, 0, 0, 3, 0, 0, 4, 0, 0, 5, \\ldots .",
+      "source_prompt_subpart": "1, 0, 5, 0, 25, 0, 125, 0, \\ldots .",
+      "source_subpart": "f",
+      "source_url": "https://discrete.openmathbooks.org/dmoi3.html",
+      "task": {
+        "index_starts": 0,
+        "sequence": "1,0,5,0,25,0,..."
+      },
+      "verified_key": {
+        "first_16_coefficients": [
+          "1",
+          "0",
+          "5",
+          "0",
+          "25",
+          "0",
+          "125",
+          "0",
+          "625",
+          "0",
+          "3125",
+          "0",
+          "15625",
+          "0",
+          "78125",
+          "0"
+        ],
+        "generating_function": "-1/(5*x**2 - 1)"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "\\dfrac{x}{(1-x^3)^2} .",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact rational generating-function identity from stated sequence law, independent polynomial denominator coefficient recurrence for 16 prefix values; coefficient corruption rejected.",
+      "operation": "sequence-generating-function",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "1e2e26b0be8f47c9862b756ba5d7265b60c47854",
+      "source_exercise_ordinal": 1,
+      "source_exercise_sha256": "d4fe11b0f7a7fc33210b7fe5c144adb19029166f6fa1411b601d4790d5262ac0",
+      "source_file_sha256": "0f6dcc6a9197bbe2f4963d5d2e063c020d395ee856eb8f0d683cb7b170420492",
+      "source_id": "levin-discrete-3e-2019",
+      "source_path": "source/exercises/addtops-genfun.ptx",
+      "source_permid": "Gtg",
+      "source_prompt": "Find the generating function for each of the following sequences by relating them back to a sequence with known generating function. 4,4,4,4,4,\\ldots . 2, 4, 6, 8, 10, \\ldots . 0,0,0,2,4,6,8,10,\\ldots . 1, 5, 25, 125, \\ldots . 1, -3, 9, -27, 81, \\ldots . 1, 0, 5, 0, 25, 0, 125, 0, \\ldots . 0, 1, 0, 0, 2, 0, 0, 3, 0, 0, 4, 0, 0, 5, \\ldots .",
+      "source_prompt_subpart": "0, 1, 0, 0, 2, 0, 0, 3, 0, 0, 4, 0, 0, 5, \\ldots .",
+      "source_subpart": "g",
+      "source_url": "https://discrete.openmathbooks.org/dmoi3.html",
+      "task": {
+        "index_starts": 0,
+        "sequence": "0,1,0,0,2,0,0,3,..."
+      },
+      "verified_key": {
+        "first_16_coefficients": [
+          "0",
+          "1",
+          "0",
+          "0",
+          "2",
+          "0",
+          "0",
+          "3",
+          "0",
+          "0",
+          "4",
+          "0",
+          "0",
+          "5",
+          "0",
+          "0"
+        ],
+        "generating_function": "x/((x - 1)**2*(x**2 + x + 1)**2)"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "0, 4, 4, 4, 4, 4, \\ldots .",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact rational generating-function identity from stated sequence law, independent polynomial denominator coefficient recurrence for 16 prefix values; coefficient corruption rejected.",
+      "operation": "generating-function-coefficients",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "1e2e26b0be8f47c9862b756ba5d7265b60c47854",
+      "source_exercise_ordinal": 2,
+      "source_exercise_sha256": "2cf0f5668b8d39668906d9108eaee21b1048bc8f19e882d9d9e91149d1f909d8",
+      "source_file_sha256": "0f6dcc6a9197bbe2f4963d5d2e063c020d395ee856eb8f0d683cb7b170420492",
+      "source_id": "levin-discrete-3e-2019",
+      "source_path": "source/exercises/addtops-genfun.ptx",
+      "source_permid": "mAp",
+      "source_prompt": "Find the sequence generated by the following generating functions: \\dfrac{4x}{1-x} . \\dfrac{1}{1-4x} . \\dfrac{x}{1+x} . \\dfrac{3x}{(1+x)^2} . \\dfrac{1+x+x^2}{(1-x)^2} (Hint: multiplication).",
+      "source_prompt_subpart": "\\dfrac{4x}{1-x} .",
+      "source_subpart": "a",
+      "source_url": "https://discrete.openmathbooks.org/dmoi3.html",
+      "task": {
+        "generating_function": "4*x/(1 - x)",
+        "index_starts": 0
+      },
+      "verified_key": {
+        "first_16_coefficients": [
+          "0",
+          "4",
+          "4",
+          "4",
+          "4",
+          "4",
+          "4",
+          "4",
+          "4",
+          "4",
+          "4",
+          "4",
+          "4",
+          "4",
+          "4",
+          "4"
+        ],
+        "generating_function": "-4*x/(x - 1)"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "1, 4, 16, 64, 256, \\ldots .",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact rational generating-function identity from stated sequence law, independent polynomial denominator coefficient recurrence for 16 prefix values; coefficient corruption rejected.",
+      "operation": "generating-function-coefficients",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "1e2e26b0be8f47c9862b756ba5d7265b60c47854",
+      "source_exercise_ordinal": 2,
+      "source_exercise_sha256": "2cf0f5668b8d39668906d9108eaee21b1048bc8f19e882d9d9e91149d1f909d8",
+      "source_file_sha256": "0f6dcc6a9197bbe2f4963d5d2e063c020d395ee856eb8f0d683cb7b170420492",
+      "source_id": "levin-discrete-3e-2019",
+      "source_path": "source/exercises/addtops-genfun.ptx",
+      "source_permid": "mAp",
+      "source_prompt": "Find the sequence generated by the following generating functions: \\dfrac{4x}{1-x} . \\dfrac{1}{1-4x} . \\dfrac{x}{1+x} . \\dfrac{3x}{(1+x)^2} . \\dfrac{1+x+x^2}{(1-x)^2} (Hint: multiplication).",
+      "source_prompt_subpart": "\\dfrac{1}{1-4x} .",
+      "source_subpart": "b",
+      "source_url": "https://discrete.openmathbooks.org/dmoi3.html",
+      "task": {
+        "generating_function": "1/(1 - 4*x)",
+        "index_starts": 0
+      },
+      "verified_key": {
+        "first_16_coefficients": [
+          "1",
+          "4",
+          "16",
+          "64",
+          "256",
+          "1024",
+          "4096",
+          "16384",
+          "65536",
+          "262144",
+          "1048576",
+          "4194304",
+          "16777216",
+          "67108864",
+          "268435456",
+          "1073741824"
+        ],
+        "generating_function": "-1/(4*x - 1)"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "0, 1, -1, 1, -1, 1, -1, \\ldots .",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact rational generating-function identity from stated sequence law, independent polynomial denominator coefficient recurrence for 16 prefix values; coefficient corruption rejected.",
+      "operation": "generating-function-coefficients",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "1e2e26b0be8f47c9862b756ba5d7265b60c47854",
+      "source_exercise_ordinal": 2,
+      "source_exercise_sha256": "2cf0f5668b8d39668906d9108eaee21b1048bc8f19e882d9d9e91149d1f909d8",
+      "source_file_sha256": "0f6dcc6a9197bbe2f4963d5d2e063c020d395ee856eb8f0d683cb7b170420492",
+      "source_id": "levin-discrete-3e-2019",
+      "source_path": "source/exercises/addtops-genfun.ptx",
+      "source_permid": "mAp",
+      "source_prompt": "Find the sequence generated by the following generating functions: \\dfrac{4x}{1-x} . \\dfrac{1}{1-4x} . \\dfrac{x}{1+x} . \\dfrac{3x}{(1+x)^2} . \\dfrac{1+x+x^2}{(1-x)^2} (Hint: multiplication).",
+      "source_prompt_subpart": "\\dfrac{x}{1+x} .",
+      "source_subpart": "c",
+      "source_url": "https://discrete.openmathbooks.org/dmoi3.html",
+      "task": {
+        "generating_function": "x/(x + 1)",
+        "index_starts": 0
+      },
+      "verified_key": {
+        "first_16_coefficients": [
+          "0",
+          "1",
+          "-1",
+          "1",
+          "-1",
+          "1",
+          "-1",
+          "1",
+          "-1",
+          "1",
+          "-1",
+          "1",
+          "-1",
+          "1",
+          "-1",
+          "1"
+        ],
+        "generating_function": "x/(x + 1)"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "0, 3, -6, 9, -12, 15, -18, \\ldots .",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact rational generating-function identity from stated sequence law, independent polynomial denominator coefficient recurrence for 16 prefix values; coefficient corruption rejected.",
+      "operation": "generating-function-coefficients",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "1e2e26b0be8f47c9862b756ba5d7265b60c47854",
+      "source_exercise_ordinal": 2,
+      "source_exercise_sha256": "2cf0f5668b8d39668906d9108eaee21b1048bc8f19e882d9d9e91149d1f909d8",
+      "source_file_sha256": "0f6dcc6a9197bbe2f4963d5d2e063c020d395ee856eb8f0d683cb7b170420492",
+      "source_id": "levin-discrete-3e-2019",
+      "source_path": "source/exercises/addtops-genfun.ptx",
+      "source_permid": "mAp",
+      "source_prompt": "Find the sequence generated by the following generating functions: \\dfrac{4x}{1-x} . \\dfrac{1}{1-4x} . \\dfrac{x}{1+x} . \\dfrac{3x}{(1+x)^2} . \\dfrac{1+x+x^2}{(1-x)^2} (Hint: multiplication).",
+      "source_prompt_subpart": "\\dfrac{3x}{(1+x)^2} .",
+      "source_subpart": "d",
+      "source_url": "https://discrete.openmathbooks.org/dmoi3.html",
+      "task": {
+        "generating_function": "3*x/(x + 1)**2",
+        "index_starts": 0
+      },
+      "verified_key": {
+        "first_16_coefficients": [
+          "0",
+          "3",
+          "-6",
+          "9",
+          "-12",
+          "15",
+          "-18",
+          "21",
+          "-24",
+          "27",
+          "-30",
+          "33",
+          "-36",
+          "39",
+          "-42",
+          "45"
+        ],
+        "generating_function": "3*x/(x + 1)**2"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "1, 3, 6, 9, 12, 15, \\ldots .",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact rational generating-function identity from stated sequence law, independent polynomial denominator coefficient recurrence for 16 prefix values; coefficient corruption rejected.",
+      "operation": "generating-function-coefficients",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "1e2e26b0be8f47c9862b756ba5d7265b60c47854",
+      "source_exercise_ordinal": 2,
+      "source_exercise_sha256": "2cf0f5668b8d39668906d9108eaee21b1048bc8f19e882d9d9e91149d1f909d8",
+      "source_file_sha256": "0f6dcc6a9197bbe2f4963d5d2e063c020d395ee856eb8f0d683cb7b170420492",
+      "source_id": "levin-discrete-3e-2019",
+      "source_path": "source/exercises/addtops-genfun.ptx",
+      "source_permid": "mAp",
+      "source_prompt": "Find the sequence generated by the following generating functions: \\dfrac{4x}{1-x} . \\dfrac{1}{1-4x} . \\dfrac{x}{1+x} . \\dfrac{3x}{(1+x)^2} . \\dfrac{1+x+x^2}{(1-x)^2} (Hint: multiplication).",
+      "source_prompt_subpart": "\\dfrac{1+x+x^2}{(1-x)^2} (Hint: multiplication).",
+      "source_subpart": "e",
+      "source_url": "https://discrete.openmathbooks.org/dmoi3.html",
+      "task": {
+        "generating_function": "(x**2 + x + 1)/(1 - x)**2",
+        "index_starts": 0
+      },
+      "verified_key": {
+        "first_16_coefficients": [
+          "1",
+          "3",
+          "6",
+          "9",
+          "12",
+          "15",
+          "18",
+          "21",
+          "24",
+          "27",
+          "30",
+          "33",
+          "36",
+          "39",
+          "42",
+          "45"
+        ],
+        "generating_function": "(x**2 + x + 1)/(x - 1)**2"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "Call the generating function A . Compute A - xA = 4 + x + 2x^2 + 3x^3 + 4x^4 + \\cdots . Thus A - xA = 4 + \\dfrac{x}{(1-x)^2} . Solving for A gives \\d\\frac{4}{1-x} + \\frac{x}{(1-x)^3} .",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact rational generating-function identity from stated sequence law, independent polynomial denominator coefficient recurrence for 16 prefix values; coefficient corruption rejected.",
+      "operation": "sequence-generating-function",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "1e2e26b0be8f47c9862b756ba5d7265b60c47854",
+      "source_exercise_ordinal": 4,
+      "source_exercise_sha256": "e749a8615229490f4821dfa2018c57d29ce31cdc70d3b6688c68c1b9f0eb9117",
+      "source_file_sha256": "0f6dcc6a9197bbe2f4963d5d2e063c020d395ee856eb8f0d683cb7b170420492",
+      "source_id": "levin-discrete-3e-2019",
+      "source_path": "source/exercises/addtops-genfun.ptx",
+      "source_permid": "yOH",
+      "source_prompt": "Use differencing to find the generating function for 4, 5, 7, 10, 14, 19, 25, \\ldots .",
+      "source_prompt_subpart": "Use differencing to find the generating function for 4, 5, 7, 10, 14, 19, 25, \\ldots .",
+      "source_subpart": "",
+      "source_url": "https://discrete.openmathbooks.org/dmoi3.html",
+      "task": {
+        "method": "differencing",
+        "sequence": "4,5,7,10,14,19,25,..."
+      },
+      "verified_key": {
+        "first_16_coefficients": [
+          "4",
+          "5",
+          "7",
+          "10",
+          "14",
+          "19",
+          "25",
+          "32",
+          "40",
+          "49",
+          "59",
+          "70",
+          "82",
+          "95",
+          "109",
+          "124"
+        ],
+        "generating_function": "-(4*x**2 - 7*x + 4)/(x - 1)**3"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "\\dfrac{1+2x}{1-3x + x^2} .",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact rational generating-function identity from stated sequence law, independent polynomial denominator coefficient recurrence for 16 prefix values; coefficient corruption rejected.",
+      "operation": "sequence-generating-function",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "1e2e26b0be8f47c9862b756ba5d7265b60c47854",
+      "source_exercise_ordinal": 5,
+      "source_exercise_sha256": "402f440b9f0fe1690bc3ed9e03bcbd90dea36b9921ded33ac2abd9f92ad71256",
+      "source_file_sha256": "0f6dcc6a9197bbe2f4963d5d2e063c020d395ee856eb8f0d683cb7b170420492",
+      "source_id": "levin-discrete-3e-2019",
+      "source_path": "source/exercises/addtops-genfun.ptx",
+      "source_permid": "eVQ",
+      "source_prompt": "Find a generating function for the sequence with recurrence relation a_n = 3a_{n-1} - a_{n-2} with initial terms a_0 = 1 and a_1 = 5 .",
+      "source_prompt_subpart": "Find a generating function for the sequence with recurrence relation a_n = 3a_{n-1} - a_{n-2} with initial terms a_0 = 1 and a_1 = 5 .",
+      "source_subpart": "",
+      "source_url": "https://discrete.openmathbooks.org/dmoi3.html",
+      "task": {
+        "initial": [
+          1,
+          5
+        ],
+        "recurrence": "a_n=3*a_(n-1)-a_(n-2)"
+      },
+      "verified_key": {
+        "first_16_coefficients": [
+          "1",
+          "5",
+          "14",
+          "37",
+          "97",
+          "254",
+          "665",
+          "1741",
+          "4558",
+          "11933",
+          "31241",
+          "81790",
+          "214129",
+          "560597",
+          "1467662",
+          "3842389"
+        ],
+        "generating_function": "(2*x + 1)/(x**2 - 3*x + 1)"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "Compute A - xA - x^2A and the solve for A . The generating function will be \\dfrac{x}{1-x-x^2} .",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact rational generating-function identity from stated sequence law, independent polynomial denominator coefficient recurrence for 16 prefix values; coefficient corruption rejected.",
+      "operation": "sequence-generating-function",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "1e2e26b0be8f47c9862b756ba5d7265b60c47854",
+      "source_exercise_ordinal": 6,
+      "source_exercise_sha256": "65fb43926f4b39c0e2af18264608d56a01341e7892e797999b9caeac8349f2ca",
+      "source_file_sha256": "0f6dcc6a9197bbe2f4963d5d2e063c020d395ee856eb8f0d683cb7b170420492",
+      "source_id": "levin-discrete-3e-2019",
+      "source_path": "source/exercises/addtops-genfun.ptx",
+      "source_permid": "LcZ",
+      "source_prompt": "Use the recurrence relation for the Fibonacci numbers to find the generating function for the Fibonacci sequence.",
+      "source_prompt_subpart": "Use the recurrence relation for the Fibonacci numbers to find the generating function for the Fibonacci sequence.",
+      "source_subpart": "",
+      "source_url": "https://discrete.openmathbooks.org/dmoi3.html",
+      "task": {
+        "method": "recurrence",
+        "sequence": "Fibonacci F0=0,F1=1"
+      },
+      "verified_key": {
+        "first_16_coefficients": [
+          "0",
+          "1",
+          "1",
+          "2",
+          "3",
+          "5",
+          "8",
+          "13",
+          "21",
+          "34",
+          "55",
+          "89",
+          "144",
+          "233",
+          "377",
+          "610"
+        ],
+        "generating_function": "-x/(x**2 + x - 1)"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "\\dfrac{x}{(1-x)(1-x-x^2)} .",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact rational generating-function identity from stated sequence law, independent polynomial denominator coefficient recurrence for 16 prefix values; coefficient corruption rejected.",
+      "operation": "sequence-generating-function",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "1e2e26b0be8f47c9862b756ba5d7265b60c47854",
+      "source_exercise_ordinal": 7,
+      "source_exercise_sha256": "70a1f136ecc97618b07c79c88293cdbf740c3cb4b13fe8115b7c6b555a99d212",
+      "source_file_sha256": "0f6dcc6a9197bbe2f4963d5d2e063c020d395ee856eb8f0d683cb7b170420492",
+      "source_id": "levin-discrete-3e-2019",
+      "source_path": "source/exercises/addtops-genfun.ptx",
+      "source_permid": "rki",
+      "source_prompt": "Use multiplication to find the generating function for the sequence of partial sums of Fibonacci numbers, S_0, S_1, S_2, \\ldots where S_0 = F_0 , S_1 = F_0 + F_1 , S_2 = F_0 + F_1 + F_2 , S_3 = F_0 + F_1 + F_2 + F_3 and so on.",
+      "source_prompt_subpart": "Use multiplication to find the generating function for the sequence of partial sums of Fibonacci numbers, S_0, S_1, S_2, \\ldots where S_0 = F_0 , S_1 = F_0 + F_1 , S_2 = F_0 + F_1 + F_2 , S_3 = F_0 + F_1 + F_2 + F_3 and so on.",
+      "source_subpart": "",
+      "source_url": "https://discrete.openmathbooks.org/dmoi3.html",
+      "task": {
+        "Fibonacci_initial": [
+          0,
+          1
+        ],
+        "sequence": "partial sums S_n=sum_(k=0)^n F_k"
+      },
+      "verified_key": {
+        "first_16_coefficients": [
+          "0",
+          "1",
+          "2",
+          "4",
+          "7",
+          "12",
+          "20",
+          "33",
+          "54",
+          "88",
+          "143",
+          "232",
+          "376",
+          "609",
+          "986",
+          "1596"
+        ],
+        "generating_function": "x/((x - 1)*(x**2 + x - 1))"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "\\dfrac{2}{1-5x} + \\dfrac{7}{1+3x} .",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact rational generating-function identity from stated sequence law, independent polynomial denominator coefficient recurrence for 16 prefix values; coefficient corruption rejected.",
+      "operation": "sequence-generating-function",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "1e2e26b0be8f47c9862b756ba5d7265b60c47854",
+      "source_exercise_ordinal": 8,
+      "source_exercise_sha256": "1c9817456822be6c61de845cf8d47b3f1570ef2face0eb5ddd852a6a13efa091",
+      "source_file_sha256": "0f6dcc6a9197bbe2f4963d5d2e063c020d395ee856eb8f0d683cb7b170420492",
+      "source_id": "levin-discrete-3e-2019",
+      "source_path": "source/exercises/addtops-genfun.ptx",
+      "source_permid": "Xrr",
+      "source_prompt": "Find the generating function for the sequence with closed formula a_n = 2(5^n) + 7(-3)^n .",
+      "source_prompt_subpart": "Find the generating function for the sequence with closed formula a_n = 2(5^n) + 7(-3)^n .",
+      "source_subpart": "",
+      "source_url": "https://discrete.openmathbooks.org/dmoi3.html",
+      "task": {
+        "closed_formula": "2*5^n+7*(-3)^n"
+      },
+      "verified_key": {
+        "first_16_coefficients": [
+          "9",
+          "-11",
+          "113",
+          "61",
+          "1817",
+          "4549",
+          "36353",
+          "140941",
+          "827177",
+          "3768469",
+          "19944593",
+          "96416221",
+          "492001337",
+          "2430245989",
+          "12240512033",
+          "60934713901"
+        ],
+        "generating_function": "(29*x - 9)/((3*x + 1)*(5*x - 1))"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "a_n = 3\\cdot 4^{n-1} + 1 .",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact rational generating-function identity from stated sequence law, independent polynomial denominator coefficient recurrence for 16 prefix values; coefficient corruption rejected.",
+      "operation": "generating-function-coefficients",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "1e2e26b0be8f47c9862b756ba5d7265b60c47854",
+      "source_exercise_ordinal": 9,
+      "source_exercise_sha256": "de57ec2cbe0f9ec0f638cb574840356da20651df3de4d17660fcec9688f070ac",
+      "source_file_sha256": "0f6dcc6a9197bbe2f4963d5d2e063c020d395ee856eb8f0d683cb7b170420492",
+      "source_id": "levin-discrete-3e-2019",
+      "source_path": "source/exercises/addtops-genfun.ptx",
+      "source_permid": "DyA",
+      "source_prompt": "Find a closed formula for the n th term of the sequence with generating function \\dfrac{3x}{1-4x} + \\dfrac{1}{1-x} .",
+      "source_prompt_subpart": "Find a closed formula for the n th term of the sequence with generating function \\dfrac{3x}{1-4x} + \\dfrac{1}{1-x} .",
+      "source_subpart": "",
+      "source_url": "https://discrete.openmathbooks.org/dmoi3.html",
+      "standalone_scope_note": "The supplied answer formula is valid for n>=1; use a0=1, the exact constant coefficient. Do not apply the n>=1 formula at n=0.",
+      "task": {
+        "generating_function": "3*x/(1-4*x)+1/(1-x)",
+        "index_starts": 0
+      },
+      "verified_key": {
+        "first_16_coefficients": [
+          "1",
+          "4",
+          "13",
+          "49",
+          "193",
+          "769",
+          "3073",
+          "12289",
+          "49153",
+          "196609",
+          "786433",
+          "3145729",
+          "12582913",
+          "50331649",
+          "201326593",
+          "805306369"
+        ],
+        "generating_function": "-(3*x**2 + x - 1)/((x - 1)*(4*x - 1))"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "\\frac{1}{(1-x^2)^2} .",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact rational generating-function identity from stated sequence law, independent polynomial denominator coefficient recurrence for 16 prefix values; coefficient corruption rejected.",
+      "operation": "sequence-generating-function",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "1e2e26b0be8f47c9862b756ba5d7265b60c47854",
+      "source_exercise_ordinal": 12,
+      "source_exercise_sha256": "5b3e931e2f4d428c24d72c5555bb8898d9f66a4702f4d033c58c4ee943145a96",
+      "source_file_sha256": "0f6dcc6a9197bbe2f4963d5d2e063c020d395ee856eb8f0d683cb7b170420492",
+      "source_id": "levin-discrete-3e-2019",
+      "source_path": "source/exercises/addtops-genfun.ptx",
+      "source_permid": "cbk",
+      "source_prompt": "Starting with the generating function for 1,2,3,4, \\ldots , find a generating function for each of the following sequences. 1, 0, 2, 0, 3, 0, 4,\\ldots . 1, -2, 3, -4, 5, -6, \\ldots . 0, 3, 6, 9, 12, 15, 18, \\ldots . 0, 3, 9, 18, 30, 45, 63,\\ldots . (Hint: relate this sequence to the previous one.)",
+      "source_prompt_subpart": "1, 0, 2, 0, 3, 0, 4,\\ldots .",
+      "source_subpart": "a",
+      "source_url": "https://discrete.openmathbooks.org/dmoi3.html",
+      "task": {
+        "sequence": "1,0,2,0,3,0,...",
+        "starting_gf": "1/(1-x)^2"
+      },
+      "verified_key": {
+        "first_16_coefficients": [
+          "1",
+          "0",
+          "2",
+          "0",
+          "3",
+          "0",
+          "4",
+          "0",
+          "5",
+          "0",
+          "6",
+          "0",
+          "7",
+          "0",
+          "8",
+          "0"
+        ],
+        "generating_function": "1/((x - 1)**2*(x + 1)**2)"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "\\frac{1}{(1+x)^2} .",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact rational generating-function identity from stated sequence law, independent polynomial denominator coefficient recurrence for 16 prefix values; coefficient corruption rejected.",
+      "operation": "sequence-generating-function",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "1e2e26b0be8f47c9862b756ba5d7265b60c47854",
+      "source_exercise_ordinal": 12,
+      "source_exercise_sha256": "5b3e931e2f4d428c24d72c5555bb8898d9f66a4702f4d033c58c4ee943145a96",
+      "source_file_sha256": "0f6dcc6a9197bbe2f4963d5d2e063c020d395ee856eb8f0d683cb7b170420492",
+      "source_id": "levin-discrete-3e-2019",
+      "source_path": "source/exercises/addtops-genfun.ptx",
+      "source_permid": "cbk",
+      "source_prompt": "Starting with the generating function for 1,2,3,4, \\ldots , find a generating function for each of the following sequences. 1, 0, 2, 0, 3, 0, 4,\\ldots . 1, -2, 3, -4, 5, -6, \\ldots . 0, 3, 6, 9, 12, 15, 18, \\ldots . 0, 3, 9, 18, 30, 45, 63,\\ldots . (Hint: relate this sequence to the previous one.)",
+      "source_prompt_subpart": "1, -2, 3, -4, 5, -6, \\ldots .",
+      "source_subpart": "b",
+      "source_url": "https://discrete.openmathbooks.org/dmoi3.html",
+      "task": {
+        "sequence": "1,-2,3,-4,5,...",
+        "starting_gf": "1/(1-x)^2"
+      },
+      "verified_key": {
+        "first_16_coefficients": [
+          "1",
+          "-2",
+          "3",
+          "-4",
+          "5",
+          "-6",
+          "7",
+          "-8",
+          "9",
+          "-10",
+          "11",
+          "-12",
+          "13",
+          "-14",
+          "15",
+          "-16"
+        ],
+        "generating_function": "(x + 1)**(-2)"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "\\frac{3x}{(1-x)^2} .",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact rational generating-function identity from stated sequence law, independent polynomial denominator coefficient recurrence for 16 prefix values; coefficient corruption rejected.",
+      "operation": "sequence-generating-function",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "1e2e26b0be8f47c9862b756ba5d7265b60c47854",
+      "source_exercise_ordinal": 12,
+      "source_exercise_sha256": "5b3e931e2f4d428c24d72c5555bb8898d9f66a4702f4d033c58c4ee943145a96",
+      "source_file_sha256": "0f6dcc6a9197bbe2f4963d5d2e063c020d395ee856eb8f0d683cb7b170420492",
+      "source_id": "levin-discrete-3e-2019",
+      "source_path": "source/exercises/addtops-genfun.ptx",
+      "source_permid": "cbk",
+      "source_prompt": "Starting with the generating function for 1,2,3,4, \\ldots , find a generating function for each of the following sequences. 1, 0, 2, 0, 3, 0, 4,\\ldots . 1, -2, 3, -4, 5, -6, \\ldots . 0, 3, 6, 9, 12, 15, 18, \\ldots . 0, 3, 9, 18, 30, 45, 63,\\ldots . (Hint: relate this sequence to the previous one.)",
+      "source_prompt_subpart": "0, 3, 6, 9, 12, 15, 18, \\ldots .",
+      "source_subpart": "c",
+      "source_url": "https://discrete.openmathbooks.org/dmoi3.html",
+      "task": {
+        "sequence": "0,3,6,9,...",
+        "starting_gf": "1/(1-x)^2"
+      },
+      "verified_key": {
+        "first_16_coefficients": [
+          "0",
+          "3",
+          "6",
+          "9",
+          "12",
+          "15",
+          "18",
+          "21",
+          "24",
+          "27",
+          "30",
+          "33",
+          "36",
+          "39",
+          "42",
+          "45"
+        ],
+        "generating_function": "3*x/(x - 1)**2"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "\\frac{3x}{(1-x)^3} . (partial sums).",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact rational generating-function identity from stated sequence law, independent polynomial denominator coefficient recurrence for 16 prefix values; coefficient corruption rejected.",
+      "operation": "sequence-generating-function",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "1e2e26b0be8f47c9862b756ba5d7265b60c47854",
+      "source_exercise_ordinal": 12,
+      "source_exercise_sha256": "5b3e931e2f4d428c24d72c5555bb8898d9f66a4702f4d033c58c4ee943145a96",
+      "source_file_sha256": "0f6dcc6a9197bbe2f4963d5d2e063c020d395ee856eb8f0d683cb7b170420492",
+      "source_id": "levin-discrete-3e-2019",
+      "source_path": "source/exercises/addtops-genfun.ptx",
+      "source_permid": "cbk",
+      "source_prompt": "Starting with the generating function for 1,2,3,4, \\ldots , find a generating function for each of the following sequences. 1, 0, 2, 0, 3, 0, 4,\\ldots . 1, -2, 3, -4, 5, -6, \\ldots . 0, 3, 6, 9, 12, 15, 18, \\ldots . 0, 3, 9, 18, 30, 45, 63,\\ldots . (Hint: relate this sequence to the previous one.)",
+      "source_prompt_subpart": "0, 3, 9, 18, 30, 45, 63,\\ldots . (Hint: relate this sequence to the previous one.)",
+      "source_subpart": "d",
+      "source_url": "https://discrete.openmathbooks.org/dmoi3.html",
+      "task": {
+        "sequence": "0,3,9,18,30,...",
+        "starting_gf": "1/(1-x)^2"
+      },
+      "verified_key": {
+        "first_16_coefficients": [
+          "0",
+          "3",
+          "9",
+          "18",
+          "30",
+          "45",
+          "63",
+          "84",
+          "108",
+          "135",
+          "165",
+          "198",
+          "234",
+          "273",
+          "315",
+          "360"
+        ],
+        "generating_function": "-3*x/(x - 1)**3"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "0,0,1,1,2,3,5,8, \\ldots .",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact rational generating-function identity from stated sequence law, independent polynomial denominator coefficient recurrence for 16 prefix values; coefficient corruption rejected.",
+      "operation": "generating-function-coefficients",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "1e2e26b0be8f47c9862b756ba5d7265b60c47854",
+      "source_exercise_ordinal": 13,
+      "source_exercise_sha256": "911ac4037ef4809380024402a4ec375b3e57cef597c81ef08fb2009b151b5fdb",
+      "source_file_sha256": "0f6dcc6a9197bbe2f4963d5d2e063c020d395ee856eb8f0d683cb7b170420492",
+      "source_id": "levin-discrete-3e-2019",
+      "source_path": "source/exercises/addtops-genfun.ptx",
+      "source_permid": "Iit",
+      "source_prompt": "You may assume that 1, 1, 2, 3, 5, 8,\\ldots has generating function \\dfrac{1}{1-x-x^2} (because it does). Use this fact to find the sequence generated by each of the following generating functions. \\frac{x^2}{1-x-x^2} . \\frac{1}{1-x^2-x^4} . \\frac{1}{1-3x-9x^2} . \\frac{1}{(1-x-x^2)(1-x)} .",
+      "source_prompt_subpart": "\\frac{x^2}{1-x-x^2} .",
+      "source_subpart": "a",
+      "source_url": "https://discrete.openmathbooks.org/dmoi3.html",
+      "task": {
+        "generating_function": "x**2/(-x**2 - x + 1)",
+        "given": "1,1,2,3,... ordinary generating function 1/(1-x-x^2)"
+      },
+      "verified_key": {
+        "first_16_coefficients": [
+          "0",
+          "0",
+          "1",
+          "1",
+          "2",
+          "3",
+          "5",
+          "8",
+          "13",
+          "21",
+          "34",
+          "55",
+          "89",
+          "144",
+          "233",
+          "377"
+        ],
+        "generating_function": "-x**2/(x**2 + x - 1)"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "1, 0, 1, 0, 2, 0, 3, 0, 5, 0, 8, 0, \\ldots .",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact rational generating-function identity from stated sequence law, independent polynomial denominator coefficient recurrence for 16 prefix values; coefficient corruption rejected.",
+      "operation": "generating-function-coefficients",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "1e2e26b0be8f47c9862b756ba5d7265b60c47854",
+      "source_exercise_ordinal": 13,
+      "source_exercise_sha256": "911ac4037ef4809380024402a4ec375b3e57cef597c81ef08fb2009b151b5fdb",
+      "source_file_sha256": "0f6dcc6a9197bbe2f4963d5d2e063c020d395ee856eb8f0d683cb7b170420492",
+      "source_id": "levin-discrete-3e-2019",
+      "source_path": "source/exercises/addtops-genfun.ptx",
+      "source_permid": "Iit",
+      "source_prompt": "You may assume that 1, 1, 2, 3, 5, 8,\\ldots has generating function \\dfrac{1}{1-x-x^2} (because it does). Use this fact to find the sequence generated by each of the following generating functions. \\frac{x^2}{1-x-x^2} . \\frac{1}{1-x^2-x^4} . \\frac{1}{1-3x-9x^2} . \\frac{1}{(1-x-x^2)(1-x)} .",
+      "source_prompt_subpart": "\\frac{1}{1-x^2-x^4} .",
+      "source_subpart": "b",
+      "source_url": "https://discrete.openmathbooks.org/dmoi3.html",
+      "task": {
+        "generating_function": "1/(-x**4 - x**2 + 1)",
+        "given": "1,1,2,3,... ordinary generating function 1/(1-x-x^2)"
+      },
+      "verified_key": {
+        "first_16_coefficients": [
+          "1",
+          "0",
+          "1",
+          "0",
+          "2",
+          "0",
+          "3",
+          "0",
+          "5",
+          "0",
+          "8",
+          "0",
+          "13",
+          "0",
+          "21",
+          "0"
+        ],
+        "generating_function": "-1/(x**4 + x**2 - 1)"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "1, 3, 18, 81, 405, \\ldots .",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact rational generating-function identity from stated sequence law, independent polynomial denominator coefficient recurrence for 16 prefix values; coefficient corruption rejected.",
+      "operation": "generating-function-coefficients",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "1e2e26b0be8f47c9862b756ba5d7265b60c47854",
+      "source_exercise_ordinal": 13,
+      "source_exercise_sha256": "911ac4037ef4809380024402a4ec375b3e57cef597c81ef08fb2009b151b5fdb",
+      "source_file_sha256": "0f6dcc6a9197bbe2f4963d5d2e063c020d395ee856eb8f0d683cb7b170420492",
+      "source_id": "levin-discrete-3e-2019",
+      "source_path": "source/exercises/addtops-genfun.ptx",
+      "source_permid": "Iit",
+      "source_prompt": "You may assume that 1, 1, 2, 3, 5, 8,\\ldots has generating function \\dfrac{1}{1-x-x^2} (because it does). Use this fact to find the sequence generated by each of the following generating functions. \\frac{x^2}{1-x-x^2} . \\frac{1}{1-x^2-x^4} . \\frac{1}{1-3x-9x^2} . \\frac{1}{(1-x-x^2)(1-x)} .",
+      "source_prompt_subpart": "\\frac{1}{1-3x-9x^2} .",
+      "source_subpart": "c",
+      "source_url": "https://discrete.openmathbooks.org/dmoi3.html",
+      "task": {
+        "generating_function": "1/(-9*x**2 - 3*x + 1)",
+        "given": "1,1,2,3,... ordinary generating function 1/(1-x-x^2)"
+      },
+      "verified_key": {
+        "first_16_coefficients": [
+          "1",
+          "3",
+          "18",
+          "81",
+          "405",
+          "1944",
+          "9477",
+          "45927",
+          "223074",
+          "1082565",
+          "5255361",
+          "25509168",
+          "123825753",
+          "601059771",
+          "2917611090",
+          "14162371209"
+        ],
+        "generating_function": "-1/(9*x**2 + 3*x - 1)"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "1, 2, 4, 7, 12, 20, \\ldots .",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact rational generating-function identity from stated sequence law, independent polynomial denominator coefficient recurrence for 16 prefix values; coefficient corruption rejected.",
+      "operation": "generating-function-coefficients",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "1e2e26b0be8f47c9862b756ba5d7265b60c47854",
+      "source_exercise_ordinal": 13,
+      "source_exercise_sha256": "911ac4037ef4809380024402a4ec375b3e57cef597c81ef08fb2009b151b5fdb",
+      "source_file_sha256": "0f6dcc6a9197bbe2f4963d5d2e063c020d395ee856eb8f0d683cb7b170420492",
+      "source_id": "levin-discrete-3e-2019",
+      "source_path": "source/exercises/addtops-genfun.ptx",
+      "source_permid": "Iit",
+      "source_prompt": "You may assume that 1, 1, 2, 3, 5, 8,\\ldots has generating function \\dfrac{1}{1-x-x^2} (because it does). Use this fact to find the sequence generated by each of the following generating functions. \\frac{x^2}{1-x-x^2} . \\frac{1}{1-x^2-x^4} . \\frac{1}{1-3x-9x^2} . \\frac{1}{(1-x-x^2)(1-x)} .",
+      "source_prompt_subpart": "\\frac{1}{(1-x-x^2)(1-x)} .",
+      "source_subpart": "d",
+      "source_url": "https://discrete.openmathbooks.org/dmoi3.html",
+      "task": {
+        "generating_function": "1/((1 - x)*(-x**2 - x + 1))",
+        "given": "1,1,2,3,... ordinary generating function 1/(1-x-x^2)"
+      },
+      "verified_key": {
+        "first_16_coefficients": [
+          "1",
+          "2",
+          "4",
+          "7",
+          "12",
+          "20",
+          "33",
+          "54",
+          "88",
+          "143",
+          "232",
+          "376",
+          "609",
+          "986",
+          "1596",
+          "2583"
+        ],
+        "generating_function": "1/((x - 1)*(x**2 + x - 1))"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "\\frac{x^3}{(1-x)^2} + \\frac{1}{1-x} .",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact rational generating-function identity from stated sequence law, independent polynomial denominator coefficient recurrence for 16 prefix values; coefficient corruption rejected.",
+      "operation": "sequence-generating-function",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "1e2e26b0be8f47c9862b756ba5d7265b60c47854",
+      "source_exercise_ordinal": 15,
+      "source_exercise_sha256": "a00b676d0fbf05b40aab88903779370679d59d170418937f895b2195bb5235ea",
+      "source_file_sha256": "0f6dcc6a9197bbe2f4963d5d2e063c020d395ee856eb8f0d683cb7b170420492",
+      "source_id": "levin-discrete-3e-2019",
+      "source_path": "source/exercises/addtops-genfun.ptx",
+      "source_permid": "UwL",
+      "source_prompt": "Find the generating function for the sequence 1, 1, 1, 2, 3, 4, 5, 6, \\ldots .",
+      "source_prompt_subpart": "Find the generating function for the sequence 1, 1, 1, 2, 3, 4, 5, 6, \\ldots .",
+      "source_subpart": "",
+      "source_url": "https://discrete.openmathbooks.org/dmoi3.html",
+      "task": {
+        "sequence": "1,1,1,2,3,4,5,..."
+      },
+      "verified_key": {
+        "first_16_coefficients": [
+          "1",
+          "1",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14"
+        ],
+        "generating_function": "(x**3 - x + 1)/(x - 1)**2"
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "Suppose a \\mid b . Then b is a multiple of a , or in other words, b = ak for some k . But then bc = akc , and since kc is an integer, this says bc is a multiple of a . In other words, a \\mid bc .",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact integer factorization proof; altered cofactor does not give the original product for nonzero a.",
+      "operation": "divisibility-product-proof",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "1e2e26b0be8f47c9862b756ba5d7265b60c47854",
+      "source_exercise_ordinal": 1,
+      "source_exercise_sha256": "457c7b04da783eeeae9bd5d04e624fb632a54c2e9546dcd5725e46161db9635b",
+      "source_file_sha256": "a1b0b21738a793d9ee1017df49628eb0f3a0f750e14659f1b38fbc955dd099be",
+      "source_id": "levin-discrete-3e-2019",
+      "source_path": "source/exercises/addtops-numbth.ptx",
+      "source_permid": "OVU",
+      "source_prompt": "Suppose a , b , and c are integers. Prove that if a \\mid b , then a \\mid bc .",
+      "source_prompt_subpart": "Suppose a , b , and c are integers. Prove that if a \\mid b , then a \\mid bc .",
+      "source_subpart": "",
+      "source_url": "https://discrete.openmathbooks.org/dmoi3.html",
+      "task": {
+        "integers": "a,b,c",
+        "premise": "a divides b"
+      },
+      "verified_key": {
+        "proof": "b=a*k for integer k. Then b*c=a*(k*c), so a divides b*c."
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "\\{\\ldots, -8, -4, 0, 4, 8, 12, \\ldots\\} , \\{\\ldots, -7, -3, 1, 5, 9, 13, \\ldots\\} , \\{\\ldots, -6, -2, 2, 6, 10, 14, \\ldots\\} , and \\{\\ldots, -5, -1, 3, 7, 11, 15, \\ldots\\} .",
+      "author_key_confirmed": true,
+      "independent_certificate": "Division algorithm gives every integer a unique remainder in 0..3; independent negative/positive enumeration.",
+      "operation": "residue-classes",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "1e2e26b0be8f47c9862b756ba5d7265b60c47854",
+      "source_exercise_ordinal": 3,
+      "source_exercise_sha256": "2160d3a1b13038abba9adc7bf7c9ed02849feb908f7f2d4ef864788523651fac",
+      "source_file_sha256": "a1b0b21738a793d9ee1017df49628eb0f3a0f750e14659f1b38fbc955dd099be",
+      "source_id": "levin-discrete-3e-2019",
+      "source_path": "source/exercises/addtops-numbth.ptx",
+      "source_permid": "bkm",
+      "source_prompt": "Write out the remainder classes for n = 4 .",
+      "source_prompt_subpart": "Write out the remainder classes for n = 4 .",
+      "source_subpart": "",
+      "source_url": "https://discrete.openmathbooks.org/dmoi3.html",
+      "task": {
+        "modulus": 4
+      },
+      "verified_key": {
+        "classes": [
+          "4*k+r for k integer, r=0",
+          "4*k+r for k integer, r=1",
+          "4*k+r for k integer, r=2",
+          "4*k+r for k integer, r=3"
+        ]
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "Assume a \\equiv b \\pmod n and c \\equiv d \\pmod n . This means a = b + kn and c = d + jn for some integers k and j . Consider a-c . We have: a-c = b+kn - (d+jn) = b-d + (k-j)n . In other words, a-c is b-d more than some multiple of n , so a-c \\equiv b-d \\pmod n .",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact integer subtraction identity. Changed remainder by 1 fails for modulus greater than 1.",
+      "operation": "congruence-subtraction-proof",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "1e2e26b0be8f47c9862b756ba5d7265b60c47854",
+      "source_exercise_ordinal": 5,
+      "source_exercise_sha256": "40a50b9d3d54edafd2812e828702600abc6b3c6e799dc6ae7af3069a311c8204",
+      "source_file_sha256": "a1b0b21738a793d9ee1017df49628eb0f3a0f750e14659f1b38fbc955dd099be",
+      "source_id": "levin-discrete-3e-2019",
+      "source_path": "source/exercises/addtops-numbth.ptx",
+      "source_permid": "nyE",
+      "source_prompt": "Let a , b , c , and n be integers. Prove that if a \\equiv b \\pmod{n} and c \\equiv d \\pmod{n} , then a-c \\equiv b-d \\pmod{n} .",
+      "source_prompt_subpart": "Let a , b , c , and n be integers. Prove that if a \\equiv b \\pmod{n} and c \\equiv d \\pmod{n} , then a-c \\equiv b-d \\pmod{n} .",
+      "source_subpart": "",
+      "source_url": "https://discrete.openmathbooks.org/dmoi3.html",
+      "standalone_scope_note": "The source accidentally omits d from the initial list of integer variables; standalone adaptation explicitly defines all four and positive modulus.",
+      "task": {
+        "integers": "a,b,c,d",
+        "modulus": "n positive",
+        "premise": "a=b mod n and c=d mod n"
+      },
+      "verified_key": {
+        "proof": "a=b+k*n and c=d+j*n; hence a-c=b-d+(k-j)*n."
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "3^{456} \\equiv 1^{456} = 1 \\pmod 2 .",
+      "author_key_confirmed": true,
+      "independent_certificate": "Modular repeated multiplication and independent fast modular exponentiation; altered residue rejected.",
+      "operation": "modular-exponent-remainder",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "1e2e26b0be8f47c9862b756ba5d7265b60c47854",
+      "source_exercise_ordinal": 6,
+      "source_exercise_sha256": "559e66a28286409ceb4bdd05a60e9dfc853b2f7443126d51ccb60a9060cd6e23",
+      "source_file_sha256": "a1b0b21738a793d9ee1017df49628eb0f3a0f750e14659f1b38fbc955dd099be",
+      "source_id": "levin-discrete-3e-2019",
+      "source_path": "source/exercises/addtops-numbth.ptx",
+      "source_permid": "TFN",
+      "source_prompt": "Find the remainder of 3^{456} when divided by 2. 5. 7. 9.",
+      "source_prompt_subpart": "2.",
+      "source_subpart": "a",
+      "source_url": "https://discrete.openmathbooks.org/dmoi3.html",
+      "task": {
+        "base": 3,
+        "exponent": 456,
+        "modulus": 2
+      },
+      "verified_key": {
+        "remainder": 1
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "3^{456} = 9^{228} \\equiv (-1)^{228} = 1 \\pmod{5} .",
+      "author_key_confirmed": true,
+      "independent_certificate": "Modular repeated multiplication and independent fast modular exponentiation; altered residue rejected.",
+      "operation": "modular-exponent-remainder",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "1e2e26b0be8f47c9862b756ba5d7265b60c47854",
+      "source_exercise_ordinal": 6,
+      "source_exercise_sha256": "559e66a28286409ceb4bdd05a60e9dfc853b2f7443126d51ccb60a9060cd6e23",
+      "source_file_sha256": "a1b0b21738a793d9ee1017df49628eb0f3a0f750e14659f1b38fbc955dd099be",
+      "source_id": "levin-discrete-3e-2019",
+      "source_path": "source/exercises/addtops-numbth.ptx",
+      "source_permid": "TFN",
+      "source_prompt": "Find the remainder of 3^{456} when divided by 2. 5. 7. 9.",
+      "source_prompt_subpart": "5.",
+      "source_subpart": "b",
+      "source_url": "https://discrete.openmathbooks.org/dmoi3.html",
+      "task": {
+        "base": 3,
+        "exponent": 456,
+        "modulus": 5
+      },
+      "verified_key": {
+        "remainder": 1
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "3^{456} = 9^{228} \\equiv 2^{228} = 8^{76} \\equiv 1^{76} = 1 \\pmod 7 .",
+      "author_key_confirmed": true,
+      "independent_certificate": "Modular repeated multiplication and independent fast modular exponentiation; altered residue rejected.",
+      "operation": "modular-exponent-remainder",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "1e2e26b0be8f47c9862b756ba5d7265b60c47854",
+      "source_exercise_ordinal": 6,
+      "source_exercise_sha256": "559e66a28286409ceb4bdd05a60e9dfc853b2f7443126d51ccb60a9060cd6e23",
+      "source_file_sha256": "a1b0b21738a793d9ee1017df49628eb0f3a0f750e14659f1b38fbc955dd099be",
+      "source_id": "levin-discrete-3e-2019",
+      "source_path": "source/exercises/addtops-numbth.ptx",
+      "source_permid": "TFN",
+      "source_prompt": "Find the remainder of 3^{456} when divided by 2. 5. 7. 9.",
+      "source_prompt_subpart": "7.",
+      "source_subpart": "c",
+      "source_url": "https://discrete.openmathbooks.org/dmoi3.html",
+      "task": {
+        "base": 3,
+        "exponent": 456,
+        "modulus": 7
+      },
+      "verified_key": {
+        "remainder": 1
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "3^{456} = 9^{228} \\equiv 0^{228} = 0 \\pmod{9} .",
+      "author_key_confirmed": true,
+      "independent_certificate": "Modular repeated multiplication and independent fast modular exponentiation; altered residue rejected.",
+      "operation": "modular-exponent-remainder",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "1e2e26b0be8f47c9862b756ba5d7265b60c47854",
+      "source_exercise_ordinal": 6,
+      "source_exercise_sha256": "559e66a28286409ceb4bdd05a60e9dfc853b2f7443126d51ccb60a9060cd6e23",
+      "source_file_sha256": "a1b0b21738a793d9ee1017df49628eb0f3a0f750e14659f1b38fbc955dd099be",
+      "source_id": "levin-discrete-3e-2019",
+      "source_path": "source/exercises/addtops-numbth.ptx",
+      "source_permid": "TFN",
+      "source_prompt": "Find the remainder of 3^{456} when divided by 2. 5. 7. 9.",
+      "source_prompt_subpart": "9.",
+      "source_subpart": "d",
+      "source_url": "https://discrete.openmathbooks.org/dmoi3.html",
+      "task": {
+        "base": 3,
+        "exponent": 456,
+        "modulus": 9
+      },
+      "verified_key": {
+        "remainder": 0
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "No solutions.",
+      "author_key_confirmed": true,
+      "independent_certificate": "Complete exhaustive canonical residue check, with actual congruence substitution; wrong list including a non-solution rejected.",
+      "operation": "congruence-residue-enumeration",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "1e2e26b0be8f47c9862b756ba5d7265b60c47854",
+      "source_exercise_ordinal": 8,
+      "source_exercise_sha256": "ba1cffa9ac993037b7cd45a4c1ce3d7fbf83168b2b44018ab3a1962807a75ceb",
+      "source_file_sha256": "a1b0b21738a793d9ee1017df49628eb0f3a0f750e14659f1b38fbc955dd099be",
+      "source_id": "levin-discrete-3e-2019",
+      "source_path": "source/exercises/addtops-numbth.ptx",
+      "source_permid": "fUf",
+      "source_prompt": "Determine which of the following congruences have solutions, and find any solutions (between 0 and the modulus) by trial and error. 4x \\equiv 5 \\pmod 6 . 6x \\equiv 3 \\pmod 9 . x^2 \\equiv 2 \\pmod 4 .",
+      "source_prompt_subpart": "4x \\equiv 5 \\pmod 6 .",
+      "source_subpart": "a",
+      "source_url": "https://discrete.openmathbooks.org/dmoi3.html",
+      "task": {
+        "congruence": "4x=5",
+        "modulus": 6,
+        "residue_range": "0..5"
+      },
+      "verified_key": {
+        "solutions": []
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "x = 2 , x = 5 , x = 8 .",
+      "author_key_confirmed": true,
+      "independent_certificate": "Complete exhaustive canonical residue check, with actual congruence substitution; wrong list including a non-solution rejected.",
+      "operation": "congruence-residue-enumeration",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "1e2e26b0be8f47c9862b756ba5d7265b60c47854",
+      "source_exercise_ordinal": 8,
+      "source_exercise_sha256": "ba1cffa9ac993037b7cd45a4c1ce3d7fbf83168b2b44018ab3a1962807a75ceb",
+      "source_file_sha256": "a1b0b21738a793d9ee1017df49628eb0f3a0f750e14659f1b38fbc955dd099be",
+      "source_id": "levin-discrete-3e-2019",
+      "source_path": "source/exercises/addtops-numbth.ptx",
+      "source_permid": "fUf",
+      "source_prompt": "Determine which of the following congruences have solutions, and find any solutions (between 0 and the modulus) by trial and error. 4x \\equiv 5 \\pmod 6 . 6x \\equiv 3 \\pmod 9 . x^2 \\equiv 2 \\pmod 4 .",
+      "source_prompt_subpart": "6x \\equiv 3 \\pmod 9 .",
+      "source_subpart": "b",
+      "source_url": "https://discrete.openmathbooks.org/dmoi3.html",
+      "task": {
+        "congruence": "6x=3",
+        "modulus": 9,
+        "residue_range": "0..8"
+      },
+      "verified_key": {
+        "solutions": [
+          2,
+          5,
+          8
+        ]
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "No solutions.",
+      "author_key_confirmed": true,
+      "independent_certificate": "Complete exhaustive canonical residue check, with actual congruence substitution; wrong list including a non-solution rejected.",
+      "operation": "congruence-residue-enumeration",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "1e2e26b0be8f47c9862b756ba5d7265b60c47854",
+      "source_exercise_ordinal": 8,
+      "source_exercise_sha256": "ba1cffa9ac993037b7cd45a4c1ce3d7fbf83168b2b44018ab3a1962807a75ceb",
+      "source_file_sha256": "a1b0b21738a793d9ee1017df49628eb0f3a0f750e14659f1b38fbc955dd099be",
+      "source_id": "levin-discrete-3e-2019",
+      "source_path": "source/exercises/addtops-numbth.ptx",
+      "source_permid": "fUf",
+      "source_prompt": "Determine which of the following congruences have solutions, and find any solutions (between 0 and the modulus) by trial and error. 4x \\equiv 5 \\pmod 6 . 6x \\equiv 3 \\pmod 9 . x^2 \\equiv 2 \\pmod 4 .",
+      "source_prompt_subpart": "x^2 \\equiv 2 \\pmod 4 .",
+      "source_subpart": "c",
+      "source_url": "https://discrete.openmathbooks.org/dmoi3.html",
+      "task": {
+        "congruence": "x^2=2",
+        "modulus": 4,
+        "residue_range": "0..3"
+      },
+      "verified_key": {
+        "solutions": []
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "x = 5+22k for k \\in \\Z .",
+      "author_key_confirmed": true,
+      "independent_certificate": "Independent gcd/modular inverse and complete residue enumeration; shifted candidate rejected.",
+      "operation": "solve-linear-congruence",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "1e2e26b0be8f47c9862b756ba5d7265b60c47854",
+      "source_exercise_ordinal": 10,
+      "source_exercise_sha256": "fb439891e8e75ba7538873f9e8d6b467a23af121e2ef63563f04616bcaa00d79",
+      "source_file_sha256": "a1b0b21738a793d9ee1017df49628eb0f3a0f750e14659f1b38fbc955dd099be",
+      "source_id": "levin-discrete-3e-2019",
+      "source_path": "source/exercises/addtops-numbth.ptx",
+      "source_permid": "six",
+      "source_prompt": "Solve the following congruence 5x + 8 \\equiv 11 \\pmod{22} . That is, describe the general solution.",
+      "source_prompt_subpart": "Solve the following congruence 5x + 8 \\equiv 11 \\pmod{22} . That is, describe the general solution.",
+      "source_subpart": "",
+      "source_url": "https://discrete.openmathbooks.org/dmoi3.html",
+      "task": {
+        "asked": "general integer solution",
+        "coefficient": 5,
+        "modulus": 22,
+        "offset": 8,
+        "target": 11
+      },
+      "verified_key": {
+        "canonical_solutions": [
+          5
+        ],
+        "general": "x=5+22*k",
+        "period": 22,
+        "representative": 5
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "x = 6 + 15k for k \\in \\Z .",
+      "author_key_confirmed": true,
+      "independent_certificate": "Independent gcd/modular inverse and complete residue enumeration; shifted candidate rejected.",
+      "operation": "solve-linear-congruence",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "1e2e26b0be8f47c9862b756ba5d7265b60c47854",
+      "source_exercise_ordinal": 12,
+      "source_exercise_sha256": "7b962c70c72add4ec00d1f3f77e0d419d9bf4a827866963694d7208878b0364f",
+      "source_file_sha256": "a1b0b21738a793d9ee1017df49628eb0f3a0f750e14659f1b38fbc955dd099be",
+      "source_id": "levin-discrete-3e-2019",
+      "source_path": "source/exercises/addtops-numbth.ptx",
+      "source_permid": "EwP",
+      "source_prompt": "Solve the congruence: 4x \\equiv 24 \\pmod{30} .",
+      "source_prompt_subpart": "Solve the congruence: 4x \\equiv 24 \\pmod{30} .",
+      "source_subpart": "",
+      "source_url": "https://discrete.openmathbooks.org/dmoi3.html",
+      "task": {
+        "asked": "general integer solution",
+        "coefficient": 4,
+        "modulus": 30,
+        "offset": 0,
+        "target": 24
+      },
+      "verified_key": {
+        "canonical_solutions": [
+          6,
+          21
+        ],
+        "general": "x=6+15*k",
+        "period": 15,
+        "representative": 6
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "We must solve 7x + 5 \\equiv 2 \\pmod{11} . This gives x \\equiv 9 \\pmod{11} . In general, x = 9 + 11k , but when you divide any such x by 11, the remainder will be 9.",
+      "author_key_confirmed": true,
+      "independent_certificate": "Independent gcd/modular inverse and complete residue enumeration; shifted candidate rejected.",
+      "operation": "solve-linear-congruence",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "1e2e26b0be8f47c9862b756ba5d7265b60c47854",
+      "source_exercise_ordinal": 14,
+      "source_exercise_sha256": "b7dc0c0faf01430c1964c7f49cb195d2b46ff2fb020a62862b39bbfeb16fd222",
+      "source_file_sha256": "a1b0b21738a793d9ee1017df49628eb0f3a0f750e14659f1b38fbc955dd099be",
+      "source_id": "levin-discrete-3e-2019",
+      "source_path": "source/exercises/addtops-numbth.ptx",
+      "source_permid": "QLh",
+      "source_prompt": "I'm thinking of a number. If you multiply my number by 7, add 5, and divide the result by 11, you will be left with a remainder of 2. What remainder would you get if you divided my original number by 11?",
+      "source_prompt_subpart": "I'm thinking of a number. If you multiply my number by 7, add 5, and divide the result by 11, you will be left with a remainder of 2. What remainder would you get if you divided my original number by 11?",
+      "source_subpart": "",
+      "source_url": "https://discrete.openmathbooks.org/dmoi3.html",
+      "task": {
+        "asked": "remainder",
+        "coefficient": 7,
+        "modulus": 11,
+        "offset": 5,
+        "target": 2
+      },
+      "verified_key": {
+        "canonical_solutions": [
+          9
+        ],
+        "general": "x=9+11*k",
+        "period": 11,
+        "representative": 9
+      },
+      "wrong_key_control_refused": true
+    },
+    {
+      "active": false,
+      "author_answer_raw": "Divide through by 2: 3x + 5y = 16 . Convert to a congruence, modulo 3: 5y \\equiv 16 \\pmod 3 , which reduces to 2y \\equiv 1 \\pmod 3 . So y \\equiv 2 \\pmod 3 or y = 2 + 3k . Plug this back into 3x + 5y = 16 and solve for x , to get x = 2-5k . So the general solution is x = 2-5k and y = 2+3k for k \\in \\Z .",
+      "author_key_confirmed": true,
+      "independent_certificate": "Exact modular completeness from y=2 mod 3 and independent symbolic substitution, bounded integer enumeration and altered pair rejection.",
+      "operation": "linear-diophantine-general",
+      "rights": "CC BY-SA 4.0 International",
+      "source_commit": "1e2e26b0be8f47c9862b756ba5d7265b60c47854",
+      "source_exercise_ordinal": 15,
+      "source_exercise_sha256": "293ca10f8f76db47be540b94d328fc001be0156ae6f3215cb47273ec4563f9fc",
+      "source_file_sha256": "a1b0b21738a793d9ee1017df49628eb0f3a0f750e14659f1b38fbc955dd099be",
+      "source_id": "levin-discrete-3e-2019",
+      "source_path": "source/exercises/addtops-numbth.ptx",
+      "source_permid": "wSq",
+      "source_prompt": "Solve the following linear Diophantine equation, using modular arithmetic (describe the general solutions). 6x + 10y = 32 .",
+      "source_prompt_subpart": "Solve the following linear Diophantine equation, using modular arithmetic (describe the general solutions). 6x + 10y = 32 .",
+      "source_subpart": "",
+      "source_url": "https://discrete.openmathbooks.org/dmoi3.html",
+      "task": {
+        "coefficients": [
+          6,
+          10
+        ],
+        "target": 32
+      },
+      "verified_key": {
+        "k": "integer",
+        "x": "2-5*k",
+        "y": "2+3*k"
+      },
+      "wrong_key_control_refused": true
+    }
+  ],
+  "review_only": true,
+  "schema": 1,
+  "source_id": "levin-discrete-3e-2019"
+}

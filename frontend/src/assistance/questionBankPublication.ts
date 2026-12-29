@@ -4,6 +4,7 @@ import type {StudentWorksheetProjection,TeacherKeyProjection} from './practicePu
 function attribution(source:BankSource):string[]{
   if(source.rights.startsWith('CC BY-SA '))return ['Adapted exercise | CC BY-SA 4.0 International','License: https://creativecommons.org/licenses/by-sa/4.0/','Original: '+source.url]
   if(source.rights.startsWith('CC BY 1.0 '))return ['Adapted exercise | CC BY 1.0 Generic','License: https://creativecommons.org/licenses/by/1.0/','Original: '+source.url]
+  if(source.rights.startsWith('CC BY 4.0 International; translated question'))return ['Translated exercise | CC BY 4.0 International','License: https://creativecommons.org/licenses/by/4.0/','Original: '+source.url]
   if(source.rights.startsWith('CC BY '))return ['Adapted exercise | CC BY 3.0 HK','License: https://creativecommons.org/licenses/by/3.0/hk/','Original: '+source.url]
   return []
 }
