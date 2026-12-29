@@ -11,7 +11,7 @@ const branches=['calculus','algebra','linear-algebra','statistics','proofs','eng
 const topic={id:'powers',branch:'calculus',title:'Power rule',description:'Exact powers',counts:{Easy:129,Standard:0,Challenge:0}}
 const meta={schema_version:2,revision,count:129,sources:1,topics:1,branches,page_limits:{topics:100,sources:100,matching:128}}
 const cat:BankCatalogue={schema_version:2,revision,count:129,sources:1,branches,topics:[topic],matching:[]}
-const source={title:'Historical calculus',author:'Author',edition:'1914',rights:'Public domain',url:'https://www.gutenberg.org/files/33283/33283-src/33283-src.htm'}
+const source={title:'Calculus Made Easy',author:'Silvanus P. Thompson (1851–1916)',edition:'Macmillan, second enlarged edition (1914)',rights:'Public domain in the USA; underlying historical work',url:'https://www.gutenberg.org/files/33283/33283-src/33283-src.htm'}
 const sourceRow={id:'source',count:129,branches:Object.fromEntries(branches.map(b=>[b.id,b.count])),source}
 const matches=Array.from({length:129},(_,i)=>({id:'source-'+String(i).padStart(3,'0'),topic:'powers',expressions:[`x^${i+3}`]}))
 const examples=matches.map(m=>({...m,tier:'Easy',question:['Differentiate with respect to x.',m.expressions[0]],source:{title:source.title,author:source.author,edition:source.edition,locator:'Exercise 1'}}))

@@ -252,6 +252,14 @@ jobs:
           node e2e/r9-question-bank.mjs --indexed
           node e2e/r9-s13-rational-closeout.mjs
 
+      - name: Verify reviewed practice scope and exact public bank provenance
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: |
+          node e2e/r9-p09-teaching-scope.mjs
+          node e2e/r9-p09-bank-provenance.mjs
+          node e2e/r9-p09-bank-provenance.mjs --legacy
+
       - name: Verify checked real quartic and explicit native publication
         env:
           CHROME_PATH: /usr/bin/google-chrome

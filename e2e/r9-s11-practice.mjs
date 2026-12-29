@@ -2,6 +2,7 @@
  * Synthetic local room only, no external model or provider. */
 import assert from 'node:assert/strict'
 import {createRequire} from 'node:module'
+import {createHash} from 'node:crypto'
 import {join} from 'node:path'
 import {mkdir,writeFile,readFile} from 'node:fs/promises'
 import {execFileSync} from 'node:child_process'
@@ -15,6 +16,9 @@ const check=(label,ok,details={})=>{console.log(ok?'PASS':'FAIL',label,JSON.stri
 const until=async(fn,label,ms=20000)=>{const end=performance.now()+ms;while(performance.now()<end){const value=await fn();if(value)return value;await sleep(40)}throw Error('Missing '+label)}
 const btn=(p,name)=>p.getByRole('button',{name,exact:true}),dlg=p=>p.getByRole('dialog',{name:'Similar practice questions'}),card=(p,i)=>dlg(p).getByRole('article',{name:`Practice question ${i}`})
 const title='Disposable S11 practice classroom',source='x+4=0',privateSource='x+101=0'
+// Exact synthetic ordinary scene digest, excluding revision and private IDs.
+const sceneDigest=x=>x&&Array.isArray(x.elements)&&Array.isArray(x.equations)?createHash('sha256').update(JSON.stringify({elements:x.elements,equations:x.equations,graphs:x.graphs??[],notes:x.notes??''})).digest('hex'):null
+
 try{
  const env=stack.backendEnv.bind(stack)
  stack.backendEnv=()=>({...env(),LOG_LEVEL:'INFO',ASSISTANCE_CORE:'1',ASSISTANCE_EXACT:'1',ASSISTANCE_CHECKED:'1',ASSISTANCE_PLOT:'1',ASSISTANCE_RECHECK:'1',ASSISTANCE_PLACE:'1',ASSISTANCE_HOSTED:'0',ASSISTANCE_IMAGE:'0',ASSISTANCE_INK:'1',ASSISTANCE_PRACTICE:enabled?'1':'0'})
@@ -31,7 +35,10 @@ try{
  const open=async(ctx,actor)=>{
   const p=await ctx.newPage(),frames=[],sent=[],requests=[],responses=[],endResponses=[];p.setDefaultTimeout(15000)
   p.on('pageerror',e=>errors.push(e.message));p.on('websocket',ws=>{ws.on('framereceived',({payload})=>{if(typeof payload==='string')frames.push(payload)});ws.on('framesent',({payload})=>{if(typeof payload==='string')sent.push(payload)})})
-  p.on('request',r=>requests.push({url:new URL(r.url()).pathname,method:r.method(),body:r.postData()}));p.on('response',r=>{if(r.request().method()==='POST'&&r.url().endsWith('/assistance/v1/practice'))void r.json().then(x=>responses.push(x)).catch(()=>{});if(r.url().includes('/end/')||r.url().endsWith('/lesson')&&r.request().method()==='PUT')void r.json().then(x=>endResponses.push({path:new URL(r.url()).pathname,status:r.status(),detail:x.detail??null,revision:x.revision??null,roomStatus:x.status??null})).catch(()=>{})})
+  p.on('request',r=>requests.push({url:new URL(r.url()).pathname,method:r.method(),body:r.postData()}));p.on('response',r=>{if(r.request().method()==='POST'&&r.url().endsWith('/assistance/v1/practice'))void r.json().then(x=>responses.push(x)).catch(()=>{});if(r.url().includes('/end/')||r.url().endsWith('/lesson'))void r.json().then(x=>{
+    const wire=r.request().postDataJSON?.()??null,input=wire?.final_lesson??wire
+    endResponses.push({path:new URL(r.url()).pathname,method:r.request().method(),status:r.status(),detail:x.detail??null,revision:x.revision??null,roomStatus:x.status??null,baseRevision:input?.base_revision??null,requestScene:sceneDigest(input),replyScene:sceneDigest(x),monotonic:performance.now()})
+  }).catch(()=>{})})
   await p.addInitScript(t=>{localStorage.setItem('math-classroom-auth-token-v1',t);localStorage.setItem('math-classroom-theme-v1','light')},actor.access_token)
   await p.goto(stack.webUrl+'/classroom/'+room.room_code);await until(()=>frames.some(s=>JSON.parse(s).payload?.joinReady),'actual room joined');await p.locator('canvas.excalidraw__canvas.interactive').waitFor();return {p,frames,sent,requests,responses,endResponses}
  }
@@ -42,9 +49,18 @@ try{
  if(!enabled){
   await until(()=>host.requests.some(r=>r.url.endsWith('/assistance/v1/practice')),'actual disabled discovery');await btn(p,'Board menu').click();check('server-disabled practice does not render a dead action',await btn(p,'Similar practice questions…').count()===0)
  }else{
+  let releaseSecondSave,secondSaveObserved,heldSecond=false
+  const secondSaveHeld=new Promise(r=>{secondSaveObserved=r}),secondSaveRelease=new Promise(r=>{releaseSecondSave=r})
+  await second.p.route('**/rooms/*/lesson',async route=>{
+    if(route.request().method()!=='PUT'||heldSecond){await route.continue();return}
+    heldSecond=true;secondSaveObserved();await secondSaveRelease;await route.continue()
+  })
   await btn(p,'Insert equation').click();const ed=p.locator('dialog.equation-editor-dialog[open]');await ed.locator('#equation-raw-latex').fill(source);await btn(ed,'Add to Board').click();await peer.p.locator('.equation-card').first().waitFor();await p.locator('.equation-card').first().waitFor()
   const lesson=()=>apiRequest(stack.apiUrl,'GET','/rooms/'+room.id+'/lesson',{token:owner.access_token})
   const baseline=await until(async()=>{try{const l=await lesson();return l.equations?.some(e=>e.latex===source)&&l}catch{return false}},'ordinary selected equation durably saved',70000)
+  await Promise.race([secondSaveHeld,sleep(10000).then(()=>{if(!heldSecond)throw Error('No actual second-owner save to hold')})])
+  releaseSecondSave();await until(()=>second.endResponses.some(r=>r.method==='PUT'&&r.status===409&&r.detail?.code==='STALE_LESSON'),'actual second owner stale PUT')
+  await second.p.unroute('**/rooms/*/lesson')
   await p.bringToFront();await p.locator('.equation-card').first().click();await openPractice(p)
   check('selected ordinary equation reaches explicit private editable source review',await dlg(p).getByLabel('Reviewed formula 1').inputValue()===source&&await dlg(p).getByText('Selected live object',{exact:true}).count()===1)
   const library=dlg(p).locator('.practice-library'),savedRequests=host.requests.filter(r=>r.method==='POST'&&r.url.endsWith('/assistance/v1/practice')).length
@@ -81,27 +97,35 @@ try{
   await btn(dlg(p),'Close').click()
   const roomState=()=>apiRequest(stack.apiUrl,'GET','/rooms/'+room.id,{token:owner.access_token})
   const clickEnd=async(actor)=>{await actor.p.bringToFront();if(!await btn(actor.p,'End session').isVisible())await actor.p.getByRole('button',{name:/^People \(/}).click();await btn(actor.p,'End session').click();await btn(actor.p.getByRole('dialog',{name:'End this session?'}),'End Session').click()}
-  // Two owner tabs may legitimately race for the ordinary lesson save. Select
-  // the actual current saver using observed successful PUT revision, never
-  // manufacture a revision, reload private state, or discard/overwrite edits.
-  const currentSaved=await lesson(),actors=[host,second]
-  const saver=await until(()=>actors.find(a=>a.endResponses.some(r=>r.path.endsWith('/lesson')&&r.status===200&&r.revision===currentSaved.revision)),'actual accepted ordinary saver')
-  const stale=actors.find(a=>a!==saver&&a.endResponses.some(r=>r.path.endsWith('/lesson')&&r.status===409&&r.detail?.code==='STALE_LESSON'))
-  if(stale){
-    await clickEnd(stale)
-    await stale.p.locator('.end-session-error:visible').waitFor({timeout:20000})
-    const error=await stale.p.locator('.end-session-error:visible').textContent(),state=await roomState(),savedAtConflict=await lesson()
-    check('ordinary stale-tab End fails closed with no confirm/save overwrite; private practice is not the cause',state.status==='ENDING'&&state.active&&error.includes('saved lesson changed')&&!stale.endResponses.some(r=>r.path.endsWith('/end/confirm')&&r.status===200)&&JSON.stringify(savedAtConflict)===JSON.stringify(currentSaved)&&!peer.frames.some(f=>JSON.parse(f).type==='MEETING_ENDED'),{staleResponses:stale.endResponses,saverResponses:saver.endResponses})
-    await btn(stale.p.getByRole('dialog',{name:'End this session?'}),'Keep Open').click()
-    await until(async()=>{const value=await roomState();return value.status==='ACTIVE'&&value.active},'normal Keep Open cancelled prepare')
-    await until(()=>peer.frames.some(f=>JSON.parse(f).type==='MEETING_END_CANCELLED'),'peer received ordinary End cancellation')
-  }else console.log('END_NO_STALE_TAB_OBSERVED',JSON.stringify(actors.map(a=>a.endResponses)))
-  await clickEnd(saver)
-  const terminal=await until(async()=>{const state=await roomState();const error=await saver.p.locator('.end-session-error:visible').allTextContents();if(error.length){console.log('END_VISIBLE_ERROR',JSON.stringify({state:state.status,error,responses:saver.endResponses,url:new URL(saver.p.url()).pathname}));await saver.p.screenshot({path:join(evidence,'end-error.png')});throw Error('Current ordinary saver End displayed a real error.')}return state.status==='ENDED'&&!state.active&&state},'actual terminal room state',30000).catch(async error=>{const state=await roomState();console.log('END_DIAGNOSTIC',JSON.stringify({roomStatus:state.status,active:state.active,url:new URL(saver.p.url()).pathname,dialogs:await saver.p.getByRole('dialog').allTextContents(),responses:saver.endResponses}));throw error})
+  // Historical PUT409 is not current staleness. Prompt02 now permits
+  // exact-content readback only. The controlled genuine save race above
+  // must establish the actual matching scene and revision before End.
+  const currentSaved=await lesson(),currentDigest=sceneDigest(currentSaved)
+  const saver=host.endResponses.find(r=>r.path.endsWith('/lesson')&&r.method==='PUT'&&r.status===200&&r.revision===currentSaved.revision&&r.replyScene===currentDigest)
+  const rejected=second.endResponses.find(r=>r.path.endsWith('/lesson')&&r.method==='PUT'&&r.status===409&&r.detail?.code==='STALE_LESSON')
+  const recovered=await until(()=>second.endResponses.find(r=>r.path.endsWith('/lesson')&&r.method==='GET'&&r.status===200&&r.revision===currentSaved.revision&&r.replyScene===currentDigest&&r.monotonic>rejected?.monotonic),'actual exact-content readback of historical stale save')
+  check('actual held old-base PUT409 followed by matching authoritative scene/current revision recovery, not assumed stale',!!saver&&!!rejected&&!!currentDigest&&rejected.baseRevision<currentSaved.revision&&rejected.requestScene===currentDigest&&rejected.detail.current_revision===currentSaved.revision&&recovered.replyScene===currentDigest,{savedRevision:currentSaved.revision,sceneDigest:currentDigest,oldBase:rejected?.baseRevision,status:rejected?.status,readbackRevision:recovered.revision})
+  // Independently prove the genuine divergent stale-final CAS negative
+  // over the real same-room API, not by fabricating a browser response or
+  // conflating a recovered historical conflict with an unresolved one.
+  const prepared=await post('/rooms/'+room.id+'/end/prepare',owner.access_token)
+  assert.equal(prepared.status,'ENDING')
+  const divergent={elements:currentSaved.elements,equations:currentSaved.equations,graphs:currentSaved.graphs??[],notes:'Synthetic different stale final notes',base_revision:rejected.baseRevision}
+  assert.notEqual(sceneDigest(divergent),currentDigest)
+  const refused=await fetch(stack.apiUrl+'/rooms/'+room.id+'/end/confirm',{method:'POST',headers:{Authorization:'Bearer '+owner.access_token,'Content-Type':'application/json'},body:JSON.stringify({final_lesson:divergent})})
+  const refusal=await refused.json(),stillEnding=await roomState(),unchanged=await lesson()
+  check('actual genuinely divergent old-revision final confirm fails closed, no durable edit or participant terminal event',refused.status===409&&refusal.detail?.code==='STALE_LESSON'&&stillEnding.status==='ENDING'&&stillEnding.active&&unchanged.revision===currentSaved.revision&&sceneDigest(unchanged)===currentDigest&&!peer.frames.some(f=>JSON.parse(f).type==='MEETING_ENDED'),{http:refused.status,state:stillEnding.status,revision:unchanged.revision,beforeScene:currentDigest,divergentScene:sceneDigest(divergent),afterScene:sceneDigest(unchanged)})
+  const cancelled=await post('/rooms/'+room.id+'/end/cancel',owner.access_token)
+  assert(cancelled.status==='ACTIVE'&&cancelled.active)
+  await until(()=>peer.frames.some(f=>JSON.parse(f).type==='MEETING_END_CANCELLED'),'peer received ordinary End cancellation')
+  await clickEnd(second)
+  const terminal=await until(async()=>{const state=await roomState();const error=await second.p.locator('.end-session-error:visible').allTextContents();if(error.length){console.log('END_VISIBLE_ERROR',JSON.stringify({state:state.status,error,responses:second.endResponses}));await second.p.screenshot({path:join(evidence,'end-error.png')});throw Error('Current recovered owner End displayed a real error.')}return state.status==='ENDED'&&!state.active&&state},'actual terminal room state',30000)
+  const finalSaved=await lesson(),finalConfirm=await until(()=>second.endResponses.find(r=>r.path.endsWith('/end/confirm')&&r.method==='POST'&&r.status===200),'actual recovered owner confirmed End')
+  check('recovered actual browser End confirms exact current scene and one durable revision, no divergent overwrite',finalConfirm.baseRevision===currentSaved.revision&&finalConfirm.requestScene===currentDigest&&sceneDigest(finalSaved)===currentDigest&&finalSaved.revision===currentSaved.revision+1&&finalConfirm.monotonic>recovered.monotonic,{before:currentSaved.revision,after:finalSaved.revision,digest:currentDigest,confirmedBase:finalConfirm.baseRevision})
   await until(()=>peer.frames.some(f=>JSON.parse(f).type==='MEETING_ENDED'),'ordinary participant End')
   await p.bringToFront();const destination=await until(async()=>new URL(p.url()).pathname==='/dashboard'?'dashboard':await p.getByRole('link',{name:'Back to Classrooms'}).isVisible()?'ended_screen':false,'normal End navigation or terminal screen')
   if(destination==='ended_screen'){await p.getByRole('link',{name:'Back to Classrooms'}).click();await p.waitForURL('**/dashboard')}
-  check('ordinary End reached actual terminal room and participant event',terminal.status==='ENDED'&&!terminal.active,{destination,actualSaver:saver===host?'original':'second',responses:saver.endResponses})
+  check('ordinary End reached actual terminal room and participant event',terminal.status==='ENDED'&&!terminal.active,{destination,actualSaver:'recovered-second',responses:second.endResponses})
   const ended=await apiRequest(stack.apiUrl,'GET','/rooms/'+room.id,{token:owner.access_token}),saved=await lesson();assert.equal(ended.status,'ENDED')
   await btn(p,'Saved boards').click();const savedRow=p.locator('.saved-board-row').filter({hasText:title});await btn(savedRow,'Practice questions').click();await dlg(p).getByRole('status').filter({hasText:'5 of 5 independently checked'}).waitFor({timeout:20000})
   check('same-tab live practice resumes from actual saved lesson after End without reactivation',await card(p,1).getByText(/Locked/).count()===1&&JSON.stringify(await lesson())===JSON.stringify(saved))

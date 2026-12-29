@@ -17,6 +17,7 @@ import {statsQuestionLines,statsProofLines} from './descriptiveStatsPractice.ts'
 import type {PracticeSnapshot,PracticeItem,Problem} from './practiceClient.ts'
 import {worksheetLines} from './privateWorksheet.ts'
 import {sectionById,practiceSectionRevision} from './practiceSections.ts'
+import {curriculumTopicById,curriculumRevision} from './practiceCurriculum.ts'
 import {systemQuestionLines,systemProofLines} from './linearSystemPractice.ts'
 
 import {integralQuestionLines,integralProofLines} from './polynomialIntegralPractice.ts'
@@ -67,8 +68,21 @@ function questionLines(problem:Problem):readonly string[]{
 function validNumbering(job:PracticeSnapshot):boolean{
   return (job.requested_count===5||job.requested_count===10)&&job.items.length===job.requested_count&&job.items.every((item,i)=>item.index===i)&&new Set(job.items.map(item=>item.item_id)).size===job.items.length
 }
+/** Generated originals are not textbook copies. Their public projection is
+ * source-free, but a claimed guide must still be exact and current before
+ * either projection. Teacher-only examples/lineage never cross the boundary. */
+function checkedGuide(job:PracticeSnapshot){
+  const id=job.source_section_id,rev=job.source_section_revision
+  const source=id?sectionById(id):undefined
+  if((id!==undefined)!==(rev!==undefined)||id!==undefined&&(!source||rev!==practiceSectionRevision||source.rights!=='Public domain in the USA; original historical edition'||!(source.tiers as readonly string[]).includes(job.tier)||job.items.some(i=>i.family!==source.family)))throw new Error('Reviewed source provenance is unavailable.')
+  const topic=job.curriculum_topic_id,topicRev=job.curriculum_revision
+  if((topic!==undefined)!==(topicRev!==undefined))throw new Error('Reviewed curriculum provenance is unavailable.')
+  if(topic!==undefined){const curriculum=curriculumTopicById(topic);if(!curriculum||topicRev!==curriculumRevision||curriculum.tiers[job.tier].section_id!==id||job.items.some(i=>i.family!==curriculum.family))throw new Error('Reviewed curriculum provenance is unavailable.')}
+  return source
+}
 export function projectStudentWorksheet(job:PracticeSnapshot):StudentWorksheetProjection {
   if(!validNumbering(job)||job.status!=='ready'||job.verified_count!==job.requested_count||job.expires_in_ms<=0||job.items.some(item=>item.status!=='verified'||!item.problem))throw new Error('Finish checking every question before exporting a student worksheet.')
+  checkedGuide(job)
   return {kind:'student',questions:job.items.map((item,i)=>({number:i+1,lines:questionLines(item.problem!)}))}
 }
 
@@ -113,8 +127,7 @@ const printableSourceLabel=(value:string)=>value.replaceAll('æ','ae').replaceAl
   .replaceAll('–','-').replaceAll('—','-').replace(/§§\s*/g,'Sections ').replace(/§\s*/g,'Section ')
 export function projectTeacherKey(job:PracticeSnapshot,selectedQuestionSteps:ReadonlySet<number>):TeacherKeyProjection {
   if(!validNumbering(job)||!['ready','partial'].includes(job.status)||!job.verified_count||job.expires_in_ms<=0)throw new Error('No verified practice key is available.')
-  const source=job.source_section_id?sectionById(job.source_section_id):undefined
-  if(job.source_section_id&&(!source||job.source_section_revision!==practiceSectionRevision))throw new Error('Reviewed source provenance is unavailable.')
-  const attribution=source?['Original questions guided by: '+printableSourceLabel(source.title)+' - '+printableSourceLabel(source.author)+', '+printableSourceLabel(source.edition)+'. '+printableSourceLabel(source.section)+'.', 'Source: '+source.source_url, 'Teacher edits are separately checked. Source rule: '+source.rule]:[]
+  const source=checkedGuide(job)
+  const attribution=source?['Original questions guided by: '+printableSourceLabel(source.title)+' - '+printableSourceLabel(source.author)+', '+printableSourceLabel(source.edition)+'. '+printableSourceLabel(source.section)+'.', 'Source: '+source.source_url, 'Rights: '+source.rights+'.', 'Teacher edits are separately checked. Source rule: '+source.rule]:[]
   return {kind:'teacher',summary:`${job.verified_count} of ${job.requested_count} independently checked | ${job.tier} | Seed ${job.seed}`,questions:job.items.map((item,i)=>({number:i+1,questionLines:item.problem?questionLines(item.problem):['No checked question for this slot yet.'],keyLines:[...keyLines(item,selectedQuestionSteps.has(i+1)),...(i===0?attribution:[])]}))}
 }

@@ -1,12 +1,16 @@
 import type {BankSelection,BankSource} from './questionBankClient.ts'
 import type {StudentWorksheetProjection,TeacherKeyProjection} from './practicePublication.ts'
+import {requireReviewedBankAttribution} from './questionBankAttribution.ts'
 
 function attribution(source:BankSource):string[]{
-  if(source.rights.startsWith('CC BY-SA '))return ['Adapted exercise | CC BY-SA 4.0 International','License: https://creativecommons.org/licenses/by-sa/4.0/','Original: '+source.url]
-  if(source.rights.startsWith('CC BY 1.0 '))return ['Adapted exercise | CC BY 1.0 Generic','License: https://creativecommons.org/licenses/by/1.0/','Original: '+source.url]
-  if(source.rights.startsWith('CC BY 4.0 International; translated question'))return ['Translated exercise | CC BY 4.0 International','License: https://creativecommons.org/licenses/by/4.0/','Original: '+source.url]
-  if(source.rights.startsWith('CC BY '))return ['Adapted exercise | CC BY 3.0 HK','License: https://creativecommons.org/licenses/by/3.0/hk/','Original: '+source.url]
-  return []
+  const a=requireReviewedBankAttribution(source)
+  switch(a.license){
+    case 'CC-BY-SA-4.0':return ['Adapted exercise | CC BY-SA 4.0 International','License: '+a.licenseUrl,'Original: '+source.url]
+    case 'CC-BY-1.0':return ['Adapted exercise | CC BY 1.0 Generic','License: '+a.licenseUrl,'Original: '+source.url]
+    case 'CC-BY-4.0':return ['Translated exercise | CC BY 4.0 International','License: '+a.licenseUrl,'Original: '+source.url]
+    case 'CC-BY-3.0-HK':return ['Adapted exercise | CC BY 3.0 HK','License: '+a.licenseUrl,'Original: '+source.url]
+    case 'public-domain-us':case 'public-domain-dedication':return []
+  }
 }
 // Native PDF text cannot show accents as searchable text. Preserve the exact
 // spelling in the private source metadata and use recognizable ASCII author

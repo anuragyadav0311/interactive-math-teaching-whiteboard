@@ -3,6 +3,7 @@ import cases from '../../../backend/tests/fixtures/assistance-v1-contract.json' 
 import {decodeExactChecked} from './contracts.ts'
 import type {PracticeSnapshot} from './practiceClient.ts'
 import {practiceSectionRevision} from './practiceSections.ts'
+import {curriculumRevision} from './practiceCurriculum.ts'
 import {projectStudentWorksheet,projectTeacherKey} from './practicePublication.ts'
 import {planPublicationPages,wrapPublicationLines} from './practicePublicationPdf.ts'
 
@@ -25,6 +26,31 @@ describe('separate S12 public-question and teacher-key projections',()=>{
     expect(teacher.questions[0].keyLines.join(' ')).toContain('gutenberg.org/files/29785')
     expect(JSON.stringify(student)).not.toMatch(/Dickson|gutenberg|source_section|1922/)
     expect(()=>projectTeacherKey({...job,source_section_revision:'old'},new Set())).toThrow()
+  })
+  it('refuses stale or unknown generated-source provenance for student publication as well as the private key',()=>{
+    const job={...makeJob(5),source_section_id:'dickson-1922-quadratic',source_section_revision:practiceSectionRevision}
+    expect(projectStudentWorksheet(job).questions).toHaveLength(5)
+    for(const invalid of [{...job,source_section_revision:'stale'},{...job,source_section_id:'unreviewed-edition'},{...job,source_section_id:undefined},{...job,source_section_id:''}]){
+      expect(()=>projectStudentWorksheet(invalid)).toThrow()
+      expect(()=>projectTeacherKey(invalid,new Set())).toThrow()
+    }
+  })
+  it.each(['family','tier'] as const)('refuses a known but incompatible guide %s at both pure projection boundaries',(mismatch)=>{
+    const source_section_revision=practiceSectionRevision
+    const wrongFamily={...makeJob(5),source_section_id:'wentworth-1904-systems',source_section_revision}
+    const wrongTier={...makeJob(5),source_section_id:'thompson-1914-power',source_section_revision,items:makeJob(5).items.map(i=>({...i,family:'derivative' as const}))}
+    const invalid=mismatch==='family'?wrongFamily:wrongTier
+    expect(()=>projectStudentWorksheet(invalid)).toThrow()
+    expect(()=>projectTeacherKey(invalid,new Set())).toThrow()
+  })
+  it('accepts only the matching exact generated guide and curriculum revision without exposing it in student projection',()=>{
+    const valid={...makeJob(5),source_section_id:'dickson-1922-quadratic',source_section_revision:practiceSectionRevision,curriculum_topic_id:'quadratic-equations',curriculum_revision:curriculumRevision}
+    expect(projectTeacherKey(valid,new Set()).questions[0].keyLines.join(' ')).toContain('Public domain in the USA')
+    expect(JSON.stringify(projectStudentWorksheet(valid))).not.toMatch(/Dickson|gutenberg|source_section|curriculum/)
+    for(const invalid of [{...valid,curriculum_revision:'stale'},{...valid,curriculum_topic_id:'unreviewed-topic'},{...valid,curriculum_topic_id:''},{...valid,source_section_id:'wentworth-1904-systems'}]){
+      expect(()=>projectStudentWorksheet(invalid)).toThrow()
+      expect(()=>projectTeacherKey(invalid,new Set())).toThrow()
+    }
   })
   it.each([5,10] as const)('student %s stable numbers never carry solution, claims, IDs, seed or raw wording',count=>{
     const job=makeJob(count),student=projectStudentWorksheet(job),teacher=projectTeacherKey(job,new Set([1]))

@@ -1,3 +1,4 @@
+import {reviewedBankAttribution} from './questionBankAttribution.ts'
 /** Private direct bank retrieval. No board or model request, browser storage
  * or teacher-supplied text crosses this adapter. */
 import {ApiError,apiRequest} from '../services/api.ts'
@@ -27,23 +28,9 @@ const lines=(v:unknown,max=10):v is string[]=>Array.isArray(v)&&v.length>0&&v.le
 const unique=(ids:string[])=>new Set(ids).size===ids.length
 const bad=()=>{throw new Error('Invalid or unavailable reviewed question bank.')}
 const tiers=bankTiers as readonly string[]
-const reviewedAuthorPdfs=new Set(['differential-equations-for-engineers','numerical-methods-for-engineers','matrix-algebra-for-engineers','vector-calculus-for-engineers'].map(name=>'https://www.math.hkust.edu.hk/~machas/'+name+'.pdf'))
-const ccByRights='CC BY 3.0 Hong Kong; adapted question, independently prepared key; https://creativecommons.org/licenses/by/3.0/hk/'
-const reviewedJohnsonPdf='https://www.ece.rice.edu/~dhj/courses/elec241/col10040.pdf'
-const ccBy1Rights='CC BY 1.0 Generic; adapted question, independently prepared key; https://creativecommons.org/licenses/by/1.0/'
-const reviewedShareAlikePdfs=new Set(['https://www.jirka.org/diffyqs/diffyqs.pdf','https://www.jirka.org/ca/ca.pdf'])
-const ccBySaRights='CC BY-SA 4.0 International; adapted question and checked key licensed CC BY-SA 4.0; https://creativecommons.org/licenses/by-sa/4.0/'
-// Only three exactly reviewed new editions and their applicable licenses.
-// Do not allow an entire origin, another year/edition, or a mutable Git ref.
-const ccBy4TranslatedRights='CC BY 4.0 International; translated question and independently checked key; https://creativecommons.org/licenses/by/4.0/'
-const distinctReviewedEditions:readonly BankSource[]=[
-  {title:'Discrete Mathematics: An Open Introduction',author:'Oscar Levin',edition:'Third edition (2019), exact dmoi3 edition',rights:ccBySaRights,url:'https://discrete.openmathbooks.org/dmoi3.html'},
-  {title:'Active Calculus Multivariable',author:'Nicholas Long, Mitchel T. Keller, Steven Schlicker',edition:'Second edition, August 2026, published author HTML',rights:ccBySaRights,url:'https://activecalculus.org/multi2e/'},
-  {title:'Continuous- and Discrete-Time Signals and Systems – A Tutorial Featuring Computational Examples',author:'Frank Schultz (main author), Robert Hauser, University of Rostock',edition:'Author release v0.6 (2025)',rights:ccBy4TranslatedRights,url:'https://github.com/spatialaudio/signals-and-systems-exercises/tree/d2d9357c6ebe1c0b9e7cb23498f7e219bdf9c42e'},
-]
 function safeSource(v:unknown):boolean {
   if(!exact(v,['title','author','edition','rights','url'])||!txt(v.title,180)||!txt(v.author,180)||!txt(v.edition,180)||!txt(v.rights,240)||!txt(v.url,300))return false
-  try {const u=new URL(v.url);return !u.username&&!u.password&&!u.search&&!u.hash&&(distinctReviewedEditions.some(s=>s.url===u.href&&s.title===v.title&&s.author===v.author&&s.edition===v.edition&&s.rights===v.rights)||u.origin==='https://www.gutenberg.org'&&u.pathname.startsWith('/files/')||u.href==='https://onlinestatbook.com/2/index.html'||reviewedAuthorPdfs.has(u.href)&&v.rights===ccByRights&&v.author==='Jeffrey Robert Chasnov'||u.href===reviewedJohnsonPdf&&v.rights===ccBy1Rights&&v.title==='Fundamentals of Electrical Engineering I'&&v.author==='Don H. Johnson'&&v.edition==='Rice University / Connexions, 2016 author PDF'||reviewedShareAlikePdfs.has(u.href)&&v.rights===ccBySaRights&&v.author==='Jiří Lebl'||u.href==='https://activecalculus.org/single/'&&v.rights===ccBySaRights&&v.author==='Matthew Boelkins'&&v.title==='Active Calculus Single Variable'&&v.edition==='Second edition, 2025, pinned official author repository'||u.href==='https://upload.wikimedia.org/wikipedia/commons/2/2b/Choice_and_chance%3B_an_elementary_treatise_on_permutations%2C_combinations%2C_and_probability%2C_with_640_exercises_%28IA_cu31924002940280%29.pdf')}catch{return false}
+  return reviewedBankAttribution(v as BankSource)!==null
 }
 export function decodeBankCatalogue(value:unknown):BankCatalogue{
   if(!(exact(value,['schema_version','revision','count','sources','branches','topics','matching'])||exact(value,['schema_version','revision','count','sources','branches','topics','matching','source_summary']))||value.schema_version!==1||!rev(value.revision)||!count(value.count,1)||!count(value.sources,1,100)||!Array.isArray(value.branches)||![5,6].includes(value.branches.length)||!Array.isArray(value.topics)||value.topics.length>120||!Array.isArray(value.matching)||value.matching.length!==value.count)return bad()
