@@ -240,7 +240,7 @@ def test_native_group_limits_and_no_free_position_refuse_without_placement(clien
         # An ordinary peer edit covers the proposed edge. No free placement
         # that fits the configured coordinate ceiling can be fabricated.
         top=limits.BOARD_MAX_ABS_COORDINATE-250
-        item=_native_text('occupied scene edge',220,top);item['width']=4000;item['height']=250
+        item=_native_text('occupied scene edge',220,top);item['width']=4000;item['height']=250;item['index']='a0'
         peer.send_json({'type':'BOARD_UPDATE','payload':{'elements':[item],'operationId':'s8-edge','baseRevision':0,'mode':'merge','changedElementIds':[item['id']]}})
         receive_until_type(host,'BOARD_UPDATE');receive_until_type(peer,'BOARD_ACK')
         assert call(client,room,owner,'placement_preview',prep(base,answer,projection,position={'x':220,'y':top,'width':480,'height':360})).status_code==409
@@ -304,7 +304,12 @@ def test_real_production_5000_element_and_one_mb_boundaries_no_partial_selection
     with joined(client,room,owner,writer) as (host,peer):
         outcome=checked(client,room,owner,base);steps=outcome['outcome']['steps']
         projection={'kind':'steps','step_indices':[0,1],'claim_ids':list(dict.fromkeys(cid for s in steps[:2] for cid in s['claim_ids']))}
-        rows=[{'id':f's8-limit-{i}','type':'rectangle','x':-80000,'y':-80000,'width':1,'height':1,'version':1,'versionNonce':0,'isDeleted':False} for i in range(4999)]
+        from app.assistance.native_order import DIGITS
+        def ordered_index(i):
+            return 'c'+DIGITS[i//(62*62)]+DIGITS[(i//62)%62]+DIGITS[i%62]
+        # Omit the optional default false isDeleted field to keep this
+        # independent count-only test below the unchanged 50k JSON-node cap.
+        rows=[{'id':f's8-limit-{i}','type':'rectangle','x':-80000,'y':-80000,'width':1,'height':1,'version':1,'versionNonce':0,'index':ordered_index(i)} for i in range(4999)]
         assert limits.BOARD_MAX_ELEMENTS==5000 and room_manager.serialized_size(rows)<limits.BOARD_UPDATE_MAX_BYTES
         # Published ordinary writers can actually fill these 4,999 legal
         # elements; use the unchanged ordinary protocol, not a fabricated cap.
@@ -318,14 +323,119 @@ def test_real_production_5000_element_and_one_mb_boundaries_no_partial_selection
         # ordinary manager validates the serialized byte budget; this test
         # specifically exercises S8's projected native merge before effect.
         from app.websocket.board_sync import validate_board_elements
-        big=[{'id':f's8-byte-{i}','type':'text','text':'A'*19900,'x':-80000,'y':-80000,'width':1,'height':1,'version':1} for i in range(49)]
+        big=[{'id':f's8-byte-{i}','type':'text','text':'A'*19900,'x':-80000,'y':-80000,'width':1,'height':1,'version':1,'index':ordered_index(i)} for i in range(49)]
         target=limits.BOARD_UPDATE_MAX_BYTES-200
         extra=target-room_manager.serialized_size(big)
         assert 0<extra<=limits.BOARD_MAX_STRING_CHARS
-        big.append({'id':'s8-byte-tail','type':'text','text':''})
+        big.append({'id':'s8-byte-tail','type':'text','text':'','index':ordered_index(49)})
         extra=target-room_manager.serialized_size(big);assert 0<extra<=20_000;big[-1]['text']='B'*extra
         assert room_manager.serialized_size(big)==999800
         room_manager.update_snapshot(room['id'],validate_board_elements(big))
         r=call(client,room,owner,'placement_preview',prep(base,outcome,projection))
         assert r.status_code==409 and r.json()['detail']['code']=='ASSISTANCE_BOARD_LIMIT'
         assert room_manager.get_snapshot(room['id'])[0]==big
+
+
+def test_critical_stationary_set_public_answer_is_not_a_root_claim(client,classroom,monkeypatch):
+    owner,room,writer,viewer,*_=classroom;flags(monkeypatch)
+    with joined(client,room,owner,writer):
+        for expression,expected in [('2*x+1','No stationary points'),('4','Every allowed real value is stationary')]:
+            base={**payload(text=expression,scope=uuid4().hex+uuid4().hex),'operation':'critical_points'}
+            answer=checked(client,room,owner,base)
+            _,review=get_review(client,room,owner,base,answer,{'kind':'answer'})
+            public=json.loads(review['items'][0]['payload'])
+            assert expected in public['text'] and 'No real solutions' not in public['text']
+            assert review['items'][0]['kind']=='text'
+
+
+
+def test_checked_calculus_graph_ticket_is_fenced_by_exact_parent_revision_expiry_role_and_flags(client,classroom,monkeypatch):
+    from app.assistance.router import assistance_store
+    from app.websocket.manager import room_manager
+    owner,room,writer,viewer,*_=classroom;flags(monkeypatch)
+    base={**payload(text='(x^2-1)/(x-1)'),'operation':'differentiate'}
+    with joined(client,room,owner,writer):
+        ready,_=_api_ready(client,room,owner,base)
+        answer,_=_api_ready(client,room,owner,_api_verify(base,ready),'verify')
+        assert answer['outcome']['status']=='exact_checked'
+        request=_preview(base,answer)
+        assert call(client,room,writer,'preview',request).status_code==403
+        for changed in [dict(request,target=ref(ready)),dict(request,input_revision=request['input_revision']+1),dict(request,source={**request['source'],'text':'x+1'}),dict(request,confirmed_reading={**request['confirmed_reading'],'expressions':['1']})]:
+            changed['request_id']=uuid4().hex
+            assert call(client,room,owner,'preview',changed).status_code==409
+        monkeypatch.setenv('ASSISTANCE_PLOT','0')
+        assert call(client,room,owner,'preview',request).status_code==503
+        lookup={'schema_version':1,'kind':'status','tab_scope':base['tab_scope'],**ref(answer)}
+        assert call(client,room,owner,'status',lookup).json()['outcome']['status']=='exact_checked'
+        monkeypatch.setenv('ASSISTANCE_PLOT','1')
+        graph,_=_api_ready(client,room,owner,request,'preview')
+        assert graph['outcome']['status']=='plot_only' and graph['outcome']['reading']==answer['outcome']['reading']
+        projection={'kind':'graph'};_,review=get_review(client,room,owner,base,graph,projection)
+        public=json.loads(review['items'][0]['payload'])
+        assert len(public['definition']['curves'])==4 and not public['definition'].get('constructions')
+        assert 'markers' not in review['items'][0]['payload'] and 'claims' not in review['items'][0]['payload']
+        body=confirm(base,graph,projection,review)
+        assert call(client,room,viewer,'place',body).status_code==403
+        for record in assistance_store._placements.values():record.deadline=0
+        assert call(client,room,owner,'place',body).status_code==404
+        _,later=get_review(client,room,owner,base,graph,projection)
+        assert call(client,room,owner,'cancel',{**lookup,'kind':'cancel'}).json()['outcome']['status']=='cancelled'
+        assert call(client,room,owner,'place',confirm(base,graph,projection,later)).status_code in (404,409)
+        assert not room_manager.get_graphs(room['id'])
+
+
+def test_calculus_native_text_is_minted_with_coherent_order_before_approval(client,classroom,monkeypatch):
+    from app.assistance.placement import _native_text
+    from app.websocket.manager import room_manager
+    owner,room,writer,viewer,*_=classroom;flags(monkeypatch)
+    base={**payload(text='x^3-3*x'),'operation':'critical_points'}
+    with joined(client,room,owner,writer) as (host,peer):
+        earlier={**_native_text('Existing ordinary text',300,220),'index':'a0V'}
+        peer.send_json({'type':'BOARD_UPDATE','payload':{'elements':[earlier],'operationId':'s8-existing-ordered','baseRevision':0,'mode':'merge','changedElementIds':[earlier['id']]}})
+        receive_until_type(host,'BOARD_UPDATE');receive_until_type(peer,'BOARD_ACK')
+        answer=checked(client,room,owner,base);projection={'kind':'answer'}
+        _,review=get_review(client,room,owner,base,answer,projection)
+        reviewed=[json.loads(i['payload']) for i in review['items']]
+        assert [row.get('index') for row in reviewed]==['a1','a2','a3']
+        assert room_manager.get_snapshot(room['id'])[0]==[earlier]
+        # An independent legitimate writer changes order/version after private
+        # preview. The previous ticket must never reorder/overwrite that edit.
+        later={**earlier,'index':'a2','version':2,'versionNonce':42}
+        peer.send_json({'type':'BOARD_UPDATE','payload':{'elements':[later],'operationId':'s8-existing-reorder','baseRevision':1,'mode':'merge','changedElementIds':[later['id']]}})
+        receive_until_type(host,'BOARD_UPDATE');receive_until_type(peer,'BOARD_ACK')
+        assert call(client,room,owner,'place',confirm(base,answer,projection,review)).status_code==409
+        assert room_manager.get_snapshot(room['id'])[0]==[later]
+        _,fresh=get_review(client,room,owner,base,answer,projection)
+        rows=[json.loads(i['payload']) for i in fresh['items']]
+        assert [row['index'] for row in rows]==['a3','a4','a5']
+        body,receipt=accept(client,room,owner,base,answer,projection,fresh)
+        assert receipt['status']=='accepted_live'
+        assert receive_until_type(peer,'BOARD_UPDATE')['payload']['elements']==[later,*rows]
+        assert room_manager.get_snapshot(room['id'])[0]==[later,*rows]
+        assert call(client,room,owner,'place',body).json()['duplicate'] is True
+        assert room_manager.get_snapshot(room['id'])[0]==[later,*rows]
+
+
+def test_native_text_placement_refuses_ambiguous_legacy_order_without_reindex(client,classroom,monkeypatch):
+    from app.assistance.placement import _native_text
+    from app.websocket.manager import room_manager
+    owner,room,writer,viewer,*_=classroom;flags(monkeypatch)
+    base={**payload(text='2*x+1'),'operation':'critical_points'}
+    with joined(client,room,owner,writer) as (host,peer):
+        legacy=_native_text('Legacy ordinary text',300,220)
+        assert 'index' not in legacy
+        peer.send_json({'type':'BOARD_UPDATE','payload':{'elements':[legacy],'operationId':'s8-legacy-order','baseRevision':0,'mode':'merge','changedElementIds':[legacy['id']]}})
+        receive_until_type(host,'BOARD_UPDATE');receive_until_type(peer,'BOARD_ACK')
+        answer=checked(client,room,owner,base)
+        refusal=call(client,room,owner,'placement_preview',prep(base,answer,{'kind':'answer'}))
+        assert refusal.status_code==409 and refusal.json()['detail']['code']=='ASSISTANCE_BOARD_UNSETTLED'
+        assert 'order is not settled' in refusal.json()['detail']['message']
+        assert room_manager.get_snapshot(room['id'])[0]==[legacy]
+        # Only a normal authoritative writer operation can settle existing
+        # ordering. Assistance neither invents nor rewrites that old element.
+        repaired={**legacy,'index':'a0','version':2,'versionNonce':42}
+        peer.send_json({'type':'BOARD_UPDATE','payload':{'elements':[repaired],'operationId':'s8-ordinary-index-repair','baseRevision':1,'mode':'merge','changedElementIds':[repaired['id']]}})
+        receive_until_type(host,'BOARD_UPDATE');receive_until_type(peer,'BOARD_ACK')
+        _,review=get_review(client,room,owner,base,answer,{'kind':'answer'})
+        assert json.loads(review['items'][0]['payload'])['index']=='a1'
+        assert room_manager.get_snapshot(room['id'])[0]==[repaired]

@@ -1,5 +1,6 @@
-import type { InterpretRequest, ProposedReading } from './contracts.ts'
+import type { DraftSnapshot, InterpretRequest, ProposedReading } from './contracts.ts'
 import type { PrivateCapabilities } from './client.ts'
+import { canonicalData } from '../store/lessonIdentity.ts'
 
 export type WorkspaceOperation=Exclude<InterpretRequest['operation'],'word_problem'>
 type DomainKind=ProposedReading['domain']['kind']|'complex'
@@ -24,6 +25,15 @@ export function initialForm(capabilities:PrivateCapabilities,text=''):WorkspaceF
 }
 export function availableOperations(c:PrivateCapabilities):WorkspaceOperation[]{
   return (Object.keys(operationLabels) as WorkspaceOperation[]).filter(o=>o==='create_graph'?c.plot:o==='solve_and_graph'?c.checked&&c.plot:c.checked)
+}
+export const calculusGraphAction=(operation:InterpretRequest['operation'])=>operation==='differentiate'?'Preview original and derivative':operation==='critical_points'?'Preview function and critical points':null
+export const sameConfirmedReading=(a:ProposedReading,b:ProposedReading)=>canonicalData(a)===canonicalData(b)
+/** Reuse the exact checked parent for an optional calculus preview. No fresh
+ * interpretation or regenerated expression can stand in for that authority. */
+export function checkedCalculusPreview(base:InterpretRequest,parent:DraftSnapshot,reading:ProposedReading):boolean{
+  return Boolean(calculusGraphAction(base.operation))&&parent.operation===base.operation&&parent.source_kind===base.source.kind&&
+    parent.source_version===base.source.source_version&&parent.input_revision===base.input_revision&&parent.outcome.status==='exact_checked'&&
+    sameConfirmedReading(parent.outcome.reading,reading)&&base.source.kind==='typed'&&reading.expressions.length===1&&base.source.text===reading.expressions[0]
 }
 export type IntentFields=Pick<InterpretRequest,'operation'|'variables'|'domain'|'assumptions'|'units'|'evaluation_point'>
 export function buildIntent(form:WorkspaceForm,explicitComplexCorrection=false):IntentFields {

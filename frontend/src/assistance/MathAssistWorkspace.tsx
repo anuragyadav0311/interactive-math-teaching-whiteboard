@@ -10,7 +10,7 @@ import type { PrivateCapabilities } from './client.ts'
 import type { MathAssistEntryProps } from './MathAssistEntry.tsx'
 import { sourceDigest,sourceStillCurrent,type CapturedSelection } from './workspaceSource.ts'
 import { draftRef,PrivateWorkspaceJobs,workspaceTransport } from './workspaceJob.ts'
-import { availableOperations,buildIntent,domainLabel,initialForm,operationLabels,type WorkspaceForm,type WorkspaceOperation } from './workspaceIntent.ts'
+import { availableOperations,buildIntent,calculusGraphAction,checkedCalculusPreview,domainLabel,initialForm,operationLabels,type WorkspaceForm,type WorkspaceOperation } from './workspaceIntent.ts'
 import { ReviewReading } from './ReadingReview.tsx'
 import { ReadingDifference,RevisionNotice } from './RevisionReview.tsx'
 import { PublicPlacement } from './PublicPlacement.tsx'
@@ -64,7 +64,7 @@ function CheckedAnswer({outcome}:{outcome:ExactChecked|NumericalEstimate}){
     <h3>Final answer</h3>
     {outcome.claims.map(claim=><div className="assist-claim" key={claim.claim_id}>
       {claim.kind==='exact_set'?<div className="assist-final">
-        {claim.set_kind==='empty'?'No real solutions':claim.set_kind==='all_allowed_reals'?'All allowed real values':claim.roots.map(root=>root.value+(root.multiplicity>1?' (multiplicity '+root.multiplicity+')':'')).join(', ')}
+        {claim.set_kind==='empty'?(outcome.reading.operation==='critical_points'?'No stationary points':'No real solutions'):claim.set_kind==='all_allowed_reals'?(outcome.reading.operation==='critical_points'?'Every allowed real value is stationary':'All allowed real values'):(outcome.reading.operation==='critical_points'?'Stationary points: ':'')+claim.roots.map(root=>root.value+(root.multiplicity>1?' (multiplicity '+root.multiplicity+')':'')).join(', ')}
       </div>:claim.kind==='exact_relation'?<div className="assist-final">{claim.relation}</div>:
       claim.kind==='exact_value'?<><div className="assist-final">{claim.value}</div>{claim.approximation?<p>Approx. {claim.approximation.value} (absolute error ≤ {claim.approximation.absolute_error})</p>:null}</>:
       claim.kind==='critical_point'?<><div className="assist-final">({claim.x}, {claim.y})</div><p>{claim.classification.replaceAll('_',' ')}{claim.endpoint_included===false?' · excluded endpoint':''}</p>{claim.bounded_extremum?<p>Bounded extremum: {claim.bounded_extremum}</p>:null}</>:
@@ -267,10 +267,11 @@ export default function MathAssistWorkspace(props:Props){
     return ticket
   }
   const doPlot=async(base:InterpretRequest,parent:DraftSnapshot,reading:ProposedReading,g:number,ticket:GraphRevealIntent)=>{
-    if(!current(g)){ticket.cancel();return}
-    setPhase('preview');setPlot(null)
+    if(!capabilities.plot||!current(g)){ticket.cancel();return}
+    if(calculusGraphAction(base.operation)&&!checkedCalculusPreview(base,parent,reading)){ticket.cancel();return}
+    setMessage('');setPhase('preview');setPlot(null)
     try{
-      const snapshot=await jobs.run({...base,kind:'preview',request_id:createPrivateTabScope().slice(0,32),target:draftRef(parent),confirmed_reading:reading,choice},()=>current(g))
+      const snapshot=await jobs.run({...base,kind:'preview',request_id:createPrivateTabScope().slice(0,32),target:draftRef(parent),confirmed_reading:reading,choice:base.operation==='solve_and_graph'?choice:'residual'},()=>current(g))
       if(snapshot&&current(g)){
         if(snapshot.outcome.status==='plot_only'&&snapshot.outcome.plot.kind==='3d')ticket.bind(snapshot.job_id)
         else ticket.cancel()
@@ -358,6 +359,7 @@ export default function MathAssistWorkspace(props:Props){
   const reviewFocus=useRef<HTMLDivElement>(null)
   useEffect(()=>{if(ready)reviewFocus.current?.focus()},[ready])
   const goodAnswer=answer?.outcome.status==='exact_checked'||answer?.outcome.status==='numerical_estimate'
+  const calculusPlotLabel=capabilities.plot&&prepared?.snapshot.outcome.status==='reading_ready'&&answer&&checkedCalculusPreview(prepared.request,answer,prepared.snapshot.outcome.reading)?calculusGraphAction(prepared.request.operation):null
   const busy=phase!=='idle'
   const currentReview=latestSnapshot()?.revision
   const calculationRecheckAllowed=answer&&['exact_checked','numerical_estimate','unsupported','unresolved','conflicting_checks'].includes(answer.outcome.status)&&!(answer.revision?.reason==='calculation'&&answer.revision.disposition!=='unchanged')
@@ -478,9 +480,9 @@ export default function MathAssistWorkspace(props:Props){
           <OutcomeNotice snapshot={answer}/>{!capabilities.recheck?<button className="workspace-inspector-action" disabled={busy} onClick={e=>void confirm(e.currentTarget)}>Retry calculation</button>:null}
         </>:null}
         {plot?plot.outcome.status==='plot_only'?<Suspense fallback={<p role="status">Loading native preview…</p>}><Plot snapshot={plot} navigate onRevealNativeScene={target=>graphReveal.current?.reveal(plot.job_id,target)}/></Suspense>:<OutcomeNotice snapshot={plot}/>:null}
-        {prepared?.snapshot.outcome.status==='reading_ready'&&!busy&&!graphRecheckFailed&&!recheckInterrupted&&(plot?.outcome.status!=='plot_only')&&
-          (form.operation==='create_graph'&&(plot||message)||form.operation==='solve_and_graph'&&answer?.outcome.status==='exact_checked')?
-          <button className="workspace-inspector-action" onClick={e=>{if(prepared.snapshot.outcome.status==='reading_ready'){const g=generation.current;void doPlot(prepared.request,form.operation==='create_graph'?prepared.snapshot:answer!,prepared.snapshot.outcome.reading,g,beginGraphReveal(e.currentTarget,g))}}}>Retry graph preview</button>:null}
+        {capabilities.plot&&prepared?.snapshot.outcome.status==='reading_ready'&&!busy&&!correction&&!graphRecheckFailed&&!recheckInterrupted&&(plot?.outcome.status!=='plot_only')&&
+          (calculusPlotLabel||form.operation==='create_graph'&&(plot||message)||form.operation==='solve_and_graph'&&answer?.outcome.status==='exact_checked')?
+          <button className="workspace-inspector-action" onClick={e=>{if(!valid()||prepared.snapshot.outcome.status!=='reading_ready')return;const g=generation.current;void doPlot(prepared.request,prepared.request.operation==='create_graph'?prepared.snapshot:answer!,prepared.snapshot.outcome.reading,g,beginGraphReveal(e.currentTarget,g))}}>{calculusPlotLabel&&!(plot||message)?calculusPlotLabel:'Retry graph preview'}</button>:null}
         {capabilities.place&&!busy&&!correction&&!recheckInterrupted&&prepared&&(!selection.items.length||detached||digests)&&
           (answer?.outcome.status==='exact_checked'||plot?.outcome.status==='plot_only')?<PublicPlacement
             key={[answer?.job_id,plot?.job_id,scope].join(':')} roomId={roomId} scope={scope} sessionGeneration={sessionGeneration}

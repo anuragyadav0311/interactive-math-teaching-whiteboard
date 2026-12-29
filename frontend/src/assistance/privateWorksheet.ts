@@ -9,8 +9,8 @@ export function worksheetLines(outcome:ExactChecked):string[]{
     'Operation: '+outcome.reading.operation.replaceAll('_',' '),'Variables: '+outcome.reading.variables.join(', '),
     'Real domain: '+JSON.stringify(outcome.reading.domain),...outcome.reading.assumptions.map(a=>'Assumption: '+a),'','Checked answer']
   for(const c of outcome.claims){
-    if(c.kind==='exact_set')lines.push(c.set_kind==='empty'?(outcome.reading.operation==='critical_points'?'No real stationary points':'No real solutions'):c.set_kind==='all_allowed_reals'?'All allowed real values':
-      '{'+c.roots.map(r=>r.value+(r.multiplicity>1?' (multiplicity '+r.multiplicity+')':'')).join(', ')+'}')
+    if(c.kind==='exact_set')lines.push(c.set_kind==='empty'?(outcome.reading.operation==='critical_points'?'No real stationary points':'No real solutions'):c.set_kind==='all_allowed_reals'?(outcome.reading.operation==='critical_points'?'Every allowed real value is stationary':'All allowed real values'):
+      (outcome.reading.operation==='critical_points'?'Stationary points: ':'')+'{'+c.roots.map(r=>r.value+(r.multiplicity>1?' (multiplicity '+r.multiplicity+')':'')).join(', ')+'}')
     else if(c.kind==='exact_relation')lines.push(c.relation)
     else if(c.kind==='exact_value'){lines.push(c.value);if(c.approximation)lines.push('Approx. '+c.approximation.value+' (absolute error ≤ '+c.approximation.absolute_error+')')}
     else {lines.push('('+c.x+', '+c.y+') · '+c.classification.replaceAll('_',' '));if(c.endpoint_included!==null&&c.endpoint_included!==undefined)lines.push(c.endpoint_included?'Endpoint included':'Endpoint excluded');if(c.bounded_extremum)lines.push('Bounded extremum: '+c.bounded_extremum)}

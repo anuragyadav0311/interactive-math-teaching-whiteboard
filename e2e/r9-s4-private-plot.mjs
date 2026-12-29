@@ -288,6 +288,41 @@ try{
   await host.p.evaluate(s=>window.__s4Fixture.show({...s,created_at:new Date().toISOString(),expires_at:new Date(Date.now()+2200).toISOString()}),surface.snap)
   await until(()=>host.p.evaluate(()=>window.__s4Fixture.slots()===window.__s4Fixture.baselineSlots+1),'mounted native preview before deadline',1800)
   check('mounted private preview expiry retires its native canvas',await until(()=>host.p.evaluate(()=>window.__s4Fixture.container.textContent.includes('Private preview expired.')&&window.__s4Fixture.slots()===window.__s4Fixture.baselineSlots),'private preview clock expiry',3500))
+  // Existing seven active receipts have served their original complete suite.
+  // Retire only those exact synthetic jobs; do not inflate production capacity.
+  for(const snap of [hole.snap,hole.prepared,surface.snap,surface.prepared,checkedPreview,checked,reading])await post(prefix+'cancel',owner.access_token,{...lookup(snap),kind:'cancel'})
+  const actualCalculus=async(text,operation)=>{
+    const data={...source(text,['x'],interval('x','-2','3')),operation}
+    const prepared=await terminal(await post(prefix+'interpret',owner.access_token,data),'reading_ready')
+    const verified=await terminal(await post(prefix+'verify',owner.access_token,{...data,kind:'verify',request_id:token(),target:target(prepared),confirmed_reading:prepared.outcome.reading}),'exact_checked')
+    const req={...data,kind:'preview',request_id:token(),target:target(verified),confirmed_reading:verified.outcome.reading,choice:'residual'}
+    await denied('preview',peer,req,403)
+    const snap=await terminal(await host.p.evaluate(async({roomId,request})=>(await import('/src/assistance/client.ts')).privatePreviewRequest(roomId,request),{roomId:room.id,request:req}),'plot_only')
+    assert.equal(snap.input_revision,verified.input_revision);assert.deepEqual(snap.outcome.reading,verified.outcome.reading)
+    assert.deepEqual((await state(verified)).outcome,verified.outcome)
+    await host.p.evaluate(value=>window.__s4Fixture.show(value),snap)
+    await host.p.locator('#synthetic-s4-preview-root .graph-canvas-svg').waitFor()
+    return {data,prepared,verified,snap}
+  }
+  const calculusHole=await actualCalculus('(x^2-1)/(x-1)','differentiate')
+  await until(()=>host.p.evaluate(()=>window.__s4Fixture.container.textContent.includes('hole: (1, 1)')),'mounted inherited derivative hole')
+  const inherited=await host.p.evaluate(s=>{
+    const f=window.__s4Fixture,n=f.privatePlotToSpec(s.outcome.plot),svg=f.container.querySelector('.graph-canvas-svg'),clip=svg.querySelector('clipPath rect').getBBox(),x=clip.x+(1-n.spec.view.xMin)/(n.spec.view.xMax-n.spec.view.xMin)*clip.width
+    const ranges=color=>[...svg.querySelectorAll(`path[stroke="${color}"]`)].map(p=>{const b=p.getBBox();return [b.x,b.x+b.width]})
+    return {markers:n.markers,curves:n.spec.definition.curves,ranges:[ranges('#2563eb'),ranges('#dc2626')],x,labels:f.container.textContent}
+  },calculusHole.snap)
+  check('mounted native differentiated rational graph has two private finite holes and no path bridges either series',inherited.markers.some(m=>m.x===1&&m.y===2&&m.meaning==='hole')&&inherited.markers.some(m=>m.x===1&&m.y===1&&m.meaning==='hole')&&inherited.curves.length===4&&inherited.ranges.every(rs=>rs.length===2&&rs.every(([l,r])=>r<=inherited.x+.3||l>=inherited.x-.3))&&inherited.labels.includes('hole: (1, 2)')&&inherited.labels.includes('hole: (1, 1)'),inherited)
+  const calculusIds=[calculusHole.data.source.text,calculusHole.prepared.job_id,calculusHole.verified.job_id,calculusHole.snap.job_id]
+  for(const snap of [calculusHole.snap,calculusHole.verified,calculusHole.prepared])await post(prefix+'cancel',owner.access_token,{...lookup(snap),kind:'cancel'})
+  const critical=await actualCalculus('x^3-3*x','critical_points')
+  await until(()=>host.p.evaluate(()=>window.__s4Fixture.container.textContent.includes('maximum: (-1, 2)')),'mounted stationary classification')
+  const criticalLabels=await host.p.locator('#synthetic-s4-preview-root').textContent()
+  check('actual mounted critical curve has checked private maximum and minimum labels with native-transfer boundary',criticalLabels.includes('maximum: (-1, 2)')&&criticalLabels.includes('minimum: (1, -2)')&&criticalLabels.includes('remain private'))
+  calculusIds.push(critical.data.source.text,critical.prepared.job_id,critical.verified.job_id,critical.snap.job_id)
+  await host.p.evaluate(s=>window.__s4Fixture.show({...s,created_at:new Date(Date.now()-2000).toISOString(),expires_at:new Date(Date.now()-1000).toISOString()}),critical.snap)
+  await until(()=>host.p.evaluate(()=>window.__s4Fixture.container.textContent.includes('Private preview expired.')),'expired calculus preview')
+  check('expired calculus snapshot retires its private native content',await host.p.locator('#synthetic-s4-preview-root [data-private-preview]').count()===0)
+  for(const snap of [critical.snap,critical.verified,critical.prepared])await post(prefix+'cancel',owner.access_token,{...lookup(snap),kind:'cancel'})
   await host.p.evaluate(()=>{const f=window.__s4Fixture;f.dispose()})
   const retired=await until(()=>host.p.evaluate(()=>{
     const f=window.__s4Fixture
@@ -300,7 +335,7 @@ try{
   const log=await until(()=>stack.children.find(x=>x.name==='backend').child.tail().includes('/assistance/v1/preview')&&stack.children.find(x=>x.name==='backend').child.tail(),'actual private route access log')
   artifactStrings.push(log)
   const ids=[canary,scope,hole.prepared.request_id,hole.snap.request_id,hole.snap.job_id,...hole.snap.outcome.receipts.map(r=>r.check_id),
-    surface.snap.request_id,surface.snap.job_id,checked.request_id,checked.job_id,checkedPreview.request_id,checkedPreview.job_id]
+    surface.snap.request_id,surface.snap.job_id,checked.request_id,checked.job_id,checkedPreview.request_id,checkedPreview.job_id,...calculusIds]
   check('actual private rendering/export wrote no board or lesson; original durable revision and peer state unchanged',
     JSON.stringify(after)===JSON.stringify(before)&&host.writes.length===beforeWrites&&
     !host.sent.slice(beforeSent).some(f=>/GRAPH|SCENE|BOARD_UPDATE|ANNOTATION/.test(f.type)),

@@ -404,6 +404,30 @@ def poly_features(tree,var,cells,oracle,lo,hi,lc,uc):
     return marks
 
 
+def inherited_derivative_holes(original_tree,derived_tree,var,cells,oracle,lo,hi):
+    """A checked derivative may simplify away an original excluded input.
+
+    Mark only an exact rational finite continuation at that inherited hole.
+    Both curves already use the intersection of proved domain cells. A pole
+    never acquires a finite mark, and a sampled coordinate proves nothing.
+    """
+    original=oracle.form(original_tree,var);derived=oracle.form(derived_tree,var);marks=[]
+    for guard in original.guards:
+        if len(guard)>3:refuse("unsupported_domain")
+        for root,_ in real_roots(guard).members:
+            u=root_value(root)
+            if (not exact_root_in_bounds(root,lo,hi,True,True) or contains(cells,u)
+                or not min(c["min"] for c in cells)<=u<=max(c["max"] for c in cells)
+                or oracle.evaluate(derived.d,root).sign()==0):continue
+            try:oracle.original_at(original_tree,var,root)
+            except FamilyError as error:
+                if error.reason!="undefined":raise
+            else:refuse("conflicting_checks")
+            value=root_value(oracle.evaluate(derived.n,root)/oracle.evaluate(derived.d,root))
+            marks.append(marker(u,value,"hole") if var=="x" else marker(value,u,"hole"))
+    return marks
+
+
 def trig_features(tree,var,cells,oracle,lo_bound,hi_bound,lc,uc):
     # Exact periodic locations for sin/cos of a rational affine expression.
     if tree[0]!="call" or tree[1] not in ("sin","cos"):return []
@@ -556,6 +580,13 @@ def scalar_graph(problem,choice,checked):
                     if x<y:intersections.append(interval(x,y))
             cells=intersections
             if not cells:refuse("unsupported_domain")
+            # An exact finite continuation of the derivative at an inherited
+            # excluded point is a private hole marker, never a shared point.
+            try:marks.extend(inherited_derivative_holes(sets[0][0],side.tree,var,cells,oracle,lo,hi))
+            except FamilyError as error:
+                # Non-rational expressions retain the independently proved
+                # restrictions without claiming an uncertified finite hole.
+                if error.reason not in ("unsupported_family","unsupported_set"):raise
         sets.append((side.tree,cells,boundaries))
         for c in cells:
             curves.append({"expression":expr,"label":curve_label(labels[i],var,c,boundaries,(lo,hi),len(cells)>1),
@@ -608,6 +639,12 @@ def scalar_graph(problem,choice,checked):
         summary="Explicit function; confirmed axes and domain. Labelled marks are bounded display coordinates, not a complete root or extrema list."
         if problem.operation=="differentiate":summary="Original and checked derivative use the same variable; derivative retains the original domain."
         if problem.operation=="critical_points":
+            stationary=next(c for c in checked["claims"] if c["kind"]=="exact_set")
+            summary={
+                "empty":"No stationary points in the confirmed domain. Included endpoints may be labelled separately.",
+                "all_allowed_reals":"Every allowed real value is stationary; there is no finite list of stationary points. Included endpoints are separate.",
+                "finite":"Checked stationary points and their classifications; included endpoints are distinct from stationary points.",
+            }[stationary["set_kind"]]
             for c in checked["claims"]:
                 if c["kind"]!="critical_point":continue
                 if c["classification"]=="endpoint" and not c["endpoint_included"]:continue

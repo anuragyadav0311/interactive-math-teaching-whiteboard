@@ -66,7 +66,7 @@ function TimedPrivateGraphPreview({parsed,navigate,onRevealNativeScene}:{parsed:
     {result.kind==='2d'&&<ul aria-label="Native equations">{result.spec.definition.curves.map(c=><li key={c.id}>{c.label}: {c.expression}</li>)}</ul>}
     {parsed.outcome.status==='plot_only'&&parsed.outcome.plot.exclusions.length>0&&<ul aria-label="Excluded inputs">{parsed.outcome.plot.exclusions.map((e,index)=><li key={index}>{e}</li>)}</ul>}
     {result.markers.length>0&&<ul aria-label="Mathematical markers">{result.markers.map((m,index)=><li key={index}>{m.label}: ({m.x}, {m.y}{m.z==null?'':', '+m.z}) · {m.transfer==='private'?'Private overlay only':'Native scene point'}</li>)}</ul>}
-    <p>{result.notice}</p>
+    <p>{parsed.outcome.status==='plot_only'&&['differentiate','critical_points'].includes(parsed.outcome.reading.operation)?'Graph-only sharing preserves the native curves and their domain restrictions. Exact labelled holes and stationary marks remain private; review the checked answer separately to share their classifications.':result.notice}</p>
   </section>
 }
 

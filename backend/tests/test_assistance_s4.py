@@ -317,3 +317,39 @@ def test_actual_isolated_s4_worker_graph_and_recovery():
         assert len(accepted["proposal"]["plot"]["curves"])==2
         assert accepted["checked_claims"] is None
     asyncio.run(exercise())
+
+
+def test_calculus_preview_preserves_both_curve_holes_and_never_bridges_a_pole():
+    result=plot('x^2','differentiate',domain=interval(-2,2))
+    assert result['status']=='plotted'
+    assert result['plot']['expressions']==['x^2','2*x']
+    assert {c['series'] for c in result['plot']['curves']}=={0,1}
+    hole=plot('(x^2-1)/(x-1)','differentiate',domain=interval(-2,3))
+    assert hole['status']=='plotted'
+    p=hole['plot']
+    assert p['expressions']==['(x^2-1)/(x-1)','1']
+    assert len(p['curves'])==4 and {c['series'] for c in p['curves']}=={0,1}
+    assert all(c['restriction']['max']<1 or c['restriction']['min']>1 for c in p['curves'])
+    assert {(m['x'],m['y']) for m in p['markers'] if m['meaning']=='hole'}=={(1,2),(1,1)}
+    assert all(m['transfer']=='private' for m in p['markers'] if m['meaning']=='hole')
+    assert 'x ≠ 1' in p['exclusions']
+    pole=plot('1/x','differentiate',domain=interval(-2,2))
+    assert pole['status']=='plotted'
+    assert all(c['restriction']['max']<0 or c['restriction']['min']>0 for c in pole['plot']['curves'])
+    assert not any(m['x']==0 and m['meaning']=='hole' for m in pole['plot']['markers'])
+
+
+def test_critical_preview_names_stationary_sets_and_excludes_open_endpoint():
+    cubic=plot('x^3-3*x','critical_points',domain=interval(-2,2))['plot']
+    assert {(m['x'],m['y'],m['meaning']) for m in cubic['markers']}>={(-1,2,'maximum'),(1,-2,'minimum')}
+    inflection=plot('x^3','critical_points',domain=interval(-2,2))['plot']
+    assert (0,0,'stationary_inflection') in {(m['x'],m['y'],m['meaning']) for m in inflection['markers']}
+    linear=plot('2*x+1','critical_points')['plot']
+    assert 'No stationary points' in linear['summary'] and not any(m['meaning'] in {'maximum','minimum','stationary_inflection'} for m in linear['markers'])
+    constant=plot('4','critical_points')['plot']
+    assert 'Every allowed real value is stationary' in constant['summary']
+    opened=plot('x^2','critical_points',domain=interval(0,2,lc=False,uc=True))['plot']
+    assert all(m['x']!=0 for m in opened['markers']) and any(m['x']==2 and m['meaning']=='endpoint' for m in opened['markers'])
+    closed=plot('x^2','critical_points',domain=interval(0,2))['plot']
+    assert any(m['x']==0 and m['meaning']=='minimum' for m in closed['markers'])
+    assert plot('x^2','differentiate',choice='two_curves')['status']=='no_suitable_graph'

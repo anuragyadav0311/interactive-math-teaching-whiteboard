@@ -16,6 +16,7 @@ from uuid import uuid4
 
 from app.assistance.contracts import PlacementItem, PlacementReview, PlacementReceipt, MAX_RESULT_BYTES
 from app.assistance.plot import backend_spec
+from app.assistance.native_order import NativeOrderError, append_native_indices
 from app.assistance.state import AssistanceError, conflict
 from app.core import limits
 from app.equations.router import validate_latex_expression
@@ -98,7 +99,7 @@ def _equation_answer(outcome,position):
     # Use an ordinary equation only for a deliberately small lossless form.
     # All other exact values/relations/conditions use complete native text,
     # not guessed TeX, omitted units, or truncated long equations.
-    if len(outcome.claims)!=1 or outcome.reading.domain.kind!='reals' or outcome.reading.assumptions:return None
+    if outcome.reading.operation=='critical_points' or len(outcome.claims)!=1 or outcome.reading.domain.kind!='reals' or outcome.reading.assumptions:return None
     claim=outcome.claims[0]
     if claim.conditions or claim.exclusions or claim.units:return None
     latex=None
@@ -131,9 +132,10 @@ def _answer_lines(outcome):
     texts=[];variable=', '.join(outcome.reading.variables)
     for claim in outcome.claims:
         if claim.kind=='exact_set':
-            if claim.set_kind=='empty':first='No real solutions'+(' for '+variable if variable else '')
-            elif claim.set_kind=='all_allowed_reals':first='All allowed real values'+(' of '+variable if variable else '')
-            else:first=(variable+' ∈ ' if variable else 'Real solutions: ')+'{'+', '.join(r.value+(f' (multiplicity {r.multiplicity})' if r.multiplicity>1 else '') for r in claim.roots)+'}'
+            stationary=outcome.reading.operation=='critical_points'
+            if claim.set_kind=='empty':first=('No stationary points' if stationary else 'No real solutions')+(' for '+variable if variable else '')
+            elif claim.set_kind=='all_allowed_reals':first='Every allowed real value is stationary' if stationary else 'All allowed real values'+(' of '+variable if variable else '')
+            else:first=('Stationary points: ' if stationary else '')+(variable+' ∈ ' if variable else 'Real solutions: ')+'{'+', '.join(r.value+(f' (multiplicity {r.multiplicity})' if r.multiplicity>1 else '') for r in claim.roots)+'}'
         elif claim.kind=='exact_relation':first=claim.relation
         elif claim.kind=='exact_value':
             first=claim.value
@@ -172,11 +174,16 @@ def _native_text(text,x,y):
             'text':text,'originalText':text,'textAlign':'left','verticalAlign':'top','containerId':None,'autoResize':True,'lineHeight':1.25}
 
 
-def _texts(lines,position):
+def _texts(lines,position,existing):
     if not 1<=len(lines)<=24:refuse()
+    # The exact public review must include ordinary native z-order. Otherwise
+    # Excalidraw mints missing indices and revision metadata on receipt, and
+    # the next ordinary save differs from the authoritative accepted board.
+    try:indices=append_native_indices(existing,len(lines))
+    except NativeOrderError:refuse('ASSISTANCE_BOARD_UNSETTLED','The ordinary board order is not settled. Resolve its save/reload recovery before adding text.')
     y=position.y;out=[]
-    for text in lines:
-        obj=_native_text(text,position.x,y);out.append(obj);y+=obj['height']+16
+    for text,index in zip(lines,indices):
+        obj=_native_text(text,position.x,y);obj['index']=index;out.append(obj);y+=obj['height']+16
     return out
 
 
@@ -282,8 +289,8 @@ def build_review(snapshot,request,expiry,room_id,user_id,room_code):
     if request.projection.kind=='graph':items=[_item('graph',_graph(outcome,request.position,user_id,len(base[3])))]
     elif request.projection.kind=='answer':
         equation=_equation_answer(outcome,request.position)
-        items=[_item('equation',equation)] if equation is not None else [_item('text',obj) for obj in _texts(_answer_lines(outcome),request.position)]
-    else:items=[_item('text',obj) for obj in _texts(_step_lines(outcome,request.projection),request.position)]
+        items=[_item('equation',equation)] if equation is not None else [_item('text',obj) for obj in _texts(_answer_lines(outcome),request.position,base[1])]
+    else:items=[_item('text',obj) for obj in _texts(_step_lines(outcome,request.projection),request.position,base[1])]
     items=_fit_public_items(items,base)
     _preflight(room_id,user_id,room_code,items,operation_id,base)
     digest=canonical_digest([i.model_dump(mode='json') for i in items])

@@ -11,6 +11,7 @@ import { Stack,apiRequest,FRONTEND_DIR,sleep } from './lib/stack.mjs'
 const {chromium,webkit}=createRequire(join(FRONTEND_DIR,'package.json'))('playwright')
 const engine=process.env.INKPLOT_S6_ENGINE??'chromium'
 const enabled=process.env.INKPLOT_S6_DISABLED!=='1'
+const plotDisabled=process.env.INKPLOT_S6_PLOT_DISABLED==='1'
 process.env.VITE_INKPLOT_ASSISTANCE_UI=enabled?'1':'0'
 const stack=new Stack(),checks=[],errors=[]
 let browser
@@ -24,7 +25,7 @@ const ordinary='y=x+7'
 const mode=process.env.INKPLOT_S6_FRONTEND??'dev'
 try{
   const env=stack.backendEnv.bind(stack)
-  stack.backendEnv=()=>({...env(),LOG_LEVEL:'INFO',ASSISTANCE_CORE:'1',ASSISTANCE_EXACT:'1',ASSISTANCE_CHECKED:'1',ASSISTANCE_PLOT:'1',ASSISTANCE_HOSTED:'0',ASSISTANCE_IMAGE:'0',ASSISTANCE_INK:'0',ASSISTANCE_PRACTICE:'0'})
+  stack.backendEnv=()=>({...env(),LOG_LEVEL:'INFO',ASSISTANCE_CORE:'1',ASSISTANCE_EXACT:'1',ASSISTANCE_CHECKED:'1',ASSISTANCE_PLOT:plotDisabled?'0':'1',ASSISTANCE_HOSTED:'0',ASSISTANCE_IMAGE:'0',ASSISTANCE_INK:'0',ASSISTANCE_PRACTICE:'0'})
   await stack.start({frontendMode:mode})
   browser=engine==='webkit'?await webkit.launch({headless:true}):await chromium.launch({channel:'chrome',headless:true,args:['--disable-crash-reporter','--disable-breakpad']})
   const evidence=process.env.INKPLOT_S6_EVIDENCE??join(stack.runDir,'s6');await mkdir(evidence,{recursive:true})
@@ -55,7 +56,13 @@ try{
   }
   const host=await open(hostContext,owner),viewer=await open(peerContext,guest)
   const p=host.p
-  if(!enabled){
+  if(enabled&&plotDisabled){
+    await btn(p,'AI tools').click();const calc=panel(p);await calc.waitFor();await btn(calc,'Solve & check tools').click()
+    const ops=await calc.getByLabel('Operation',{exact:true}).locator('option').allTextContents()
+    assert(!ops.includes('Create graph')&&!ops.includes('Solve & graph'))
+    await calc.getByLabel('Private formula').fill('x^2');await calc.getByLabel('Operation',{exact:true}).selectOption('differentiate');await calc.getByLabel('Real domain').selectOption('reals');await btn(calc,'Review interpretation').click();await calc.getByRole('region',{name:'Proposed interpretation'}).waitFor();await btn(calc,'Differentiate').click();await calc.getByRole('region',{name:'Final answer'}).waitFor()
+    check('actual plot-disabled deployment keeps checked differentiation, no optional or retry graph action or preview request',await btn(calc,'Preview original and derivative').count()===0&&await btn(calc,'Retry graph preview').count()===0&&host.requests.every(r=>!r.url.endsWith('/preview'))&&errors.length===0)
+  }else if(!enabled){
     await sleep(1200)
     check('ordinary flags-off build makes zero assistance requests and exposes no action',await btn(p,'AI tools').count()===0&&host.requests.every(r=>!r.url.includes('/assistance/v1/'))&&viewer.requests.every(r=>!r.url.includes('/assistance/v1/')))
   }else{
@@ -152,6 +159,49 @@ try{
     if(await panel(p).count())await btn(p,'Close inspector').click()
     await until(()=>btn(p,'AI tools').count(),'entry remains after close')
     await btn(second.p,'Close inspector').click()
+    // Each calculus action uses a real checked answer first, optionally asks
+    // for its graph, and never shares or reinterprets without review.
+    const beginCalc=async(formula,operation,tiny=false)=>{
+      await btn(p,'AI tools').click();const calc=panel(p);await calc.waitFor();await btn(calc,'Solve & graph tools').click()
+      const from=host.privateResponses.length
+      await calc.getByLabel('Private formula').fill(formula);await calc.getByLabel('Operation',{exact:true}).selectOption(operation);await calc.getByLabel('Real domain').selectOption(tiny?'interval':'reals')
+      if(tiny){await calc.getByLabel('Lower bound',{exact:true}).fill('0');await calc.getByLabel('Upper bound',{exact:true}).fill('0.00000001')}
+      await btn(calc,'Review interpretation').click();await calc.getByRole('region',{name:'Proposed interpretation'}).waitFor()
+      await btn(calc,operation==='differentiate'?'Differentiate':'Find critical points').click();await calc.getByRole('region',{name:'Final answer'}).waitFor()
+      const verified=await until(()=>host.privateResponses.slice(from).findLast(v=>v.outcome?.status==='exact_checked'),'exact checked calculus parent')
+      assert.equal(await calc.getByRole('region',{name:'Private graph preview'}).count(),0);assert.equal(await calc.getByLabel('Graph representation').count(),0)
+      return {calc,verified,formula,action:operation==='differentiate'?'Preview original and derivative':'Preview function and critical points'}
+    }
+    const optionalCalcPlot=async({calc,verified,formula,action},failure=false)=>{
+      const from=host.requests.length
+      await btn(calc,action).click()
+      if(failure)await calc.getByText('No suitable graph',{exact:true}).waitFor({timeout:15000})
+      else await calc.getByRole('region',{name:'Private graph preview'}).waitFor({timeout:15000})
+      const requests=host.requests.slice(from).filter(r=>r.method==='POST'&&r.url.includes('/assistance/v1/')).map(r=>JSON.parse(r.body)),pr=requests.find(r=>r.kind==='preview')
+      assert.equal(requests.filter(r=>r.kind==='preview').length,1);assert(requests.every(r=>r.kind==='status'||r.kind==='preview'));assert.equal(pr.source.text,formula);assert.equal(pr.operation,verified.operation);assert.equal(pr.choice,'residual');assert.deepEqual(pr.target,{request_id:verified.request_id,job_id:verified.job_id,input_revision:verified.input_revision});assert.equal(pr.input_revision,verified.input_revision);assert.equal(pr.source.source_version,verified.source_version);assert.deepEqual(pr.confirmed_reading,verified.outcome.reading);assert.equal(await calc.getByRole('region',{name:'Final answer'}).count(),1)
+    }
+    const derivative=await beginCalc('x^2','differentiate')
+    check('checked differentiation is useful without an automatic plot or equation graph setting',true)
+    await optionalCalcPlot(derivative)
+    check('optional derivative plot uses exact previous checked parent, reading, source and revision, no reinterpretation',await derivative.calc.getByRole('region',{name:'Private graph preview'}).getByText(/Derivative f/).count()>0)
+    await btn(derivative.calc,'Edit / back').click()
+    check('editing the typed calculus input retires both checked answer and graph',await derivative.calc.getByRole('region',{name:'Final answer'}).count()===0&&await derivative.calc.getByRole('region',{name:'Private graph preview'}).count()===0)
+    await btn(p,'Close inspector').click()
+    for(const [formula,expected] of [['2*x+1','No stationary points'],['4','Every allowed real value is stationary'],['x^3','stationary inflection']]){
+      const critical=await beginCalc(formula,'critical_points');assert((await critical.calc.getByRole('region',{name:'Final answer'}).textContent()).includes(expected));await optionalCalcPlot(critical)
+      check('actual critical workflow '+formula+' keeps its exact checked answer and classified private plot',await critical.calc.getByRole('region',{name:'Private graph preview'}).count()===1&&!(await critical.calc.getByRole('region',{name:'Final answer'}).textContent()).includes('No real solutions'))
+      await btn(p,'Close inspector').click()
+    }
+    const limited=await beginCalc('x^2','differentiate',true);await optionalCalcPlot(limited,true)
+    const checkedText=await limited.calc.getByRole('region',{name:'Final answer'}).textContent();await btn(limited.calc,'Retry graph preview').click();await limited.calc.getByText('No suitable graph',{exact:true}).waitFor()
+    check('actual unrepresentably narrow checked-domain graph failure supports retry without discarding the checked answer',await limited.calc.getByRole('region',{name:'Final answer'}).textContent()===checkedText&&await limited.calc.getByRole('region',{name:'Private graph preview'}).count()===0)
+    await btn(p,'Close inspector').click()
+    const cancelCalc=await beginCalc('x^2','differentiate');let releaseCalc,startCalc
+    const holdCalc=new Promise(r=>releaseCalc=r),startedCalc=new Promise(r=>startCalc=r)
+    await p.route('**/assistance/v1/preview',async route=>{const response=await route.fetch();startCalc();await holdCalc;await route.fulfill({response})},{times:1})
+    await btn(cancelCalc.calc,cancelCalc.action).click();await startedCalc;await btn(cancelCalc.calc,'Cancel').click();releaseCalc();await sleep(300)
+    check('late real calculus preview after cancel cannot restore a private graph or checked result',await cancelCalc.calc.getByRole('region',{name:'Private graph preview'}).count()===0&&await cancelCalc.calc.getByRole('region',{name:'Final answer'}).count()===0)
+    await btn(p,'Close inspector').click()
     if(process.env.INKPLOT_S6_SMOKE==='1'){
       check('no runtime page errors',errors.length===0,errors)
       console.log('S6 smoke '+checks.length+' checks');await writeFile(join(evidence,'smoke.json'),JSON.stringify({checks,errors},null,2))
@@ -163,6 +213,12 @@ try{
       check('actual selected equation translated to editable reviewed typed source, original preserved',
         (await eqPanel.getByLabel('Private formula').inputValue())===ordinary&&(await eqPanel.textContent()).includes('local content revision'))
       await until(()=>eqPanel.getByText(/Source digest/).count(),'selected equation SHA-256')
+      const attachedPlot=async(formula)=>{
+        await btn(eqPanel,'Review selected sources').click();await btn(p,'Use included source').click()
+        await eqPanel.getByLabel('Private formula').fill(formula);await eqPanel.getByLabel('Operation',{exact:true}).selectOption('differentiate');await eqPanel.getByLabel('Real domain').selectOption('reals')
+        await btn(eqPanel,'Review interpretation').click();await eqPanel.getByRole('region',{name:'Proposed interpretation'}).waitFor();await btn(eqPanel,'Differentiate').click();await eqPanel.getByRole('region',{name:'Final answer'}).waitFor();await btn(eqPanel,'Preview original and derivative').click();await eqPanel.getByRole('region',{name:'Private graph preview'}).waitFor()
+      }
+      await attachedPlot('x+7')
       // Independently edit that equation in the other actual owner tab.
       await second.p.locator('.equation-card').first().click()
       await btn(second.p.locator('.equation-card').first(),'Edit equation').click()
@@ -170,7 +226,11 @@ try{
       await edit.locator('#equation-raw-latex').fill('y=x+8')
       await btn(edit,'Save Equation').click()
       await eqPanel.getByText('Source changed',{exact:true}).waitFor()
-      check('selected equation change from another admitted owner tab immediately retires local draft and clears copied input',await eqPanel.getByRole('region',{name:'Final answer'}).count()===0&&await eqPanel.getByLabel('Private formula').count()===0)
+      check('selected equation change from another admitted owner tab immediately retires calculus graph, answer and copied input',await eqPanel.getByRole('region',{name:'Final answer'}).count()===0&&await eqPanel.getByRole('region',{name:'Private graph preview'}).count()===0&&await eqPanel.getByLabel('Private formula').count()===0)
+      await btn(p,'Close inspector').click();await p.locator('.equation-card').first().click();await btn(p,'AI tools').click();await eqPanel.waitFor();await until(()=>eqPanel.getByText(/Source digest/).count(),'reselected source digest')
+      await attachedPlot('x+8');await second.p.locator('.equation-card').first().click();await btn(second.p.locator('.equation-card').first(),'Delete equation').click()
+      await eqPanel.getByText('Source changed',{exact:true}).waitFor()
+      check('deleting the actual attached source retires its checked calculus result and optional graph',await eqPanel.getByRole('region',{name:'Final answer'}).count()===0&&await eqPanel.getByRole('region',{name:'Private graph preview'}).count()===0)
       await btn(eqPanel,'Start with typed input').click()
       // Delay delivery of a real initial request receipt and cancel locally.
       let release,startedResolve

@@ -1,6 +1,8 @@
 import { expect,it,vi } from 'vitest'
 import { PrivateWorkspaceJobs, type WorkspaceTransport } from './workspaceJob.ts'
-import type { DraftSnapshot, InterpretRequest, StatusRequest } from './contracts.ts'
+import { decodeAssistanceResponse } from './contracts.ts'
+import cases from '../../../backend/tests/fixtures/assistance-v1-contract.json' with {type:'json'}
+import type { DraftSnapshot, InterpretRequest, PreviewRequest, StatusRequest } from './contracts.ts'
 const request:InterpretRequest={schema_version:1,kind:'interpret',request_id:'synthetic_request_1',tab_scope:'a'.repeat(64),input_revision:1,source:{kind:'typed',origin:'teacher_authored',source_version:1,text:'x=1'},operation:'solve',variables:['x'],domain:{kind:'reals'},assumptions:[],units:[]}
 const ready:DraftSnapshot={schema_version:1,request_id:request.request_id,job_id:'synthetic_job_1',input_revision:1,source_kind:'typed',source_version:1,operation:'solve',created_at:new Date(Date.now()-1000).toISOString(),expires_at:new Date(Date.now()+60000).toISOString(),outcome:{status:'reading_ready',reading:{operation:'solve',variables:['x'],domain:{kind:'reals'},assumptions:[],units:[],expressions:['x=1'],uncertain_spans:[]}}}
 const fake=()=>({
@@ -63,4 +65,21 @@ it('late original recheck response cannot replace a newer request or cancel its 
   release(oldSnap);expect(await old).toBeNull()
   expect(transport.draft).toHaveBeenCalledWith(expect.objectContaining({kind:'cancel',job_id:oldSnap.job_id}),undefined)
   expect(transport.draft).not.toHaveBeenCalledWith(expect.objectContaining({kind:'cancel',job_id:'synthetic_job_3'}),undefined)
+})
+
+
+it('rejects a plot receipt for a different confirmed reading and fences a cancelled late preview',async()=>{
+  const base=decodeAssistanceResponse(cases.valid_responses.find(c=>c.name==='plot_only-12')!.value)
+  if(base.outcome.status!=='plot_only')throw Error('Expected synthetic graph fixture')
+  const reading={...base.outcome.reading,operation:'differentiate' as const,expressions:['x^2']}
+  const preview:PreviewRequest={...request,kind:'preview',operation:'differentiate',request_id:'synthetic_calculus_preview',source:{kind:'typed',origin:'synthetic',source_version:1,text:'x^2'},target:{request_id:'synthetic_checked',job_id:'synthetic_checked_job',input_revision:1},choice:'residual',confirmed_reading:reading}
+  const response:DraftSnapshot={...base,request_id:preview.request_id,job_id:'synthetic_preview_job',input_revision:1,source_kind:'typed',source_version:1,operation:'differentiate',expires_at:new Date(Date.now()+60000).toISOString(),outcome:{...base.outcome,reading}}
+  const transport=fake(),jobs=new PrivateWorkspaceJobs(request.tab_scope,()=>true,transport as WorkspaceTransport)
+  if(response.outcome.status!=='plot_only')throw Error('Expected synthetic preview fixture')
+  transport.preview.mockResolvedValueOnce({...response,outcome:{...response.outcome,reading:{...reading,expressions:['x^3']}}})
+  await expect(jobs.run(preview,()=>true)).rejects.toThrow('does not match')
+  let release!:(r:DraftSnapshot)=>void;transport.preview.mockImplementationOnce(()=>new Promise(r=>{release=r}))
+  const pending=jobs.run(preview,()=>true);jobs.retire();release(response)
+  expect(await pending).toBeNull()
+  expect(transport.draft).toHaveBeenCalledWith(expect.objectContaining({kind:'cancel',job_id:response.job_id}),undefined)
 })

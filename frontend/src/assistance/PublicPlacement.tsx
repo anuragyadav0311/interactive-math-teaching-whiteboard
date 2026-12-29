@@ -16,13 +16,14 @@ import { createPrivateTabScope } from './contracts.ts'
 import { privatePlacementCommit,privatePlacementPreview } from './client.ts'
 import { sourceDigest } from './workspaceSource.ts'
 import { draftRef } from './workspaceJob.ts'
+import { isNativeOrderKey } from './nativeOrder.ts'
 
 const SceneCanvas=lazy(async()=>({default:(await import('../components/Graph3D/Graph3DCanvas.tsx')).Graph3DCanvas}))
 const noop=()=>{}
 const canonical=(v:unknown):string=>Array.isArray(v)?'['+v.map(canonical).join(',')+']':v&&typeof v==='object'?'{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canonical((v as Record<string,unknown>)[k])).join(',')+'}':JSON.stringify(v)??'null'
 type PublicObject={kind:'graph';value:GraphSpec|Scene3DSpec}|{kind:'equation';value:EquationObject}|{kind:'text';value:Record<string,unknown>&{id:string;text:string;originalText:string}}
 const eqKeys=['id','type','latex','x','y','rotation','scale']
-const textKeys=['id','type','x','y','width','height','angle','strokeColor','backgroundColor','fillStyle','strokeWidth','strokeStyle','roughness','opacity','groupIds','frameId','roundness','seed','version','versionNonce','isDeleted','boundElements','updated','link','locked','fontSize','fontFamily','text','originalText','textAlign','verticalAlign','containerId','autoResize','lineHeight']
+const textKeys=['id','type','x','y','width','height','angle','strokeColor','backgroundColor','fillStyle','strokeWidth','strokeStyle','roughness','opacity','groupIds','frameId','roundness','seed','version','versionNonce','index','isDeleted','boundElements','updated','link','locked','fontSize','fontFamily','text','originalText','textAlign','verticalAlign','containerId','autoResize','lineHeight']
 function publicItem(item:PlacementItem):PublicObject{
   const v=JSON.parse(item.payload) as Record<string,unknown>
   if(!v||typeof v!=='object'||Array.isArray(v)||v.id!==item.object_id)throw new Error('Invalid ordinary object.')
@@ -39,7 +40,7 @@ function publicItem(item:PlacementItem):PublicObject{
     if(v.type!=='equation'||Object.keys(v).length!==eqKeys.length||Object.keys(v).some(k=>!eqKeys.includes(k))||typeof v.latex!=='string'||!['x','y','scale','rotation'].every(k=>typeof v[k]==='number'&&Number.isFinite(v[k])))throw new Error('Invalid public equation.')
     return {kind:'equation',value:v as unknown as EquationObject}
   }
-  if(v.type!=='text'||Object.keys(v).some(k=>!textKeys.includes(k))||typeof v.text!=='string'||v.text!==v.originalText||v.isDeleted!==false||v.link!==null||v.containerId!==null||v.frameId!==null||v.boundElements!==null||!Array.isArray(v.groupIds)||v.groupIds.length)throw new Error('Invalid public text.')
+  if(v.type!=='text'||Object.keys(v).some(k=>!textKeys.includes(k))||!isNativeOrderKey(v.index)||typeof v.text!=='string'||v.text!==v.originalText||v.isDeleted!==false||v.link!==null||v.containerId!==null||v.frameId!==null||v.boundElements!==null||!Array.isArray(v.groupIds)||v.groupIds.length)throw new Error('Invalid public text.')
   return {kind:'text',value:v as Extract<PublicObject,{kind:'text'}>['value']}
 }
 function savedContent(lesson:LessonRecord,review:PlacementReview):boolean {
@@ -49,7 +50,7 @@ function savedContent(lesson:LessonRecord,review:PlacementReview):boolean {
     if(obj.kind==='equation')return lesson.equations.some(e=>e.id===item.object_id&&canonical(e)===canonical(obj.value))
     return lesson.elements.some(raw=>{
       const e=raw as Record<string,unknown>
-      return e.id===item.object_id&&e.type==='text'&&!e.isDeleted&&e.text===obj.value.text&&e.originalText===obj.value.originalText
+      return e.id===item.object_id&&e.type==='text'&&!e.isDeleted&&canonical(e)===canonical(obj.value)
     })
   })
 }
@@ -140,7 +141,7 @@ export function PublicPlacement(props:Props){
   const graph=props.plot?.outcome.status==='plot_only'?props.plot:null
   const steps=exact?.outcome.status==='exact_checked'?exact.outcome.steps:[]
   const pairAvailable=Boolean(exact&&graph&&exact.source_version===graph.source_version&&exact.outcome.status==='exact_checked'&&graph.outcome.status==='plot_only'&&
-    exact.outcome.reading.operation==='solve_and_graph'&&canonical(exact.outcome.reading)===canonical(graph.outcome.reading))
+    (exact.outcome.reading.operation==='solve_and_graph'||exact.input_revision===graph.input_revision&&['differentiate','critical_points'].includes(exact.outcome.reading.operation))&&canonical(exact.outcome.reading)===canonical(graph.outcome.reading))
   const prepareReview=async(action:Action,position?:PlacementPosition)=>{
     const target=action==='graph'?graph:exact
     if(!target||target.outcome.status!=='exact_checked'&&target.outcome.status!=='plot_only')return

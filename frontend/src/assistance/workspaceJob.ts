@@ -1,3 +1,4 @@
+import { sameConfirmedReading } from './workspaceIntent.ts'
 import { privateDraftRequest,privateInterpretRequest,privateVerifyRequest,privatePreviewRequest,privateRecheckRequest } from './client.ts'
 import type { DraftSnapshot, DraftRef, InterpretRequest, VerifyRequest, PreviewRequest, RecheckRequest, StatusRequest, CancelRequest } from './contracts.ts'
 
@@ -66,6 +67,7 @@ export class PrivateWorkspaceJobs {
     const matches=(snapshot:DraftSnapshot)=>snapshot.request_id===request.request_id&&snapshot.input_revision===request.input_revision&&
       snapshot.source_kind===request.source.kind&&snapshot.source_version===request.source.source_version&&snapshot.operation===request.operation&&
       (!ref||snapshot.job_id===ref.job_id)&&
+      (request.kind!=='preview'||snapshot.outcome.status!=='plot_only'||sameConfirmedReading(snapshot.outcome.reading,request.confirmed_reading))&&
       (request.kind!=='recheck'||snapshot.revision?.reason===request.reason&&
         snapshot.revision.previous.request_id===request.target.request_id&&snapshot.revision.previous.job_id===request.target.job_id&&
         snapshot.revision.previous.input_revision===request.target.input_revision)

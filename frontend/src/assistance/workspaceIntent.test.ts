@@ -1,5 +1,5 @@
 import { expect,it } from 'vitest'
-import { availableOperations,buildIntent,initialForm,domainLabel } from './workspaceIntent.ts'
+import { availableOperations,buildIntent,initialForm,domainLabel,checkedCalculusPreview,calculusGraphAction } from './workspaceIntent.ts'
 const capabilities={schema_version:1 as const,exact:true,checked:true,plot:true,language:false as const}
 it('does not infer a real domain, variables, graph orientation or approximate decimals',()=>{
   const initial=initialForm(capabilities)
@@ -22,4 +22,20 @@ it('never offers unsupported provider actions or a solve without checked capabil
   expect(availableOperations(capabilities)).not.toContain('word_problem')
   expect(()=>buildIntent({...initialForm(capabilities),text:'x=1',variables:'x,x'})).toThrow('distinct')
   expect(()=>buildIntent({...initialForm(capabilities),text:'x=1',domain:'interval'})).toThrow('bounds')
+})
+
+
+it('optional calculus graph requires the same checked parent, reading, source and input revision',()=>{
+  const base:import('./contracts.ts').InterpretRequest={schema_version:1,kind:'interpret',request_id:'synthetic_formula',tab_scope:'a'.repeat(64),input_revision:2,source:{kind:'typed',origin:'synthetic',source_version:3,text:'x^2'},operation:'differentiate',variables:['x'],domain:{kind:'reals'},assumptions:[],units:[]}
+  const reading:import('./contracts.ts').ProposedReading={operation:'differentiate',variables:['x'],domain:{kind:'reals'},assumptions:[],units:[],expressions:['x^2'],uncertain_spans:[]}
+  const parent:import('./contracts.ts').DraftSnapshot={schema_version:1,request_id:'synthetic_verify',job_id:'synthetic_job',input_revision:2,source_kind:'typed',source_version:3,operation:'differentiate',created_at:new Date().toISOString(),expires_at:new Date(Date.now()+60000).toISOString(),outcome:{status:'exact_checked',reading,claims:[{kind:'exact_relation',relation:'d/dx = 2*x',claim_id:'synthetic_relation',check_type:'derivative',exclusions:[],units:[]}],steps:[],receipts:[]}}
+  expect(calculusGraphAction('differentiate')).toBe('Preview original and derivative')
+  expect(calculusGraphAction('critical_points')).toBe('Preview function and critical points')
+  expect(calculusGraphAction('solve_and_graph')).toBeNull()
+  expect(checkedCalculusPreview(base,parent,reading)).toBe(true)
+  expect(checkedCalculusPreview({...base,input_revision:3},parent,reading)).toBe(false)
+  expect(checkedCalculusPreview({...base,source:{...base.source,source_version:4}},parent,reading)).toBe(false)
+  expect(checkedCalculusPreview({...base,source:{kind:'typed',origin:'synthetic',source_version:3,text:'2*x'}},parent,reading)).toBe(false)
+  expect(checkedCalculusPreview(base,parent,{...reading,expressions:['2*x']})).toBe(false)
+  expect(checkedCalculusPreview(base,{...parent,outcome:{status:'pending'}},reading)).toBe(false)
 })

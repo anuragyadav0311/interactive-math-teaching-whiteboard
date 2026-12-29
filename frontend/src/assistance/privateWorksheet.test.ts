@@ -10,6 +10,15 @@ describe('explicit private worksheet',()=>{
     expect(rows.join('')).toBe(original)
     expect(rows.every(r=>Array.from(r).length<=17)).toBe(true)
   })
+  it('distinguishes stationary-empty and constant stationary sets in private worksheet text',()=>{
+    const snapshot=decodeAssistanceResponse(cases.valid_responses.find(c=>c.name.startsWith('exact_checked'))!.value)
+    if(snapshot.outcome.status!=='exact_checked')throw Error('Fixture must be exact')
+    const outcome=snapshot.outcome
+    const claim=outcome.claims.find(c=>c.kind==='exact_set');if(!claim||claim.kind!=='exact_set')throw Error('Expected set')
+    const reading={...outcome.reading,operation:'critical_points' as const,expressions:['2*x+1']}
+    expect(worksheetLines({...outcome,reading,claims:[{...claim,set_kind:'empty',roots:[]}]}).join('\n')).toContain('No real stationary points')
+    expect(worksheetLines({...outcome,reading:{...reading,expressions:['4']},claims:[{...claim,set_kind:'all_allowed_reals',roots:[]}]}).join('\n')).toContain('Every allowed real value is stationary')
+  })
   it('retains actual checked steps, exact answer and declared domain but no private IDs',()=>{
     const snapshot=decodeAssistanceResponse(cases.valid_responses.find(c=>c.name.startsWith('exact_checked'))!.value)
     if(snapshot.outcome.status!=='exact_checked')throw Error('Fixture must be exact')
