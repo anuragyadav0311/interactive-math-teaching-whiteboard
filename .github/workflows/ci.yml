@@ -284,6 +284,13 @@ jobs:
           node e2e/r9-p11-provider-consent.mjs unqualified
           node e2e/r9-p11-provider-consent.mjs metered
 
+      - name: Verify native question interpretation with both synthetic metered protocols
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: |
+          INKPLOT_P12_SYNTHETIC_NATIVE=openai-responses-v1 node e2e/r9-semantic-problem.mjs
+          INKPLOT_P12_SYNTHETIC_NATIVE=vllm-chat-v1 node e2e/r9-semantic-problem.mjs
+
       - name: Install the lockfile-selected managed WebKit
         working-directory: frontend
         env:

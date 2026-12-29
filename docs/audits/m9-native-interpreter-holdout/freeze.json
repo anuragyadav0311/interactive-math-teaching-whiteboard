@@ -1,0 +1,13 @@
+{
+  "control": 20,
+  "count": 34,
+  "reference_authored_before_execution": true,
+  "schema": 1,
+  "scope": "Original synthetic P12 native wire regression, not model scores or P14 human holdout",
+  "sha256": {
+    "inputs.json": "302a2425a0a15bca9b97b80971754a3f512ed9ddaef93794718ba5b7f21359ce",
+    "sealed-reference.json": "a7ff8acaf23898e7a4973512717672649fd331eaa3524e7b3d695b2fac908050",
+    "synthetic-native-responses.json": "55d091ee2c39361bcdf31b4c353ee16d43c6e0f0125c446b808b8dcdbbd7bf1e"
+  },
+  "supported": 14
+}

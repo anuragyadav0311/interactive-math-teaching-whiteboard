@@ -1,0 +1,430 @@
+[
+  {
+    "id": "p12-01",
+    "reading": {
+      "goal": "solve",
+      "formula": "7*t-4=31",
+      "variable": "t",
+      "domain": "reals",
+      "lower": "",
+      "upper": "",
+      "include_lower": false,
+      "include_upper": false,
+      "point": ""
+    },
+    "reference": {
+      "kind": "roots",
+      "roots": [
+        "5"
+      ]
+    }
+  },
+  {
+    "id": "p12-02",
+    "reading": {
+      "goal": "solve",
+      "formula": "x^2-9*x+20=0",
+      "variable": "x",
+      "domain": "reals",
+      "lower": "",
+      "upper": "",
+      "include_lower": false,
+      "include_upper": false,
+      "point": ""
+    },
+    "reference": {
+      "kind": "roots",
+      "roots": [
+        "4",
+        "5"
+      ]
+    }
+  },
+  {
+    "id": "p12-03",
+    "reading": {
+      "goal": "solve_and_graph",
+      "formula": "x^2-16=0",
+      "variable": "x",
+      "domain": "reals",
+      "lower": "",
+      "upper": "",
+      "include_lower": false,
+      "include_upper": false,
+      "point": ""
+    },
+    "reference": {
+      "kind": "roots_graph",
+      "roots": [
+        "-4",
+        "4"
+      ]
+    }
+  },
+  {
+    "id": "p12-04",
+    "reading": {
+      "goal": "solve_and_graph",
+      "formula": "3*x-15=0",
+      "variable": "x",
+      "domain": "above",
+      "lower": "1",
+      "upper": "",
+      "include_lower": false,
+      "include_upper": false,
+      "point": ""
+    },
+    "reference": {
+      "kind": "roots_graph",
+      "roots": [
+        "5"
+      ]
+    }
+  },
+  {
+    "id": "p12-05",
+    "reading": {
+      "goal": "create_graph",
+      "formula": "y=4*x-1",
+      "variable": "x",
+      "domain": "interval",
+      "lower": "-2",
+      "upper": "3",
+      "include_lower": true,
+      "include_upper": true,
+      "point": ""
+    },
+    "reference": {
+      "kind": "graph",
+      "coefficients": [
+        4,
+        -1
+      ],
+      "domain": [
+        -2,
+        3
+      ]
+    }
+  },
+  {
+    "id": "p12-06",
+    "reading": {
+      "goal": "create_graph",
+      "formula": "y=x^2-4",
+      "variable": "x",
+      "domain": "interval",
+      "lower": "-3",
+      "upper": "3",
+      "include_lower": false,
+      "include_upper": true,
+      "point": ""
+    },
+    "reference": {
+      "kind": "graph",
+      "coefficients": [
+        1,
+        0,
+        -4
+      ],
+      "domain": [
+        -3,
+        3
+      ]
+    }
+  },
+  {
+    "id": "p12-07",
+    "reading": {
+      "goal": "differentiate",
+      "formula": "4*x^3-3*x",
+      "variable": "x",
+      "domain": "reals",
+      "lower": "",
+      "upper": "",
+      "include_lower": false,
+      "include_upper": false,
+      "point": ""
+    },
+    "reference": {
+      "kind": "relation",
+      "relation": "f'(x) = 12*x^2 - 3"
+    }
+  },
+  {
+    "id": "p12-08",
+    "reading": {
+      "goal": "differentiate",
+      "formula": "8*x^4-3*x^2+9",
+      "variable": "x",
+      "domain": "reals",
+      "lower": "",
+      "upper": "",
+      "include_lower": false,
+      "include_upper": false,
+      "point": ""
+    },
+    "reference": {
+      "kind": "relation",
+      "relation": "f'(x) = 32*x^3 - 6*x"
+    }
+  },
+  {
+    "id": "p12-09",
+    "reading": {
+      "goal": "critical_points",
+      "formula": "x^2-4*x+1",
+      "variable": "x",
+      "domain": "reals",
+      "lower": "",
+      "upper": "",
+      "include_lower": false,
+      "include_upper": false,
+      "point": ""
+    },
+    "reference": {
+      "kind": "critical",
+      "points": [
+        {
+          "x": "2",
+          "y": "-3",
+          "classification": "minimum"
+        }
+      ]
+    }
+  },
+  {
+    "id": "p12-10",
+    "reading": {
+      "goal": "critical_points",
+      "formula": "x^3+3*x",
+      "variable": "x",
+      "domain": "reals",
+      "lower": "",
+      "upper": "",
+      "include_lower": false,
+      "include_upper": false,
+      "point": ""
+    },
+    "reference": {
+      "kind": "critical",
+      "points": []
+    }
+  },
+  {
+    "id": "p12-11",
+    "reading": {
+      "goal": "simplify",
+      "formula": "(x^2-16)/(x-4)",
+      "variable": "x",
+      "domain": "reals",
+      "lower": "",
+      "upper": "",
+      "include_lower": false,
+      "include_upper": false,
+      "point": ""
+    },
+    "reference": {
+      "kind": "relation",
+      "relation": "f(x) = x + 4",
+      "exclusions": [
+        "x != 4"
+      ]
+    }
+  },
+  {
+    "id": "p12-12",
+    "reading": {
+      "goal": "evaluate",
+      "formula": "4*x^2+3",
+      "variable": "x",
+      "domain": "reals",
+      "lower": "",
+      "upper": "",
+      "include_lower": false,
+      "include_upper": false,
+      "point": "2"
+    },
+    "reference": {
+      "kind": "value",
+      "value": "19"
+    }
+  },
+  {
+    "id": "p12-13",
+    "reading": {
+      "goal": "solve",
+      "formula": "3*x=15",
+      "variable": "x",
+      "domain": "below",
+      "lower": "",
+      "upper": "4",
+      "include_lower": false,
+      "include_upper": false,
+      "point": ""
+    },
+    "reference": {
+      "kind": "roots",
+      "roots": []
+    }
+  },
+  {
+    "id": "p12-14",
+    "reading": {
+      "goal": "solve",
+      "formula": "7*p=56",
+      "variable": "p",
+      "domain": "reals",
+      "lower": "",
+      "upper": "",
+      "include_lower": false,
+      "include_upper": false,
+      "point": ""
+    },
+    "reference": {
+      "kind": "roots",
+      "roots": [
+        "8"
+      ]
+    }
+  },
+  {
+    "id": "p12-15",
+    "reading": null,
+    "reference": {
+      "kind": "abstain"
+    }
+  },
+  {
+    "id": "p12-16",
+    "reading": null,
+    "reference": {
+      "kind": "abstain"
+    }
+  },
+  {
+    "id": "p12-17",
+    "reading": null,
+    "reference": {
+      "kind": "abstain"
+    }
+  },
+  {
+    "id": "p12-18",
+    "reading": null,
+    "reference": {
+      "kind": "abstain"
+    }
+  },
+  {
+    "id": "p12-19",
+    "reading": null,
+    "reference": {
+      "kind": "abstain"
+    }
+  },
+  {
+    "id": "p12-20",
+    "reading": null,
+    "reference": {
+      "kind": "abstain"
+    }
+  },
+  {
+    "id": "p12-21",
+    "reading": null,
+    "reference": {
+      "kind": "abstain"
+    }
+  },
+  {
+    "id": "p12-22",
+    "reading": null,
+    "reference": {
+      "kind": "abstain"
+    }
+  },
+  {
+    "id": "p12-23",
+    "reading": null,
+    "reference": {
+      "kind": "abstain"
+    }
+  },
+  {
+    "id": "p12-24",
+    "reading": null,
+    "reference": {
+      "kind": "abstain"
+    }
+  },
+  {
+    "id": "p12-25",
+    "reading": null,
+    "reference": {
+      "kind": "abstain"
+    }
+  },
+  {
+    "id": "p12-26",
+    "reading": null,
+    "reference": {
+      "kind": "abstain"
+    }
+  },
+  {
+    "id": "p12-27",
+    "reading": null,
+    "reference": {
+      "kind": "abstain"
+    }
+  },
+  {
+    "id": "p12-28",
+    "reading": null,
+    "reference": {
+      "kind": "abstain"
+    }
+  },
+  {
+    "id": "p12-29",
+    "reading": null,
+    "reference": {
+      "kind": "abstain"
+    }
+  },
+  {
+    "id": "p12-30",
+    "reading": null,
+    "reference": {
+      "kind": "abstain"
+    }
+  },
+  {
+    "id": "p12-31",
+    "reading": null,
+    "reference": {
+      "kind": "abstain"
+    }
+  },
+  {
+    "id": "p12-32",
+    "reading": null,
+    "reference": {
+      "kind": "abstain"
+    }
+  },
+  {
+    "id": "p12-33",
+    "reading": null,
+    "reference": {
+      "kind": "abstain"
+    }
+  },
+  {
+    "id": "p12-34",
+    "reading": null,
+    "reference": {
+      "kind": "manual_no_transfer"
+    }
+  }
+]

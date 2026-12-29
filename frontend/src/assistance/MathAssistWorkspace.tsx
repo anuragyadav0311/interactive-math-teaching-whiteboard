@@ -1,3 +1,4 @@
+import {type QuestionLineage,type QuestionSourceKind,currentQuestionLineage,questionReadingChanged} from './questionLineage.ts'
 import { privateSharingGuidance } from './privateSharingGuidance.ts'
 import { lazy,Suspense,useEffect,useRef,useState } from 'react'
 import { algebraicRootDisplay } from './algebraicRootDisplay.ts'
@@ -127,6 +128,8 @@ export default function MathAssistWorkspace(props:Props){
   const [scope]=useState(createPrivateTabScope)
   const [activeTab,setActiveTab]=useState<'workspace'|'settings'>('workspace')
   const [semanticText,setSemanticText]=useState<string|null>(null)
+  const [semanticSourceKind,setSemanticSourceKind]=useState<QuestionSourceKind>('typed')
+  const [questionLineage,setQuestionLineage]=useState<QuestionLineage|null>(null)
   const [providerPreferences,setProviderPreferences]=useState(initialProviderPreferences)
   const [localState,setLocalState]=useState<LocalSettingsState|null>(null)
   const [hostedProfile,setHostedProfile]=useState<HostedReader|null>(null)
@@ -178,7 +181,8 @@ export default function MathAssistWorkspace(props:Props){
   const cancelGraphReveal=()=>{graphReveal.current?.cancel();graphReveal.current=null}
   const currentProps=useRef(props)
   useEffect(()=>{currentProps.current=props},[props])
-  const retire=()=>{
+  const retire=(preserveQuestionLineage=false)=>{
+    if(!preserveQuestionLineage)setQuestionLineage(null)
     cancelFormulaFocus();cancelGraphReveal();++generation.current;jobs.retire();reviewSubmitting.current=false;setRecheckInterrupted(false);setPhase('idle');setPrepared(null);setAnswer(null);setPlot(null);setMessage('');setExpired(false);setCorrection(null);setHistory([]);setHistorical(null);setTeacherComment('')
   }
   const isSourceCurrent=()=>detachedRef.current||sourceStillCurrent(selection,api,currentProps.current.readEquations())
@@ -219,7 +223,7 @@ export default function MathAssistWorkspace(props:Props){
   useEffect(()=>{
     if(!Number.isFinite(expiry))return
     const check=()=>{
-      if(Date.now()>=expiry){cancelGraphReveal();++generation.current;jobs.retire();reviewSubmitting.current=false;setRecheckInterrupted(false);setPrepared(null);setAnswer(null);setPlot(null);setPhase('idle');setExpired(true);setCorrection(null);setHistory([]);setHistorical(null);setTeacherComment('')}
+      if(Date.now()>=expiry){cancelGraphReveal();++generation.current;jobs.retire();reviewSubmitting.current=false;setRecheckInterrupted(false);setPrepared(null);setAnswer(null);setPlot(null);setPhase('idle');setExpired(true);setQuestionLineage(null);setCorrection(null);setHistory([]);setHistorical(null);setTeacherComment('')}
     }
     const timer=setTimeout(check,Math.max(0,expiry-Date.now()))
     document.addEventListener('visibilitychange',check);window.addEventListener('focus',check)
@@ -241,6 +245,13 @@ export default function MathAssistWorkspace(props:Props){
     key:(selectedServer?'server:':'hosted:')+selectedServerReader.revision,label:selectedServerReader.label,destination:selectedServer?'server':'hosted',
     interpret:(text,signal)=>interpretHostedProblem({profile:selectedServerReader,roomId,mode:selectedServer?'same_host':'hosted'},text,signal)
   }:null
+  const visibleQuestionLineage=questionLineage?.readerKey===semanticRoute?.key?questionLineage:null
+  useEffect(()=>{
+    if(!questionLineage)return
+    const expire=()=>{if(!currentQuestionLineage(questionLineage,semanticRoute?.key??null))setQuestionLineage(old=>old===questionLineage?null:old)}
+    expire();const timer=setTimeout(expire,Math.max(0,questionLineage.expiresAt-Date.now()));window.addEventListener('focus',expire);document.addEventListener('visibilitychange',expire)
+    return ()=>{clearTimeout(timer);window.removeEventListener('focus',expire);document.removeEventListener('visibilitychange',expire)}
+  },[questionLineage,semanticRoute?.key])
   const valid=()=>{if(!isSourceCurrent()){markStale();return false}return !staleRef.current&&isSessionCurrent(sessionGeneration)}
   const latestSnapshot=()=>[answer,plot,prepared?.snapshot].filter((s):s is DraftSnapshot=>Boolean(s)).sort((a,b)=>b.input_revision-a.input_revision)[0]
   const rememberRevision=(snapshot:DraftSnapshot,original?:string,edited?:string)=>{
@@ -262,13 +273,13 @@ export default function MathAssistWorkspace(props:Props){
     if(next.text!==undefined&&next.text!==inkReading)setInkReading(null)
     if(correction){setMessage('');setForm(f=>({...f,...next}));return}
     if(capabilities.recheck&&prepared&&phase==='idle'&&startCorrection()){setForm(f=>({...f,...next}));return}
-    retire();setForm(f=>({...f,...next}))
+    retire(true);setForm(f=>({...f,...next}))
   }
   const prepare=async()=>{
     if(phase!=='idle'||reviewSubmitting.current||!valid()||visualMode||!detached&&selection.visual&&!visualReviewed)return
     if(!detached&&selection.items.length>0&&(!digests||!included.length||!selectionApplied)){setMessage('Review the selected sources and explicitly include at least one, or choose typed input.');return}
     const earlier=correction
-    if(earlier){++generation.current;jobs.advance();setMessage('');setExpired(false)}else retire()
+    if(earlier){++generation.current;jobs.advance();setMessage('');setExpired(false)}else retire(true)
     const g=generation.current
     let request:InterpretRequest
     try{
@@ -430,7 +441,7 @@ export default function MathAssistWorkspace(props:Props){
           <button ref={hubFocus} type="button" className="assist-hub-tool" onClick={()=>goTo(textarea.current??reviewFocus.current??typedAlternative.current??visualSection.current)}>
             <Icon name="graph" size={19}/><span>{capabilities.checked&&capabilities.plot?'Solve & graph tools':capabilities.checked?'Solve & check tools':'Graph tools'}</span><Icon name="chevronDown" className="assist-hub-chevron"/>
           </button>
-          {capabilities.word_problem?<button type="button" className="assist-hub-tool" onClick={()=>{if(valid()){const text=detached||visualReviewed||!selection.items.length&&!selection.visual?form.text:'';retire();setSemanticText(text)}}}><Icon name="info" size={16}/><span>Interpret word problem</span><Icon name="chevronDown" className="assist-hub-chevron"/></button>:null}
+          {capabilities.word_problem?<button type="button" className="assist-hub-tool" onClick={()=>{if(valid()){const text=detached||visualReviewed||!selection.items.length&&!selection.visual?form.text:'';retire();setSemanticSourceKind('typed');setSemanticText(text)}}}><Icon name="info" size={16}/><span>Interpret word problem</span><Icon name="chevronDown" className="assist-hub-chevron"/></button>:null}
           {props.practiceAvailable?<button type="button" className="assist-hub-tool" onClick={beginPractice}>
             <Icon name="practiceStudy" size={16}/><span>Practice questions</span><Icon name="chevronDown" className="assist-hub-chevron"/>
           </button>:null}
@@ -446,8 +457,8 @@ export default function MathAssistWorkspace(props:Props){
         {hubNotice?<p role="status" className="workspace-inspector-note">{hubNotice}</p>:null}
       </section>:null}
       {stale?<div role="alert" className="assist-note"><strong>Source changed</strong><p>The selection was changed, edited or removed. Reselect it on the board and open AI tools again, or start with new typed input.</p><button className="workspace-inspector-action" onClick={useTyped}>Start with typed input</button><button className="workspace-inspector-action" onClick={props.onClose}>Close and reselect</button></div>:<>
-        {semanticText!==null?<SemanticProblemPanel initialText={semanticText} route={semanticRoute} capabilities={capabilities} isCurrent={localCurrent}
-          onAccept={next=>{if(valid()){retire();setSemanticText(null);detachedRef.current=true;setDetached(true);setDigests(null);setForm(next);focusFormula()}}}
+        {semanticText!==null?<SemanticProblemPanel initialText={semanticText} sourceKind={semanticSourceKind} route={semanticRoute} capabilities={capabilities} isCurrent={localCurrent}
+          onAccept={(next,lineage)=>{if(valid()){retire();setQuestionLineage(lineage??null);setSemanticText(null);detachedRef.current=true;setDetached(true);setDigests(null);setForm(next);focusFormula()}}}
           onClose={()=>setSemanticText(null)} onSettings={()=>setActiveTab('settings')}/>:tidyMode&&selection.visual?.kind==='ink'?<Suspense fallback={<p role="status">Opening private ink review…</p>}>
           {tidyMode==='smooth'?<TidyPanel mode="smooth" roomId={roomId} scope={scope} api={api} selection={selection.visual} sessionGeneration={sessionGeneration}
             isCurrent={()=>!closed.current&&!staleRef.current&&isSourceCurrent()} inkBoardSettled={props.inkBoardSettled} inkBoardRevision={props.inkBoardRevision} forgetInkIntent={props.forgetInkIntent} track={props.trackPlacement} onClose={()=>setTidyMode(null)}/>
@@ -457,7 +468,7 @@ export default function MathAssistWorkspace(props:Props){
           {conversionPending?<p className="workspace-inspector-note">Review the selected ink first. You will then explicitly confirm a separate editable copy; your original strokes remain.</p>:null}
           <VisualEditor key={visualMode} roomId={roomId} scope={scope} api={api}
           source={visualMode==='selected'?selection.visual??null:null} isCurrent={()=>!closed.current&&isSessionCurrent(sessionGeneration)&&isSourceCurrent()}
-          localRoute={localRoute} hostedRoute={hostedRoute} onAccept={acceptVisual} onAcceptQuestion={capabilities.word_problem&&!conversionPending?text=>{if(valid()){acceptVisual(text);setSemanticText(text)}}:undefined} onClose={()=>{setVisualMode(null);setConversionPending(false)}}/></Suspense>:<>
+          localRoute={localRoute} hostedRoute={hostedRoute} onAccept={acceptVisual} onAcceptQuestion={capabilities.word_problem&&!conversionPending?text=>{if(valid()){setSemanticSourceKind(visualMode==='selected'&&selection.visual?.kind==='ink'?'ink':'image');acceptVisual(text);setSemanticText(text)}}:undefined} onClose={()=>{setVisualMode(null);setConversionPending(false)}}/></Suspense>:<>
         {(capabilities.image||capabilities.ink)&&!busy?<section ref={visualSection} tabIndex={-1} className="assist-source assist-visual-source" aria-label="Private image or ink sources">
           {visualReviewed?<p className="workspace-inspector-note">Visual reading reviewed. Private image bytes have been released; only your copied formula remains.</p>:<h3>Image or ink</h3>}
           {!detached&&selection.visual?<button type="button" className="workspace-inspector-action" onClick={()=>startVisual('selected')}>{visualReviewed?'Review selected source again':selection.visual.kind==='image'?'Review selected image':'Review selected ink'}</button>:null}
@@ -479,6 +490,7 @@ export default function MathAssistWorkspace(props:Props){
           <div className="assist-actions"><button className="workspace-inspector-action" onClick={()=>setReviewOpen(true)}>Review selected sources</button><button className="workspace-inspector-action" onClick={useTyped}>Use typed input instead</button></div>
           <p className="workspace-inspector-note">Only your reviewed typed copy is submitted. The original and its lineage remain in this tab.</p>
         </section>:null}
+        {visibleQuestionLineage?<details className="assist-reader-details" aria-label="Private question interpretation provenance"><summary>Private question interpretation details</summary><dl><dt>Source</dt><dd>{visibleQuestionLineage.sourceKind==='typed'?'Typed question':visibleQuestionLineage.sourceKind==='image'?'Teacher-reviewed image text':'Teacher-reviewed ink text'}</dd><dt>Reader</dt><dd>{visibleQuestionLineage.readerLabel}</dd><dt>Reader version binding</dt><dd>{visibleQuestionLineage.readerKey.split(':').at(-1)?.slice(0,16)}…</dd><dt>Original question</dt><dd>{visibleQuestionLineage.original}</dd><dt>Reviewed extraction</dt><dd><code>{visibleQuestionLineage.reviewedForm.text}</code></dd><dt>Current input</dt><dd>{questionReadingChanged(visibleQuestionLineage,form)?'Teacher edited the extraction or its constraints; review this revision independently.':'Matches the teacher-reviewed extraction.'}</dd><dt>Checked math version</dt><dd>{answer?.outcome.status==='exact_checked'?answer.provenance?.engine_version??'Independently checked; version unavailable':plot?.outcome.status==='plot_only'?plot.provenance?.engine_version??'Native graph checked; version unavailable':'Not independently checked yet'}</dd></dl><p className="workspace-inspector-note">Private, short-lived in this tab only. A checked calculation or graph certifies the reviewed mathematical input, not the original real-world context.</p></details>:null}
         {!ready&&(detached||!selection.visual||visualReviewed)?<section className="assist-form" aria-label="Mathematical input">
           <h3>{correction?'Correct the mathematical reading':'Enter or correct your problem'}</h3>
           {correction?<>
@@ -496,19 +508,19 @@ export default function MathAssistWorkspace(props:Props){
           {form.operation==='evaluate'?<label>Evaluation point (if one variable)<input value={form.point} maxLength={512} onChange={e=>patch({point:e.target.value})}/></label>:null}
           <label>Angle units (if applicable)<select aria-label="Angle units" value={form.angles} onChange={e=>patch({angles:e.target.value as WorkspaceForm['angles']})}><option value="">Not specified</option><option value="radians">Radians</option><option value="degrees">Degrees (requires conversion)</option></select></label>
           {form.operation==='create_graph'?<p className="workspace-inspector-note">Give the orientation explicitly: y=f(x), x=f(y) or z=f(x,y), with matching variables.</p>:null}
-          {form.operation==='solve_and_graph'?<label>Graph representation<select aria-label="Graph representation" value={choice} onChange={e=>{retire();setChoice(e.target.value as 'residual'|'two_curves')}}><option value="residual">Residual: left − right</option><option value="two_curves">Both sides as separate curves</option></select></label>:null}
+          {form.operation==='solve_and_graph'?<label>Graph representation<select aria-label="Graph representation" value={choice} onChange={e=>{retire(true);setChoice(e.target.value as 'residual'|'two_curves')}}><option value="residual">Residual: left − right</option><option value="two_curves">Both sides as separate curves</option></select></label>:null}
           {correction?<label>Teacher comment (optional)<textarea className="assist-teacher-comment" value={teacherComment} disabled={busy} onChange={e=>setTeacherComment(e.target.value)} maxLength={160} rows={2}/></label>:null}
           {!ready?<button className="workspace-inspector-action is-primary" disabled={busy} onClick={()=>void prepare()}>{correction?'Review corrected reading':prepared?'Retry interpretation':'Review interpretation'}</button>:null}
           {correction?<button className="workspace-inspector-action" disabled={busy} onClick={()=>{retire();setForm(initialForm(capabilities));focusFormula()}}>Discard correction and start again</button>:null}
         </section>:null}
         {expired?<p className="assist-note" role="status">Private draft expired. Review the input again to continue.</p>:null}
         {message?<p className="assist-note" role="status">{message}</p>:null}
-        {busy?<div className="assist-busy" role="status">{phase==='interpret'?'Preparing reading…':phase==='verify'?'Checking calculation…':phase==='recheck_calculation'?'Independently rechecking calculation…':phase==='recheck_graph'?'Reconstructing and rechecking graph…':'Building native graph…'} <button className="workspace-inspector-action" onClick={retire}>Cancel</button></div>:null}
+        {busy?<div className="assist-busy" role="status">{phase==='interpret'?'Preparing reading…':phase==='verify'?'Checking calculation…':phase==='recheck_calculation'?'Independently rechecking calculation…':phase==='recheck_graph'?'Reconstructing and rechecking graph…':'Building native graph…'} <button className="workspace-inspector-action" onClick={()=>retire()}>Cancel</button></div>:null}
         {prepared?ready&&prepared.snapshot.outcome.status==='reading_ready'?<>
           <div tabIndex={-1} ref={reviewFocus}><ReviewReading reading={prepared.snapshot.outcome.reading} originalText={prepared.request.source.kind==='typed'?prepared.request.source.text:''} confirmed={Boolean(answer||plot)||phase==='verify'||phase==='preview'}/></div>
           <div className="assist-actions">
             {!answer&&!plot&&!busy&&!recheckInterrupted?<button className="workspace-inspector-action is-primary" disabled={prepared.snapshot.outcome.reading.uncertain_spans.length>0} onClick={e=>void confirm(e.currentTarget)}>{operationLabels[form.operation]}</button>:null}
-            <button className="workspace-inspector-action" disabled={busy&&Boolean(capabilities.recheck)||recheckInterrupted} onClick={()=>{if(!startCorrection()){retire();focusFormula()}}}>Edit / back</button>
+            <button className="workspace-inspector-action" disabled={busy&&Boolean(capabilities.recheck)||recheckInterrupted} onClick={()=>{if(!startCorrection()){retire(true);focusFormula()}}}>Edit / back</button>
           </div>
         </>:<OutcomeNotice snapshot={prepared.snapshot}/>:null}
         {answer&&phase!=='recheck_graph'?goodAnswer&&(answer.outcome.status==='exact_checked'||answer.outcome.status==='numerical_estimate')?<CheckedAnswer outcome={answer.outcome}/>:<>

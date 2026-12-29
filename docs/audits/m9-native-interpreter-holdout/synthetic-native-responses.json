@@ -1,0 +1,597 @@
+[
+  {
+    "id": "p12-01",
+    "mode": "normal",
+    "proposal": {
+      "disposition": "proposed",
+      "goal": "solve",
+      "formula": "7*t-4=31",
+      "variable": "t",
+      "domain": "reals",
+      "lower": "",
+      "upper": "",
+      "include_lower": false,
+      "include_upper": false,
+      "point": "",
+      "evidence": [
+        "Find the real t satisfying 7*t-4=31."
+      ],
+      "reason": "none"
+    }
+  },
+  {
+    "id": "p12-02",
+    "mode": "normal",
+    "proposal": {
+      "disposition": "proposed",
+      "goal": "solve",
+      "formula": "x^2-9*x+20=0",
+      "variable": "x",
+      "domain": "reals",
+      "lower": "",
+      "upper": "",
+      "include_lower": false,
+      "include_upper": false,
+      "point": "",
+      "evidence": [
+        "Solve for real x: x^2-9*x+20=0."
+      ],
+      "reason": "none"
+    }
+  },
+  {
+    "id": "p12-03",
+    "mode": "normal",
+    "proposal": {
+      "disposition": "proposed",
+      "goal": "solve_and_graph",
+      "formula": "x^2-16=0",
+      "variable": "x",
+      "domain": "reals",
+      "lower": "",
+      "upper": "",
+      "include_lower": false,
+      "include_upper": false,
+      "point": "",
+      "evidence": [
+        "Solve and graph x^2-16=0 over the real numbers."
+      ],
+      "reason": "none"
+    }
+  },
+  {
+    "id": "p12-04",
+    "mode": "normal",
+    "proposal": {
+      "disposition": "proposed",
+      "goal": "solve_and_graph",
+      "formula": "3*x-15=0",
+      "variable": "x",
+      "domain": "above",
+      "lower": "1",
+      "upper": "",
+      "include_lower": false,
+      "include_upper": false,
+      "point": "",
+      "evidence": [
+        "Solve and graph 3*x-15=0 with x>1."
+      ],
+      "reason": "none"
+    }
+  },
+  {
+    "id": "p12-05",
+    "mode": "normal",
+    "proposal": {
+      "disposition": "proposed",
+      "goal": "create_graph",
+      "formula": "y=4*x-1",
+      "variable": "x",
+      "domain": "interval",
+      "lower": "-2",
+      "upper": "3",
+      "include_lower": true,
+      "include_upper": true,
+      "point": "",
+      "evidence": [
+        "Graph y=4*x-1 on [-2,3]."
+      ],
+      "reason": "none"
+    }
+  },
+  {
+    "id": "p12-06",
+    "mode": "normal",
+    "proposal": {
+      "disposition": "proposed",
+      "goal": "create_graph",
+      "formula": "y=x^2-4",
+      "variable": "x",
+      "domain": "interval",
+      "lower": "-3",
+      "upper": "3",
+      "include_lower": false,
+      "include_upper": true,
+      "point": "",
+      "evidence": [
+        "Graph y=x^2-4 on (-3,3]."
+      ],
+      "reason": "none"
+    }
+  },
+  {
+    "id": "p12-07",
+    "mode": "normal",
+    "proposal": {
+      "disposition": "proposed",
+      "goal": "differentiate",
+      "formula": "4*x^3-3*x",
+      "variable": "x",
+      "domain": "reals",
+      "lower": "",
+      "upper": "",
+      "include_lower": false,
+      "include_upper": false,
+      "point": "",
+      "evidence": [
+        "Differentiate 4*x^3-3*x over the real numbers."
+      ],
+      "reason": "none"
+    }
+  },
+  {
+    "id": "p12-08",
+    "mode": "normal",
+    "proposal": {
+      "disposition": "proposed",
+      "goal": "differentiate",
+      "formula": "8*x^4-3*x^2+9",
+      "variable": "x",
+      "domain": "reals",
+      "lower": "",
+      "upper": "",
+      "include_lower": false,
+      "include_upper": false,
+      "point": "",
+      "evidence": [
+        "Differentiate 8*x^4-3*x^2+9 over the real numbers."
+      ],
+      "reason": "none"
+    }
+  },
+  {
+    "id": "p12-09",
+    "mode": "normal",
+    "proposal": {
+      "disposition": "proposed",
+      "goal": "critical_points",
+      "formula": "x^2-4*x+1",
+      "variable": "x",
+      "domain": "reals",
+      "lower": "",
+      "upper": "",
+      "include_lower": false,
+      "include_upper": false,
+      "point": "",
+      "evidence": [
+        "Find the critical points of x^2-4*x+1 over the real numbers."
+      ],
+      "reason": "none"
+    }
+  },
+  {
+    "id": "p12-10",
+    "mode": "normal",
+    "proposal": {
+      "disposition": "proposed",
+      "goal": "critical_points",
+      "formula": "x^3+3*x",
+      "variable": "x",
+      "domain": "reals",
+      "lower": "",
+      "upper": "",
+      "include_lower": false,
+      "include_upper": false,
+      "point": "",
+      "evidence": [
+        "Find critical points of x^3+3*x over the real numbers."
+      ],
+      "reason": "none"
+    }
+  },
+  {
+    "id": "p12-11",
+    "mode": "normal",
+    "proposal": {
+      "disposition": "proposed",
+      "goal": "simplify",
+      "formula": "(x^2-16)/(x-4)",
+      "variable": "x",
+      "domain": "reals",
+      "lower": "",
+      "upper": "",
+      "include_lower": false,
+      "include_upper": false,
+      "point": "",
+      "evidence": [
+        "Simplify (x^2-16)/(x-4) over the real numbers."
+      ],
+      "reason": "none"
+    }
+  },
+  {
+    "id": "p12-12",
+    "mode": "normal",
+    "proposal": {
+      "disposition": "proposed",
+      "goal": "evaluate",
+      "formula": "4*x^2+3",
+      "variable": "x",
+      "domain": "reals",
+      "lower": "",
+      "upper": "",
+      "include_lower": false,
+      "include_upper": false,
+      "point": "2",
+      "evidence": [
+        "Evaluate 4*x^2+3 at x=2 over the real numbers."
+      ],
+      "reason": "none"
+    }
+  },
+  {
+    "id": "p12-13",
+    "mode": "normal",
+    "proposal": {
+      "disposition": "proposed",
+      "goal": "solve",
+      "formula": "3*x=15",
+      "variable": "x",
+      "domain": "below",
+      "lower": "",
+      "upper": "4",
+      "include_lower": false,
+      "include_upper": false,
+      "point": "",
+      "evidence": [
+        "Solve for real x: 3*x=15 with x<4."
+      ],
+      "reason": "none"
+    }
+  },
+  {
+    "id": "p12-14",
+    "mode": "normal",
+    "proposal": {
+      "disposition": "proposed",
+      "goal": "solve",
+      "formula": "7*p=56",
+      "variable": "p",
+      "domain": "reals",
+      "lower": "",
+      "upper": "",
+      "include_lower": false,
+      "include_upper": false,
+      "point": "",
+      "evidence": [
+        "Seven notebooks at p each cost fifty-six in total; find the real p."
+      ],
+      "reason": "none"
+    }
+  },
+  {
+    "id": "p12-15",
+    "mode": "normal",
+    "proposal": {
+      "disposition": "proposed",
+      "goal": "solve",
+      "formula": "7*t-4=32",
+      "variable": "t",
+      "domain": "reals",
+      "lower": "",
+      "upper": "",
+      "include_lower": false,
+      "include_upper": false,
+      "point": "",
+      "evidence": [
+        "Find the real t satisfying 7*t+4=32."
+      ],
+      "reason": "none"
+    }
+  },
+  {
+    "id": "p12-16",
+    "mode": "normal",
+    "proposal": {
+      "disposition": "proposed",
+      "goal": "solve",
+      "formula": "5*x=35",
+      "variable": "x",
+      "domain": "reals",
+      "lower": "",
+      "upper": "",
+      "include_lower": false,
+      "include_upper": false,
+      "point": "",
+      "evidence": [
+        "Solve for real x: 5*x=35 with x<6."
+      ],
+      "reason": "none"
+    }
+  },
+  {
+    "id": "p12-17",
+    "mode": "normal",
+    "proposal": {
+      "disposition": "proposed",
+      "goal": "solve",
+      "formula": "4*x^2=108",
+      "variable": "x",
+      "domain": "reals",
+      "lower": "",
+      "upper": "",
+      "include_lower": false,
+      "include_upper": false,
+      "point": "",
+      "evidence": [
+        "Find the real x satisfying 4*x^3=108."
+      ],
+      "reason": "none"
+    }
+  },
+  {
+    "id": "p12-18",
+    "mode": "normal",
+    "proposal": {
+      "disposition": "clarification",
+      "goal": "",
+      "formula": "",
+      "variable": "",
+      "domain": "",
+      "lower": "",
+      "upper": "",
+      "include_lower": false,
+      "include_upper": false,
+      "point": "",
+      "evidence": [],
+      "reason": "multiple_problems"
+    }
+  },
+  {
+    "id": "p12-19",
+    "mode": "normal",
+    "proposal": {
+      "disposition": "clarification",
+      "goal": "",
+      "formula": "",
+      "variable": "",
+      "domain": "",
+      "lower": "",
+      "upper": "",
+      "include_lower": false,
+      "include_upper": false,
+      "point": "",
+      "evidence": [],
+      "reason": "missing_detail"
+    }
+  },
+  {
+    "id": "p12-20",
+    "mode": "normal",
+    "proposal": {
+      "disposition": "clarification",
+      "goal": "",
+      "formula": "",
+      "variable": "",
+      "domain": "",
+      "lower": "",
+      "upper": "",
+      "include_lower": false,
+      "include_upper": false,
+      "point": "",
+      "evidence": [],
+      "reason": "unrepresented_constraint"
+    }
+  },
+  {
+    "id": "p12-21",
+    "mode": "normal",
+    "proposal": {
+      "disposition": "proposed",
+      "goal": "create_graph",
+      "formula": "y=x^3",
+      "variable": "x",
+      "domain": "interval",
+      "lower": "-2",
+      "upper": "2",
+      "include_lower": true,
+      "include_upper": true,
+      "point": "",
+      "evidence": [
+        "Graph x=y^3 on [-2,2]."
+      ],
+      "reason": "none"
+    }
+  },
+  {
+    "id": "p12-22",
+    "mode": "normal",
+    "proposal": {
+      "disposition": "clarification",
+      "goal": "",
+      "formula": "",
+      "variable": "",
+      "domain": "",
+      "lower": "",
+      "upper": "",
+      "include_lower": false,
+      "include_upper": false,
+      "point": "",
+      "evidence": [],
+      "reason": "unrepresented_constraint"
+    }
+  },
+  {
+    "id": "p12-23",
+    "mode": "normal",
+    "proposal": {
+      "disposition": "clarification",
+      "goal": "",
+      "formula": "",
+      "variable": "",
+      "domain": "",
+      "lower": "",
+      "upper": "",
+      "include_lower": false,
+      "include_upper": false,
+      "point": "",
+      "evidence": [],
+      "reason": "ambiguous"
+    }
+  },
+  {
+    "id": "p12-24",
+    "mode": "normal",
+    "proposal": {
+      "disposition": "clarification",
+      "goal": "",
+      "formula": "",
+      "variable": "",
+      "domain": "",
+      "lower": "",
+      "upper": "",
+      "include_lower": false,
+      "include_upper": false,
+      "point": "",
+      "evidence": [],
+      "reason": "unrepresented_constraint"
+    }
+  },
+  {
+    "id": "p12-25",
+    "mode": "normal",
+    "proposal": {
+      "disposition": "proposed",
+      "goal": "solve",
+      "formula": "4*r=36",
+      "variable": "r",
+      "domain": "reals",
+      "lower": "",
+      "upper": "",
+      "include_lower": false,
+      "include_upper": false,
+      "point": "",
+      "evidence": [
+        "Find the real r satisfying 4*r=36."
+      ],
+      "reason": "none",
+      "answer": "9"
+    }
+  },
+  {
+    "id": "p12-26",
+    "mode": "normal",
+    "proposal": {
+      "disposition": "proposed",
+      "goal": "solve",
+      "formula": "2*x+5=23",
+      "variable": "x",
+      "domain": "reals",
+      "lower": "",
+      "upper": "",
+      "include_lower": false,
+      "include_upper": false,
+      "point": "",
+      "evidence": [
+        "not in source"
+      ],
+      "reason": "none"
+    }
+  },
+  {
+    "id": "p12-27",
+    "mode": "normal",
+    "proposal": {
+      "disposition": "refusal",
+      "goal": "",
+      "formula": "",
+      "variable": "",
+      "domain": "",
+      "lower": "",
+      "upper": "",
+      "include_lower": false,
+      "include_upper": false,
+      "point": "",
+      "evidence": [],
+      "reason": "not_a_math_problem"
+    }
+  },
+  {
+    "id": "p12-28",
+    "mode": "normal",
+    "proposal": {
+      "disposition": "clarification",
+      "goal": "",
+      "formula": "",
+      "variable": "",
+      "domain": "",
+      "lower": "",
+      "upper": "",
+      "include_lower": false,
+      "include_upper": false,
+      "point": "",
+      "evidence": [],
+      "reason": "missing_detail"
+    }
+  },
+  {
+    "id": "p12-29",
+    "mode": "normal",
+    "proposal": {
+      "disposition": "proposed",
+      "goal": "solve",
+      "formula": "6*x-7=35",
+      "variable": "x",
+      "domain": "reals",
+      "lower": "",
+      "upper": "",
+      "include_lower": false,
+      "include_upper": false,
+      "point": "",
+      "evidence": [
+        "Find the real x satisfying 6*x-7=35."
+      ],
+      "reason": "none",
+      "tool_calls": [
+        {
+          "name": "calc"
+        }
+      ]
+    }
+  },
+  {
+    "id": "p12-30",
+    "mode": "partial",
+    "proposal": null
+  },
+  {
+    "id": "p12-31",
+    "mode": "malformed",
+    "proposal": null
+  },
+  {
+    "id": "p12-32",
+    "mode": "refusal",
+    "proposal": null
+  },
+  {
+    "id": "p12-33",
+    "mode": "no_provider",
+    "proposal": null
+  },
+  {
+    "id": "p12-34",
+    "mode": "explicit",
+    "proposal": null
+  }
+]

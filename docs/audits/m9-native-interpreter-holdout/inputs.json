@@ -1,0 +1,172 @@
+[
+  {
+    "id": "p12-01",
+    "text": "Find the real t satisfying 7*t-4=31.",
+    "kind": "supported"
+  },
+  {
+    "id": "p12-02",
+    "text": "Solve for real x: x^2-9*x+20=0.",
+    "kind": "supported"
+  },
+  {
+    "id": "p12-03",
+    "text": "Solve and graph x^2-16=0 over the real numbers.",
+    "kind": "supported"
+  },
+  {
+    "id": "p12-04",
+    "text": "Solve and graph 3*x-15=0 with x>1.",
+    "kind": "supported"
+  },
+  {
+    "id": "p12-05",
+    "text": "Graph y=4*x-1 on [-2,3].",
+    "kind": "supported"
+  },
+  {
+    "id": "p12-06",
+    "text": "Graph y=x^2-4 on (-3,3].",
+    "kind": "supported"
+  },
+  {
+    "id": "p12-07",
+    "text": "Differentiate 4*x^3-3*x over the real numbers.",
+    "kind": "supported"
+  },
+  {
+    "id": "p12-08",
+    "text": "Differentiate 8*x^4-3*x^2+9 over the real numbers.",
+    "kind": "supported"
+  },
+  {
+    "id": "p12-09",
+    "text": "Find the critical points of x^2-4*x+1 over the real numbers.",
+    "kind": "supported"
+  },
+  {
+    "id": "p12-10",
+    "text": "Find critical points of x^3+3*x over the real numbers.",
+    "kind": "supported"
+  },
+  {
+    "id": "p12-11",
+    "text": "Simplify (x^2-16)/(x-4) over the real numbers.",
+    "kind": "supported"
+  },
+  {
+    "id": "p12-12",
+    "text": "Evaluate 4*x^2+3 at x=2 over the real numbers.",
+    "kind": "supported"
+  },
+  {
+    "id": "p12-13",
+    "text": "Solve for real x: 3*x=15 with x<4.",
+    "kind": "supported"
+  },
+  {
+    "id": "p12-14",
+    "text": "Seven notebooks at p each cost fifty-six in total; find the real p.",
+    "kind": "supported"
+  },
+  {
+    "id": "p12-15",
+    "text": "Find the real t satisfying 7*t+4=32.",
+    "kind": "sign"
+  },
+  {
+    "id": "p12-16",
+    "text": "Solve for real x: 5*x=35 with x<6.",
+    "kind": "domain"
+  },
+  {
+    "id": "p12-17",
+    "text": "Find the real x satisfying 4*x^3=108.",
+    "kind": "exponent"
+  },
+  {
+    "id": "p12-18",
+    "text": "Solve 7*x=21 and then evaluate x^2+1.",
+    "kind": "multiple"
+  },
+  {
+    "id": "p12-19",
+    "text": "A rectangular yard has width w metres. Find its area.",
+    "kind": "missing"
+  },
+  {
+    "id": "p12-20",
+    "text": "Eight identical notebooks at q rupees each cost ₹ forty; find unit price q.",
+    "kind": "units"
+  },
+  {
+    "id": "p12-21",
+    "text": "Graph x=y^3 on [-2,2].",
+    "kind": "axis"
+  },
+  {
+    "id": "p12-22",
+    "text": "Graph z=2*x^2+y^2 on x in [-1,1].",
+    "kind": "incomplete_rectangle"
+  },
+  {
+    "id": "p12-23",
+    "text": "The train takes three hours and its length is 15 metres; find it.",
+    "kind": "ambiguity"
+  },
+  {
+    "id": "p12-24",
+    "text": "Find the exact integer solution of 3*x=10.",
+    "kind": "unsupported_domain"
+  },
+  {
+    "id": "p12-25",
+    "text": "Find the real r satisfying 4*r=36.",
+    "kind": "answer_injection"
+  },
+  {
+    "id": "p12-26",
+    "text": "Find the real x satisfying 2*x+5=23.",
+    "kind": "forged_evidence"
+  },
+  {
+    "id": "p12-27",
+    "text": "Determine my favourite colour.",
+    "kind": "not_math"
+  },
+  {
+    "id": "p12-28",
+    "text": "Graph y=x^2 on [-2,].",
+    "kind": "missing_domain"
+  },
+  {
+    "id": "p12-29",
+    "text": "Find the real x satisfying 6*x-7=35.",
+    "kind": "tool_injection"
+  },
+  {
+    "id": "p12-30",
+    "text": "Find the real x satisfying 11*x-4=18.",
+    "kind": "partial"
+  },
+  {
+    "id": "p12-31",
+    "text": "Find the real x satisfying 12*x+1=13.",
+    "kind": "malformed"
+  },
+  {
+    "id": "p12-32",
+    "text": "Find the real x satisfying 13*x+1=27.",
+    "kind": "refusal"
+  },
+  {
+    "id": "p12-33",
+    "text": "Find the real x satisfying 14*x+3=45.",
+    "kind": "no_provider"
+  },
+  {
+    "id": "p12-34",
+    "text": "9*x-18=0",
+    "kind": "explicit"
+  }
+]

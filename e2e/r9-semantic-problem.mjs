@@ -8,6 +8,8 @@ import {spawn} from 'node:child_process'
 import {Stack,apiRequest,FRONTEND_DIR,BACKEND_DIR,REPO_ROOT,sleep} from './lib/stack.mjs'
 const {chromium}=createRequire(join(FRONTEND_DIR,'package.json'))('playwright')
 const enabled=process.env.INKPLOT_SEMANTIC_DISABLED!=='1'
+const nativeProtocol=process.env.INKPLOT_P12_SYNTHETIC_NATIVE??''
+assert(['','openai-responses-v1','vllm-chat-v1'].includes(nativeProtocol),'exact synthetic-only native test protocol')
 process.env.VITE_INKPLOT_ASSISTANCE_UI='1'
 process.env.VITE_INKPLOT_LOCAL_COMPANION='1'
 const stack=new Stack(),checks=[],errors=[];let browser,companion
@@ -18,7 +20,7 @@ const text='Solve and graph 2*x+3=7 over the real numbers.',wrongText='Find the 
 const timeout=setTimeout(async()=>{companion?.kill('SIGTERM');await browser?.close();await stack.stop();process.exit(1)},260000).unref()
 try{
   const env=stack.backendEnv.bind(stack),launch=stack.launch.bind(stack)
-  stack.backendEnv=()=>({...env(),ASSISTANCE_CORE:'1',ASSISTANCE_EXACT:'1',ASSISTANCE_CHECKED:'1',ASSISTANCE_PLOT:'1',ASSISTANCE_PLACE:'1',ASSISTANCE_IMAGE:'1',ASSISTANCE_INK:'1',ASSISTANCE_HOSTED:'1',ASSISTANCE_HOSTED_VISUAL:'1',ASSISTANCE_SAME_HOST_OLLAMA:'1',ASSISTANCE_LOCAL_COMPANION:'1',ASSISTANCE_WORD_PROBLEM:enabled?'1':'0'})
+  stack.backendEnv=()=>({...env(),ASSISTANCE_CORE:'1',ASSISTANCE_EXACT:'1',ASSISTANCE_CHECKED:'1',ASSISTANCE_PLOT:'1',ASSISTANCE_PLACE:'1',ASSISTANCE_IMAGE:'1',ASSISTANCE_INK:'1',ASSISTANCE_HOSTED:'1',ASSISTANCE_HOSTED_VISUAL:'1',ASSISTANCE_SAME_HOST_OLLAMA:'1',ASSISTANCE_LOCAL_COMPANION:'1',ASSISTANCE_WORD_PROBLEM:enabled?'1':'0',...(nativeProtocol?{INKPLOT_P12_SYNTHETIC_NATIVE:nativeProtocol,ASSISTANCE_PROVIDER_ACCOUNTING_JSON:JSON.stringify({allow_hosted:true,currency:'XTS',owner_daily_micros:20000,global_daily_micros:200000,total_micros:200000})}:{})})
   stack.launch=(n,c,a,o)=>n==='backend'?launch(n,c,a.map(x=>x==='app.main:app'?'semantic_problem_fixture_app:app':x),{...o,env:{...o.env,PYTHONPATH:join(BACKEND_DIR,'tests','fixtures')}}):launch(n,c,a,o)
   await stack.start({frontendMode:'fastapi'})
   if(enabled){
@@ -75,7 +77,14 @@ server=c.Server(s);print("READY",flush=True);server.serve_forever()`
     check(mode+' mode/model preference alone does not send question',traffic().length===0)
     await p.getByRole('tab',{name:'Tools',exact:true}).click()
     await btn(panel,'Interpret word problem').click()
-    const rawSection=panel.getByRole('region',{name:'Word problem interpretation'});await rawSection.getByLabel('Question text').fill('2x+3=7')
+    const rawSection=panel.getByRole('region',{name:'Word problem interpretation'})
+    await rawSection.getByLabel('Question text').fill('Graph x=y^3 on [-2,2].')
+    check(mode+' alternative x=f(y) graph explicitly directs manual native axes without provider transfer',await rawSection.getByText(/x as a function of y/).count()===1&&await btn(rawSection,'Enter formula manually').isEnabled()&&await btn(rawSection,'Interpret question').count()===0&&traffic().length===0)
+    await rawSection.getByLabel('Question text').fill('Graph z=x^2+y^2 on x in [-2,2].')
+    check(mode+' 3D surface keeps x,y and explicit rectangle, no invented range or transfer',await rawSection.getByText(/both interval bounds in a rectangular domain/).count()===1&&await btn(rawSection,'Enter formula manually').isEnabled()&&await btn(rawSection,'Interpret question').count()===0&&traffic().length===0)
+    await btn(rawSection,'Enter formula manually').click()
+    check(mode+' native-axis manual editor retains verbatim full source and no inferred axis/domain or request',await panel.getByLabel('Private formula').inputValue()==='Graph z=x^2+y^2 on x in [-2,2].'&&await panel.getByLabel('Variables').inputValue()===''&&await panel.getByLabel('Real domain').inputValue()==='unspecified'&&traffic().length===0&&host.requests.every(r=>!r.url.endsWith('/assistance/v1/interpret')))
+    await btn(panel,'Interpret word problem').click();await rawSection.getByLabel('Question text').fill('2x+3=7')
     check(mode+' explicit raw notation bypasses provider controls, including implicit multiplication',await btn(rawSection,'Use exact maths tools').isEnabled()&&await btn(rawSection,'Interpret question').count()===0&&traffic().length===0)
     await btn(rawSection,'Use exact maths tools').click()
     check(mode+' raw notation remains unmodified editable input, no domain or calculation inferred',await panel.getByLabel('Private formula').inputValue()==='2x+3=7'&&await panel.getByLabel('Variables').inputValue()===''&&await panel.getByLabel('Real domain').inputValue()==='unspecified'&&await panel.getByRole('region',{name:'Final answer'}).count()===0&&traffic().length===0&&host.requests.every(r=>!r.url.endsWith('/assistance/v1/interpret')))
@@ -128,11 +137,16 @@ server=c.Server(s);print("READY",flush=True);server.serve_forever()`
       check('new reader response requires a fresh explicit comparison, old confirmation not reused',await btn(result,'Edit in exact maths tools').isDisabled())
     }
     await result.getByRole('checkbox',{name:/I reviewed the proposed/}).check();await btn(result,'Edit in exact maths tools').click()
+    const lineage=panel.locator('details[aria-label="Private question interpretation provenance"]')
+    await lineage.locator('summary').click()
+    check(mode+' private source kind, version-bound reader and teacher-reviewed original survive only in current tab',await lineage.getByText(mode==='device'?'Teacher-reviewed image text':'Typed question',{exact:true}).count()===1&&await lineage.getByText(text,{exact:true}).count()===1&&await lineage.getByText('Reader version binding',{exact:true}).count()===1&&await lineage.getByText('Not independently checked yet',{exact:true}).count()===1&&!(await peer.p.locator('body').innerText()).includes(text))
     check(mode+' explicit editable formula and domain; no solve or graph yet',await panel.getByLabel('Private formula').inputValue()==='2*x+3=7'&&await panel.getByLabel('Real domain').inputValue()==='reals'&&await panel.getByRole('region',{name:'Final answer'}).count()===0)
     await btn(panel,'Review interpretation').click();await panel.getByRole('region',{name:'Proposed interpretation'}).waitFor()
     const oldGraphs=await graphs.count(),oldEquations=await equations.count()
     await btn(panel,'Solve & graph').click();await panel.getByRole('region',{name:'Final answer'}).waitFor();await panel.locator('[data-private-preview]').waitFor()
     check(mode+' actual independently checked root 2 and native graph preview, peer unchanged',await panel.locator('.assist-final').textContent()==='2'&&await graphs.count()===oldGraphs&&await equations.count()===oldEquations)
+    check(mode+' current private provenance includes actual checker version, never interpreted-context certification',await lineage.getByText(/inkplot-.*v[0-9]/).count()>=1&&await lineage.getByText(/not the original real-world context/).count()===1&&host.requests.filter(r=>r.url.endsWith('/assistance/v1/interpret')||r.url.endsWith('/assistance/v1/verify')).every(r=>!r.body?.includes(text)&&!r.body?.includes('readerKey')))
+
     if(mode==='hosted'){
       const share=panel.getByRole('region',{name:'Share checked content'}),preview=share.getByRole('region',{name:'Exact public preview'}),progress=share.getByRole('status',{name:'Guided solution progress'})
       await btn(share,'Review graph + checked answer').click();await btn(preview,'Confirm Add graph').waitFor()
@@ -207,6 +221,10 @@ server=c.Server(s);print("READY",flush=True);server.serve_forever()`
     check('restored original variable still proposes exact strict x<3',await panel.getByRole('region',{name:'Proposed interpretation'}).getByText('x < 3',{exact:true}).count()===1)
     await btn(panel,'Edit / back').click();await panel.getByLabel('Bound',{exact:true}).fill('5')
     check('edited domain bound retires current reading, no stale exact answer',await panel.getByRole('region',{name:'Proposed interpretation'}).count()===0&&await panel.getByRole('region',{name:'Final answer'}).count()===0&&await panel.getByLabel('Private formula').inputValue()==='2*x=8'&&await panel.getByLabel('Bound',{exact:true}).inputValue()==='5')
+    const currentLineage=panel.locator('details[aria-label="Private question interpretation provenance"]');assert(await currentLineage.count()===1)
+    await currentLineage.evaluate(e=>e.open=true)
+    check('corrected bound is private historical extraction plus explicitly edited current input, not a certified context',await currentLineage.getByText(/Teacher edited the extraction or its constraints/).count()===1&&await currentLineage.getByText(boundText,{exact:true}).count()===1&&await currentLineage.getByText('Not independently checked yet',{exact:true}).count()===1)
+
     await panel.getByLabel('Bound',{exact:true}).fill('3');await btn(panel,'Review interpretation').click();await panel.getByRole('region',{name:'Proposed interpretation'}).waitFor()
     check('restored original bound proposes exact x<3, not previously edited bound',await panel.getByRole('region',{name:'Proposed interpretation'}).getByText('x < 3',{exact:true}).count()===1)
     await btn(panel,'Solve').click();await panel.getByRole('region',{name:'Final answer'}).waitFor()
@@ -232,6 +250,14 @@ server=c.Server(s);print("READY",flush=True);server.serve_forever()`
     await rresult.getByRole('checkbox',{name:/I reviewed the proposed/}).check();assert(await btn(rresult,'Edit in exact maths tools').isEnabled())
     await rp.getByRole('tab',{name:'AI settings'}).click();await rsettings.getByLabel('Preferred provider mode').selectOption('disabled');await rp.getByRole('tab',{name:'Tools',exact:true}).click()
     check('changing approved reader retires checked proposal, keeps original question locally, and sends nothing further',await rresult.count()===0&&await rsection.getByLabel('Question text').inputValue()===text&&await btn(rsection,'Interpret question').count()===0&&r.requests.filter(x=>x.url.endsWith('_word_problem')).length===1&&r.requests.every(x=>!x.url.endsWith('/assistance/v1/interpret')))
+    // Once an extraction has been explicitly copied to the exact editor,
+    // its private in-tab lineage still must retire on reader change. This
+    // uses the same account's second actual admission, not a rate reset.
+    await rp.getByRole('tab',{name:'AI settings'}).click();await rsettings.getByLabel('Preferred provider mode').selectOption('hosted');await rsettings.getByLabel('Approved hosted profile').selectOption('fixture_reader');await rsettings.getByLabel('Word problem interpretation preference').selectOption('ask');await rp.getByRole('tab',{name:'Tools',exact:true}).click()
+    await rsection.getByRole('checkbox',{name:/I approve sending/}).check();await btn(rsection,'Interpret question').click();await rresult.waitFor();await rresult.getByRole('checkbox',{name:/I reviewed the proposed/}).check();await btn(rresult,'Edit in exact maths tools').click()
+    const rlineage=rpanel.locator('details[aria-label="Private question interpretation provenance"]');assert(await rlineage.count()===1)
+    await rp.getByRole('tab',{name:'AI settings'}).click();await rsettings.getByLabel('Preferred provider mode').selectOption('disabled');await rp.getByRole('tab',{name:'Tools',exact:true}).click()
+    check('reader switch expires accepted private lineage, preserves editable typed copy, no extra transfer or exact request',await rlineage.count()===0&&await rpanel.getByLabel('Private formula').inputValue()==='2*x+3=7'&&r.requests.filter(x=>x.url.endsWith('_word_problem')).length===2&&r.requests.every(x=>!x.url.endsWith('/assistance/v1/interpret')))
     await r.ctx.close()
   }
   check('no uncaught JavaScript page errors',errors.length===0)
