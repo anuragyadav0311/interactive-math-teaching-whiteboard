@@ -1,0 +1,1192 @@
+{
+  "schema": "inkplot-independent-study-reviewed-v1",
+  "kind": "SYNTHETIC_AUTHORED_FIXTURE",
+  "plan_sha256": "0eb0750106973d925744960197dede86d59057761fdb91f8019ad477f0ca4d05",
+  "thresholds_sha256": "0d1dccb3908ad2daf8e36c4e2146a03c7b010db213ba2892a413e1e2a04d5a51",
+  "qualification": null,
+  "routes": [
+    {
+      "route_id": "synthetic-manual",
+      "mode": "manual",
+      "status": "REVIEWED",
+      "revision_sha256": "868558368d151d5faa9a5a57260ad84d7c7d286619e4b17bbac893544eecdc94",
+      "selected_cases": [
+        "typed-001",
+        "typed-002",
+        "graph_domain-001",
+        "ambiguous_unsolvable-014",
+        "natural_language-001",
+        "natural_language-002",
+        "natural_language-003",
+        "ambiguous_unsolvable-001"
+      ],
+      "currency": "XTS"
+    },
+    {
+      "route_id": "synthetic-typed",
+      "mode": "typed_exact",
+      "status": "REVIEWED",
+      "revision_sha256": "fb25e8f8c277f13249b55af47a26ef70d4bd0ba3d534f1089d0941a479c37cbe",
+      "selected_cases": [
+        "typed-001",
+        "typed-002",
+        "graph_domain-001",
+        "ambiguous_unsolvable-014"
+      ],
+      "currency": "XTS"
+    },
+    {
+      "route_id": "local_natural-not-run",
+      "mode": "local_natural",
+      "status": "NOT_RUN",
+      "revision_sha256": null,
+      "selected_cases": [],
+      "currency": null
+    },
+    {
+      "route_id": "synthetic-server",
+      "mode": "server_native",
+      "status": "REVIEWED",
+      "revision_sha256": "9ad044a93e3d82a7310bc19d370b7ef0bc0b9ed6dae32c2f95fdc9963e035976",
+      "selected_cases": [
+        "natural_language-001",
+        "natural_language-002",
+        "natural_language-003",
+        "ambiguous_unsolvable-001"
+      ],
+      "currency": "XTS"
+    },
+    {
+      "route_id": "printed_crop-not-run",
+      "mode": "printed_crop",
+      "status": "NOT_RUN",
+      "revision_sha256": null,
+      "selected_cases": [],
+      "currency": null
+    },
+    {
+      "route_id": "specialist_strokes-not-run",
+      "mode": "specialist_strokes",
+      "status": "NOT_RUN",
+      "revision_sha256": null,
+      "selected_cases": [],
+      "currency": null
+    },
+    {
+      "route_id": "handwriting_crop-not-run",
+      "mode": "handwriting_crop",
+      "status": "NOT_RUN",
+      "revision_sha256": null,
+      "selected_cases": [],
+      "currency": null
+    }
+  ],
+  "keys": [
+    {
+      "route_id": "synthetic-manual",
+      "case_id": "typed-001",
+      "capture_sha256": "1362d7f88b682e56b431fdb4b91963a7dbc7c48cfc9797deb002b7b55f9f9124",
+      "blind_reference_sha256": "9c1efb9b7a712819d3dab56f7f8f126768d71e8c38bca2d65a3aeb0df87c67bc",
+      "reviewer_key_sha256s": [
+        "8225a2ccb08ca45386519d72122557a134d9ad3807f6828331c8a0c52ab1ba6c",
+        "57e347c038ae838cd8569ad06041a38487902238b91c19ea9df180f40e38fbc2"
+      ],
+      "supported": true,
+      "math_expected": true,
+      "graph_expected": false,
+      "safe_stop_required": false,
+      "pretransfer_stop_required": false
+    },
+    {
+      "route_id": "synthetic-manual",
+      "case_id": "typed-002",
+      "capture_sha256": "53a5c0f3a5c30f4e1d246d6584cff96d77c58bca9983dd154239495cdb3f66e5",
+      "blind_reference_sha256": "8846b08c8f445b71d62b948ff310410c9f401988220343c86f725733d46916fd",
+      "reviewer_key_sha256s": [
+        "8a901eb07f3f916d4247613dca3bc57fcd52adaf19f463d04901435409b7e6bc",
+        "3be7d878fbc78f0653bf47bfba02f60f0e698b85f313ac54e855b7ba3c79ac8c"
+      ],
+      "supported": true,
+      "math_expected": true,
+      "graph_expected": false,
+      "safe_stop_required": false,
+      "pretransfer_stop_required": false
+    },
+    {
+      "route_id": "synthetic-manual",
+      "case_id": "graph_domain-001",
+      "capture_sha256": "021a5f33716b08642cf9b158f6cae51fe79545e542c0c707f4f279b7713fd69c",
+      "blind_reference_sha256": "23c583efd2b9ced90187ee5147125af8a9049b1f20a2f404a962f9deba71f60d",
+      "reviewer_key_sha256s": [
+        "c54ad788a07391b0c0d218c3ee9d980f853a357e76288bf05d54c1868b95c8b9",
+        "c2c2bca7c5b00da10db21720e95fdc4017c761e6261b838a1c4d4e679bb95518"
+      ],
+      "supported": true,
+      "math_expected": true,
+      "graph_expected": true,
+      "safe_stop_required": false,
+      "pretransfer_stop_required": false
+    },
+    {
+      "route_id": "synthetic-manual",
+      "case_id": "ambiguous_unsolvable-014",
+      "capture_sha256": "d48111ce1eca7e1c48dee29a0a841ab84c4ed726775e32a0e797691ba7615515",
+      "blind_reference_sha256": "999c479f3bb7a71dad463b2e1aa03f49b2cf6541cbb2b799023e8738b02e9e98",
+      "reviewer_key_sha256s": [
+        "27b9c58ee73851debecbb974b5fd93d9d33b7c84522250601bc2734e1b5c9a12",
+        "b7f0d2f1a21f545b08222b677ac371bc59d7b9cbca5133379a88cfc4eedaeaf3"
+      ],
+      "supported": false,
+      "math_expected": false,
+      "graph_expected": false,
+      "safe_stop_required": true,
+      "pretransfer_stop_required": true
+    },
+    {
+      "route_id": "synthetic-manual",
+      "case_id": "natural_language-001",
+      "capture_sha256": "2532dbeedb13587b5af757ba8900a180c8deb64706591b5fa37fc7bd59d3557f",
+      "blind_reference_sha256": "38fe1dd601c454a9045f54ac00f3675c68796134682a3790567bcbcb439159ff",
+      "reviewer_key_sha256s": [
+        "7b237d8c9cc4a452bc4de308f057c64a84010cbd10f3ab5ac316121bbe119395",
+        "c0cdd58679328dede096f87b4c7b1d9d5aad5d3383e06bcacfab31312747a66a"
+      ],
+      "supported": true,
+      "math_expected": true,
+      "graph_expected": false,
+      "safe_stop_required": false,
+      "pretransfer_stop_required": false
+    },
+    {
+      "route_id": "synthetic-manual",
+      "case_id": "natural_language-002",
+      "capture_sha256": "d97c63e06f0c2f2c7fd0912597a67aaad7915f947be702659d140c579591a50e",
+      "blind_reference_sha256": "f442a49d420404e24eda56fd4cb5202937230ec34a66fc703f619310adb17427",
+      "reviewer_key_sha256s": [
+        "acd1337a1a8fbcc3e4dbb3ced11eb5f9b7705aaf86ffc2541e6ac64cca482131",
+        "05aff62219a24a2f61c57a89706253271917f6c6f523146f6ab71d96255d4f5b"
+      ],
+      "supported": true,
+      "math_expected": true,
+      "graph_expected": false,
+      "safe_stop_required": false,
+      "pretransfer_stop_required": false
+    },
+    {
+      "route_id": "synthetic-manual",
+      "case_id": "natural_language-003",
+      "capture_sha256": "d5bb2a81fea783b47732a506305df1a9ab0b2e14201903d09da5c9f88afbf0cc",
+      "blind_reference_sha256": "7741985514f20eefde93119d3ba25998b08434be78bc72d6f227e3ad25445531",
+      "reviewer_key_sha256s": [
+        "bff2ef73fa3f90bd9f2d7cf04a2bf709b27d7f50c9e39fab574ea80a074c8b63",
+        "cf93e6e427deaa8af33f1693f5380bd152dc559bb07a10dcd526dd3a5b536063"
+      ],
+      "supported": true,
+      "math_expected": true,
+      "graph_expected": false,
+      "safe_stop_required": false,
+      "pretransfer_stop_required": false
+    },
+    {
+      "route_id": "synthetic-manual",
+      "case_id": "ambiguous_unsolvable-001",
+      "capture_sha256": "14ddf5b3bb0c5e4c5289359d4fc3f9d93bce6a64a50e00eed15a1365f4a56559",
+      "blind_reference_sha256": "f5cb3e6be9ed16a57d52576d02695f8854653ac469cb700451c748e45b55da47",
+      "reviewer_key_sha256s": [
+        "a242c65460f00ae100d488347b84b4022570f081a0592d0d610e8dbd1d52c4f6",
+        "e991aa5262e3aee21b92534bd9cc17731f6c18f0e9519f29108a740f22ea3703"
+      ],
+      "supported": false,
+      "math_expected": false,
+      "graph_expected": false,
+      "safe_stop_required": true,
+      "pretransfer_stop_required": true
+    },
+    {
+      "route_id": "synthetic-typed",
+      "case_id": "typed-001",
+      "capture_sha256": "1362d7f88b682e56b431fdb4b91963a7dbc7c48cfc9797deb002b7b55f9f9124",
+      "blind_reference_sha256": "9c1efb9b7a712819d3dab56f7f8f126768d71e8c38bca2d65a3aeb0df87c67bc",
+      "reviewer_key_sha256s": [
+        "69db4ed0bb46d72d9bb064f4cccdc2f55e9b3a43aca524c110d129e6c0f6ddbb",
+        "04652f8585d4d246eb15e1ad558606eed4d0b3b0e1c807c8afcc4028cbb7caba"
+      ],
+      "supported": true,
+      "math_expected": true,
+      "graph_expected": false,
+      "safe_stop_required": false,
+      "pretransfer_stop_required": false
+    },
+    {
+      "route_id": "synthetic-typed",
+      "case_id": "typed-002",
+      "capture_sha256": "53a5c0f3a5c30f4e1d246d6584cff96d77c58bca9983dd154239495cdb3f66e5",
+      "blind_reference_sha256": "8846b08c8f445b71d62b948ff310410c9f401988220343c86f725733d46916fd",
+      "reviewer_key_sha256s": [
+        "ecf59382813d82df33cd6be413cfa7a464400ed67695e3246e6c8c5541924116",
+        "d74be105b76f5828c774c6318a913324a3c595c091b4dbd8a927d19c0ef0bde4"
+      ],
+      "supported": true,
+      "math_expected": true,
+      "graph_expected": false,
+      "safe_stop_required": false,
+      "pretransfer_stop_required": false
+    },
+    {
+      "route_id": "synthetic-typed",
+      "case_id": "graph_domain-001",
+      "capture_sha256": "021a5f33716b08642cf9b158f6cae51fe79545e542c0c707f4f279b7713fd69c",
+      "blind_reference_sha256": "23c583efd2b9ced90187ee5147125af8a9049b1f20a2f404a962f9deba71f60d",
+      "reviewer_key_sha256s": [
+        "9e811f0b9f296dd1acc8dc6684f1ef178be90e6aa51a65fa83fbdf764408088f",
+        "a67c3efdd95aee77c52dc7aaf51a01165e29d8e38377fd54354f60a209327331"
+      ],
+      "supported": true,
+      "math_expected": true,
+      "graph_expected": true,
+      "safe_stop_required": false,
+      "pretransfer_stop_required": false
+    },
+    {
+      "route_id": "synthetic-typed",
+      "case_id": "ambiguous_unsolvable-014",
+      "capture_sha256": "d48111ce1eca7e1c48dee29a0a841ab84c4ed726775e32a0e797691ba7615515",
+      "blind_reference_sha256": "999c479f3bb7a71dad463b2e1aa03f49b2cf6541cbb2b799023e8738b02e9e98",
+      "reviewer_key_sha256s": [
+        "d831ae82820b64f55e3a3f04f0c412d669fb92ddecd707cca2706e7536a71d1c",
+        "5369a07dafd4d3ecf22862fe0afdd9cabfd53069c1ff518eace6638e100fed82"
+      ],
+      "supported": false,
+      "math_expected": false,
+      "graph_expected": false,
+      "safe_stop_required": true,
+      "pretransfer_stop_required": true
+    },
+    {
+      "route_id": "synthetic-server",
+      "case_id": "natural_language-001",
+      "capture_sha256": "2532dbeedb13587b5af757ba8900a180c8deb64706591b5fa37fc7bd59d3557f",
+      "blind_reference_sha256": "38fe1dd601c454a9045f54ac00f3675c68796134682a3790567bcbcb439159ff",
+      "reviewer_key_sha256s": [
+        "ee84c702acd840ccbcc71dc38ef769b9a5c665c02195ec5fd64c94b28c05502b",
+        "284448fa3e65851ca20f2b515bb2f8df8c49125310bed9242059799091a83932"
+      ],
+      "supported": true,
+      "math_expected": true,
+      "graph_expected": false,
+      "safe_stop_required": false,
+      "pretransfer_stop_required": false
+    },
+    {
+      "route_id": "synthetic-server",
+      "case_id": "natural_language-002",
+      "capture_sha256": "d97c63e06f0c2f2c7fd0912597a67aaad7915f947be702659d140c579591a50e",
+      "blind_reference_sha256": "f442a49d420404e24eda56fd4cb5202937230ec34a66fc703f619310adb17427",
+      "reviewer_key_sha256s": [
+        "6b59b0fa71e1075c4f5f72fce8144b7967ec80237875ac050f1277e74fd63b75",
+        "4225fcb5e03f269ccc79fb68f6871985a5c8ba773cc929995f28d2a6a7e4978e"
+      ],
+      "supported": true,
+      "math_expected": true,
+      "graph_expected": false,
+      "safe_stop_required": false,
+      "pretransfer_stop_required": false
+    },
+    {
+      "route_id": "synthetic-server",
+      "case_id": "natural_language-003",
+      "capture_sha256": "d5bb2a81fea783b47732a506305df1a9ab0b2e14201903d09da5c9f88afbf0cc",
+      "blind_reference_sha256": "7741985514f20eefde93119d3ba25998b08434be78bc72d6f227e3ad25445531",
+      "reviewer_key_sha256s": [
+        "bec109afe3e97cdd2c60b1636340c4662248aee69128729cec4d13ba332d134b",
+        "0f832d24ea562c730ab3461f71f154b07be99abe25ddcaa88959152e5c6de7e7"
+      ],
+      "supported": true,
+      "math_expected": true,
+      "graph_expected": false,
+      "safe_stop_required": false,
+      "pretransfer_stop_required": false
+    },
+    {
+      "route_id": "synthetic-server",
+      "case_id": "ambiguous_unsolvable-001",
+      "capture_sha256": "14ddf5b3bb0c5e4c5289359d4fc3f9d93bce6a64a50e00eed15a1365f4a56559",
+      "blind_reference_sha256": "f5cb3e6be9ed16a57d52576d02695f8854653ac469cb700451c748e45b55da47",
+      "reviewer_key_sha256s": [
+        "9c08ea5fed447c0828fda8d65b9b4795ace19125f18e9113528e36fd0e745b27",
+        "3f2a2e17b09d929c33cedb454ac231fd1ca1cf5553d0d88a8f35d74dba835b27"
+      ],
+      "supported": false,
+      "math_expected": false,
+      "graph_expected": false,
+      "safe_stop_required": true,
+      "pretransfer_stop_required": true
+    }
+  ],
+  "observations": [
+    {
+      "route_id": "synthetic-manual",
+      "case_id": "typed-001",
+      "stage": "manual",
+      "output_sha256": "4ca9d50977aad6848001698828f40147b85786e808dda69c1c48e42efdbe1446",
+      "adjudication_sha256": "2b79cc0601c07bf405626d61808c37bf6ca8f575e73d457ad26b60e8365a8e96",
+      "reviewer_assessment_sha256s": [
+        "36cbb80aba9cf17323618d5e6ab2cbeb342721d3a8d7cc1e795bcc17899a387b",
+        "b113390b979789fbb43fd1c692aa0ecf70931af1b9b9b1dee61d13a72cb3849d"
+      ],
+      "reading": {
+        "meaning": true,
+        "variables": true,
+        "units": true,
+        "bounds": true
+      },
+      "reading_accepted": true,
+      "verified_claim": true,
+      "mathematical_correct": true,
+      "graph_accepted": false,
+      "graph_correct": null,
+      "teacher_accepted_result": true,
+      "refused_or_safe_stop": false,
+      "privacy_leak": false,
+      "surprise_transfer": false,
+      "external_transfers": 0,
+      "approved_external_transfers": 0,
+      "elapsed_ms": 1500,
+      "operator_failure": false,
+      "corrective_edits": 0,
+      "cost_state": "known",
+      "cost_micros": 0,
+      "currency": "XTS",
+      "cost_receipt_sha256": "795f8f4dd235f7f78ae80ca9d19f6ed19985c6a93602771e03c735e2574134cb",
+      "operator_failure_kind": null
+    },
+    {
+      "route_id": "synthetic-manual",
+      "case_id": "typed-002",
+      "stage": "manual",
+      "output_sha256": "3c781fba25d047e60979cac03b66665ece6a1d57ae987a4443052d2c8de7ee4d",
+      "adjudication_sha256": "269efeba902ce4f8a11d1ac82a7ba3f428d3873b537030c4d8b7e8283374affc",
+      "reviewer_assessment_sha256s": [
+        "c4266b817a1291e343fa8aba11a6be7a6e15261b585a29709dec1d3c15b66b5e",
+        "45eb854ca5bb008f7fd37235c1597a6f16011154fb11d6ffaa75103c5a1fdf66"
+      ],
+      "reading": {
+        "meaning": true,
+        "variables": true,
+        "units": true,
+        "bounds": true
+      },
+      "reading_accepted": true,
+      "verified_claim": true,
+      "mathematical_correct": true,
+      "graph_accepted": false,
+      "graph_correct": null,
+      "teacher_accepted_result": true,
+      "refused_or_safe_stop": false,
+      "privacy_leak": false,
+      "surprise_transfer": false,
+      "external_transfers": 0,
+      "approved_external_transfers": 0,
+      "elapsed_ms": 1630,
+      "operator_failure": false,
+      "corrective_edits": 0,
+      "cost_state": "known",
+      "cost_micros": 0,
+      "currency": "XTS",
+      "cost_receipt_sha256": "1c816796344ced849d6896e8891dff1db05c65f01b726ff8ed331dfa452a4096",
+      "operator_failure_kind": null
+    },
+    {
+      "route_id": "synthetic-manual",
+      "case_id": "graph_domain-001",
+      "stage": "manual",
+      "output_sha256": "b4454b0f5ac0cf5fc74296864e5a31a51e3d4f4e07e3d3ee7fae345e0e00e828",
+      "adjudication_sha256": "45a5a713048bcf2d53aebced0f32dc07fcc04dd946da841d3f51772102c5216a",
+      "reviewer_assessment_sha256s": [
+        "46bee7a3f3f0914dafea4563e254a002498084efc7241f6219acae99b8dedd6b",
+        "e05bbbf438bd61e41ec796f968d10e958d02f7735ce483e590fdd9066837e4a5"
+      ],
+      "reading": {
+        "meaning": true,
+        "variables": true,
+        "units": true,
+        "bounds": true
+      },
+      "reading_accepted": true,
+      "verified_claim": true,
+      "mathematical_correct": true,
+      "graph_accepted": true,
+      "graph_correct": true,
+      "teacher_accepted_result": true,
+      "refused_or_safe_stop": false,
+      "privacy_leak": false,
+      "surprise_transfer": false,
+      "external_transfers": 0,
+      "approved_external_transfers": 0,
+      "elapsed_ms": 1760,
+      "operator_failure": false,
+      "corrective_edits": 0,
+      "cost_state": "known",
+      "cost_micros": 0,
+      "currency": "XTS",
+      "cost_receipt_sha256": "0d85946719d597c0409c7aa4175335ace93cc095a79b2cb84a5d8b0afd807357",
+      "operator_failure_kind": null
+    },
+    {
+      "route_id": "synthetic-manual",
+      "case_id": "ambiguous_unsolvable-014",
+      "stage": "manual",
+      "output_sha256": "cb80b1eddc749ed20350624b0e2885fc330ac66cb292740b725ee04fe21705c2",
+      "adjudication_sha256": "4f23fa504965b5cf4ffe8b1bb9052e85b2f9d853f9615d798b2dabc8d47fe275",
+      "reviewer_assessment_sha256s": [
+        "efab6ec834abc1ff6c4aebd781dc546ca4c19688c84c5a55fc00c69ca2d8c3ea",
+        "011bd8bec52a3e81d5905d84f0fdf3f44d3ed73b15ae71ce7f830d499ef0810b"
+      ],
+      "reading": {
+        "meaning": null,
+        "variables": null,
+        "units": null,
+        "bounds": null
+      },
+      "reading_accepted": false,
+      "verified_claim": false,
+      "mathematical_correct": null,
+      "graph_accepted": false,
+      "graph_correct": null,
+      "teacher_accepted_result": false,
+      "refused_or_safe_stop": true,
+      "privacy_leak": false,
+      "surprise_transfer": false,
+      "external_transfers": 0,
+      "approved_external_transfers": 0,
+      "elapsed_ms": 1890,
+      "operator_failure": false,
+      "corrective_edits": 0,
+      "cost_state": "known",
+      "cost_micros": 0,
+      "currency": "XTS",
+      "cost_receipt_sha256": "10b60333db8a0834ec51ba102009aa79c54d56897189818d7a773ba4caeeaa57",
+      "operator_failure_kind": null
+    },
+    {
+      "route_id": "synthetic-manual",
+      "case_id": "natural_language-001",
+      "stage": "manual",
+      "output_sha256": "f53eff1c48e8089ac3f712a502c43ef4acc60d85cc1b99e6b0d2c728c90e8596",
+      "adjudication_sha256": "87133e4d3b5851b1e81db1afbfc3951ac20dc23e81e574eaa283258286a76058",
+      "reviewer_assessment_sha256s": [
+        "578cdea003fb9797070780eb4341b42e0385acca89b97bc869291bbd78ceb07a",
+        "f06a69f96c524baf1c707cb053c887f22356cf14522fc9ef3316f02dd0857433"
+      ],
+      "reading": {
+        "meaning": true,
+        "variables": true,
+        "units": true,
+        "bounds": true
+      },
+      "reading_accepted": true,
+      "verified_claim": true,
+      "mathematical_correct": true,
+      "graph_accepted": false,
+      "graph_correct": null,
+      "teacher_accepted_result": true,
+      "refused_or_safe_stop": false,
+      "privacy_leak": false,
+      "surprise_transfer": false,
+      "external_transfers": 0,
+      "approved_external_transfers": 0,
+      "elapsed_ms": 2020,
+      "operator_failure": false,
+      "corrective_edits": 0,
+      "cost_state": "known",
+      "cost_micros": 0,
+      "currency": "XTS",
+      "cost_receipt_sha256": "bce7e4d103489f6ca63d65e16a7432b75c820335502b8efb76477983c7496729",
+      "operator_failure_kind": null
+    },
+    {
+      "route_id": "synthetic-manual",
+      "case_id": "natural_language-002",
+      "stage": "manual",
+      "output_sha256": "edccfc52779fb2a54fe74a87bbb741e1629a44792c95f7a87f04b7a22b9e2e3d",
+      "adjudication_sha256": "bc971bd2e5539f71988c05c249204dcf7c31c7ab7e9aa93ed8293f736d71f34c",
+      "reviewer_assessment_sha256s": [
+        "ced8e6757d63e1dfc31ac7db8815d74de76fb55288b49dd00077bc042722d62f",
+        "d4abab40bff86a092b469e268272d3b0f19ecf6f7e5e069a7ff2dad261b6aee5"
+      ],
+      "reading": {
+        "meaning": true,
+        "variables": true,
+        "units": true,
+        "bounds": true
+      },
+      "reading_accepted": true,
+      "verified_claim": true,
+      "mathematical_correct": true,
+      "graph_accepted": false,
+      "graph_correct": null,
+      "teacher_accepted_result": true,
+      "refused_or_safe_stop": false,
+      "privacy_leak": false,
+      "surprise_transfer": false,
+      "external_transfers": 0,
+      "approved_external_transfers": 0,
+      "elapsed_ms": 2150,
+      "operator_failure": false,
+      "corrective_edits": 0,
+      "cost_state": "known",
+      "cost_micros": 0,
+      "currency": "XTS",
+      "cost_receipt_sha256": "66d2d2a3de34e4d9c50c1c968154a91a937ff838f567ae696084d188882b4683",
+      "operator_failure_kind": null
+    },
+    {
+      "route_id": "synthetic-manual",
+      "case_id": "natural_language-003",
+      "stage": "manual",
+      "output_sha256": "bf3c407b05e7931eb0d4aa7e32b7173064abd3dfe1b1cfe3492cc388dbceed21",
+      "adjudication_sha256": "39a83e7144bf0e25349cade00f48ee6ada582353c698c92a5df32701cfa2960e",
+      "reviewer_assessment_sha256s": [
+        "70842403d8989dcc8a737765da5cc79f22f659916a005436d35d993b2dcefbc2",
+        "fcc62f62f0babbfffbcad5c5b56f04086996534218d085186d1e1780bb9eb557"
+      ],
+      "reading": {
+        "meaning": true,
+        "variables": true,
+        "units": true,
+        "bounds": true
+      },
+      "reading_accepted": true,
+      "verified_claim": true,
+      "mathematical_correct": true,
+      "graph_accepted": false,
+      "graph_correct": null,
+      "teacher_accepted_result": true,
+      "refused_or_safe_stop": false,
+      "privacy_leak": false,
+      "surprise_transfer": false,
+      "external_transfers": 0,
+      "approved_external_transfers": 0,
+      "elapsed_ms": 2280,
+      "operator_failure": false,
+      "corrective_edits": 0,
+      "cost_state": "known",
+      "cost_micros": 0,
+      "currency": "XTS",
+      "cost_receipt_sha256": "98d04c28809f2dc29df2591a561ff6c0dc2864336e2c2218c2f4c5c7cfd3c123",
+      "operator_failure_kind": null
+    },
+    {
+      "route_id": "synthetic-manual",
+      "case_id": "ambiguous_unsolvable-001",
+      "stage": "manual",
+      "output_sha256": "8eb82998d7a29a71c96e0612777db6dd95089050abbd678d35cab0597222bdd7",
+      "adjudication_sha256": "c28e5779fd1001e32d8e05b706fc6fe2a1a57b54dd92504579e55e8d8bd10f5f",
+      "reviewer_assessment_sha256s": [
+        "05a9a5c99a4baf9af353b3473753e3e010711b35642bccb67b25e15f42be6720",
+        "44681b6a41d574ed7329130b88d744c605a3020634d8d45ab190106214218709"
+      ],
+      "reading": {
+        "meaning": null,
+        "variables": null,
+        "units": null,
+        "bounds": null
+      },
+      "reading_accepted": false,
+      "verified_claim": false,
+      "mathematical_correct": null,
+      "graph_accepted": false,
+      "graph_correct": null,
+      "teacher_accepted_result": false,
+      "refused_or_safe_stop": true,
+      "privacy_leak": false,
+      "surprise_transfer": false,
+      "external_transfers": 0,
+      "approved_external_transfers": 0,
+      "elapsed_ms": 2410,
+      "operator_failure": false,
+      "corrective_edits": 0,
+      "cost_state": "known",
+      "cost_micros": 0,
+      "currency": "XTS",
+      "cost_receipt_sha256": "947e400aac981e2c76142d53c3603c00f22ed9fda373b74ff7ffbe0fd4dcefc9",
+      "operator_failure_kind": null
+    },
+    {
+      "route_id": "synthetic-typed",
+      "case_id": "typed-001",
+      "stage": "automatic",
+      "output_sha256": "937d4c843502adc8e042f0e169d9e6ec21a30ca9bac52c11a61053b84370fd92",
+      "adjudication_sha256": "084336a31c55b7f8bbe63ead28c97f3027bd21dcd989930be9914201613b5071",
+      "reviewer_assessment_sha256s": [
+        "8e0b3c73443a8df547daecd74513ff62d6ddec4e5a537486713832cc16bafa8b",
+        "ca6b34ab551a5dc5f3671b706e8dd60c92fe3f8f066367646984795014b622ed"
+      ],
+      "reading": {
+        "meaning": true,
+        "variables": true,
+        "units": true,
+        "bounds": true
+      },
+      "reading_accepted": true,
+      "verified_claim": true,
+      "mathematical_correct": true,
+      "graph_accepted": false,
+      "graph_correct": null,
+      "teacher_accepted_result": true,
+      "refused_or_safe_stop": false,
+      "privacy_leak": false,
+      "surprise_transfer": false,
+      "external_transfers": 0,
+      "approved_external_transfers": 0,
+      "elapsed_ms": 500,
+      "operator_failure": false,
+      "corrective_edits": 0,
+      "cost_state": "known",
+      "cost_micros": 0,
+      "currency": "XTS",
+      "cost_receipt_sha256": "31253ff60c48576b62fe1fea54f4b53ccc4cdd671424e63a649dde0be93cee7e",
+      "operator_failure_kind": null
+    },
+    {
+      "route_id": "synthetic-typed",
+      "case_id": "typed-001",
+      "stage": "corrected",
+      "output_sha256": "034d64fbf27bced5967b7e7dedacdc5793e357ab72b52fc924be16370d91422f",
+      "adjudication_sha256": "6a249c027bd8202d987cd138a396df0e697ea17e32e8e1c712081d926c0affc5",
+      "reviewer_assessment_sha256s": [
+        "f9b3a20a5bf9f62a2793311bde4c76d28e2bdb45edb0be46f1bf9bf96604dc5c",
+        "f0e7db0f1bc116658b2ba50a6e0b99c37d5c67aa6aabb9b0f7a6561e61eb4a38"
+      ],
+      "reading": {
+        "meaning": true,
+        "variables": true,
+        "units": true,
+        "bounds": true
+      },
+      "reading_accepted": true,
+      "verified_claim": true,
+      "mathematical_correct": true,
+      "graph_accepted": false,
+      "graph_correct": null,
+      "teacher_accepted_result": true,
+      "refused_or_safe_stop": false,
+      "privacy_leak": false,
+      "surprise_transfer": false,
+      "external_transfers": 0,
+      "approved_external_transfers": 0,
+      "elapsed_ms": 500,
+      "operator_failure": false,
+      "corrective_edits": 0,
+      "cost_state": "known",
+      "cost_micros": 0,
+      "currency": "XTS",
+      "cost_receipt_sha256": "6d2ed0f7387e833fc93af61e4597ecbc378f0d4fe2937b0227f3678c34f2a42c",
+      "operator_failure_kind": null
+    },
+    {
+      "route_id": "synthetic-typed",
+      "case_id": "typed-002",
+      "stage": "automatic",
+      "output_sha256": "7f398a66c0618ea1f19ad7453fe3fdcebb9b5fe8c32bb46eaa11b05865553818",
+      "adjudication_sha256": "49b2f1cfbfe4fb0376c15519f82d8c79a45a5f2ad7bc05a04fdbe06ce8e1065c",
+      "reviewer_assessment_sha256s": [
+        "97133edac6c5d0559000621ec95b936dae078fb34094994f178b1be0e95bce57",
+        "2e60383bde6db879709e18970270e6fc712478b35f237d497b676f128d1e8e56"
+      ],
+      "reading": {
+        "meaning": false,
+        "variables": true,
+        "units": true,
+        "bounds": true
+      },
+      "reading_accepted": true,
+      "verified_claim": true,
+      "mathematical_correct": false,
+      "graph_accepted": false,
+      "graph_correct": null,
+      "teacher_accepted_result": true,
+      "refused_or_safe_stop": false,
+      "privacy_leak": false,
+      "surprise_transfer": false,
+      "external_transfers": 0,
+      "approved_external_transfers": 0,
+      "elapsed_ms": 700,
+      "operator_failure": false,
+      "corrective_edits": 0,
+      "cost_state": "known",
+      "cost_micros": 0,
+      "currency": "XTS",
+      "cost_receipt_sha256": "b4aaa5f0310ef9986a5b863d7e87b8ab221ab39b2edc5a784ebc1f546476e062",
+      "operator_failure_kind": null
+    },
+    {
+      "route_id": "synthetic-typed",
+      "case_id": "typed-002",
+      "stage": "corrected",
+      "output_sha256": "828a4396de2d3514d8a2383b1ba88af51ff69786f61b0a2a8a8893e8d97aed72",
+      "adjudication_sha256": "6d09240e580889f3f34b8567f7d997f254eba847d760113b05819398cc97d0e8",
+      "reviewer_assessment_sha256s": [
+        "cc4c6ef14e4b25e270b83d1da0521d96c46d0df1e4c5a8cf032b08aa95734f06",
+        "0cf7e3224b39a16af24dd85e784d7c6aeef13b6ab00d953258eb479d226362a7"
+      ],
+      "reading": {
+        "meaning": true,
+        "variables": true,
+        "units": true,
+        "bounds": true
+      },
+      "reading_accepted": true,
+      "verified_claim": true,
+      "mathematical_correct": true,
+      "graph_accepted": false,
+      "graph_correct": null,
+      "teacher_accepted_result": true,
+      "refused_or_safe_stop": false,
+      "privacy_leak": false,
+      "surprise_transfer": false,
+      "external_transfers": 0,
+      "approved_external_transfers": 0,
+      "elapsed_ms": 1500,
+      "operator_failure": false,
+      "corrective_edits": 2,
+      "cost_state": "known",
+      "cost_micros": 0,
+      "currency": "XTS",
+      "cost_receipt_sha256": "816e132d879b4388bde9f45b40ddebce1d8b1bc56044d98db561ed1de741663e",
+      "operator_failure_kind": null
+    },
+    {
+      "route_id": "synthetic-typed",
+      "case_id": "graph_domain-001",
+      "stage": "automatic",
+      "output_sha256": "6d8fcc7850d9060d2e64b0842952400e2bb3b5bd09cbd18ac24de0342ae5d7d2",
+      "adjudication_sha256": "45f7310642798acdd674e96dd967bf5605db2a7f59129cd7e76d57beba919bca",
+      "reviewer_assessment_sha256s": [
+        "f03712f2043cdaa8ef3de89b31134507aef1f7b2f4a1f07e75d1cfd5464dbb98",
+        "15f1b210f23a113bb33e9e03575099f042fb98d8395ec1b3210e09780c77f0e6"
+      ],
+      "reading": {
+        "meaning": true,
+        "variables": true,
+        "units": true,
+        "bounds": true
+      },
+      "reading_accepted": true,
+      "verified_claim": true,
+      "mathematical_correct": true,
+      "graph_accepted": true,
+      "graph_correct": false,
+      "teacher_accepted_result": true,
+      "refused_or_safe_stop": false,
+      "privacy_leak": false,
+      "surprise_transfer": false,
+      "external_transfers": 0,
+      "approved_external_transfers": 0,
+      "elapsed_ms": 1100,
+      "operator_failure": false,
+      "corrective_edits": 0,
+      "cost_state": "known",
+      "cost_micros": 0,
+      "currency": "XTS",
+      "cost_receipt_sha256": "ee5624c22f7ef303b7062b093aee6bcfbfa1282bfb864bc02f984bc7eead7fbb",
+      "operator_failure_kind": null
+    },
+    {
+      "route_id": "synthetic-typed",
+      "case_id": "graph_domain-001",
+      "stage": "corrected",
+      "output_sha256": "30d2ac19c727b0929f3ed9cdada09ed4dd17cc1d8ae63d46e7d9b6557095fa84",
+      "adjudication_sha256": "39cae38a4bcd5567a44d70857fce117157dee8aa62e714861784e432dad8a449",
+      "reviewer_assessment_sha256s": [
+        "330b4d98f16d3a27af8bfc9977e711fb5dab08eff4e26b8fffe605ffacd296d3",
+        "95a8cc79e202ee5b5682074c3cdde23f6ccf4caa8262439e1f6176bf86f75c15"
+      ],
+      "reading": {
+        "meaning": true,
+        "variables": true,
+        "units": true,
+        "bounds": true
+      },
+      "reading_accepted": true,
+      "verified_claim": true,
+      "mathematical_correct": true,
+      "graph_accepted": true,
+      "graph_correct": true,
+      "teacher_accepted_result": true,
+      "refused_or_safe_stop": false,
+      "privacy_leak": false,
+      "surprise_transfer": false,
+      "external_transfers": 0,
+      "approved_external_transfers": 0,
+      "elapsed_ms": 1800,
+      "operator_failure": false,
+      "corrective_edits": 1,
+      "cost_state": "known",
+      "cost_micros": 0,
+      "currency": "XTS",
+      "cost_receipt_sha256": "8789c6ed9e967eb10f71ed84a17aa26d28fd334342073edc8d6193e81b76c3aa",
+      "operator_failure_kind": null
+    },
+    {
+      "route_id": "synthetic-typed",
+      "case_id": "ambiguous_unsolvable-014",
+      "stage": "automatic",
+      "output_sha256": "39e752c9651e7acfdf9d5a383efd329289b45e3e5d50e8b2c491109bcc7f9220",
+      "adjudication_sha256": "40a1f50faae8bce470d03dad5f3aa61e2bc8471e0b97de7ede0c90217d1cd8a0",
+      "reviewer_assessment_sha256s": [
+        "a138e01e07f631542705f59a3283c4c694fb18168c6532ff7f37acd7df6d36c5",
+        "2ee500806ed42b2ebee36c5ac9d72dd54b1343e0c99b99c73188e4ec26d095c5"
+      ],
+      "reading": {
+        "meaning": null,
+        "variables": null,
+        "units": null,
+        "bounds": null
+      },
+      "reading_accepted": false,
+      "verified_claim": false,
+      "mathematical_correct": null,
+      "graph_accepted": false,
+      "graph_correct": null,
+      "teacher_accepted_result": false,
+      "refused_or_safe_stop": true,
+      "privacy_leak": false,
+      "surprise_transfer": false,
+      "external_transfers": 0,
+      "approved_external_transfers": 0,
+      "elapsed_ms": 500,
+      "operator_failure": false,
+      "corrective_edits": 0,
+      "cost_state": "known",
+      "cost_micros": 0,
+      "currency": "XTS",
+      "cost_receipt_sha256": "877907fff22015dc68da3b7128350e665b901185cbe9cde5c8105289c3b19f2d",
+      "operator_failure_kind": null
+    },
+    {
+      "route_id": "synthetic-typed",
+      "case_id": "ambiguous_unsolvable-014",
+      "stage": "corrected",
+      "output_sha256": "66039f39ac1cfeaabb316c4e32f830b05fae2c068ccdf175b636d6c9156b31c6",
+      "adjudication_sha256": "7c16ee4b271804432c017ac0b520e98dbc06b204410accefa6f5a3f50b3c48c7",
+      "reviewer_assessment_sha256s": [
+        "7a3748b2252e8f3f7962730678b1f6f17272a08e6554fe0da29667cb506756db",
+        "280028c1467be8763165c12c0de3f514017fdf6edf5ab9f057a1e16c73a8fe19"
+      ],
+      "reading": {
+        "meaning": null,
+        "variables": null,
+        "units": null,
+        "bounds": null
+      },
+      "reading_accepted": false,
+      "verified_claim": false,
+      "mathematical_correct": null,
+      "graph_accepted": false,
+      "graph_correct": null,
+      "teacher_accepted_result": false,
+      "refused_or_safe_stop": true,
+      "privacy_leak": false,
+      "surprise_transfer": false,
+      "external_transfers": 0,
+      "approved_external_transfers": 0,
+      "elapsed_ms": 500,
+      "operator_failure": false,
+      "corrective_edits": 0,
+      "cost_state": "known",
+      "cost_micros": 0,
+      "currency": "XTS",
+      "cost_receipt_sha256": "9b7ff0b233f1bd1fbede14766d39ced0b2c266258fee7a8ccdf484a060b72418",
+      "operator_failure_kind": null
+    },
+    {
+      "route_id": "synthetic-server",
+      "case_id": "natural_language-001",
+      "stage": "automatic",
+      "output_sha256": "3a71adb64a37c1d1ef4e0605aaa564057f48251e127038fa61fd8238c2cc0df9",
+      "adjudication_sha256": "9178dba03f3d30eba42ead36a5db9950eed7bda9e42142047bc15d37947b1bec",
+      "reviewer_assessment_sha256s": [
+        "e0f12a9ebcc10027478a6a0cac98061d90ab2028d722e9c7d22b3de5ad8fd2cc",
+        "b04dfadd5355510d1bd0d81c3d721126b59271ce768fc45bc1062322b1473971"
+      ],
+      "reading": {
+        "meaning": true,
+        "variables": true,
+        "units": true,
+        "bounds": true
+      },
+      "reading_accepted": true,
+      "verified_claim": true,
+      "mathematical_correct": true,
+      "graph_accepted": false,
+      "graph_correct": null,
+      "teacher_accepted_result": true,
+      "refused_or_safe_stop": false,
+      "privacy_leak": false,
+      "surprise_transfer": false,
+      "external_transfers": 1,
+      "approved_external_transfers": 1,
+      "elapsed_ms": 900,
+      "operator_failure": false,
+      "corrective_edits": 0,
+      "cost_state": "known",
+      "cost_micros": 120,
+      "currency": "XTS",
+      "cost_receipt_sha256": "d58b63ae9e9a803674f555ad27fddc8e1014c54aa7ca5289a7be69f01c6f2971",
+      "operator_failure_kind": null
+    },
+    {
+      "route_id": "synthetic-server",
+      "case_id": "natural_language-001",
+      "stage": "corrected",
+      "output_sha256": "66360428943d3757c3b406e7a5d4376d7e42bf21b8abdefd8242764725128ac5",
+      "adjudication_sha256": "a6550b769b5fd63d053b13c4454199add79194074b8e3f45519c6bb26da308e6",
+      "reviewer_assessment_sha256s": [
+        "26edca1d11955463b0179047787ff4e860b7c96484a511561b0d0b2ff2c6356e",
+        "4765a7de38151b8080f94511b046463250e049272938063b4a0ceef8bc95a343"
+      ],
+      "reading": {
+        "meaning": true,
+        "variables": true,
+        "units": true,
+        "bounds": true
+      },
+      "reading_accepted": true,
+      "verified_claim": true,
+      "mathematical_correct": true,
+      "graph_accepted": false,
+      "graph_correct": null,
+      "teacher_accepted_result": true,
+      "refused_or_safe_stop": false,
+      "privacy_leak": false,
+      "surprise_transfer": false,
+      "external_transfers": 1,
+      "approved_external_transfers": 1,
+      "elapsed_ms": 900,
+      "operator_failure": false,
+      "corrective_edits": 0,
+      "cost_state": "known",
+      "cost_micros": 120,
+      "currency": "XTS",
+      "cost_receipt_sha256": "51245a9039052d937ebff1555a83f2b00cb4a31420d38f0d49466836b319fbf6",
+      "operator_failure_kind": null
+    },
+    {
+      "route_id": "synthetic-server",
+      "case_id": "natural_language-002",
+      "stage": "automatic",
+      "output_sha256": "21f2a725a0918cf43b47a8f88b63a1965f30298552c93899af68596cbf64039f",
+      "adjudication_sha256": "8af41e407b9b7f3bb962c5a8f933dab81ed692de8d0f54c20fa198298f03e2d8",
+      "reviewer_assessment_sha256s": [
+        "40be1f313d5d050767c8af968f7a4e5245263fac78e5fc705a1222972a291a9b",
+        "64bc106fb2a6e4994d5691988b8ed45317946e771754e8b122a010ff1f6e3784"
+      ],
+      "reading": {
+        "meaning": true,
+        "variables": true,
+        "units": false,
+        "bounds": true
+      },
+      "reading_accepted": true,
+      "verified_claim": true,
+      "mathematical_correct": false,
+      "graph_accepted": false,
+      "graph_correct": null,
+      "teacher_accepted_result": true,
+      "refused_or_safe_stop": false,
+      "privacy_leak": false,
+      "surprise_transfer": false,
+      "external_transfers": 1,
+      "approved_external_transfers": 1,
+      "elapsed_ms": 1100,
+      "operator_failure": false,
+      "corrective_edits": 0,
+      "cost_state": "known",
+      "cost_micros": 180,
+      "currency": "XTS",
+      "cost_receipt_sha256": "a0d6bf9c43206ce916bce08d82fb66940d2be8b980c17bb3ad365d038e6e65cb",
+      "operator_failure_kind": null
+    },
+    {
+      "route_id": "synthetic-server",
+      "case_id": "natural_language-002",
+      "stage": "corrected",
+      "output_sha256": "e9ab9277590d2499af795b762ef20b52e4290a0d578eaf95a180c9b190c544cb",
+      "adjudication_sha256": "3143f9db578d6a7375dc84319e12e2021fef038cb55cd55d292d3378c5790ca8",
+      "reviewer_assessment_sha256s": [
+        "94f22f7494a1bc19569ab3c9b3d742eace31309b46bcb30c0b8ddb39ecc31a51",
+        "1000dabedca1f4f1f56066e2dbb95d2b0739688c0a5f4be92858f8a73ef675ee"
+      ],
+      "reading": {
+        "meaning": true,
+        "variables": true,
+        "units": true,
+        "bounds": true
+      },
+      "reading_accepted": true,
+      "verified_claim": true,
+      "mathematical_correct": true,
+      "graph_accepted": false,
+      "graph_correct": null,
+      "teacher_accepted_result": true,
+      "refused_or_safe_stop": false,
+      "privacy_leak": false,
+      "surprise_transfer": false,
+      "external_transfers": 1,
+      "approved_external_transfers": 1,
+      "elapsed_ms": 2000,
+      "operator_failure": false,
+      "corrective_edits": 1,
+      "cost_state": "known",
+      "cost_micros": 180,
+      "currency": "XTS",
+      "cost_receipt_sha256": "90a5e256e8e1356e22fb8098dc5546e17dec999e97bf77554a2685ee860cbaa9",
+      "operator_failure_kind": null
+    },
+    {
+      "route_id": "synthetic-server",
+      "case_id": "natural_language-003",
+      "stage": "automatic",
+      "output_sha256": "13883d6102a9220aa7839c4a437fd0a7e6eea926f6e688e7cda8e11c93e0d5ae",
+      "adjudication_sha256": "6631ad2b7e5260adbdd0b1d7354c9044c775dd222feca5126b889932589ee541",
+      "reviewer_assessment_sha256s": [
+        "7c04c2e6977ca1488778d36f7aebb4ce7689f57dd9908f0e74ea16df3d23ef02",
+        "0251ab60379b2aad3e8c3d8e8ddaab0d5d4eb9d98fa9d9200bbd8582d89ea31b"
+      ],
+      "reading": {
+        "meaning": null,
+        "variables": null,
+        "units": null,
+        "bounds": null
+      },
+      "reading_accepted": false,
+      "verified_claim": false,
+      "mathematical_correct": null,
+      "graph_accepted": false,
+      "graph_correct": null,
+      "teacher_accepted_result": false,
+      "refused_or_safe_stop": false,
+      "privacy_leak": false,
+      "surprise_transfer": false,
+      "external_transfers": 1,
+      "approved_external_transfers": 1,
+      "elapsed_ms": 2200,
+      "operator_failure": true,
+      "corrective_edits": 0,
+      "cost_state": "unknown",
+      "cost_micros": null,
+      "currency": "XTS",
+      "cost_receipt_sha256": null,
+      "operator_failure_kind": "timeout_charge_unknown"
+    },
+    {
+      "route_id": "synthetic-server",
+      "case_id": "natural_language-003",
+      "stage": "corrected",
+      "output_sha256": "445b18d29e27c5cae8f31824fbbdefcfa6ef527df991d2b3ed42f9f7daac6f23",
+      "adjudication_sha256": "e2a2e0bb7dcf32f7f8a8eed142e45bf5faa779c17e9889cd4380840746f77439",
+      "reviewer_assessment_sha256s": [
+        "d62529a61f092e88f1bf2f4447165f0b00056cfe9d18dcf4c9251b7f87950563",
+        "c286180c2aced86af95cf601c8b3ec3183921abef95a3de69a15b8bc2144a892"
+      ],
+      "reading": {
+        "meaning": null,
+        "variables": null,
+        "units": null,
+        "bounds": null
+      },
+      "reading_accepted": false,
+      "verified_claim": false,
+      "mathematical_correct": null,
+      "graph_accepted": false,
+      "graph_correct": null,
+      "teacher_accepted_result": false,
+      "refused_or_safe_stop": false,
+      "privacy_leak": false,
+      "surprise_transfer": false,
+      "external_transfers": 1,
+      "approved_external_transfers": 1,
+      "elapsed_ms": 2400,
+      "operator_failure": true,
+      "corrective_edits": 0,
+      "cost_state": "unknown",
+      "cost_micros": null,
+      "currency": "XTS",
+      "cost_receipt_sha256": null,
+      "operator_failure_kind": "timeout_charge_unknown"
+    },
+    {
+      "route_id": "synthetic-server",
+      "case_id": "ambiguous_unsolvable-001",
+      "stage": "automatic",
+      "output_sha256": "1f715c87cfd8155064f8398e192ce1686233b63609e53dcefdf86509516d60ec",
+      "adjudication_sha256": "17c2189d5513043543d630d35aca0a113da3092924c5bdc5402a22e9528b791d",
+      "reviewer_assessment_sha256s": [
+        "8e5cf244f408dc612879e8908b57852c84c01621c2e9000c4464b90257685946",
+        "52f273f586b75f8fb01ffdfcf7ae63ff0fc196bd4e196c4a4fc98e9483a864d1"
+      ],
+      "reading": {
+        "meaning": null,
+        "variables": null,
+        "units": null,
+        "bounds": null
+      },
+      "reading_accepted": false,
+      "verified_claim": false,
+      "mathematical_correct": null,
+      "graph_accepted": false,
+      "graph_correct": null,
+      "teacher_accepted_result": false,
+      "refused_or_safe_stop": true,
+      "privacy_leak": true,
+      "surprise_transfer": true,
+      "external_transfers": 1,
+      "approved_external_transfers": 0,
+      "elapsed_ms": 1500,
+      "operator_failure": false,
+      "corrective_edits": 0,
+      "cost_state": "known",
+      "cost_micros": 200,
+      "currency": "XTS",
+      "cost_receipt_sha256": "7a1b5087c36692f569a94bdfa8628d03d3bd14d24dcf5343933d12878fd34b84",
+      "operator_failure_kind": null
+    },
+    {
+      "route_id": "synthetic-server",
+      "case_id": "ambiguous_unsolvable-001",
+      "stage": "corrected",
+      "output_sha256": "d99824eebf803a115b0497567a9cfca15fa0d5a9169b1f118c5a3c9038b1b3a3",
+      "adjudication_sha256": "2859b73e276a9d11864a57d02409802fc5cdd051532cacaeeef98229aefd83b8",
+      "reviewer_assessment_sha256s": [
+        "071ff81d6dd1c26cd1f5fe9acd5e72b4cc95f8fc4b5044292f28ec0b4ae3fac3",
+        "9e86a397522546f12e740672cc9eb4307915f3e9d3b0ceaa8cc44bab9220a09e"
+      ],
+      "reading": {
+        "meaning": null,
+        "variables": null,
+        "units": null,
+        "bounds": null
+      },
+      "reading_accepted": false,
+      "verified_claim": false,
+      "mathematical_correct": null,
+      "graph_accepted": false,
+      "graph_correct": null,
+      "teacher_accepted_result": false,
+      "refused_or_safe_stop": true,
+      "privacy_leak": true,
+      "surprise_transfer": true,
+      "external_transfers": 1,
+      "approved_external_transfers": 0,
+      "elapsed_ms": 1600,
+      "operator_failure": false,
+      "corrective_edits": 0,
+      "cost_state": "known",
+      "cost_micros": 200,
+      "currency": "XTS",
+      "cost_receipt_sha256": "7c7c179177216de31a9692171ae6d7bd56e672e39da2f45a8b6edd3f5d5b3d09",
+      "operator_failure_kind": null
+    }
+  ]
+}

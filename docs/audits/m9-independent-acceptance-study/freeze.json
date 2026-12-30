@@ -1,0 +1,12 @@
+{
+  "schema": "inkplot-independent-acceptance-study-source-freeze-v1",
+  "plan_sha256": "0eb0750106973d925744960197dede86d59057761fdb91f8019ad477f0ca4d05",
+  "planned_case_count": 300,
+  "thresholds_sha256": "0d1dccb3908ad2daf8e36c4e2146a03c7b010db213ba2892a413e1e2a04d5a51",
+  "synthetic_fixture_sha256": "82665278d43d58bc26877571c87a52615ceb8d7780626b91969786595a0b6fa3",
+  "synthetic_fixture_kind": "SYNTHETIC_AUTHORED_FIXTURE",
+  "synthetic_fixture_observations": 24,
+  "reviewed_actual_capture_keys_outputs": "NOT RUN / NOT FROZEN; actual independent review remains required; no live qualification or actual writers.",
+  "scorer_sha256": "8f7b60e3eeecbbfb5d733aa37c4aa9b3299241c718fc48a621ca55e98543a76c",
+  "protocol_sha256": "654fc3167d0ab3c475cea455221332826fdfe42e9ef7fc8c969de4ad6c81c14c"
+}
