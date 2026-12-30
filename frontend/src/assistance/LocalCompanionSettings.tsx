@@ -2,8 +2,8 @@ import { useEffect,useRef,useState } from 'react'
 import { LocalCompanionSession,type LocalModel } from './localCompanion.ts'
 
 export interface LocalSettingsState{session:LocalCompanionSession;models:LocalModel[];model:LocalModel|null}
-interface Props{state:LocalSettingsState|null;onChange:(state:LocalSettingsState|null)=>void;isCurrent:()=>boolean;semanticEnabled?:boolean}
-export default function LocalCompanionSettings({state,onChange,isCurrent,semanticEnabled=false}:Props){
+interface Props{state:LocalSettingsState|null;onChange:(state:LocalSettingsState|null)=>void;isCurrent:()=>boolean;semanticEnabled?:boolean;visualEnabled?:boolean}
+export default function LocalCompanionSettings({state,onChange,isCurrent,semanticEnabled=false,visualEnabled=true}:Props){
   const eligible=(m:LocalModel)=>m.eligible&&(m.vision||semanticEnabled&&m.semantic===true)
   const [code,setCode]=useState(''),[busy,setBusy]=useState(false),[notice,setNotice]=useState('')
   const request=useRef<AbortController|null>(null),alive=useRef(true)
@@ -45,7 +45,7 @@ export default function LocalCompanionSettings({state,onChange,isCurrent,semanti
         <option value="">Choose a model</option>
         {state.models.map(m=><option key={m.name} value={m.name} disabled={!eligible(m)}>{m.engine==='macos_text'?'macOS text extraction (not math OCR)':m.name+' · '+(m.size_bytes/1e9).toFixed(2)+' GB'}{eligible(m)?semanticEnabled&&m.semantic?(m.vision?' · image + text':' · text only'):'':m.vision?' · over configured size limit':' · no supported capability'}</option>)}
       </select></label>
-      {state.model?<><p className="workspace-inspector-note">{state.model.engine==='macos_text'?'Text only, not mathematical OCR. Review every mark.':state.model.vision?'Ready to request a reading.':'Ready to extract a word problem; no image recognition.'}</p><details className="assist-reader-details"><summary>Model details</summary><p>Revision: {state.model.digest.slice(0,12)}…</p><p>Local file integrity and available memory are checked before a model reads a crop. Native macOS text extraction cannot reconstruct mathematical layout.</p></details></>:null}
+      {state.model?<><p className="workspace-inspector-note">{state.model.vision&&!visualEnabled?(semanticEnabled&&state.model.semantic?'Ready to extract a word problem; no image or ink tool enabled.':'No enabled image or ink tool accepts this model.'):state.model.engine==='macos_text'?'Text only, not mathematical OCR. Review every mark.':state.model.vision?'Ready to request a reading.':'Ready to extract a word problem; no image recognition.'}</p><details className="assist-reader-details"><summary>Model details</summary><p>Revision: {state.model.digest.slice(0,12)}…</p><p>Local file integrity and available memory are checked before a model reads a crop. Native macOS text extraction cannot reconstruct mathematical layout.</p></details></>:null}
       <div className="assist-actions"><button type="button" disabled={busy} className="workspace-inspector-action" onClick={()=>void refresh()}>Refresh installed models</button>
         <button type="button" className="workspace-inspector-action" onClick={()=>{request.current?.abort();onChange(null);setBusy(false);setNotice('Disconnected. Restart the companion for a new one-time code.')}}>Disconnect</button></div>
     </>:<>

@@ -1,7 +1,7 @@
 import {type QuestionLineage,type QuestionSourceKind,currentQuestionLineage,questionReadingChanged} from './questionLineage.ts'
 import { privateSharingGuidance } from './privateSharingGuidance.ts'
 import { ambiguousMathSpan,notationMessage } from '../graph/notation.ts'
-import { lazy,Suspense,useEffect,useRef,useState } from 'react'
+import { lazy,Suspense,useCallback,useEffect,useRef,useState } from 'react'
 import { algebraicRootDisplay } from './algebraicRootDisplay.ts'
 import { createPortal } from 'react-dom'
 import { InspectorFrame } from '../components/Inspector/InspectorFrame.tsx'
@@ -25,7 +25,7 @@ import type {ReviewedInkIdentity} from './PrivateVisualEditor.tsx'
 import { createGraphRevealIntent,type GraphRevealIntent } from './graphRevealIntent.ts'
 import { deferPrivateFormulaFocus } from './privateFormulaFocus.ts'
 import AISettingsPanel from './AISettingsPanel.tsx'
-import { initialProviderPreferences,type ProviderPreferences } from './providerPreferences.ts'
+import { initialProviderPreferences,effectiveReader,type ProviderPreferences } from './providerPreferences.ts'
 import type { LocalSettingsState } from './LocalCompanionSettings.tsx'
 import {interpretHostedProblem,type HostedReader,type HostedRecognitionRoute} from './hostedVisual.ts'
 import SemanticProblemPanel,{type SemanticRoute} from './SemanticProblemPanel.tsx'
@@ -180,6 +180,8 @@ export default function MathAssistWorkspace(props:Props){
   const hubFocus=useRef<HTMLButtonElement>(null)
   const typedAlternative=useRef<HTMLButtonElement>(null)
   const [hubNotice,setHubNotice]=useState('')
+  const [pendingTool,setPendingTool]=useState<{label:string;action:()=>void;generation:number}|null>(null),switchOrigin=useRef<HTMLElement|null>(null),switchCancel=useRef<HTMLButtonElement|null>(null)
+  useEffect(()=>{if(pendingTool)switchCancel.current?.focus()},[pendingTool])
   const revision=useRef(0),generation=useRef(0),staleRef=useRef(false),detachedRef=useRef(false),closed=useRef(false)
   const graphReveal=useRef<GraphRevealIntent|null>(null)
   const formulaFocusLease=useRef<(()=>void)|null>(null)
@@ -189,9 +191,9 @@ export default function MathAssistWorkspace(props:Props){
   useEffect(()=>{currentProps.current=props},[props])
   const retire=(preserveQuestionLineage=false)=>{
     if(!preserveQuestionLineage)setQuestionLineage(null)
-    cancelFormulaFocus();cancelGraphReveal();++generation.current;jobs.retire();reviewSubmitting.current=false;setRecheckInterrupted(false);setPhase('idle');setPrepared(null);setAnswer(null);setPlot(null);setMessage('');setExpired(false);setCorrection(null);setHistory([]);setHistorical(null);setTeacherComment('')
+    setPendingTool(null);cancelFormulaFocus();cancelGraphReveal();++generation.current;jobs.retire();reviewSubmitting.current=false;setRecheckInterrupted(false);setPhase('idle');setPrepared(null);setAnswer(null);setPlot(null);setMessage('');setExpired(false);setCorrection(null);setHistory([]);setHistorical(null);setTeacherComment('')
   }
-  const isSourceCurrent=()=>detachedRef.current||sourceStillCurrent(selection,api,currentProps.current.readEquations())&&(!reviewedInkIdentity.current||selection.visual?.kind==='ink'&&sameVisualInk(selection.visual,api,reviewedInkIdentity.current.identity)&&(!reviewedInkIdentity.current.rows||sameTidyRows(api,selection.visual,reviewedInkIdentity.current.rows)))
+  const isSourceCurrent=useCallback(()=>detachedRef.current||sourceStillCurrent(selection,api,currentProps.current.readEquations())&&(!reviewedInkIdentity.current||selection.visual?.kind==='ink'&&sameVisualInk(selection.visual,api,reviewedInkIdentity.current.identity)&&(!reviewedInkIdentity.current.rows||sameTidyRows(api,selection.visual,reviewedInkIdentity.current.rows))),[api,selection])
   const localCurrent=()=>!closed.current&&!staleRef.current&&isSessionCurrent(sessionGeneration)&&isSourceCurrent()
   const markStale=()=>{
     if(staleRef.current)return
@@ -208,7 +210,7 @@ export default function MathAssistWorkspace(props:Props){
     onChange()
     const closeWorkspace=()=>{closed.current=true;const previous=localRef.current;localRef.current=null;if(previous)void previous.session.disconnect();cancelFormulaFocus();cancelGraphReveal();++generation.current;jobs.retire()}
     return ()=>{closeWorkspace();unsubscribe();unboard()}
-  },[api,selection,jobs,sessionGeneration])
+  },[api,selection,jobs,sessionGeneration,isSourceCurrent])
   useEffect(()=>{
     if(!localState)return
     const expire=()=>{if(!localState.session.available&&localRef.current?.session===localState.session){localRef.current=null;void localState.session.disconnect();setLocalState(null)}}
@@ -237,14 +239,12 @@ export default function MathAssistWorkspace(props:Props){
   },[expiry,jobs])
   const current=(g:number)=>!closed.current&&generation.current===g&&!staleRef.current&&isSessionCurrent(sessionGeneration)&&isSourceCurrent()
   const focusFormula=()=>{cancelFormulaFocus();const g=generation.current;formulaFocusLease.current=deferPrivateFormulaFocus(props.host,()=>textarea.current,()=>current(g))}
-  const localReady=capabilities.local_companion===true&&providerPreferences.mode==='local'&&localState?.session.available&&!!localState.model
+  const reader=effectiveReader(capabilities,providerPreferences,localState,hostedProfile,sameHostState),{localReady,selectedHosted,selectedServer}=reader
   const visualFeature=visualMode==='selected'&&selection.visual?.kind==='ink'?'ink_reading':'image_reading'
-  const selectedHosted=providerPreferences.mode==='hosted'&&hostedProfile?capabilities.hosted_readers?.find(p=>p.id===hostedProfile.id&&p.revision===hostedProfile.revision&&p.state==='configured'):undefined
-  const selectedServer=providerPreferences.mode==='same_host'&&sameHostState?.selected?.state==='ready'&&capabilities.same_host_readers?.some(p=>p.id===sameHostState.selected?.id&&p.revision===sameHostState.selected?.revision&&p.state==='configured')?sameHostState.selected:undefined
   const selectedServerReader=selectedHosted??selectedServer
-  const hostedRoute:HostedRecognitionRoute|undefined=selectedServerReader&&selectedServerReader.sources.includes(visualFeature==='ink_reading'?'ink':'image')&&providerPreferences.features[visualFeature]==='ask'?{profile:selectedServerReader,roomId,mode:selectedServer?'same_host':'hosted'}:undefined
-  const localRoute=localReady&&providerPreferences.features[visualFeature]==='ask'&&localState?.model?.vision?{session:localState.session,model:localState.model}:undefined
-  const semanticEnabled=capabilities.word_problem===true&&providerPreferences.features.word_problem==='ask'
+  const hostedRoute:HostedRecognitionRoute|undefined=selectedServerReader&&reader.offered(visualFeature)?{profile:selectedServerReader,roomId,mode:selectedServer?'same_host':'hosted'}:undefined
+  const localRoute=localReady&&reader.offered(visualFeature)&&localState?.model?.vision?{session:localState.session,model:localState.model}:undefined
+  const semanticEnabled=reader.offered('word_problem')
   const semanticRoute:SemanticRoute|null=semanticEnabled&&localReady&&localState?.model?.semantic===true?{
     key:'device:'+localEpoch+':'+localState.model.digest,label:localState.model.name,destination:'device',interpret:(text,signal)=>localState.session.interpret(localState.model!,text,signal)
   }:semanticEnabled&&selectedServerReader?.sources.includes('word_problem')?{
@@ -276,6 +276,7 @@ export default function MathAssistWorkspace(props:Props){
   }
   const patch=(next:Partial<WorkspaceForm>)=>{
     if(!valid()||correction&&phase!=='idle')return
+    setPendingTool(null)
     if(next.text!==undefined&&next.text!==inkReading?.text)setInkReading(null)
     if(correction){setMessage('');setForm(f=>({...f,...next}));return}
     if(capabilities.recheck&&prepared&&phase==='idle'&&startCorrection()){setForm(f=>({...f,...next}));return}
@@ -369,15 +370,15 @@ export default function MathAssistWorkspace(props:Props){
     }catch(error){if(current(g)){setRecheckInterrupted(true);setAnswer(null);setPlot(null);setMessage(requestFailure(error,'The private recheck did not finish. Start a new private review; the prior result is no longer shown as current.'))}}
     finally{if(current(g)){reviewSubmitting.current=false;setPhase('idle')}}
   }
-  const useTyped=()=>{
-    reviewedInkIdentity.current=null;setSemanticText(null);retire();setVisualMode(null);setVisualReviewed(false);setTidyMode(null);setConversionPending(false);setInkReading(null);detachedRef.current=true;staleRef.current=false;setDetached(true);setStale(false);setDigests(null);setForm(initialForm(capabilities));setReviewOpen(false)
+  const replaceWithTyped=()=>{
+    reviewedInkIdentity.current=null;setSemanticText(null);retire();setVisualMode(null);setVisualReviewed(false);setTidyMode(null);setConversionPending(false);setInkReading(null);detachedRef.current=true;staleRef.current=false;setDetached(true);setStale(false);setDigests(null);setForm(initialForm(capabilities));setChoice('residual');setReviewOpen(false)
     focusFormula()
   }
-  const startVisual=(mode:'selected'|'local',convert=false,handwriting=false)=>{
+  const openVisual=(mode:'selected'|'local',convert=false,handwriting=false)=>{
     setSemanticText(null)
     if(mode==='selected'&&(!selection.visual||!valid()))return
     if(mode==='local'){detachedRef.current=true;staleRef.current=false;setDetached(true);setStale(false);setDigests(null)}
-    reviewedInkIdentity.current=null;retire();setVisualReviewed(false);setInkReading(null);setTidyMode(null);setConversionPending(convert);setHandwritingMode(handwriting);setForm(initialForm(capabilities));setVisualMode(mode);setReviewOpen(false)
+    reviewedInkIdentity.current=null;retire();setVisualReviewed(false);setInkReading(null);setTidyMode(null);setConversionPending(convert);setHandwritingMode(handwriting);setForm(initialForm(capabilities));setChoice('residual');setVisualMode(mode);setReviewOpen(false)
   }
   const acceptVisual=(text:string,ink?:ReviewedInkIdentity)=>{
     if(!valid())return false
@@ -393,6 +394,19 @@ export default function MathAssistWorkspace(props:Props){
     else focusFormula()
     return true
   }
+  const initialText=!detached&&selection.items.length===1?selection.items[0].formula??'':''
+  const reviewedWork=Boolean(prepared||answer||plot||correction||historical||history.length||questionLineage||teacherComment||inkReading)
+  // A discarded private crop leaves an empty detached draft, not work to lose.
+  // Still protect actual formula edits, controls and live selected-source order.
+  const editedDraft=JSON.stringify(form)!==JSON.stringify(initialForm(capabilities,initialText))||choice!=='residual'||!detached&&(ordered.some((n,i)=>n!==i)||included.join(',')!==(selection.items.length===1?'0':''))
+  const requestTool=(label:string,action:()=>void,confirm=reviewedWork||editedDraft)=>{
+    if(!confirm){action();return}
+    switchOrigin.current=document.activeElement instanceof HTMLElement?document.activeElement:null
+    setPendingTool({label,action,generation:generation.current})
+  }
+  const cancelSwitch=()=>{const origin=switchOrigin.current;switchOrigin.current=null;setPendingTool(null);requestAnimationFrame(()=>{if(origin?.isConnected)origin.focus()})}
+  const useTyped=()=>requestTool('typed input',replaceWithTyped,!stale&&(reviewedWork||editedDraft))
+  const startVisual=(mode:'selected'|'local',convert=false,handwriting=false)=>requestTool(mode==='local'?'local image review':convert?'typeset copy':'selected source review',()=>openVisual(mode,convert,handwriting))
   const startConvert=()=>{
     if(!tidyEligible||!valid()||selection.visual?.kind!=='ink'||detachedRef.current)return
     if(inkReading){if(!sameTidyRows(api,selection.visual,inkReading.rows)){markStale();return}setTidyMode('copy')}
@@ -431,13 +445,30 @@ export default function MathAssistWorkspace(props:Props){
     element?.focus({preventScroll:true})
     element?.scrollIntoView({block:'nearest',inline:'nearest'})
   }
-  const beginPractice=()=>{
+  const openPractice=()=>{
     if(!valid())return
     const empty:CapturedSelection={items:[],nativeSelection:[],equationId:null,omitted:0}
     // Do not transfer a detached private math draft or a selected image.
     const capture=detachedRef.current||selection.visual?.kind==='image'?empty:selection
     if(!props.onPractice(capture))setHubNotice('Practice is not ready or the selected source changed. Close and reselect, then try again.')
   }
+  const beginPractice=()=>requestTool('practice questions',openPractice)
+  const beginSemantic=()=>{if(!valid())return;requestTool('word problem interpretation',()=>{if(!valid())return;const text=detached||visualReviewed||!selection.items.length&&!selection.visual?form.text:'';retire();setSemanticSourceKind('typed');setSemanticText(text)},reviewedWork)}
+  const selectedVisual=Boolean(!detached&&selection.visual&&!visualReviewed)
+  const anglesRelevant=Boolean(form.angles)||/\b(?:sin|cos|tan|sec|csc|cot|asin|acos|atan|arcsin|arccos|arctan)\b/i.test(form.text)
+  const angleSelect=<label>Angle units (if applicable)<select aria-label="Angle units" value={form.angles} onChange={e=>patch({angles:e.target.value as WorkspaceForm['angles']})}><option value="">Not specified</option><option value="radians">Radians</option><option value="degrees">Degrees (requires conversion)</option></select></label>
+  const visualSource=(capabilities.image||capabilities.ink)&&!busy?<section ref={visualSection} tabIndex={-1} className="assist-source assist-visual-source" aria-label="Private image or ink sources">
+          {visualReviewed?<p className="workspace-inspector-note">Visual reading reviewed. Private image bytes have been released; only your copied formula remains.</p>:<h3>Image or ink</h3>}
+          {!detached&&selection.visual?<button type="button" className="workspace-inspector-action" onClick={()=>startVisual('selected')}>{visualReviewed?'Review selected source again':selection.visual.kind==='image'?'Review selected image':'Review selected ink'}</button>:null}
+          {capabilities.image?<button type="button" className="workspace-inspector-action" onClick={()=>startVisual('local')}>Use a private local image</button>:null}
+          {handwritingEligible&&!detached?<div className="assist-actions">{tidyEligible?<button type="button" className="workspace-inspector-action" onClick={()=>{if(valid())setTidyMode('smooth')}}><Icon name="inkSmoothing"/><span>Smooth strokes</span></button>:null}
+            <button type="button" className="workspace-inspector-action" onClick={()=>startVisual('selected',false,true)}>Read handwriting</button>
+            {tidyEligible?<button type="button" className="workspace-inspector-action" onClick={startConvert}>Typeset copy</button>:null}</div>:null}
+          {capabilities.image?<button type="button" className="workspace-inspector-action" onClick={()=>startVisual('local',false,true)}>Read handwriting photo</button>:null}
+          {!detached&&selection.visual&&!visualReviewed?<button ref={typedAlternative} type="button" className="workspace-inspector-action" onClick={useTyped}>Use typed input instead</button>:null}
+          {!selection.visual&&!visualReviewed?<p className="workspace-inspector-note">{capabilities.image&&capabilities.ink?'Select one classroom image or ordinary pen strokes':capabilities.image?'Select one classroom image':'Select ordinary pen strokes'} before opening AI tools. No full board capture.</p>:null}
+          {capabilities.tidy&&(detached||!tidyEligible)&&!visualReviewed?<p className="workspace-inspector-note">For smoothing, draw with the pen, select complete unlocked ordinary strokes (no mixed, locked or incomplete groups), then reopen AI tools. Preview a separate copy; letters are not recognized or rewritten.</p>:null}
+        </section>:null
   return createPortal(<InspectorFrame kind="Math assist" title="AI tools" tabs={TABS} active={activeTab} onTab={id=>{
     if(id==='settings'){cancelGraphReveal();setActiveTab('settings')}
     else if(id==='workspace')setActiveTab('workspace')
@@ -445,27 +476,27 @@ export default function MathAssistWorkspace(props:Props){
     <div className="assist-tab-surface" hidden={activeTab!=='workspace'}>
     <div className="assist-workspace" role="dialog" aria-modal="false" aria-label="Private math assistance" onKeyDown={e=>{
       e.stopPropagation()
-      if(e.key==='Escape'&&!reviewOpen){e.preventDefault();props.onClose()}
+      if(e.key==='Escape'&&!reviewOpen){e.preventDefault();if(pendingTool)cancelSwitch();else props.onClose()}
     }}>
-      <p className="assist-privacy"><Icon name="eyeOff" size={16}/><span><strong>Private to you.</strong> Drafts stay out of the classroom and saved board. {capabilities.place?'Only a separate confirmed public selection can be shared.':''} {privateSharingGuidance}</span></p>
+      <p className="assist-privacy"><Icon name="eyeOff" size={16}/><span><strong>Teacher draft.</strong> {privateSharingGuidance}</span></p>
+      {pendingTool?<section className="assist-note" aria-label="Confirm tool switch" data-private-tool-switch="true"><strong>Start {pendingTool.label}?</strong><p>This replaces your current private draft or checked result. Nothing is shared. Cancel to keep your work.</p><div className="assist-actions"><button ref={switchCancel} className="workspace-inspector-action" onClick={cancelSwitch}>Keep current draft</button><button className="workspace-inspector-action is-primary" onClick={()=>{const pending=pendingTool;setPendingTool(null);switchOrigin.current=null;if(valid()&&pending.generation===generation.current)pending.action()}}>Switch and start new draft</button></div></section>:null}
       {!visualMode&&!tidyMode&&!reviewOpen&&!stale&&semanticText===null?<section className="assist-hub" aria-label="AI tools navigation">
         {!busy?<div className="assist-hub-actions">
-          <p className="assist-hub-group-label">Solve &amp; create</p>
+
           <button ref={hubFocus} type="button" className="assist-hub-tool" onClick={()=>goTo(textarea.current??reviewFocus.current??typedAlternative.current??visualSection.current)}>
             <Icon name="graph" size={19}/><span>{capabilities.checked&&capabilities.plot?'Solve & graph tools':capabilities.checked?'Solve & check tools':'Graph tools'}</span><Icon name="chevronDown" className="assist-hub-chevron"/>
           </button>
-          {capabilities.word_problem?<button type="button" className="assist-hub-tool" onClick={()=>{if(valid()){const text=detached||visualReviewed||!selection.items.length&&!selection.visual?form.text:'';retire();setSemanticSourceKind('typed');setSemanticText(text)}}}><Icon name="info" size={16}/><span>Interpret word problem</span><Icon name="chevronDown" className="assist-hub-chevron"/></button>:null}
+          {capabilities.word_problem?<button type="button" className="assist-hub-tool" onClick={beginSemantic}><Icon name="info" size={16}/><span>Interpret word problem</span><Icon name="chevronDown" className="assist-hub-chevron"/></button>:null}
           {props.practiceAvailable?<button type="button" className="assist-hub-tool" onClick={beginPractice}>
             <Icon name="practiceStudy" size={16}/><span>Practice questions</span><Icon name="chevronDown" className="assist-hub-chevron"/>
           </button>:null}
-          {capabilities.image||capabilities.ink?<><p className="assist-hub-group-label">Read &amp; refine</p><button type="button" className="assist-hub-tool" onClick={()=>goTo(visualSection.current)}>
+          {capabilities.image||capabilities.ink?<button type="button" className="assist-hub-tool" onClick={()=>goTo(visualSection.current)}>
             <Icon name="pen" size={19}/><span>{capabilities.image&&capabilities.ink?'Image & ink':capabilities.image?'Image review':'Ink tools'}</span><Icon name="chevronDown" className="assist-hub-chevron"/>
-          </button></>:null}
+          </button>:null}
         </div>:null}
-        <div className="assist-availability">
-          <p className="assist-hub-status"><Icon name="info" size={16}/><strong>{localReady?'Local reader selected.':selectedHosted?'Approved hosted reader selected.':selectedServer?'Server-local reader selected.':'Automatic reading not connected.'}</strong></p>
-          <p className="assist-hub-status">{semanticRoute?'Interpret reviewed question text only with explicit consent. Exact maths still verifies independently.':localReady&&localState?.model?.vision?'Use a reviewed crop for local image or ink reading. Math tools still verify independently.':localReady?'Text model selected; enable word problem interpretation in AI settings.':selectedHosted?'Hosted reading requires separate approval to transfer supported text or a displayed crop. Math tools verify independently.':selectedServer?'Server-local reading requires separate approval for supported text or crop.':'Math tools work without a model. Read images and handwriting manually; enter word problems as formulas.'}</p>
-          {capabilities.provider?<p className="assist-hub-status" aria-label="Provider configuration">{capabilities.provider.configuration==='invalid'?'Operator configuration needs review. No model is connected.':`Provider declarations: ${capabilities.provider.declared_modes.length?capabilities.provider.declared_modes.map(mode=>mode==='hosted'?'Hosted':'Local').join(' / '):'none'}. Operator preference: ${capabilities.provider.operator_mode==='disabled'?'disabled':capabilities.provider.operator_mode}. No hosted/server model is connected.`}</p>:null}
+        <div className="assist-availability" role="status">
+          <p className="assist-hub-status"><Icon name="info" size={16}/><strong>{reader.label}.</strong></p>
+          <p className="assist-hub-status">{!reader.kind?'Manual entry is available.':!reader.anySupported?'No enabled reading matches this reader.':reader.anyOffered?'Enabled readings require approval.':'Automatic reading off by preference.'}</p>
         </div>
         {hubNotice?<p role="status" className="workspace-inspector-note">{hubNotice}</p>:null}
       </section>:null}
@@ -482,18 +513,8 @@ export default function MathAssistWorkspace(props:Props){
           <VisualEditor key={visualMode+':'+handwritingMode} handwriting={handwritingMode} allowLiteralCopy={conversionPending} roomId={roomId} scope={scope} api={api}
           source={visualMode==='selected'?selection.visual??null:null} isCurrent={()=>!closed.current&&isSessionCurrent(sessionGeneration)&&isSourceCurrent()}
           localRoute={localRoute} hostedRoute={hostedRoute} onAccept={acceptVisual} onAcceptQuestion={capabilities.word_problem&&!conversionPending?(text,ink)=>{if(acceptVisual(text,ink)){setSemanticSourceKind(visualMode==='selected'&&selection.visual?.kind==='ink'?'ink':'image');setSemanticText(text)}}:undefined} onClose={()=>{setVisualMode(null);setConversionPending(false)}}/></Suspense>:<>
-        {(capabilities.image||capabilities.ink)&&!busy?<section ref={visualSection} tabIndex={-1} className="assist-source assist-visual-source" aria-label="Private image or ink sources">
-          {visualReviewed?<p className="workspace-inspector-note">Visual reading reviewed. Private image bytes have been released; only your copied formula remains.</p>:<h3>Image or ink</h3>}
-          {!detached&&selection.visual?<button type="button" className="workspace-inspector-action" onClick={()=>startVisual('selected')}>{visualReviewed?'Review selected source again':selection.visual.kind==='image'?'Review selected image':'Review selected ink'}</button>:null}
-          {capabilities.image?<button type="button" className="workspace-inspector-action" onClick={()=>startVisual('local')}>Use a private local image</button>:null}
-          {handwritingEligible&&!detached?<div className="assist-actions">{tidyEligible?<button type="button" className="workspace-inspector-action" onClick={()=>{if(valid())setTidyMode('smooth')}}><Icon name="inkSmoothing"/><span>Smooth strokes</span></button>:null}
-            <button type="button" className="workspace-inspector-action" onClick={()=>startVisual('selected',false,true)}>Read handwriting</button>
-            {tidyEligible?<button type="button" className="workspace-inspector-action" onClick={startConvert}>Typeset copy</button>:null}</div>:null}
-          {capabilities.image?<button type="button" className="workspace-inspector-action" onClick={()=>startVisual('local',false,true)}>Read handwriting photo</button>:null}
-          {!detached&&selection.visual&&!visualReviewed?<button ref={typedAlternative} type="button" className="workspace-inspector-action" onClick={useTyped}>Use typed input instead</button>:null}
-          {!selection.visual&&!visualReviewed?<p className="workspace-inspector-note">{capabilities.image&&capabilities.ink?'Select one classroom image or ordinary pen strokes':capabilities.image?'Select one classroom image':'Select ordinary pen strokes'} before opening AI tools. No full board capture.</p>:null}
-          {capabilities.tidy&&(detached||!tidyEligible)&&!visualReviewed?<p className="workspace-inspector-note">For smoothing, draw with the pen, select complete unlocked ordinary strokes (no mixed, locked or incomplete groups), then reopen AI tools. Preview a separate copy; letters are not recognized or rewritten.</p>:null}
-        </section>:null}
+
+        {selectedVisual?visualSource:null}
         {!detached&&selection.visual&&!visualReviewed?<p className="workspace-inspector-note">Review the selected crop or enter a separate typed formula before checking.</p>:null}
         {!detached&&(selection.items.length>0||selection.omitted>0)?<section className="assist-source" aria-label="Captured board sources">
           <h3>Selected source{selection.items.length===1?'':'s'}</h3>
@@ -508,7 +529,7 @@ export default function MathAssistWorkspace(props:Props){
         </section>:null}
         {visibleQuestionLineage?<details className="assist-reader-details" aria-label="Private question interpretation provenance"><summary>Private question interpretation details</summary><dl><dt>Source</dt><dd>{visibleQuestionLineage.sourceKind==='typed'?'Typed question':visibleQuestionLineage.sourceKind==='image'?'Teacher-reviewed image text':'Teacher-reviewed ink text'}</dd><dt>Reader</dt><dd>{visibleQuestionLineage.readerLabel}</dd><dt>Reader version binding</dt><dd>{visibleQuestionLineage.readerKey.split(':').at(-1)?.slice(0,16)}…</dd><dt>Original question</dt><dd>{visibleQuestionLineage.original}</dd><dt>Reviewed extraction</dt><dd><code>{visibleQuestionLineage.reviewedForm.text}</code></dd><dt>Current input</dt><dd>{questionReadingChanged(visibleQuestionLineage,form)?'Teacher edited the extraction or its constraints; review this revision independently.':'Matches the teacher-reviewed extraction.'}</dd><dt>Checked math version</dt><dd>{answer?.outcome.status==='exact_checked'?answer.provenance?.engine_version??'Independently checked; version unavailable':plot?.outcome.status==='plot_only'?plot.provenance?.engine_version??'Native graph checked; version unavailable':'Not independently checked yet'}</dd></dl><p className="workspace-inspector-note">Private, short-lived in this tab only. A checked calculation or graph certifies the reviewed mathematical input, not the original real-world context.</p></details>:null}
         {!ready&&(detached||!selection.visual||visualReviewed)?<section className="assist-form" aria-label="Mathematical input">
-          <h3>{correction?'Correct the mathematical reading':'Enter or correct your problem'}</h3>
+          {correction?<h3>Correct the mathematical reading</h3>:null}
           {correction?<>
             <ReadingDifference original={correction.original.text} edited={form.text}/>
             <p className="workspace-inspector-note">Original domain: {correction.original.domain==='complex'?'Complex numbers (unsupported)':domainLabel(correction.request.domain)} · Edited domain: {editedDomain()}</p>
@@ -516,20 +537,21 @@ export default function MathAssistWorkspace(props:Props){
           </>:null}
           <label>Private formula<textarea ref={textarea} value={form.text} onChange={e=>patch({text:e.target.value})} aria-invalid={Boolean(ambiguousMathSpan(form.text))} maxLength={2000} rows={3} placeholder="e.g. x^2 - 5*x + 6 = 0" spellCheck={false} autoComplete="off" autoCorrect="off" autoCapitalize="off"/></label>
           {notationIssues.filter(v=>v.label==='Private formula').map(({label,raw,span})=><p className="workspace-inspector-note" role="alert" key={label}>{notationMessage} Review <mark>{raw.slice(span.start,span.end)}</mark> in the original formula.</p>)}
-          <p className="workspace-inspector-note">Use explicit equations and real-domain notation. {capabilities.word_problem?'For prose use Interpret word problem in the tools above; review the proposed reading before checking.':'Natural-language interpretation is not available until a provider is configured; write or correct the formula yourself.'}</p>
-          <label>Operation<select aria-label="Operation" value={form.operation} onChange={e=>patch({operation:e.target.value as WorkspaceOperation})}>
+          <div className="assist-input-grid"><label>Operation<select aria-label="Operation" value={form.operation} onChange={e=>patch({operation:e.target.value as WorkspaceOperation})}>
             {availableOperations(capabilities).map(o=><option key={o} value={o}>{operationLabels[o]}</option>)}
           </select></label>
-          <label>Variables<input value={form.variables} onChange={e=>patch({variables:e.target.value})} placeholder="x or x,y" maxLength={60} spellCheck={false}/></label>
+          <label>Variables<input value={form.variables} onChange={e=>patch({variables:e.target.value})} placeholder="x or x,y" maxLength={60} spellCheck={false}/></label></div>
           <DomainInputs form={form} patch={patch} complexCorrection={Boolean(correction)}/>
           {form.operation==='evaluate'?<label>Evaluation point (if one variable)<input value={form.point} aria-invalid={Boolean(ambiguousMathSpan(form.point))} maxLength={512} onChange={e=>patch({point:e.target.value})}/></label>:null}
           {notationIssues.filter(v=>v.label!=='Private formula').map(({label,raw,span})=><p className="workspace-inspector-note" role="alert" key={label}>{label}: {notationMessage} Review <mark>{raw.slice(span.start,span.end)}</mark>.</p>)}
-          <label>Angle units (if applicable)<select aria-label="Angle units" value={form.angles} onChange={e=>patch({angles:e.target.value as WorkspaceForm['angles']})}><option value="">Not specified</option><option value="radians">Radians</option><option value="degrees">Degrees (requires conversion)</option></select></label>
+          {anglesRelevant?angleSelect:null}
           {form.operation==='create_graph'?<p className="workspace-inspector-note">Give the orientation explicitly: y=f(x), x=f(y) or z=f(x,y), with matching variables.</p>:null}
           {form.operation==='solve_and_graph'?<label>Graph representation<select aria-label="Graph representation" value={choice} onChange={e=>{retire(true);setChoice(e.target.value as 'residual'|'two_curves')}}><option value="residual">Residual: left − right</option><option value="two_curves">Both sides as separate curves</option></select></label>:null}
           {correction?<label>Teacher comment (optional)<textarea className="assist-teacher-comment" value={teacherComment} disabled={busy} onChange={e=>setTeacherComment(e.target.value)} maxLength={160} rows={2}/></label>:null}
           {!ready?<button className="workspace-inspector-action is-primary" disabled={busy||notationIssues.length>0} onClick={()=>void prepare()}>{correction?'Review corrected reading':prepared?'Retry interpretation':'Review interpretation'}</button>:null}
           {correction?<button className="workspace-inspector-action" disabled={busy} onClick={()=>{retire();setForm(initialForm(capabilities));focusFormula()}}>Discard correction and start again</button>:null}
+          {!anglesRelevant?<details className="assist-reader-details assist-angle-optional"><summary>Optional angle units</summary>{angleSelect}</details>:null}
+          <p className="workspace-inspector-note">Use explicit equations and real domains. {capabilities.word_problem?'For a written question, choose Interpret word problem.':'Enter or correct the formula yourself.'}</p>
         </section>:null}
         {expired?<p className="assist-note" role="status">Private draft expired. Review the input again to continue.</p>:null}
         {message?<p className="assist-note" role="status">{message}</p>:null}
@@ -568,6 +590,7 @@ export default function MathAssistWorkspace(props:Props){
         {capabilities.recheck&&history.length?<details className="assist-reading assist-revision-history"><summary>Private revision history ({history.length})</summary><ol>
           {history.map(item=><li key={item.job}><small>Revision {item.revision} · {item.review.reason}</small><RevisionNotice review={item.review}/>{item.original!==undefined&&item.edited!==undefined?<details><summary>Reading changes</summary><ReadingDifference original={item.original} edited={item.edited}/></details>:null}</li>)}
         </ol></details>:null}
+        {!selectedVisual?visualSource:null}
         </>}
       </>}
     </div></div>

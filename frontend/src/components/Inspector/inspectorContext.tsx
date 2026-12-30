@@ -122,6 +122,11 @@ export function InspectorProvider({ children }: { children: ReactNode }) {
         return
       }
       const target = event.target instanceof Element ? event.target : null
+      // A focused private two-step decision owns Escape until the teacher
+      // chooses to leave it. Let the assistance panel cancel the decision
+      // instead of retiring the whole draft in the global capture handler.
+      // Ordinary inspector Escape and graph-drag cancellation remain intact.
+      if (request?.kind === 'math-assistance' && target?.closest('[data-private-tool-switch="true"]')) return
       if (target?.closest('input, textarea, select, math-field, [contenteditable="true"]')) return
       if (document.querySelector('dialog[open], .row-menu-panel, .menu-popover, .workspace-board-menu[data-open="true"], .dropdown-menu-container')) return
       if (expandedDockAnchor && !expandedDockAnchor.contains(event.target as Node)) return

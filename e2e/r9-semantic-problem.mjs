@@ -90,6 +90,9 @@ server=c.Server(s);print("READY",flush=True);server.serve_forever()`
     check(mode+' raw notation remains unmodified editable input, no domain or calculation inferred',await panel.getByLabel('Private formula').inputValue()==='2x+3=7'&&await panel.getByLabel('Variables').inputValue()===''&&await panel.getByLabel('Real domain').inputValue()==='unspecified'&&await panel.getByRole('region',{name:'Final answer'}).count()===0&&traffic().length===0&&host.requests.every(r=>!r.url.endsWith('/assistance/v1/interpret')))
     if(mode==='device'){
       await btn(panel,'Use a private local image').click()
+      const imageSwitch=panel.getByRole('region',{name:'Confirm tool switch'});await imageSwitch.waitFor()
+      check('real device typed draft remains intact with no reader traffic before explicit image switch',await panel.getByLabel('Private formula').inputValue()==='2x+3=7'&&traffic().length===0&&host.requests.every(r=>!r.url.endsWith('/assistance/v1/interpret')))
+      await btn(imageSwitch,'Switch and start new draft').click()
       const visual=panel.getByRole('region',{name:'Private visual source editor'})
       const data=await p.evaluate(t=>{const c=document.createElement('canvas');c.width=600;c.height=110;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,600,110);x.fillStyle='#111';x.font='18px sans-serif';x.fillText(t,12,50);return c.toDataURL('image/png').split(',')[1]},text)
       await visual.getByLabel('Choose private image').setInputFiles({name:'synthetic-word-problem.png',mimeType:'image/png',buffer:Buffer.from(data,'base64')})
@@ -181,7 +184,11 @@ server=c.Server(s);print("READY",flush=True);server.serve_forever()`
       // server-local reader and actual paired standalone companion responses.
       // Keep their real admission policy (device-local minimum interval).
       const oldTraffic=traffic().length,oldExact=host.requests.filter(r=>r.url.endsWith('/assistance/v1/interpret')).length
-      await btn(panel,'Interpret word problem').click();const rejected=panel.getByRole('region',{name:'Word problem interpretation'})
+      await btn(panel,'Interpret word problem').click()
+      const switchDecision=panel.getByRole('region',{name:'Confirm tool switch'});await switchDecision.waitFor()
+      check(mode+' exact checked result retained with no reader, exact or ordinary placement traffic before explicit switch',await panel.locator('.assist-final').textContent()==='2'&&traffic().length===oldTraffic&&host.requests.filter(r=>r.url.endsWith('/assistance/v1/interpret')).length===oldExact&&await graphs.count()===oldGraphs&&await equations.count()===oldEquations)
+      await btn(switchDecision,'Switch and start new draft').click()
+      const rejected=panel.getByRole('region',{name:'Word problem interpretation'})
       await rejected.getByLabel('Question text').fill(wrongText);await rejected.getByRole('checkbox',{name:/I approve sending/}).check()
       if(mode==='device')await sleep(2100)
       await btn(rejected,'Interpret question').click();const refusal=rejected.getByRole('region',{name:'Unconfirmed word-problem reading'});await refusal.waitFor()
