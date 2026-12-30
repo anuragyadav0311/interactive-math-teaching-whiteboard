@@ -129,6 +129,9 @@ def test_owner_only_semantic_route_consent_profile_gate_replay_and_no_draft(clie
     finally:setattr(client.app.state,attr,previous);runtime.close()
 
 def test_same_host_text_completion_not_vision_and_no_inference_without_memory():
+    from test_semantic_hint_v2 import TEXT as UNRESOLVED
+    refusal=sem.refusal('clarification','unrepresented_constraint')
+    assert sem.locally_determined(SOURCE) and sem.valid_source(UNRESOLVED) and not sem.locally_determined(UNRESOLVED)
     selected={**LOCAL_PROFILE,"sources":["word_problem"]};p=s.parse_same_host_config(json.dumps({**LOCAL,"profiles":[selected]})).profiles[0]
     t=s.SameHostOllamaTransport();calls=[]
     def call(path,body=None,**kwargs):
@@ -136,19 +139,22 @@ def test_same_host_text_completion_not_vision_and_no_inference_without_memory():
         if path=="/api/tags":return {"models":[{"name":p.model_name,"digest":p.manifest_digest,"size":100}]}
         if path=="/api/show":return {"capabilities":["completion"]}
         if path=="/api/ps":return {"models":[]}
-        if path=="/api/chat":return {"model":p.model_name,"done":True,"message":{"role":"assistant","content":json.dumps(PROPOSAL)}}
+        if path=="/api/chat":return {"model":p.model_name,"done":True,"message":{"role":"assistant","content":json.dumps(refusal)}}
         raise AssertionError()
     with patch.object(t,"call",side_effect=call):
-        for formula in ("2*x+3=7","2x+3=7","x²−5x+6=0"):
+        for formula in ("2*x+3=7","2x+3=7","x²−5x+6=0",SOURCE):
             with pytest.raises(h.HostedVisualError):t.recognize(p,3_000_000_000,"word_problem",formula,lambda:True,lambda:False)
         assert calls==[]
     with patch.object(t,"call",side_effect=call),patch.object(s,"available_memory",return_value=0):
-        with pytest.raises(h.HostedVisualError):t.recognize(p,3_000_000_000,"word_problem",SOURCE,lambda:True,lambda:False)
-    assert all(path!="/api/chat" for path,_ in calls)
+        with pytest.raises(h.HostedVisualError):t.recognize(p,3_000_000_000,"word_problem",UNRESOLVED,lambda:True,lambda:False)
+    assert [path for path,_ in calls]==["/api/tags","/api/show"]
+    calls.clear()
     with patch.object(t,"call",side_effect=call),patch.object(s,"available_memory",return_value=2_000_000_000):
-        assert t.recognize(p,3_000_000_000,"word_problem",SOURCE,lambda:True,lambda:False)==PROPOSAL
+        assert t.recognize(p,3_000_000_000,"word_problem",UNRESOLVED,lambda:True,lambda:False)==refusal
     chat=next(body for path,body in calls if path=="/api/chat")
-    assert chat["messages"][-1]=={"role":"user","content":SOURCE} and len(chat["messages"])==2 and chat["keep_alive"]==0
+    assert chat["messages"][-1]=={"role":"user","content":UNRESOLVED} and len(chat["messages"])==2 and chat["keep_alive"]==0
+    assert all("images" not in message for message in chat["messages"]) and SOURCE not in json.dumps(chat)
+    assert sum(path=="/api/chat" for path,_ in calls)==1
 
 def test_hosted_semantic_identity_and_retired_access_no_late_proposal():
     from types import SimpleNamespace

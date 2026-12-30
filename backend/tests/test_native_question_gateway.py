@@ -112,9 +112,12 @@ def test_p11_actual_owner_route_through_native_adapter(client,db_engine,classroo
     from api_helpers import auth_headers
     from app.assistance import hosted_visual as h
     from app.assistance.provider_accounting import ProviderLimits
+    from test_semantic_hint_v2 import TEXT as UNRESOLVED
+    refusal=sem.refusal('clarification','unrepresented_constraint')
+    assert sem.locally_determined(TEXT) and sem.valid_source(UNRESOLVED) and not sem.locally_determined(UNRESOLVED)
     enabled(monkeypatch);monkeypatch.setenv('ASSISTANCE_WORD_PROBLEM','1')
     owner,room,writer,viewer,outsider,*_=classroom
-    b=binding(protocol);wire=FakeWire(b);gateway=NativeReadingGateway(b,PRICE,wire)
+    b=binding(protocol);wire=FakeWire(b);wire.proposal=refusal;gateway=NativeReadingGateway(b,PRICE,wire)
     if outcome=='overbound':wire.count=3001
     elif outcome=='wrong_usage':wire.in_units=141
     elif outcome=='partial':
@@ -142,15 +145,30 @@ def test_p11_actual_owner_route_through_native_adapter(client,db_engine,classroo
     assert client.post(path,headers=head,json={**body,'consent':False}).status_code==422
     assert client.post(path,headers=head,json={**body,'profile_revision':'b'*32}).status_code==409
     assert wire.calls==[] and calls==[] and not rows(db_engine)
+    # The original checked V1 source now has a complete local proof, hence an
+    # actual production route must refuse external dispatch even with consent.
+    local=client.post(path,headers=head,json=body)
+    assert local.status_code==422 and 'proposal' not in local.json()
+    assert wire.calls==[] and calls==[] and not rows(db_engine)
+    body={**body,'request_id':rid(2),'text':UNRESOLVED}
+    for actor,status in [(writer,403),(viewer,403),(outsider,404),(None,401)]:
+        assert client.post(path,headers=auth_headers(actor['access_token']) if actor else {},json=body).status_code==status
+    assert client.post(path,headers=head,json={**body,'consent':False}).status_code==422
+    assert client.post(path,headers=head,json={**body,'profile_revision':'b'*32}).status_code==409
+    assert wire.calls==[] and calls==[] and not rows(db_engine)
     actual=client.post(path,headers=head,json=body);r=rows(db_engine)[0]
-    assert TEXT not in str(dict(r)) and SECRET not in str(dict(r))
+    assert TEXT not in str(dict(r)) and UNRESOLVED not in str(dict(r)) and SECRET not in str(dict(r))
     if outcome in ('overbound','wrong_usage'):
         assert actual.status_code==503 and r['state']=='unknown' and 'proposal' not in actual.json()
     else:
         assert actual.status_code==200 and r['state']=='settled' and r['actual_cost']==520
         value=actual.json();assert set(value)=={'schema_version','request_id','profile_id','profile_revision','proposal'}
-        assert value['proposal']==PROPOSAL if outcome=='checked_proposal' else value['proposal']['disposition']!='proposed'
+        # The historic checked-proposal case retains its full settlement
+        # assertion; unresolved prose can only be an honest V1 clarification.
+        # Exact accepted proposal translation remains tested independently above.
+        assert value['proposal']==refusal if outcome=='checked_proposal' else value['proposal']['disposition']!='proposed'
     assert [q[0] for q in wire.calls]==(['count'] if outcome=='overbound' else ['count','complete'])
+    assert all(UNRESOLVED in json.dumps(q[1]) and TEXT not in json.dumps(q[1]) for q in wire.calls)
     # Same dispatch cannot be retried/replayed, even across a new runtime.
     again=client.post(path,headers=head,json=body);assert again.status_code==429 and len(calls)==1
 

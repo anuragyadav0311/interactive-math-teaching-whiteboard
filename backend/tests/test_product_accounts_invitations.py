@@ -147,7 +147,13 @@ def test_current_invitation_is_reusable_until_regenerated_or_revoked(client):
     assert client.post("/rooms/join", json={"token": second["token"]}, headers=_headers(guest)).status_code == 404
 
 
-def test_policy_update_and_admission_are_serialised_against_the_same_room(client, db_engine):
+def test_policy_update_and_admission_are_serialised_against_the_same_room(client, db_engine, monkeypatch):
+    # This race is about the room write lock, not email configuration. Supply
+    # exactly the nonnetwork test delivery mode required to make a domain
+    # policy enforceable; the separate disabled-delivery rejection stays tested.
+    from app.email import delivery
+    monkeypatch.setattr(delivery, "_config", delivery.DeliveryConfig(mode="console"))
+    assert delivery.email_delivery_available()
     host = register_account(client, email="policy_race_host@example.com", name="Host")
     guest = register_account(client, email="policy_race_guest@example.com", name="Guest")
     room = client.post("/rooms", json={"name": "Policy Race"}, headers=_headers(host)).json()

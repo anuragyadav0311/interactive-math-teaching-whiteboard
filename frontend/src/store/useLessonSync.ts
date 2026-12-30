@@ -9,6 +9,12 @@ import type { EquationObject } from '../types/board.ts'
 import type { AnyGraphSpec, AnyGraphAnnotation } from '../types/graph.ts'
 import type { LessonRecord } from '../types/lesson.ts'
 import { SessionChangedError } from '../services/api.ts'
+import { getSessionGeneration, isSessionCurrent, subscribeSession } from '../services/session.ts'
+import {
+  authorizeReconnectPredecessor, captureReconnectPredecessor, continuousReconnectScope,
+  confirmsReconnectPredecessor, reconnectDraftCandidate, sameReconnectDraftRecord,
+  type ReconnectPredecessor, type ReconnectReceiptScope,
+} from './lessonReconnectPredecessor.ts'
 import { LessonAutosave } from './lessonAutosave.ts'
 import {
   discardExactDraft, draftWriter, listRecoveryDrafts, type RecoveryDraft,
@@ -127,6 +133,7 @@ export interface LessonSync {
 interface SaveSnapshot {
   owner: string | null
   epoch: number
+  reconnectScope: ReconnectReceiptScope
   room: string
   imageRetry?: boolean
   force?: boolean
@@ -197,6 +204,24 @@ export function useLessonSync({
   /** Bumped whenever the stored copy changes hands: room switch, reload, unmount. */
   const saveEpochRef = useRef(0)
   const manualReloadRef = useRef(0)
+  // Only a continuous same-owner, same-auth, same-server-epoch rejoin can
+  // retain evidence of a prior successful PUT. It is not a new revision grant.
+  const reconnectContinuityRef = useRef(0)
+  const reconnectReceiptRef = useRef<ReconnectPredecessor | null>(null)
+  const logicalScopeRef = useRef({ roomCode, draftOwnerId, reloadToken, canKeepPrivateDraft })
+  const invalidateReconnectReceipt = useCallback(() => {
+    reconnectContinuityRef.current += 1
+    reconnectReceiptRef.current = null
+  }, [])
+  useEffect(() => {
+    const previous = logicalScopeRef.current
+    if (previous.roomCode !== roomCode || previous.draftOwnerId !== draftOwnerId ||
+        previous.reloadToken !== reloadToken || previous.canKeepPrivateDraft !== canKeepPrivateDraft) {
+      invalidateReconnectReceipt()
+      logicalScopeRef.current = { roomCode, draftOwnerId, reloadToken, canKeepPrivateDraft }
+    }
+  }, [roomCode, draftOwnerId, reloadToken, canKeepPrivateDraft, invalidateReconnectReceipt])
+  useEffect(() => subscribeSession(invalidateReconnectReceipt), [invalidateReconnectReceipt])
 
   const getPrivateRef = useRef(getUnconfirmedScene)
   getPrivateRef.current = getUnconfirmedScene
@@ -222,6 +247,13 @@ export function useLessonSync({
   enabledRef.current = enabled
   roomCodeRef.current = roomCode
   draftOwnerIdRef.current = draftOwnerId
+
+  const reconnectScope = useCallback((): ReconnectReceiptScope => {
+    const evidence = evidenceRef.current?.()
+    return { room: roomCodeRef.current ?? '', owner: draftOwnerIdRef.current,
+      continuity: reconnectContinuityRef.current, sessionGeneration: getSessionGeneration(),
+      recoveryEpoch: evidence?.epoch ?? null, lastClearRevision: evidence?.lastClearRevision ?? null }
+  }, [])
 
   const refreshChoices = useCallback(() => {
     const owner=draftOwnerIdRef.current, code=roomCodeRef.current
@@ -299,12 +331,13 @@ export function useLessonSync({
     disposedRef.current = false
     return () => {
       disposedRef.current = true
+      invalidateReconnectReceipt()
       // `cancel`, not `dispose`: React StrictMode runs setup → cleanup → setup
       // on the same hook instance, and a disposed controller would never save
       // again in development.
       autosave.cancel()
     }
-  }, [autosave])
+  }, [autosave, invalidateReconnectReceipt])
 
   const enqueue = useCallback((scene: LessonScene, signature: string, force = false, imageRetry = false) => {
     const room = roomCodeRef.current
@@ -314,14 +347,14 @@ export function useLessonSync({
     const owner = draftOwnerIdRef.current
     const privateScene = getPrivateRef.current?.()
     latestObservedRef.current = { owner, room, scene: privateScene ?? scene, privateIntent: !!privateScene, evidence:evidenceRef.current?.(), baseRevision:baseRevisionRef.current, savedSignature:lastSignatureRef.current }
-    autosave.schedule({ scene, signature, force, imageRetry, owner, room, epoch: saveEpochRef.current })
-  }, [autosave])
+    autosave.schedule({ scene, signature, force, imageRetry, owner, room, epoch: saveEpochRef.current, reconnectScope: reconnectScope() })
+  }, [autosave, reconnectScope])
 
   performSaveRef.current = async (snapshot, force) => {
     const code = roomCodeRef.current
     const currentScope = () => !disposedRef.current && enabledRef.current &&
       roomCodeRef.current === snapshot.room && draftOwnerIdRef.current === snapshot.owner &&
-      saveEpochRef.current === snapshot.epoch
+      saveEpochRef.current === snapshot.epoch && isSessionCurrent(snapshot.reconnectScope.sessionGeneration)
     if (!code || !currentScope()) return
     scheduledSignatureRef.current = null
     queuedForceRef.current = false
@@ -333,6 +366,81 @@ export function useLessonSync({
     failedSignatureRef.current = null
     updateState(markLessonSaving)
     try {
+      const predecessor = reconnectReceiptRef.current
+      reconnectReceiptRef.current = null
+      if (predecessor && baseRevisionRef.current === predecessor.requestBase &&
+          continuousReconnectScope(predecessor.scope, snapshot.reconnectScope)) {
+        const exactLiveScope = () => currentScope() && ownerRecoveryAllowed.current &&
+          continuousReconnectScope(snapshot.reconnectScope, reconnectScope()) &&
+          !evidenceRef.current?.()?.uncertainLayers?.includes('elements') &&
+          !getPrivateRef.current?.()
+        const conflict = (revision: number) => {
+          persistDraftFor(draftOwnerIdRef.current, code)
+          failedSignatureRef.current = snapshot.signature
+          autosave.cancel()
+          scheduledSignatureRef.current = null
+          queuedForceRef.current = false
+          updateState(previous => markLessonConflict(previous, revision,
+            'Another saved copy exists. Compare your private draft before choosing which to keep.'))
+        }
+        // The old PUT was sent before a real reconnect; its response was
+        // ignored by the old save epoch. The new GET may have raced ahead of
+        // that commit. Never adopt the stale answer, and never retry a 409.
+        // Authorize at most this one preflight with exact fresh readback.
+        const exactScopedDrafts = () => listRecoveryDrafts(snapshot.owner ?? '', code).filter(row =>
+          reconnectDraftCandidate(row, snapshot.reconnectScope, draftWriter(), predecessor.requestBase,
+            signatureOfRef.current(row.scene), snapshot.signature))
+        const beforeRead = snapshot.signature === predecessor.signature ? exactScopedDrafts() : []
+        let record: LessonRecord | null = null
+        try {
+          if (exactLiveScope()) record = await fetchRoomLesson(code)
+        } catch {
+          if (!currentScope() || !continuousReconnectScope(snapshot.reconnectScope, reconnectScope())) return
+          conflict(predecessor.record.revision)
+          return
+        }
+        if (!currentScope() || !continuousReconnectScope(snapshot.reconnectScope, reconnectScope())) return
+        const verified = record ? signatureOfRef.current(record) : null
+        const readback = {
+          currentScope: reconnectScope(), currentBase: baseRevisionRef.current, predecessor,
+          attemptedScene: snapshot.scene, attemptedSignature: snapshot.signature,
+          currentSignature: signatureOfRef.current(getSceneRef.current()),
+          validLiveAuthority: exactLiveScope() && signatureOfRef.current(snapshot.scene) === snapshot.signature,
+          record, recordSignature: verified,
+        }
+        if (record && verified !== null && confirmsReconnectPredecessor(readback)) {
+          if (!exactLiveScope() || signatureOfRef.current(getSceneRef.current()) !== snapshot.signature) return
+          // The fresh, continuous same-owner GET proves the *complete* current
+          // scene was already written. Nothing needs to be sent again.
+          autosave.cancel()
+          scheduledSignatureRef.current = null
+          queuedForceRef.current = false
+          failedSignatureRef.current = null
+          baseRevisionRef.current = record.revision
+          lastSignatureRef.current = verified
+          comparisonScene.current = record
+          updateState(previous => markLessonSaved(previous, record.revision, record.updatedAt))
+          const retired: RecoveryDraft[] = []
+          for (const row of exactScopedDrafts()) {
+            if (beforeRead.some(prior => sameReconnectDraftRecord(prior, row)) && discardExactDraft(row)) retired.push(row)
+          }
+          if (retired.length) setChoices(previous => previous.filter(row =>
+            !retired.some(exact => sameReconnectDraftRecord(exact, row))))
+          return
+        }
+        if (!authorizeReconnectPredecessor(readback) || !record || verified === null) {
+          conflict(record?.revision ?? predecessor.record.revision)
+          return
+        }
+        // Readback proves the exact old partial save. Keep the latest native
+        // draft pending until its own new CAS succeeds, not already "saved".
+        baseRevisionRef.current = record.revision
+        lastSignatureRef.current = verified
+        comparisonScene.current = record
+        durableStateRef.current = markLessonSaved(stateRef.current, record.revision, record.updatedAt)
+        if (!exactLiveScope() || signatureOfRef.current(getSceneRef.current()) !== snapshot.signature) return
+      }
+      const requestBase = baseRevisionRef.current
       const saved = await saveRoomLesson(
         code,
         buildLessonPayload({
@@ -340,7 +448,7 @@ export function useLessonSync({
           equations: snapshot.scene.equations,
           graphs: snapshot.scene.graphs,
           graphAnnotations: snapshot.scene.graphAnnotations,
-          baseRevision: baseRevisionRef.current,
+          baseRevision: requestBase,
         }),
       )
       const disposition = classifySaveAnswer({
@@ -353,7 +461,16 @@ export function useLessonSync({
       if (disposition === 'ignore') {
         // The answer belongs to a room (or a stored copy) that is no longer
         // open. Adopting its revision would make the next save of this room
-        // claim a revision it never had.
+        // claim a revision it never had. Record evidence only when a *real*
+        // continuous reconnect superseded this epoch; the next save must
+        // independently read back and prove that exact predecessor.
+        if (!disposedRef.current && ownerRecoveryAllowed.current &&
+            snapshot.epoch < saveEpochRef.current &&
+            continuousReconnectScope(snapshot.reconnectScope, reconnectScope())) {
+          reconnectReceiptRef.current = captureReconnectPredecessor(
+            snapshot.reconnectScope, requestBase, snapshot.signature,
+            signatureOfRef.current(saved), saved)
+        }
         return
       }
       comparisonScene.current=snapshot.scene
@@ -634,6 +751,7 @@ export function useLessonSync({
 
   const acceptDurableClear = useCallback((revision: number) => {
     if (!enabledRef.current || !roomCodeRef.current) return
+    invalidateReconnectReceipt()
     saveEpochRef.current += 1
     inFlightRef.current = null
     failedSignatureRef.current = null
@@ -647,7 +765,7 @@ export function useLessonSync({
     loadStatusRef.current = 'ready'
     setLoadStatus('ready')
     setLoadError('')
-  }, [autosave, updateState])
+  }, [autosave, updateState, invalidateReconnectReceipt])
 
   const forceLatest = useCallback(async (overwrite = false) => {
     if (!enabledRef.current || !roomCodeRef.current || loadStatusRef.current !== 'ready' ||
@@ -669,6 +787,7 @@ export function useLessonSync({
   const reloadSaved = useCallback(async () => {
     const code = roomCodeRef.current
     if (!code || !enabledRef.current) return
+    invalidateReconnectReceipt()
     const owner = draftOwnerIdRef.current
     const epoch = saveEpochRef.current
     const attempt = ++manualReloadRef.current
@@ -709,15 +828,17 @@ export function useLessonSync({
     restoreGuardUntilRef.current = Date.now() + RESTORE_GUARD_MS
     updateState(previous=>lesson.missingFileIds.length ? markLessonSaved(previous,lesson.revision,lesson.updatedAt,lesson.missingFileIds) : markLessonLoaded(previous,lesson.revision,lesson.updatedAt))
     refreshChoices()
-  }, [autosave, updateState,refreshChoices])
+  }, [autosave, updateState,refreshChoices,invalidateReconnectReceipt])
 
   const overwriteSaved = useCallback(async () => {
     const revision = stateRef.current.conflictRevision
     if (revision === null || revision < 0) return
+    // Explicit user-approved resolution does not inherit reconnect proof.
+    invalidateReconnectReceipt()
     // Adopt the revision the server reported, then write this board over it.
     baseRevisionRef.current = revision
     await forceLatest(true)
-  }, [forceLatest])
+  }, [forceLatest, invalidateReconnectReceipt])
 
   const flush = useCallback(async (): Promise<LessonSaveState> => {
     const epoch = saveEpochRef.current

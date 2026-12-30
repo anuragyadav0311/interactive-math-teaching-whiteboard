@@ -162,7 +162,7 @@ async function pen(page) {
   await page.locator('.whiteboard[data-active-tool="pen"]').waitFor()
 }
 
-async function observeDelivery(page, stack, mode, auditMetadata = false) {
+async function observeDelivery(page, stack, mode, auditMetadata = false, forceOlderWrite = false) {
   const transmitted = []
   const replies = []
   const trace = []
@@ -253,7 +253,7 @@ async function observeDelivery(page, stack, mode, auditMetadata = false) {
             }
             return closePromise
           }
-          if (mode === 'reconnect-partial') void observed.disconnect()
+          if (mode === 'reconnect-partial' && !forceOlderWrite) void observed.disconnect()
         }
         return
       }
@@ -303,7 +303,8 @@ async function waitLesson(page, stack, room, owner, predicate, label) {
   }, label)
 }
 
-export async function verify({ stack, browser, owner, peer, mode, iteration = 1, throttle = 1, audit = null }) {
+export async function verify({ stack, browser, owner, peer, mode, iteration = 1, throttle = 1, audit = null, forceOlderWrite = false }) {
+  assert.ok(!forceOlderWrite || (mode === 'reconnect-partial' && ['continuation','divergence'].includes(forceOlderWrite)) || (mode==='reconnect-complete' && forceOlderWrite==='equality'))
   const room = await createRoom(stack, owner, peer, mode)
   const writer = await browser.newPage({ viewport })
   const observer = await browser.newPage({ viewport })
@@ -317,30 +318,42 @@ export async function verify({ stack, browser, owner, peer, mode, iteration = 1,
   }))
   let delivery
   let throttleSession
-  let allowWrite
+  let allowWrite, allowReadback
   const writeBarrier = new Promise(resolve => { allowWrite = resolve })
+  const readbackBarrier = new Promise(resolve => { allowReadback = resolve })
   try {
-    delivery = await observeDelivery(writer, stack, mode, Boolean(audit))
+    delivery = await observeDelivery(writer, stack, mode, Boolean(audit), Boolean(forceOlderWrite))
     if (throttle > 1) {
       throttleSession = await writer.context().newCDPSession(writer)
       await throttleSession.send('Emulation.setCPUThrottlingRate', { rate: throttle })
     }
-    let sawWrite = false
+    let sawWrite = false, oldBody, old200 = false, readbackHeld = false
+    const actualReplies=[]
+    const canonical=v=>Array.isArray(v)?v.map(canonical):v&&typeof v==="object"?Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])])):v
+    const content=x=>JSON.stringify(canonical([x.elements.map(el=>Object.fromEntries(Object.entries(el).filter(([k])=>!["version","versionNonce","updated"].includes(k)))),x.equations,x.graphs,x.graphAnnotations??x.graph_annotations]))
+    const exactDigest=x=>syntheticIdDigest(content(x))
+    const responseFacts=async response=>{const x=await response.json();if(response.status()===200&&Array.isArray(x.elements))actualReplies.push({method:response.request().method(),base:response.request().method()==="PUT"?response.request().postDataJSON().base_revision:null,revision:x.revision,record:syntheticIdDigest(x.id),digest:exactDigest(x),points:partialInkMetadata(x.elements),schema:x.schema_version,missingFiles:x.missing_file_ids?.length});}
+
     writer.on('response', response => {
       if (!new URL(response.url()).pathname.endsWith('/lesson')) return
       const request = response.request(), method = request.method()
       if (method === 'GET' || method === 'PUT') delivery.record('lesson-response', 0, undefined, {
         method, status: response.status(), baseRevision: method === 'PUT' ? request.postDataJSON().base_revision : null,
       })
+      if (forceOlderWrite==='equality'&&response.status()===200) void responseFacts(response).catch(()=>{})
+      if (forceOlderWrite && method === 'PUT' && response.status() === 200 && request.postDataJSON().base_revision === 0) old200 = true
     })
     if (mode !== 'timer') {
       const fixtureHost = new URL(stack.apiUrl).host
       await writer.route(url => url.host === fixtureHost && url.pathname.endsWith('/lesson'), async route => {
         if (route.request().method() === 'PUT') {
           sawWrite = true
-          delivery.record('lesson-put-held', 0)
+          if (forceOlderWrite && !oldBody) oldBody=route.request().postDataJSON()
+          delivery.record('lesson-put-held', 0, undefined, forceOlderWrite?{baseRevision:route.request().postDataJSON().base_revision,ink:partialInkMetadata(route.request().postDataJSON().elements)}:{})
           await writeBarrier
           delivery.record('lesson-put-released', 0)
+        } else if(forceOlderWrite==='divergence'&&route.request().method()==='GET'&&old200&&!readbackHeld){
+          readbackHeld=true;delivery.record('predecessor-readback-held',0);await readbackBarrier
         }
         await route.continue()
       })
@@ -377,6 +390,15 @@ export async function verify({ stack, browser, owner, peer, mode, iteration = 1,
         assert.equal(heldDuplicate.message.payload.applied, true)
         console.log('PASS real timer retry on original socket received a duplicate ACK which remains lost before interruption')
       }
+      if(forceOlderWrite){
+        // Separate deterministic control: genuine first ACK remains unsent and
+        // pointer remains down while the original debounce sends a real partial
+        // write. Do not modify the ordinary immediate-loss cohort.
+        await until(()=>sawWrite&&oldBody,'actual original pending partial HTTP write before interruption',1800)
+        assert.equal(oldBody.base_revision,0)
+        assert.ok(oldBody.elements.some(e=>e.id===id&&e.type==='freedraw'&&e.points.length>1))
+        delivery.record('actual-original-partial-write-before-close',firstLost.connection,undefined,{ink:partialInkMetadata(oldBody.elements)})
+      }
       await delivery.disconnect()
       if (partial) {
         assert.equal(delivery.sent.filter(frame => frame.payload.operationId === firstLost.payload.operationId &&
@@ -410,6 +432,10 @@ export async function verify({ stack, browser, owner, peer, mode, iteration = 1,
       delivery.releaseJoin()
       await writer.getByRole('dialog', { name: 'Compare private recovery draft' }).waitFor()
       await until(() => sawWrite, 'a genuine lesson write is ready after the private comparison opens')
+      if(forceOlderWrite){
+        assert.ok(!old200,'old partial remains uncommitted before real rejoin read')
+        assert.ok(delivery.trace.some(e=>e.kind==='lesson-response'&&e.method==='GET'&&e.status===404&&e.sequence>delivery.trace.find(x=>x.kind==='join-ready-forwarded'&&x.connection>1).sequence),'new real GET precedes original stale save')
+      }
       allowWrite()
     }
     const operationId = firstLost.payload.operationId
@@ -493,6 +519,25 @@ export async function verify({ stack, browser, owner, peer, mode, iteration = 1,
       // longest actual stroke that left the writer (resending an earlier
       // operation cannot shorten it) against both true peer and durable data.
       const points = el => JSON.stringify(el?.points)
+      if(forceOlderWrite==='divergence'){
+        await until(()=>old200&&readbackHeld,'actual old partial PUT200 and current authorized readback awaiting release')
+        const original=oldBody.elements.find(e=>e.id===id)
+        const competing=await apiRequest(stack.apiUrl,'PUT','/rooms/'+room.id+'/lesson',{token:owner.access_token,body:{...oldBody,base_revision:1,elements:oldBody.elements.map(e=>e.id===id?{...e,strokeColor:'#0000ff',version:e.version+1}:e)}})
+        assert.equal(competing.revision,2);delivery.record('synthetic-competing-write-committed',0)
+        allowReadback()
+        await writer.getByText('Save conflict',{exact:true}).waitFor()
+        const durable=await apiRequest(stack.apiUrl,'GET','/rooms/'+room.id+'/lesson',{token:owner.access_token})
+        const full=delivery.sent.flatMap(f=>f.payload.elements).filter(e=>e.id===id&&!e.isDeleted).reduce((a,b)=>a.points.length>=b.points.length?a:b)
+        assert.ok(full.points.length>original.points.length)
+        assert.equal(durable.revision,2)
+        assert.equal(durable.elements.find(e=>e.id===id).strokeColor,'#0000ff')
+        assert.ok((await draftRows(writer,owner,room)).some(row=>row.scene.elements.some(e=>e.id===id&&points(e)===points(full))))
+        assert.ok(!delivery.trace.some(e=>e.kind==='lesson-put-held'&&e.baseRevision===2),'never overwrite different competing revision')
+        assert.deepEqual(errors,[])
+        if(audit){audit.final=await partialRecoveryFailureEvidence({writer,delivery,owner,room,stack,peerBoards});audit.trace=delivery.trace}
+        console.log('PASS actual divergence remains explicit conflict; competing durable content and full private stroke retained')
+        return
+      }
       const storedStroke = await waitLesson(writer, stack, room, owner, data => {
         const sent = delivery.sent.flatMap(f => f.payload.elements).filter(el => el.id === id && !el.isDeleted)
         const longest = sent.reduce((a,b) => a.points.length >= b.points.length ? a : b)
@@ -501,9 +546,29 @@ export async function verify({ stack, browser, owner, peer, mode, iteration = 1,
         return longest.points.length > 1 && stored && !stored.isDeleted && latestPeer && !latestPeer.isDeleted &&
           data.revision > captured.baseRevision && points(latestPeer) === points(longest) && points(stored) === points(longest) && stored
       }, 'completed stroke matches the writer, peer, and durable lesson')
+      if(forceOlderWrite==='continuation'){
+        const writes=delivery.trace.filter(e=>e.kind==='lesson-response'&&e.method==='PUT')
+        assert.equal(writes.length,2)
+        assert.deepEqual(writes.map(e=>[e.status,e.baseRevision]),[[200,0],[200,1]],'new CAS uses exact proven prior base, never retries a rejected CAS')
+        const old=oldBody.elements.find(e=>e.id===id)
+        assert.ok(storedStroke.points.length>old.points.length&&points({points:storedStroke.points.slice(0,old.points.length)})===points(old),'actual durable stroke is the longer original native stroke')
+        console.log('PASS actual partial predecessor readback authorizes exact successor CAS')
+      }
       const review = writer.getByRole('dialog', { name: 'Compare private recovery draft' })
       const original = captured.scene.elements.find(e => e.id === id)
-      if(audit)audit.completedDurable=await partialRecoveryFailureEvidence({writer,delivery,owner,room,stack,peerBoards})
+      if(audit){
+        audit.completedDurable=await partialRecoveryFailureEvidence({writer,delivery,owner,room,stack,peerBoards})
+        if(forceOlderWrite==='equality'){
+          await until(()=>actualReplies.some(x=>x.method==='PUT')&&actualReplies.some(x=>x.method==='GET'),
+            'actual complete predecessor PUT receipt and fresh authorized GET received')
+          audit.equality={initialCaptured:syntheticIdDigest(captured.recordId),capturedDigest:exactDigest(captured.scene),oldRequestDigest:exactDigest(oldBody),actualReplies}
+          const [put,get]=[actualReplies.find(x=>x.method==='PUT'),actualReplies.find(x=>x.method==='GET')]
+          assert.equal(put.base,0);assert.equal(put.revision,1);assert.equal(get.revision,1);assert.equal(put.record,get.record)
+          assert.equal(put.schema,3);assert.equal(get.schema,3);assert.equal(put.missingFiles,0);assert.equal(get.missingFiles,0)
+          assert.equal(audit.equality.capturedDigest,audit.equality.oldRequestDigest,'actual held pre-rejoin PUT exact full captured scene')
+          assert.equal(put.digest,audit.equality.capturedDigest);assert.equal(get.digest,put.digest)
+        }
+      }
       if (partial) {
         assert.ok(original.points.length < storedStroke.points.length, 'the retained record is genuinely a different partial gesture')
         assert.deepEqual(storedStroke.points.slice(0,original.points.length), original.points)
@@ -570,12 +635,12 @@ export async function verify({ stack, browser, owner, peer, mode, iteration = 1,
     if (process.env.INKPLOT_DRAWING_TRACE === '1') console.log('DRAWING_TRACE', JSON.stringify({mode,iteration,throttle,trace:delivery.trace}))
   } catch (error) {
     if (delivery) console.log('DRAWING_FAILURE_TRACE', JSON.stringify({mode,iteration,throttle,trace:delivery.trace}))
-    if (delivery && mode === 'reconnect-partial') {
+    if (delivery && (mode === 'reconnect-partial' || forceOlderWrite==='equality')) {
       try { const evidence=await partialRecoveryFailureEvidence({writer,delivery,owner,room,stack,peerBoards});if(audit){audit.firstFailure=evidence;audit.trace=delivery.trace}console.log('DRAWING_PARTIAL_PRIVATE_FAILURE_EVIDENCE', JSON.stringify(evidence)) }
       catch { console.log('DRAWING_PARTIAL_PRIVATE_FAILURE_EVIDENCE_UNAVAILABLE') }
     }
     throw error
-  } finally { allowWrite(); await throttleSession?.detach().catch(()=>{}); await Promise.all([writer.close(), observer.close()]) }
+  } finally { allowWrite(); allowReadback(); await throttleSession?.detach().catch(()=>{}); await Promise.all([writer.close(), observer.close()]) }
 }
 
 export async function verifyOfflineDurable({stack,browser,owner,peer}) {

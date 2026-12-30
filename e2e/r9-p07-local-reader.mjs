@@ -31,7 +31,7 @@ try{
  const owner=await post('/auth/register',undefined,{name:'Synthetic P07 teacher',email:'p07-teacher@example.com',password:'Synthetic-P07-teacher!2026'}),student=await post('/auth/register',undefined,{name:'Synthetic P07 learner',email:'p07-student@example.com',password:'Synthetic-P07-student!2026'})
  const room=await post('/rooms',owner.access_token,{name:'Synthetic local source proof',subject:'Math'}),invite=await post('/rooms/'+room.id+'/invitations',owner.access_token)
  await post('/rooms/join',student.access_token,{token:invite.token});await post('/rooms/'+room.id+'/members/'+student.user.id+'/admit',owner.access_token)
- const open=async actor=>{const ctx=await browser.newContext({viewport:{width:1440,height:900},reducedMotion:'reduce'}),p=await ctx.newPage(),requests=[],frames=[],responses=[];p.on('pageerror',e=>errors.push(e.message));p.on('request',r=>requests.push({url:r.url(),method:r.method(),body:r.postData()}));p.on('response',r=>{if(r.url().includes('/assistance/v1/'))void r.json().then(v=>responses.push(v)).catch(()=>{})});p.on('websocket',ws=>ws.on('framereceived',({payload})=>{if(typeof payload==='string')frames.push(payload)}));await p.addInitScript(token=>localStorage.setItem('math-classroom-auth-token-v1',token),actor.access_token);await p.goto(stack.webUrl+'/classroom/'+room.room_code);await until(()=>frames.some(f=>JSON.parse(f).payload?.joinReady),'room joined');return {p,ctx,requests,responses,frames}}
+ const open=async actor=>{const ctx=await browser.newContext({viewport:{width:1440,height:900},reducedMotion:'reduce'}),p=await ctx.newPage(),requests=[],frames=[],responses=[],cancelReceipts=[];p.on('pageerror',e=>errors.push(e.message));p.on('request',r=>requests.push({url:r.url(),method:r.method(),body:r.postData()}));p.on('response',r=>{if(r.url().includes('/assistance/v1/'))void r.json().then(v=>{responses.push(v);if(r.url().endsWith('/cancel'))cancelReceipts.push({target:r.request().postDataJSON(),http:r.status(),reply:v})}).catch(()=>{})});p.on('websocket',ws=>ws.on('framereceived',({payload})=>{if(typeof payload==='string')frames.push(payload)}));await p.addInitScript(token=>localStorage.setItem('math-classroom-auth-token-v1',token),actor.access_token);await p.goto(stack.webUrl+'/classroom/'+room.room_code);await until(()=>frames.some(f=>JSON.parse(f).payload?.joinReady),'room joined');return {p,ctx,requests,responses,frames,cancelReceipts}}
  const peer=await open(student);const boardCount=()=>peer.p.locator('article[data-graph-view],.equation-card').count();const initialCount=await boardCount()
  for(const [i,row] of cases.entries()){
   const host=await open(owner),p=host.p;await button(p,'AI tools').click();const panel=p.getByRole('dialog',{name:'Private math assistance'});await panel.waitFor()
@@ -47,7 +47,36 @@ try{
   if(row.graph){await panel.locator('[data-private-preview]').waitFor();check(i+' actual native graph constructed',await panel.locator('[data-private-preview]').count()===1)}
   if(row.unit)check('INR unit label retained in exact checked result',await panel.getByRole('region',{name:'Final answer'}).getByText(new RegExp(row.unit)).count()>=1)
   check(i+' no original prose, reader identity, provider traffic or private result leaked to peer',external().length===0&&privateCalls().every(r=>!r.body?.includes(row.text)&&!r.body?.includes('readerKey'))&&!(await peer.p.locator('body').innerText()).includes(row.text)&&await boardCount()===initialCount)
-  if(i===2){await button(panel,'Check calculation').click();await until(()=>host.responses.some(r=>r.revision?.reason==='calculation'&&r.revision?.disposition==='unchanged'&&r.revision?.detail==='agreed'&&r.revision?.method!=='none'&&r.revision?.provider_attempts===0),'independent calculation receipt');await button(panel,'Check graph').click();await until(()=>host.responses.some(r=>r.revision?.reason==='graph'&&r.revision?.disposition==='unchanged'&&r.revision?.detail==='agreed'&&r.revision?.method==='native_graph'&&r.revision?.provider_attempts===0),'independent graph receipt')}
+  if(i===2){
+   await button(panel,'Check graph').click();await until(()=>host.responses.some(r=>r.revision?.reason==='graph'&&r.revision?.disposition==='unchanged'&&r.revision?.detail==='agreed'&&r.revision?.method==='native_graph'&&r.revision?.provider_attempts===0),'independent graph receipt')
+   await panel.locator('[data-private-preview]').waitFor();check('independent graph receipt retains current private native preview',await panel.locator('[data-private-preview]').count()===1)
+   await button(panel,'Check calculation').click();await until(()=>host.responses.some(r=>r.revision?.reason==='calculation'&&r.revision?.disposition==='unchanged'&&r.revision?.detail==='agreed'&&r.revision?.method!=='none'&&r.revision?.provider_attempts===0),'independent calculation receipt')
+   await until(async()=>await panel.locator('[data-private-preview]').count()===0,'calculation recheck retires previous graph')
+   check('calculation recheck retires previous private graph, no provider/public action',external().length===0&&await boardCount()===initialCount)
+  }
+  // Exact prior test abruptly discarded every context. At eight retained
+  // independent drafts the intentional bounded owner/room cap denied the final
+  // preview. Exercise ordinary Close inspector and verify real cancellations
+  // before deliberately releasing the independent browser context.
+  const observed=host.responses.filter(r=>typeof r.job_id==='string'&&r.outcome)
+  const refs=new Set(observed.map(r=>r.job_id)),plots=new Set(observed.filter(r=>r.outcome.status==='plot_only').map(r=>r.job_id))
+  const notFound=(code,value)=>code===404&&value.detail?.code==='ASSISTANCE_NOT_FOUND'
+  const cancelled=(code,value,id)=>code===200&&value.job_id===id&&value.outcome?.status==='cancelled'
+  assert.ok(refs.size>=2,'actual reviewed and checked/preview native job refs')
+  await button(p,'Close inspector').click();await panel.waitFor({state:'hidden'})
+  await until(()=>[...refs].every(id=>host.cancelReceipts.some(c=>c.target.job_id===id)),'actual exact cancellation response of every original native job')
+  for(const id of refs){
+   const c=host.cancelReceipts.find(row=>row.target.job_id===id)
+   // A calculation recheck or cancellation of a graph's parent can remove a
+   // previously observed dependent preview. Never accept a blanket 404.
+   assert.ok(cancelled(c.http,c.reply,id)||(plots.has(id)&&notFound(c.http,c.reply)),'same exact native ref cancelled, or actual dependent graph already removed')
+   const status=await p.request.post(stack.apiUrl+'/rooms/'+room.room_code+'/assistance/v1/status',{headers:{Authorization:'Bearer '+owner.access_token},data:{...c.target,kind:'status'}})
+   const value=await status.json()
+   assert.ok(cancelled(status.status(),value,id)||(plots.has(id)&&notFound(status.status(),value)),'same owner/tab authority proves the exact native job terminal or deleted')
+   if(notFound(c.http,c.reply))assert.ok(plots.has(id)&&notFound(status.status(),value),'known dependent preview remains absent, never resurrected')
+   assert.ok(!JSON.stringify(value).includes(row.formula)&&!JSON.stringify(value).includes(row.text),'retirement does not retain source')
+  }
+  check(i+' real inspector close retired each native private job without provider/public action',external().length===0&&await boardCount()===initialCount)
   await host.ctx.close()
  }
  const host=await open(owner),p=host.p;await button(p,'AI tools').click();const panel=p.getByRole('dialog',{name:'Private math assistance'});await button(panel,'Interpret word problem').click();const section=panel.getByRole('region',{name:'Word problem interpretation'}),original='A rectangle is 5 cm long and 3 cm wide. Find its area.';await section.getByLabel('Question text').fill(original);await button(section,'Check reading').click();const review=section.getByRole('region',{name:'Private built-in reading comparison'});await review.waitFor();check('geometry unit boundary remains editable manual without answer or transfer',await review.getByText(/squared units are not certified/).count()===1&&await button(review,'Edit in exact maths tools').count()===0&&host.requests.every(r=>!r.url.endsWith('_word_problem')&&!r.url.endsWith('/assistance/v1/interpret')));await button(review,'Enter formula manually').click();check('original question retained as private unverified editable draft',await panel.getByLabel('Private formula').inputValue()===original)
