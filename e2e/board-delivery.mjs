@@ -162,7 +162,7 @@ async function pen(page) {
   await page.locator('.whiteboard[data-active-tool="pen"]').waitFor()
 }
 
-async function observeDelivery(page, stack, mode) {
+async function observeDelivery(page, stack, mode, auditMetadata = false) {
   const transmitted = []
   const replies = []
   const trace = []
@@ -171,7 +171,11 @@ async function observeDelivery(page, stack, mode) {
     const p = message?.payload
     const event = { sequence: trace.length + 1, monotonicMs: Math.round(performance.now() * 1000) / 1000,
       kind, connection, ...detail, ...(p?.operationId ? { operation: hash(p.operationId), payloadDigest: hash(p) } : {}),
-      ...(message?.type === 'BOARD_ACK' ? { duplicate: !!p.duplicate, applied: !!p.applied } : {}) }
+      ...(message?.type === 'BOARD_ACK' ? { duplicate: !!p.duplicate, applied: !!p.applied } : {}),
+      ...(auditMetadata && p ? { boardRevision:Number.isSafeInteger(p.version)?p.version:Number.isSafeInteger(p.revision)?p.revision:null,
+        epoch:syntheticIdDigest(p.epoch), lease:syntheticIdDigest(p.annotationLease??p.joinReady?.lease),
+        recoveryRevisions:p.recovery?.revisions??p.joinReady?.recovery?.revisions??null,
+        ink:partialInkMetadata(p.elements) } : {}) }
     trace.push(event)
     return event
   }
@@ -299,7 +303,7 @@ async function waitLesson(page, stack, room, owner, predicate, label) {
   }, label)
 }
 
-async function verify({ stack, browser, owner, peer, mode, iteration = 1, throttle = 1 }) {
+export async function verify({ stack, browser, owner, peer, mode, iteration = 1, throttle = 1, audit = null }) {
   const room = await createRoom(stack, owner, peer, mode)
   const writer = await browser.newPage({ viewport })
   const observer = await browser.newPage({ viewport })
@@ -316,7 +320,7 @@ async function verify({ stack, browser, owner, peer, mode, iteration = 1, thrott
   let allowWrite
   const writeBarrier = new Promise(resolve => { allowWrite = resolve })
   try {
-    delivery = await observeDelivery(writer, stack, mode)
+    delivery = await observeDelivery(writer, stack, mode, Boolean(audit))
     if (throttle > 1) {
       throttleSession = await writer.context().newCDPSession(writer)
       await throttleSession.send('Emulation.setCPUThrottlingRate', { rate: throttle })
@@ -355,6 +359,7 @@ async function verify({ stack, browser, owner, peer, mode, iteration = 1, thrott
     }
     const firstLost = await until(() => delivery.firstLost, 'server accepted the first pen update and only its ack was lost')
     const id = firstLost.payload.elements.find(element => element.type === 'freedraw' && !element.isDeleted).id
+    if(audit)audit.firstAck={connection:firstLost.connection,ink:partialInkMetadata(firstLost.payload.elements),boardRevision:firstLost.payload.version??null}
     if (mode !== 'timer') {
       if (mode === 'reconnect-complete') {
         // Reproduce the ordering that previously raced the original test:
@@ -384,6 +389,7 @@ async function verify({ stack, browser, owner, peer, mode, iteration = 1, thrott
       assert.equal(captured.ownerId, owner.user.id)
       assert.equal(captured.roomCode, room.room_code)
       assert.equal(captured.baseRevision, 0)
+      if(audit)audit.beforeOutageMovement=await partialRecoveryFailureEvidence({writer,delivery,owner,room,stack,peerBoards})
       if (partial) {
         if (iteration % 5 === 0) {
           const interrupted = delivery.connectionCount
@@ -400,6 +406,7 @@ async function verify({ stack, browser, owner, peer, mode, iteration = 1, thrott
         assert.ok(!delivery.sent.some(frame => frame.connection > firstLost.connection),
           'neither the obsolete ACK timer nor new local edits send before join-ready')
       }
+      if(audit)audit.heldBeforeReady=await partialRecoveryFailureEvidence({writer,delivery,owner,room,stack,peerBoards})
       delivery.releaseJoin()
       await writer.getByRole('dialog', { name: 'Compare private recovery draft' }).waitFor()
       await until(() => sawWrite, 'a genuine lesson write is ready after the private comparison opens')
@@ -496,6 +503,7 @@ async function verify({ stack, browser, owner, peer, mode, iteration = 1, thrott
       }, 'completed stroke matches the writer, peer, and durable lesson')
       const review = writer.getByRole('dialog', { name: 'Compare private recovery draft' })
       const original = captured.scene.elements.find(e => e.id === id)
+      if(audit)audit.completedDurable=await partialRecoveryFailureEvidence({writer,delivery,owner,room,stack,peerBoards})
       if (partial) {
         assert.ok(original.points.length < storedStroke.points.length, 'the retained record is genuinely a different partial gesture')
         assert.deepEqual(storedStroke.points.slice(0,original.points.length), original.points)
@@ -549,20 +557,28 @@ async function verify({ stack, browser, owner, peer, mode, iteration = 1, thrott
           marks.length === 2 && new Set(marks.map(e=>e.id)).size === 2 && marks.some(e=>e.id===id)
       }), 'cold new observer context confirms the unique persisted drawing effect')
       delivery.record('cold-reload-confirmed', 0)
+      if(audit){
+        const durable=await apiRequest(stack.apiUrl,'GET','/rooms/'+room.id+'/lesson',{token:owner.access_token})
+        const ink=elements=>(elements??[]).filter(e=>e.type==='freedraw').map(e=>[e.id,Boolean(e.isDeleted),e.points]).sort((a,b)=>a[0].localeCompare(b[0]))
+        const snapshot=coldBoards.findLast(b=>ink(b).length===ink(durable.elements).length)
+        assert.ok(snapshot,'P06 actual cold snapshot includes the exact durable native rows')
+        assert.deepEqual(ink(snapshot),ink(durable.elements),'P06 exact cold coordinates equal durable native content, not merely unique IDs')
+        audit.cold=partialInkMetadata(snapshot);audit.coldDurableRevision=durable.revision
+      }
     } finally { await cold.close() }
+    if(audit){audit.final=await partialRecoveryFailureEvidence({writer,delivery,owner,room,stack,peerBoards});audit.trace=delivery.trace}
     if (process.env.INKPLOT_DRAWING_TRACE === '1') console.log('DRAWING_TRACE', JSON.stringify({mode,iteration,throttle,trace:delivery.trace}))
   } catch (error) {
     if (delivery) console.log('DRAWING_FAILURE_TRACE', JSON.stringify({mode,iteration,throttle,trace:delivery.trace}))
     if (delivery && mode === 'reconnect-partial') {
-      try { console.log('DRAWING_PARTIAL_PRIVATE_FAILURE_EVIDENCE', JSON.stringify(
-        await partialRecoveryFailureEvidence({writer,delivery,owner,room,stack,peerBoards}))) }
+      try { const evidence=await partialRecoveryFailureEvidence({writer,delivery,owner,room,stack,peerBoards});if(audit){audit.firstFailure=evidence;audit.trace=delivery.trace}console.log('DRAWING_PARTIAL_PRIVATE_FAILURE_EVIDENCE', JSON.stringify(evidence)) }
       catch { console.log('DRAWING_PARTIAL_PRIVATE_FAILURE_EVIDENCE_UNAVAILABLE') }
     }
     throw error
   } finally { allowWrite(); await throttleSession?.detach().catch(()=>{}); await Promise.all([writer.close(), observer.close()]) }
 }
 
-async function verifyOfflineDurable({stack,browser,owner,peer}) {
+export async function verifyOfflineDurable({stack,browser,owner,peer}) {
   const room=await createRoom(stack,owner,peer,'authorized HTTP while WS interrupted')
   const writer=await browser.newPage({viewport}), observer=await browser.newPage({viewport})
   const peerBoards=[], httpWrites=[]
@@ -619,6 +635,8 @@ async function verifyOfflineDurable({stack,browser,owner,peer}) {
     throw error
   } finally { await Promise.all([writer.close(),observer.close()]) }
 }
+
+export {createRoom,start,pen,drag,eventOf,until,draftRows,installPartialRecoveryDiagnostic,partialInkMetadata,partialRowMetadata,syntheticIdDigest}
 
 export async function runDrawingDelivery({ stack, browser }) {
   const account = (name, email) => apiRequest(stack.apiUrl, 'POST', '/auth/register', {
