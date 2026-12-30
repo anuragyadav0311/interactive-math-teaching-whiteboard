@@ -1,4 +1,5 @@
 import { independentVariable, dependentVariable } from '../../graph/orientation.ts'
+import { graphAuthoringIssues,legacyNotationWarning } from '../../graph/authoring.ts'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import {
   createGraphSpec,
@@ -177,7 +178,8 @@ function GraphEditorForm({
     else onChangeType()
   }
 
-  const errors = useMemo(() => validateGraphSpec(draft), [draft])
+  const notationIssues=useMemo(()=>graphAuthoringIssues(draft,initialSpec),[draft,initialSpec])
+  const errors = useMemo(() => [...notationIssues.filter(issue=>!issue.legacy).map(issue=>issue.error),...validateGraphSpec(draft)], [draft,notationIssues])
   const errorsFor = (path: string) => errors.filter((error) => error.path === path)
 
   // The preview follows typing after a short pause; inputs never wait. While the
@@ -185,6 +187,7 @@ function GraphEditorForm({
   // screen is never mistaken for the expression being typed.
   const previewDraft = useDebouncedValue(draft, 220)
   const previewPending = previewDraft !== draft
+  const previewAmbiguous=graphAuthoringIssues(previewDraft,initialSpec).some(issue=>!issue.legacy)
   const [previewHost, previewWidth] = useElementWidth<HTMLDivElement>(340)
   const previewHeight = Math.max(220, Math.min(340, Math.round(previewWidth * 0.74)))
 
@@ -461,6 +464,7 @@ function GraphEditorForm({
                           {expressionErrors[0].message} {expressionErrors[0].code === 'UNDECLARED_PARAMETER' ? `Use ${independentVariable(curve)} as the independent variable.` : ''}
                         </p>
                       ) : null}
+                      {notationIssues.some(issue=>issue.legacy&&issue.error.path===`definition.curves.${index}.expression`)?<p className="graph-type-note" role="status">{legacyNotationWarning}</p>:null}
                     </div>
                     <label className="graph-field-label curve-name" htmlFor={`graph-label-${curve.id}`}>
                       <span className="sr-only">Name of curve {index + 1} (optional)</span>
@@ -794,7 +798,7 @@ function GraphEditorForm({
                 Updating preview…
               </span>
             ) : null}
-            <GraphCanvas
+            {previewAmbiguous?<p className="graph-field-error" role="status">Correct the notation before previewing a new expression.</p>:<GraphCanvas
               spec={previewDraft}
               width={Math.max(240, previewWidth)}
               height={previewHeight}
@@ -802,7 +806,7 @@ function GraphEditorForm({
               boardZoom={1}
               onViewPreview={handlePreviewView}
               onViewCommit={handlePreviewView}
-            />
+            />}
           </div>
           <p className="graph-type-note">Drag to pan, scroll to zoom.</p>
         </aside>

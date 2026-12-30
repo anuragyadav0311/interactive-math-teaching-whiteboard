@@ -13,8 +13,10 @@ import math
 from app.assistance.exact import MAX_POWER, _parse_side
 from app.assistance.rational import Surd, Oracle, FamilyError, bounded
 from app.assistance.checker import check, _domain, _within, _root_expr, _text
-from app.assistance.plot import PlotError, backend_spec, verify_native, value_at, root_value
+from app.assistance.plot import PlotError, backend_spec, verify_native, root_value,reference_value_at,poly2
 
+# Calculation evidence is unchanged. Graph revisions additionally bind the
+# new PLOT_VERSION, so the earlier calculation-only engine label stays valid.
 RECHECK_VERSION="inkplot-independent-recheck-s7-v4"
 MAX_DEGREE=32
 MAX_WORK=40_000
@@ -509,19 +511,28 @@ def independent_graph(problem,proposal):
             if not domain["min"]<=lo<hi<=domain["max"]:raise PlotError("conflicting_checks")
             tree=_parse_side(curve["expression"],0,(var,)).tree
             for fraction in (.25,.75):
-                x=lo+(hi-lo)*fraction;y=value_at(tree,{var:x})
+                x=lo+(hi-lo)*fraction;y=reference_value_at(tree,{var:x})
                 if y is None or not math.isfinite(y):raise PlotError("conflicting_checks")
                 samples.append({"series":curve["series"],var:x,other:y})
     else:
         if problem.variables!=("x","y") or plot["orientation"]!="z=f(x,y)" or spec["definition"]["range"]!=ranges or spec["definition"]["camera"]["up"]!=[0,0,1]:raise PlotError("conflicting_checks")
         tree=problem.sides[1].tree
+        # Additional exact coefficient identity when this supported
+        # bivariate family used a lossless stable representation.
+        try:
+            original=poly2(tree)
+        except FamilyError:original=None
+        if original is not None:
+            try:actual=poly2(_parse_side(plot["expression"],0,("x","y")).tree)
+            except FamilyError:raise PlotError("conflicting_checks") from None
+            if original!=actual:raise PlotError("conflicting_checks")
         for a in ("x","y"):
             d=plot[a+"_domain"]
             if not ranges[a]["min"]<d["min"]<d["max"]<ranges[a]["max"]:raise PlotError("conflicting_checks")
         for u,v in ((.25,.25),(.25,.75),(.75,.25),(.75,.75)):
             xd,yd=plot["x_domain"],plot["y_domain"]
             x=xd["min"]+(xd["max"]-xd["min"])*u;y=yd["min"]+(yd["max"]-yd["min"])*v
-            z=value_at(tree,{"x":x,"y":y})
+            z=reference_value_at(tree,{"x":x,"y":y})
             if z is None or not math.isfinite(z):raise PlotError("conflicting_checks")
             samples.append({"series":0,"x":x,"y":y,"z":z})
     if not samples:raise PlotError("conflicting_checks")

@@ -18,7 +18,7 @@ export type NativePrivatePreview =
   | {kind:'3d';spec:Scene3DSpec;markers:PreviewMarker[];summary:string;notice:string;needsConfirmation:boolean}
 
 const fail=():never=>{throw new Error('Private graph proposal is not renderable.')}
-const close=(a:number,b:number)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=1e-10+1e-9*Math.abs(b)
+const close=(a:number,b:number)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=Math.max(1e-9,1e-9*Math.abs(a),1e-9*Math.abs(b))
 const clone=<T>(value:T):T=>JSON.parse(JSON.stringify(value)) as T
 function details(p:PlotProposal) {
   if(p.view_x==null||p.view_y==null||p.markers==null||p.points==null||p.summary==null||
@@ -40,14 +40,27 @@ function planar(p:Plot2D):NativePrivatePreview {
     xMin:d.vx.min,xMax:d.vx.max,yMin:d.vy.min,yMax:d.vy.max,lockAspect:false,rangeMode:'fixed',
   }}))
   if(validateGraphSpec(spec).length)return fail()
+  const other=variable==='x'?'y':'x'
+  const native=spec.definition.curves.map((c,i)=>({series:p.curves![i].series,restriction:p.curves![i].restriction,ast:parseExpression(c.expression,[],{variables:[variable],authoring:true}).ast}))
+  if(native.some(c=>!d.points.some(pt=>pt.series===c.series&&pt[variable]>c.restriction.min&&pt[variable]<c.restriction.max)))return fail()
+  const available=(u:number,series?:number)=>native.filter(c=>(series==null||series===c.series)&&u>=c.restriction.min&&u<=c.restriction.max)
+  const inside=(pt:{x:number;y:number})=>pt.x>=d.vx.min&&pt.x<=d.vx.max&&pt.y>=d.vy.min&&pt.y<=d.vy.max
   for(const sample of d.points){
-    if(sample.z!=null||sample.series>=p.expressions.length)return fail()
-    const ast=parseExpression(p.expressions[sample.series],[],{variables:[variable]}).ast
-    const value=evaluateIn(ast,{[variable]:sample[variable]})
-    if(!close(value,sample[variable==='x'?'y':'x']))return fail()
-    if(!p.curves.some(c=>c.series===sample.series&&sample[variable]>=c.restriction.min&&sample[variable]<=c.restriction.max))return fail()
+    if(sample.z!=null||sample.series>=p.expressions.length||!inside(sample))return fail()
+    const curves=available(sample[variable],sample.series)
+    if(!curves.length||curves.some(c=>!close(evaluateIn(c.ast,{[variable]:sample[variable]}),sample[other])))return fail()
   }
-  if(d.markers.some(m=>m.z!=null||m.transfer!=='private'))return fail()
+  for(const m of d.markers){
+    if(m.z!=null||m.transfer!=='private'||!inside(m)||m[variable]<p.domain.min||m[variable]>p.domain.max)return fail()
+    const curves=available(m[variable])
+    if(m.meaning==='hole'){
+      if(new Set(curves.map(c=>c.series)).size===p.expressions.length)return fail()
+      continue
+    }
+    const matches=new Set(curves.filter(c=>close(evaluateIn(c.ast,{[variable]:m[variable]}),m[other])).map(c=>c.series))
+    if(m.meaning==='root'&&m[other]!==0)return fail()
+    if(m.meaning==='intersection'?!(matches.has(0)&&matches.has(1)):!matches.size)return fail()
+  }
   let notice=d.notice
   if(p.intersection_search){
     const native=createConstruction('intersections',spec)
@@ -102,10 +115,10 @@ function spatial(p:Plot3D):NativePrivatePreview {
       style:{...first.style,opacity:1,wireframe:false}},...points],
     camera:fitToRange(range,base,1),constructions:[]}
   if(validateScene(spec).length)return fail()
-  const ast=parseExpression(p.expression,[],{variables:['x','y']}).ast
-  for(const sample of d.points){
-    if(sample.z==null||sample.series!==0||sample.x<p.x_domain.min||sample.x>p.x_domain.max||
-       sample.y<p.y_domain.min||sample.y>p.y_domain.max||
+  const ast=parseExpression(spec.definition.objects[0].kind==='surface'?spec.definition.objects[0].expression:p.expression,[],{variables:['x','y'],authoring:true}).ast
+  for(const sample of [...d.points,...d.markers]){
+    if(sample.z==null||'series' in sample&&sample.series!==0||sample.x<p.x_domain.min||sample.x>p.x_domain.max||
+       sample.y<p.y_domain.min||sample.y>p.y_domain.max||sample.x<range.x.min||sample.x>range.x.max||sample.y<range.y.min||sample.y>range.y.max||sample.z<range.z.min||sample.z>range.z.max||
        !close(evaluateIn(ast,{x:sample.x,y:sample.y}),sample.z))return fail()
   }
   return {kind:'3d',spec:clone(spec),markers:d.markers,summary:d.summary,notice:d.notice,needsConfirmation:d.needsConfirmation}

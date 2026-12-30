@@ -52,13 +52,55 @@ _FUNCTIONS = frozenset(("sin","cos","tan","asin","acos","atan","sqrt","abs","ln"
 _CONSTANTS = frozenset(("pi","e"))
 _LOOKALIKE = {"−":"-","×":"*","÷":"/","²":"^2","³":"^3"}
 
+# Authoring guard, intentionally separate from the historical native graph
+# renderer. Reject lossy folding before either ordered meaning or exact maths
+# can independently agree on the same mistranslated tree. Offsets refer to
+# the untouched source in Unicode code points.
+NOTATION_MESSAGE = "Write the full exponent as x^23. Use * for multiplication."
+_SCRIPT = re.compile(r"[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁽⁾ⁿⁱ]+")
+_COMPLETE_INTEGER_SCRIPT = re.compile(r"[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+\Z")
+
+def ambiguous_math_span(text, *, allow_integer_run=False):
+    for match in _SCRIPT.finditer(text):
+        a,b=match.span()
+        run=match.group()
+        before=text[:a].rstrip()
+        after=text[b:]
+        right=after.lstrip()
+        # A second caret/exponent, joined baseline numeral, decimal or
+        # scientific suffix is never inferred. A following identifier without
+        # a separator must be written as an explicit product.
+        nested=re.search(r"\^\s*[+\-−]?\s*[A-Za-z0-9_.]+\Z",before)
+        if before.endswith(")"):
+            depth=1;j=len(before)-2
+            while j>=0 and depth:
+                if before[j]==")":depth+=1
+                elif before[j]=="(":depth-=1
+                j-=1
+            if not depth:
+                prefix=before[:j+1].rstrip()
+                nested=nested or re.search(r"\^\s*(?:[A-Za-z]+)?\Z",prefix)
+        if (not before or before.endswith("^") or nested or
+                (not allow_integer_run and run not in ("²","³")) or
+                (allow_integer_run and not _COMPLETE_INTEGER_SCRIPT.fullmatch(run)) or
+                (right and re.match(r"(?:[0-9^]|\.[0-9])",right)) or
+                (after and re.match(r"[A-Za-z_(]",after))):
+            return a,b
+    for i,c in enumerate(text):
+        if c=="π" and ((i and re.match(r"[A-Za-z_π]",text[i-1])) or
+                        (i+1<len(text) and re.match(r"[A-Za-z0-9_π]",text[i+1]))):
+            return i,i+1
+    return None
+
 
 def _normal_math(text):
+    if ambiguous_math_span(text):raise ValueError(NOTATION_MESSAGE)
     return "".join(_LOOKALIKE.get(c,c) for c in text)
 
 
 def _lex(text):
     if not 0<len(text)<=512:raise ValueError("Unsupported expression.")
+    if ambiguous_math_span(text):raise ValueError(NOTATION_MESSAGE)
     normalized="";positions=[]
     for i,c in enumerate(text):
         part=_LOOKALIKE.get(c,c);normalized+=part;positions.extend([i]*len(part))
@@ -135,6 +177,8 @@ def is_explicit_math(text):
     """
     try:
         raw=text.strip()
+        # Unresolved notation must not become a reason to send it to a reader.
+        if ambiguous_math_span(raw):return True
         try:tree,_,tokens=_tree(raw)
         except ValueError:
             tokens=_lex(raw);parts=[];previous=""
@@ -193,6 +237,7 @@ def source_meaning(original):
     narrow audited prose template. Every unsupported constraint is manual.
     """
     if not valid_source(original):raise ValueError("Invalid source.")
+    if ambiguous_math_span(original):raise ValueError(NOTATION_MESSAGE)
     left=len(original)-len(original.lstrip());body=original.strip()
     if body.endswith("."):body=body[:-1].rstrip()
     if not body:raise ValueError("Empty source.")

@@ -1,5 +1,6 @@
 import {type QuestionLineage,type QuestionSourceKind,currentQuestionLineage,questionReadingChanged} from './questionLineage.ts'
 import { privateSharingGuidance } from './privateSharingGuidance.ts'
+import { ambiguousMathSpan,notationMessage } from '../graph/notation.ts'
 import { lazy,Suspense,useEffect,useRef,useState } from 'react'
 import { algebraicRootDisplay } from './algebraicRootDisplay.ts'
 import { createPortal } from 'react-dom'
@@ -11,9 +12,9 @@ import { isSessionCurrent,subscribeSession } from '../services/session.ts'
 import { createPrivateTabScope,type DraftSnapshot,type InterpretRequest,type ExactChecked,type ProposedReading,type NumericalEstimate,type RecheckRequest,type RevisionReview } from './contracts.ts'
 import type { PrivateCapabilities } from './client.ts'
 import type { MathAssistEntryProps } from './MathAssistEntry.tsx'
-import { sourceDigest,sourceStillCurrent,type CapturedSelection } from './workspaceSource.ts'
+import { sourceDigest,sourceStillCurrent,reviewedSourceDraft,type CapturedSelection } from './workspaceSource.ts'
 import { draftRef,PrivateWorkspaceJobs,workspaceTransport } from './workspaceJob.ts'
-import { availableOperations,buildIntent,calculusGraphAction,checkedCalculusPreview,domainLabel,initialForm,operationLabels,type WorkspaceForm,type WorkspaceOperation } from './workspaceIntent.ts'
+import { availableOperations,buildIntent,calculusGraphAction,checkedCalculusPreview,domainLabel,initialForm,operationLabels,workspaceNotationIssues,type WorkspaceForm,type WorkspaceOperation } from './workspaceIntent.ts'
 import { ReviewReading } from './ReadingReview.tsx'
 import { ReadingDifference,RevisionNotice } from './RevisionReview.tsx'
 import { PublicPlacement } from './PublicPlacement.tsx'
@@ -59,7 +60,7 @@ function OutcomeNotice({snapshot}:{snapshot:DraftSnapshot}){
     {outcome.status==='clarification_needed'?<ul>{outcome.missing.map((m,i)=><li key={i}>{m}</li>)}</ul>:null}
     {'reason' in outcome&&outcome.reason?<p>{outcome.reason.replaceAll('_',' ')}</p>:null}
     {outcome.status==='unsupported'?<p>Try an explicit supported equation or revise its domain. No unverified answer has been supplied.</p>:null}
-    {outcome.status==='no_suitable_graph'?<p>The graph could not be established safely. Any earlier checked answer remains available.</p>:null}
+    {outcome.status==='no_suitable_graph'?<p>{outcome.reason==='precision_loss'?(outcome.reading.operation==='create_graph'?'The graph loses precision. No graph was shared.':'The graph loses precision. You can still share the checked answer.'):'The graph could not be established safely. Any earlier checked answer remains available.'}</p>:null}
   </div>
 }
 function CheckedAnswer({outcome}:{outcome:ExactChecked|NumericalEstimate}){
@@ -104,8 +105,8 @@ function historicalResult(...snapshots:(DraftSnapshot|null)[]):HistoricalResult|
 }
 function DomainInputs({form,patch,complexCorrection=false}:{form:WorkspaceForm;patch:(patch:Partial<WorkspaceForm>)=>void;complexCorrection?:boolean}){
   const pair=(second=false)=><div className="assist-domain-pair">
-    <label>{second?'Second lower bound':'Lower bound'}<input value={second?form.secondLower:form.lower} maxLength={512} onChange={e=>patch(second?{secondLower:e.target.value}:{lower:e.target.value})}/></label>
-    <label>{second?'Second upper bound':'Upper bound'}<input value={second?form.secondUpper:form.upper} maxLength={512} onChange={e=>patch(second?{secondUpper:e.target.value}:{upper:e.target.value})}/></label>
+    <label>{second?'Second lower bound':'Lower bound'}<input value={second?form.secondLower:form.lower} aria-invalid={Boolean(ambiguousMathSpan(second?form.secondLower:form.lower))} maxLength={512} onChange={e=>patch(second?{secondLower:e.target.value}:{lower:e.target.value})}/></label>
+    <label>{second?'Second upper bound':'Upper bound'}<input value={second?form.secondUpper:form.upper} aria-invalid={Boolean(ambiguousMathSpan(second?form.secondUpper:form.upper))} maxLength={512} onChange={e=>patch(second?{secondUpper:e.target.value}:{upper:e.target.value})}/></label>
     <label className="assist-check"><input type="checkbox" checked={second?form.secondLowerClosed:form.lowerClosed} onChange={e=>patch(second?{secondLowerClosed:e.target.checked}:{lowerClosed:e.target.checked})}/>Include lower</label>
     <label className="assist-check"><input type="checkbox" checked={second?form.secondUpperClosed:form.upperClosed} onChange={e=>patch(second?{secondUpperClosed:e.target.checked}:{upperClosed:e.target.checked})}/>Include upper</label>
   </div>
@@ -117,7 +118,7 @@ function DomainInputs({form,patch,complexCorrection=false}:{form:WorkspaceForm;p
     {form.domain==='interval'||form.domain==='rectangle'?pair():null}
     {form.domain==='rectangle'?pair(true):null}
     {form.domain==='halfline'?<div className="assist-domain-pair">
-      <label>Bound<input value={form.bound} maxLength={512} onChange={e=>patch({bound:e.target.value})}/></label>
+      <label>Bound<input value={form.bound} aria-invalid={Boolean(ambiguousMathSpan(form.bound))} maxLength={512} onChange={e=>patch({bound:e.target.value})}/></label>
       <label>Direction<select aria-label="Direction" value={form.side} onChange={e=>patch({side:e.target.value as 'lower'|'upper'})}><option value="lower">Above</option><option value="upper">Below</option></select></label>
       <label className="assist-check"><input type="checkbox" checked={form.closed} onChange={e=>patch({closed:e.target.checked})}/>Include bound</label>
     </div>:null}
@@ -397,7 +398,7 @@ export default function MathAssistWorkspace(props:Props){
     // Multiple sources are context for the teacher's manual composition, not
     // an inferred system of equations. Preserve their inclusion/order locally.
     const selected=ordered.filter(i=>included.includes(i))
-    setForm(f=>({...f,text:selected.length===1?selection.items[selected[0]].formula??'':''}))
+    setForm(f=>({...f,text:selected.length===1?reviewedSourceDraft(selection.items[selected[0]]):''}))
     setSelectionApplied(true);setReviewOpen(false);focusFormula()
   }
   const changeInclusion=(next:number[])=>{retire();setIncluded(next);setSelectionApplied(false);setForm(f=>({...f,text:''}))}
@@ -407,6 +408,7 @@ export default function MathAssistWorkspace(props:Props){
     retire();[next[pos],next[insert]]=[next[insert],next[pos]];setOrdered(next);setSelectionApplied(false);setForm(f=>({...f,text:''}))
   }
   const ready=prepared?.snapshot.outcome.status==='reading_ready'
+  const notationIssues=workspaceNotationIssues(form)
   const reviewFocus=useRef<HTMLDivElement>(null)
   useEffect(()=>{if(ready)reviewFocus.current?.focus()},[ready])
   const goodAnswer=answer?.outcome.status==='exact_checked'||answer?.outcome.status==='numerical_estimate'
@@ -493,6 +495,7 @@ export default function MathAssistWorkspace(props:Props){
           {ordered.filter(i=>included.includes(i)).map(i=><div className="assist-captured" key={selection.items[i].id}><small>{selection.items[i].kind==='equation'?'Equation · local content revision':'Native text · version '+selection.items[i].version}</small>
             {selection.items[i].kind==='equation'?<EquationRenderer latex={selection.items[i].original}/>:<code>{selection.items[i].original}</code>}
             {selection.items[i].formula===null?<p>Manual correction needed. This presentation notation is not translated automatically.</p>:null}
+            {(()=>{const raw=selection.items[i].original,span=ambiguousMathSpan(raw);return span?<p role="alert" className="workspace-inspector-note">{notationMessage} Review <mark>{raw.slice(span.start,span.end)}</mark> in the original source.</p>:null})()}
             {digests?<small>Source digest {digests[i].slice(0,12)}… · local only</small>:null}</div>)}
           <div className="assist-actions"><button className="workspace-inspector-action" onClick={()=>setReviewOpen(true)}>Review selected sources</button><button className="workspace-inspector-action" onClick={useTyped}>Use typed input instead</button></div>
           <p className="workspace-inspector-note">Only your reviewed typed copy is submitted. The original and its lineage remain in this tab.</p>
@@ -505,19 +508,21 @@ export default function MathAssistWorkspace(props:Props){
             <p className="workspace-inspector-note">Original domain: {correction.original.domain==='complex'?'Complex numbers (unsupported)':domainLabel(correction.request.domain)} · Edited domain: {editedDomain()}</p>
             {correction.original.operation!==form.operation||correction.original.variables!==form.variables?<p className="workspace-inspector-note">Original: {operationLabels[correction.original.operation]} · {correction.original.variables||'No variables'}; edited: {operationLabels[form.operation]} · {form.variables||'No variables'}</p>:null}
           </>:null}
-          <label>Private formula<textarea ref={textarea} value={form.text} onChange={e=>patch({text:e.target.value})} maxLength={2000} rows={3} placeholder="e.g. x^2 - 5*x + 6 = 0" spellCheck={false} autoComplete="off" autoCorrect="off" autoCapitalize="off"/></label>
+          <label>Private formula<textarea ref={textarea} value={form.text} onChange={e=>patch({text:e.target.value})} aria-invalid={Boolean(ambiguousMathSpan(form.text))} maxLength={2000} rows={3} placeholder="e.g. x^2 - 5*x + 6 = 0" spellCheck={false} autoComplete="off" autoCorrect="off" autoCapitalize="off"/></label>
+          {notationIssues.filter(v=>v.label==='Private formula').map(({label,raw,span})=><p className="workspace-inspector-note" role="alert" key={label}>{notationMessage} Review <mark>{raw.slice(span.start,span.end)}</mark> in the original formula.</p>)}
           <p className="workspace-inspector-note">Use explicit equations and real-domain notation. {capabilities.word_problem?'For prose use Interpret word problem in the tools above; review the proposed reading before checking.':'Natural-language interpretation is not available until a provider is configured; write or correct the formula yourself.'}</p>
           <label>Operation<select aria-label="Operation" value={form.operation} onChange={e=>patch({operation:e.target.value as WorkspaceOperation})}>
             {availableOperations(capabilities).map(o=><option key={o} value={o}>{operationLabels[o]}</option>)}
           </select></label>
           <label>Variables<input value={form.variables} onChange={e=>patch({variables:e.target.value})} placeholder="x or x,y" maxLength={60} spellCheck={false}/></label>
           <DomainInputs form={form} patch={patch} complexCorrection={Boolean(correction)}/>
-          {form.operation==='evaluate'?<label>Evaluation point (if one variable)<input value={form.point} maxLength={512} onChange={e=>patch({point:e.target.value})}/></label>:null}
+          {form.operation==='evaluate'?<label>Evaluation point (if one variable)<input value={form.point} aria-invalid={Boolean(ambiguousMathSpan(form.point))} maxLength={512} onChange={e=>patch({point:e.target.value})}/></label>:null}
+          {notationIssues.filter(v=>v.label!=='Private formula').map(({label,raw,span})=><p className="workspace-inspector-note" role="alert" key={label}>{label}: {notationMessage} Review <mark>{raw.slice(span.start,span.end)}</mark>.</p>)}
           <label>Angle units (if applicable)<select aria-label="Angle units" value={form.angles} onChange={e=>patch({angles:e.target.value as WorkspaceForm['angles']})}><option value="">Not specified</option><option value="radians">Radians</option><option value="degrees">Degrees (requires conversion)</option></select></label>
           {form.operation==='create_graph'?<p className="workspace-inspector-note">Give the orientation explicitly: y=f(x), x=f(y) or z=f(x,y), with matching variables.</p>:null}
           {form.operation==='solve_and_graph'?<label>Graph representation<select aria-label="Graph representation" value={choice} onChange={e=>{retire(true);setChoice(e.target.value as 'residual'|'two_curves')}}><option value="residual">Residual: left − right</option><option value="two_curves">Both sides as separate curves</option></select></label>:null}
           {correction?<label>Teacher comment (optional)<textarea className="assist-teacher-comment" value={teacherComment} disabled={busy} onChange={e=>setTeacherComment(e.target.value)} maxLength={160} rows={2}/></label>:null}
-          {!ready?<button className="workspace-inspector-action is-primary" disabled={busy} onClick={()=>void prepare()}>{correction?'Review corrected reading':prepared?'Retry interpretation':'Review interpretation'}</button>:null}
+          {!ready?<button className="workspace-inspector-action is-primary" disabled={busy||notationIssues.length>0} onClick={()=>void prepare()}>{correction?'Review corrected reading':prepared?'Retry interpretation':'Review interpretation'}</button>:null}
           {correction?<button className="workspace-inspector-action" disabled={busy} onClick={()=>{retire();setForm(initialForm(capabilities));focusFormula()}}>Discard correction and start again</button>:null}
         </section>:null}
         {expired?<p className="assist-note" role="status">Private draft expired. Review the input again to continue.</p>:null}

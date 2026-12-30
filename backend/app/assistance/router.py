@@ -34,7 +34,7 @@ from app.assistance.same_host_visual import SameHostRuntime
 from app.assistance.exact import GRAMMAR_VERSION
 from app.assistance.symbolic import ENGINE_VERSION
 from app.assistance.checker import CHECKER_VERSION, FRAC, SYMPY
-from app.assistance.plot import PLOT_VERSION, backend_spec
+from app.assistance.plot import PLOT_VERSION, backend_spec,verify_native,PlotError
 from app.assistance.recheck import RECHECK_VERSION
 from app.graphs.validate import validate_graph_spec
 from app.graph3d.validate import validate_scene_spec
@@ -217,6 +217,10 @@ def _plot_result(payload,result,started,expected_claims):
                 spec=backend_spec(outcome.plot.model_dump(mode="json",exclude_none=True))
                 errors=validate_graph_spec(spec) if outcome.plot.kind=="2d" else validate_scene_spec(spec)
                 if errors:outcome=NoSuitableGraph(status="no_suitable_graph",reading=reading,reason="native_validation")
+                else:
+                    try:verify_native(outcome.plot.model_dump(mode="json",exclude_none=True),spec)
+                    except PlotError as error:
+                        outcome=NoSuitableGraph(status="no_suitable_graph",reading=reading,reason="precision_loss" if error.args[0]=="precision_loss" else "native_validation")
             elif proposal["status"]=="no_suitable_graph":
                 outcome=NoSuitableGraph(status="no_suitable_graph",reading=reading,reason=proposal["reason"])
             else:raise ValueError("Invalid plot outcome.")
@@ -258,6 +262,7 @@ def _exact_result(payload,result,started):
     elif status in ("unsupported","clarification_needed","unresolved","conflicting_checks"):
         reason=result.get("reason")
         missing={"DOMAIN_REQUIRED":"Specify a supported real domain.","VARIABLES_REQUIRED":"Specify the variables explicitly.",
+                 "AMBIGUOUS_NOTATION":"Write the full exponent as x^23. Use * for multiplication.",
                  "EQUALITY_REQUIRED":"Enter both sides of the equation.","EXPLICIT_ORIENTATION_REQUIRED":"Specify the graph orientation.",
                  "ASSUMPTIONS_REQUIRED":"Use explicit supported real-domain notation instead of free-form assumptions.",
                  "EVALUATION_POINT_REQUIRED":"Specify the exact evaluation point for the declared variable.",

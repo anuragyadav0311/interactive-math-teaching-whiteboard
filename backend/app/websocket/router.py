@@ -55,6 +55,7 @@ from app.graphs.validate import (
     graph_model,
     canonical_graph,
     graph_event_max_bytes,
+    legacy_notation_fields,
 )
 from app.permissions.service import (
     can_member_highlight,
@@ -2617,6 +2618,15 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                         )
                         continue
 
+                # An exact authoritative restore retains the old authored
+                # graph; the client cannot create new ambiguous notation.
+                if receipt is None:
+                    notation_errors=list(legacy_notation_fields(raw_graph).values())
+                    if notation_errors:
+                        await _send_graph_errors(websocket,room_code,code="INVALID_GRAPH",
+                            message="Use explicit mathematical notation.",errors=notation_errors)
+                        continue
+
                 if (
                     len(room_manager.get_graphs(canonical_room_id))
                     >= limits.GRAPH_MAX_PER_LESSON
@@ -3025,6 +3035,15 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                     continue
                 spec = graph_model(raw_graph)
 
+                old_notation=legacy_notation_fields(stored)
+                prior_notation=room_manager.prior_legacy_graph_fields(canonical_room_id,identifier)
+                notation_errors=[error for digest,error in legacy_notation_fields(raw_graph).items()
+                                 if digest not in old_notation and digest not in prior_notation]
+                if notation_errors:
+                    await _send_graph_errors(websocket,room_code,code="INVALID_GRAPH",
+                        message="Use explicit mathematical notation.",errors=notation_errors)
+                    continue
+
                 # A retry of the exact same content is a no-op: no broadcast and
                 # no revision bump, so a duplicated frame cannot fork the state.
                 if spec_matches(spec, stored):
@@ -3078,6 +3097,7 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                 graph_revision = room_manager.put_graph(
                     canonical_room_id, canonical, created=False
                 )
+                room_manager.remember_legacy_graph_fields(canonical_room_id,identifier,old_notation)
                 removed_annotations = []
                 if canonical.get("kind") == "scene-3d":
                     surfaces = {obj["id"] for obj in canonical["definition"]["objects"] if obj["kind"] == "surface"}

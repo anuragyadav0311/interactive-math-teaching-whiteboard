@@ -13,6 +13,7 @@ import math
 
 from app.graphs.grammar import CONSTANTS, FUNCTIONS, LOOKALIKES, ExpressionError, check_identifier_shape
 from app.graphs.parser import _Parser, _tokenize, _Token
+from app.graphs.grammar import ambiguous_math_span
 
 MAX_CHARS = 2000
 MAX_NODES = 128
@@ -24,7 +25,7 @@ MAX_RATIONAL_BITS = 1024
 MAX_EXPANSION = 128
 MAX_GRAPH_CHARS = 512
 MAX_GRAPH_LITERAL = 10**12
-GRAMMAR_VERSION = "inkplot-exact-s3-v1"
+GRAMMAR_VERSION = "inkplot-exact-s3-v2"
 _OPERATIONS = frozenset({"solve", "solve_and_graph", "create_graph", "evaluate", "simplify", "differentiate", "critical_points"})
 _PLOTS = frozenset({"create_graph", "solve_and_graph"})
 _NUMBER = re.compile(r"(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:[eE]([+-]?[0-9]+))?\Z")
@@ -87,6 +88,8 @@ def literal(lexeme: str) -> Fraction:
 
 
 def _normalize(source: str, offset: int) -> tuple[str, list[int]]:
+    if ambiguous_math_span(source):
+        fail("AMBIGUOUS_NOTATION")
     chars, mapping = [], []
     for i, ch in enumerate(source, offset):
         part = LOOKALIKES.get(ch, ch)

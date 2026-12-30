@@ -137,6 +137,10 @@ def prepare_mathpix_crop(lease,authority,tab,request,revision,encoded,*,now=None
 # indices and powers; unsupported structures are refused, never flattened.
 def normalize_ocr_latex(raw):
     if type(raw) is not str or not 0<len(raw)<=1000 or any(c in raw for c in ('\n','\r','\x00')):raise HandwritingRejected()
+    from app.assistance.semantic_protocol import ambiguous_math_span
+    # Complete integer superscript runs have always been grouped as one
+    # exponent here; do not guess across adjacent baseline digits or carets.
+    if ambiguous_math_span(raw,allow_integer_run=True):raise HandwritingRejected()
     raw=raw.strip().replace('−','-').replace('×','*').replace('÷','/').replace('≤','<=').replace('≥','>=')
     raw=re.sub(r'([⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+)',lambda m:'^{'+m.group(1).translate(str.maketrans('⁻⁰¹²³⁴⁵⁶⁷⁸⁹','-0123456789'))+'}',raw)
     i=0;nodes=0

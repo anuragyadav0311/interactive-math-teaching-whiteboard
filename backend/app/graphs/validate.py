@@ -10,6 +10,7 @@ once instead of fixing one per round trip.
 from __future__ import annotations
 
 import json
+import hashlib
 import math
 from datetime import datetime, timezone
 from typing import Any, Iterable, Mapping
@@ -17,7 +18,7 @@ from typing import Any, Iterable, Mapping
 from pydantic import ValidationError
 
 from app.core import limits
-from app.graphs.grammar import GraphError, RESERVED_NAMES
+from app.graphs.grammar import GraphError, RESERVED_NAMES, authoring_notation_error
 from app.graphs.parser import ExpressionError, parse_expression
 from app.graph3d.schemas import SCENE3D_SCHEMA_VERSION, SCENE_3D_KIND, Scene3DSpec
 from app.graph3d.schemas import dump_spec as dump_scene_spec
@@ -651,6 +652,38 @@ def graph_kind_of(raw: Any) -> str | None:
     """The declared kind of an untrusted payload, or None."""
     _, _, kind = spec_envelope(raw)
     return kind
+
+
+def legacy_notation_fields(raw: Any, prefix="graph") -> dict[str, GraphError]:
+    """New-entry checks, not the read/persistence validator.
+
+    Return only exact field identity digests (never expression logs). Existing
+    version-1 native graphs are allowed to keep or undo their original meaning.
+    Call after the normal structural/math validation.
+    """
+    identifier,version,kind=spec_envelope(raw)
+    is_3d=kind==SCENE_3D_KIND and version==SCENE3D_SCHEMA_VERSION
+    if not identifier or not (is_3d or kind in SUPPORTED_GRAPH_KINDS and version==GRAPH_SCHEMA_VERSION):return {}
+    definition=raw.get("definition")
+    if not isinstance(definition,Mapping):return {}
+    items=definition.get("objects" if is_3d else "curves")
+    if not isinstance(items,list):return {}
+    result={}
+    for i,item in enumerate(items):
+        if not isinstance(item,Mapping) or not isinstance(item.get("id"),str):continue
+        scope=item.get("kind") if is_3d else item.get("independentVariable") or "x"
+        if not isinstance(scope,str):continue
+        fields=("x","y","z") if is_3d and scope in ("curve","point") else ("expression",)
+        for field in fields:
+            value=item.get(field)
+            if not isinstance(value,str):continue
+            error=authoring_notation_error(value)
+            if error is None:continue
+            identity=json.dumps([kind,identifier,item["id"],scope,field,value],ensure_ascii=True,separators=(",",":"))
+            digest=hashlib.sha256(identity.encode()).hexdigest()
+            path=f"{prefix}.definition.{'objects' if is_3d else 'curves'}.{i}.{field}"
+            result[digest]=GraphError(error.code,error.message,error.position,error.length,path)
+    return result
 
 
 def validate_any_graph(

@@ -30,6 +30,7 @@ from app.graphs.validate import (
     canonical_spec,
     utc_now_iso,
     validate_graph_collection,
+    legacy_notation_fields,
 )
 from app.rooms import lifecycle as room_lifecycle
 from app.lessons import files as lesson_files
@@ -430,6 +431,17 @@ def _stage_lesson(
     lesson = load_lesson(db, room.id)
     stored_graphs = _json_list(lesson.graphs_json) if lesson is not None else []
     validate_payload(payload, stored_graphs=stored_graphs, prior_notes=lesson.notes if lesson else "")
+    # The ordinary v1 reader may retain a formerly accepted expression in an
+    # archived/cold lesson or the canonical live room. But a fresh save cannot
+    # introduce an ambiguous expression by skipping the native editor.
+    previous_notation=set()
+    for graph in [*stored_graphs,*room_manager.get_graphs(room.id)]:
+        previous_notation.update(legacy_notation_fields(graph))
+    notation_errors=[]
+    for i,graph in enumerate(payload.graphs):
+        notation_errors.extend(error for digest,error in legacy_notation_fields(graph,prefix=f"graphs.{i}").items()
+                               if digest not in previous_notation)
+    if notation_errors:raise _graph_validation_error(notation_errors)
 
     # Use the same per-room write-lock order as prepare/confirm/Clear. Validate
     # potentially expensive payloads first; no network or socket under this lock.

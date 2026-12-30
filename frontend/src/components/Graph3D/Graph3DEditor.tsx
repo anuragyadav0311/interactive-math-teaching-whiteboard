@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import {sceneAuthoringIssues,legacyNotationWarning} from '../../graph/authoring.ts'
 import { ColourPicker } from '../ui/ColourPicker.tsx'
 import { IconMenu } from '../ui/IconMenu.tsx'
 import { HelpTip } from '../ui/HelpTip.tsx'
@@ -205,7 +206,8 @@ function Graph3DEditorForm({
     </div>
   ) : null
 
-  const errors = useMemo(() => validateScene(draft), [draft])
+  const notationIssues=useMemo(()=>sceneAuthoringIssues(draft,initialSpec),[draft,initialSpec])
+  const errors = useMemo(() => [...notationIssues.filter(issue=>!issue.legacy).map(issue=>issue.error as ReturnType<typeof validateScene>[number]),...validateScene(draft)], [draft,notationIssues])
 
   /** Errors whose path is exactly this field, or nested under it. */
   const errorsAt = (path: string) =>
@@ -264,7 +266,7 @@ function Graph3DEditorForm({
   // is never read as the current expression.
   const previewDefinition = useDebouncedValue(draft.definition, 220)
   const previewPending = previewDefinition !== draft.definition
-  const previewErrors = useMemo(() => validateScene({ ...draft, definition: previewDefinition }), [draft, previewDefinition])
+  const previewErrors = useMemo(() => [...sceneAuthoringIssues({...draft,definition:previewDefinition},initialSpec).filter(issue=>!issue.legacy),...validateScene({ ...draft, definition: previewDefinition })], [draft, previewDefinition,initialSpec])
   const previewValid = previewErrors.length === 0
 
   // Keep the last buildable definition on screen while an expression is half
@@ -396,6 +398,7 @@ function Graph3DEditorForm({
       </div>
 
       {typeChangeConfirm}
+      {notationIssues.some(issue=>issue.legacy)?<p className="graph-type-note" role="status">{legacyNotationWarning}</p>:null}
       <div className="editor-layout">
         <div className="editor-main">
           <fieldset className="graph-fieldset">

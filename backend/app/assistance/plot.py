@@ -15,13 +15,13 @@ import math
 from uuid import uuid4
 
 from app.assistance.exact import (
-    Problem, ExactInputError, _analyse, _parse_side, plot_bound_pair, plot_bound_bracket,
+    Problem, ExactInputError, MAX_POWER, _analyse, _parse_side, plot_bound_pair, plot_bound_bracket,
 )
 from app.assistance.rational import Oracle, Surd, FamilyError, ZERO, ONE, real_roots, bounded
 from app.assistance.checker import check
 from app.core import limits as L
 
-PLOT_VERSION="inkplot-private-plot-s4-v2"
+PLOT_VERSION="inkplot-private-plot-s4-v3"
 COLORS=("#2563eb","#dc2626","#16a34a","#7c3aed","#ea580c","#0f766e")
 MAX_MARKERS=24
 MAX_SEGMENTS=min(6,L.GRAPH_MAX_CURVES)
@@ -173,6 +173,143 @@ def value_at(node,bindings):
         v=evaluate(node,bindings)
         return v if math.isfinite(v) else None
     except (ValueError,OverflowError,ZeroDivisionError):return None
+
+
+def reference_value_at(node,bindings):
+    """Bounded original-tree witness, distinct from the native binary64
+    evaluator. Carry rational subexpressions exactly (including bivariate
+    coordinates); only nonrational operations use a wide decimal context.
+    This is a spot reference, NOT a global function/domain proof.
+    """
+    from decimal import Decimal,localcontext
+    def decimal(value):
+        return Decimal(value.numerator)/Decimal(value.denominator) if isinstance(value,F) else value
+    def visit(n):
+        k=n[0]
+        if k=="num":return bounded(n[1])
+        if k=="var":return bounded(F(str(bindings[n[1]])))
+        if k=="const":
+            return Decimal("3.141592653589793238462643383279502884197169399375105820974944592307816406286") if n[1]=="pi" else Decimal("2.718281828459045235360287471352662497757247093699959574966967627724076630353")
+        if k=="neg":return -visit(n[1])
+        if k=="bin":
+            op=n[1];a,b=visit(n[2]),visit(n[3])
+            if isinstance(a,F) and isinstance(b,F):
+                if op=="+":return bounded(a+b)
+                if op=="-":return bounded(a-b)
+                if op=="*":return bounded(a*b)
+                if op=="/":return bounded(a/b)
+                if op=="^" and b.denominator==1:
+                    if abs(b)>MAX_POWER or a==0 and b<=0:raise ValueError("undefined or bounded exponent")
+                    return bounded(a**int(b))
+            a,b=decimal(a),decimal(b)
+            if op=="+":return a+b
+            if op=="-":return a-b
+            if op=="*":return a*b
+            if op=="/":return a/b
+            if op=="^":
+                if abs(b)>MAX_POWER or a==0 and b<=0:raise ValueError("undefined or bounded exponent")
+                return a**b
+        if k=="call":
+            fn=n[1];value=visit(n[2])
+            if fn=="abs":return abs(value)
+            if fn in ("floor","ceil"):
+                if abs(decimal(value))>Decimal("1e308"):raise ValueError("precision")
+                return bounded(F((math.floor if fn=="floor" else math.ceil)(value)))
+            a=decimal(value)
+            if fn=="sqrt":return a.sqrt()
+            if fn=="ln":return a.ln()
+            if fn=="log":return a.log10()
+            if fn=="exp":
+                if abs(a)>1000:raise ValueError("precision")
+                return a.exp()
+            # Limit argument reduction to a bounded range; a binary64
+            # transcendental spot does not certify a huge phase.
+            if abs(a)>2**40:raise ValueError("precision")
+            functions={"sin":math.sin,"cos":math.cos,"tan":math.tan,"asin":math.asin,"acos":math.acos,"atan":math.atan}
+            return Decimal.from_float(functions[fn](float(a)))
+        raise ValueError("unsupported reference")
+    try:
+        with localcontext() as ctx:
+            ctx.prec=360
+            precise=visit(node)
+            result=float(precise)
+            if result==0 and precise!=0:return None  # no false zero from underflow
+        return result if math.isfinite(result) else None
+    except (FamilyError,ArithmeticError,ValueError,KeyError,OverflowError):return None
+
+
+def precision_close(actual,expected):
+    return actual is not None and expected is not None and math.isfinite(actual) and math.isfinite(expected) and math.isclose(actual,expected,rel_tol=1e-9,abs_tol=1e-9)
+
+
+def witness_values(tree,bindings):
+    values=[]
+    for point in bindings:
+        expected=reference_value_at(tree,point)
+        if expected is None:refuse("precision_loss")
+        values.append((point,expected))
+    return values
+
+
+def witnesses_match(tree,witnesses):
+    # Use the reference range's scale, not an unconditional absolute epsilon
+    # that would certify a false flat line for a small but nonzero function.
+    # The final marker/wire checks still have their separate absolute bound.
+    scale=max((abs(answer) for _,answer in witnesses),default=0.)
+    absolute=max(16*math.ulp(scale),scale*1e-12)
+    samples=[(value_at(tree,at),answer) for at,answer in witnesses]
+    if all(actual==0 for actual,_ in samples) and any(answer!=0 for _,answer in samples):return False
+    return all(actual is not None and math.isclose(actual,answer,rel_tol=1e-9,abs_tol=absolute) for actual,answer in samples)
+
+
+def polynomial_literal(value):
+    # Native grammar has an explicit per-literal cap. Do not widen it or
+    # encode a giant number as an unevidenced approximate float.
+    if max(abs(value.numerator),value.denominator)>L.GRAPH_MAX_NUMERIC_LITERAL:
+        refuse("precision_loss")
+    return str(value.numerator) if value.denominator==1 else f"({value.numerator}/{value.denominator})"
+
+
+def polynomial_text(coefficients,variable):
+    terms=[]
+    for power,c in reversed(list(enumerate(coefficients))):
+        if not c:continue
+        magnitude=abs(c)
+        sign="-" if c<0 else "+" if terms else ""
+        if power==0:terms.append(sign+polynomial_literal(magnitude));continue
+        factor=variable if power==1 else f"{variable}^{power}"
+        terms.append(sign+(factor if magnitude==1 else f"{polynomial_literal(magnitude)}*{factor}"))
+    return "".join(terms) or "0"
+
+
+def stable_scalar(expr,tree,variable,witnesses):
+    if witnesses_match(tree,witnesses):return expr
+    # An exact total polynomial may be algebraically rewritten. A rational
+    # function with original holes/poles, or an unsupported family, cannot
+    # be silently simplified into a graph with a different domain.
+    try:
+        oracle=Oracle();form=oracle.form(tree,variable)
+        if form.d!=ONE or form.guards:refuse("precision_loss")
+        stable=exact_text(polynomial_text(form.n,variable))
+        candidate=_parse_side(stable,0,(variable,),L.GRAPH_MAX_NUMERIC_LITERAL).tree
+        _analyse(candidate,[])
+        if oracle.form(candidate,variable)!=form or not witnesses_match(candidate,witnesses):refuse("precision_loss")
+        return stable
+    except (FamilyError,ExactInputError):refuse("precision_loss")
+
+
+def scalar_witnesses(tree,variable,cells,boundaries,important):
+    # Include every nonempty cell, safe interior points, and only permitted
+    # actual endpoints (including internal closed cells). Inward-rounded open hole/pole endpoints are not
+    # the actual domain boundary and are not evidence of a finite continuation.
+    positions=[]
+    exact_boundaries={b.value for b in boundaries}
+    for cell in cells:
+        a,b=cell["min"],cell["max"]
+        positions.extend(a+(b-a)*j/32 for j in range(1,32))
+        positions.extend(v for v in (a,b) if v in exact_boundaries)
+    positions.extend(v for v in important if contains(cells,v))
+    return witness_values(tree,[{variable:v} for v in dict.fromkeys(positions)])
 
 
 def exact_text(node):
@@ -574,7 +711,7 @@ def scalar_graph(problem,choice,checked):
         labels=[f"Original f({var})",f"Derivative f′({var})"]
     else:
         expressions=[source(problem.sides[0])]
-    curves=[];marks=[];points=[];dependent=[];exclusions=[];sets=[]
+    curves=[];marks=[];points=[];dependent=[];exclusions=[];sets=[];stabilized=False
     for i,expr in enumerate(expressions):
         expr=exact_text(expr)
         side=_parse_side(expr,0,(var,),L.GRAPH_MAX_NUMERIC_LITERAL)
@@ -599,24 +736,34 @@ def scalar_graph(problem,choice,checked):
                 # restrictions without claiming an uncertified finite hole.
                 if error.reason not in ("unsupported_family","unsupported_set"):raise
         sets.append((side.tree,cells,boundaries))
+        witnesses=scalar_witnesses(side.tree,var,cells,boundaries,important)
+        native_expr=stable_scalar(expr,side.tree,var,witnesses)
+        if native_expr!=expr:stabilized=True
+        rendered_tree=side.tree if native_expr==expr else _parse_side(native_expr,0,(var,),L.GRAPH_MAX_NUMERIC_LITERAL).tree
+        # Keep the existing native wire coordinates when they have passed
+        # independent exact-reference comparison. This preserves the normal
+        # sampling/fit contract down to harmless binary64 rounding, rather
+        # than changing every previously verified native fixture.
+        display_samples={at[var]:value_at(rendered_tree,at) for at,_ in witnesses}
+        expressions[i]=native_expr
         for c in cells:
-            curves.append({"expression":expr,"label":curve_label(labels[i],var,c,boundaries,(lo,hi),len(cells)>1),
+            curves.append({"expression":native_expr,"label":curve_label(labels[i],var,c,boundaries,(lo,hi),len(cells)>1),
                            "series":i,"restriction":c})
             # Interior probes are numerical display witnesses, not proof of
             # domain or extrema. Avoid using samples adjacent to poles for fit.
             for j in range(1,32):
                 u=c["min"]+(c["max"]-c["min"])*j/32
-                v=value_at(side.tree,{var:u})
+                v=display_samples.get(u)
                 if v is not None:dependent.append(v)
             for edge in (c["min"],c["max"]):
                 # Closed original declared finite bounds matter to fit;
                 # don't add one-ulp positions next to poles/asymptotes.
                 if edge in (lo.value,hi.value):
-                    v=value_at(side.tree,{var:edge})
+                    v=display_samples.get(edge)
                     if v is not None:dependent.append(v)
             for j in (1,2,3):
                 u=c["min"]+(c["max"]-c["min"])*j/4
-                v=value_at(side.tree,{var:u})
+                v=display_samples.get(u)
                 if v is not None and abs(v)<=MAX_COORD:
                     points.append({"series":i,"x":u if var=="x" else v,"y":v if var=="x" else u})
         if not equation and i==0:
@@ -637,9 +784,9 @@ def scalar_graph(problem,choice,checked):
                 if not lo.value<=u<=hi.value:refuse("resource_limit")
                 algebraic=root["value"].startswith("RootOf(")
                 if choice=="two_curves" or algebraic:
-                    left=value_at(problem.sides[0].tree,{var:u});right=value_at(problem.sides[1].tree,{var:u})
+                    left=reference_value_at(problem.sides[0].tree,{var:u});right=reference_value_at(problem.sides[1].tree,{var:u})
                     if left is None or right is None or not math.isclose(left,right,rel_tol=0 if algebraic else 1e-8,abs_tol=1e-8):
-                        refuse("conflicting_checks")
+                        refuse("precision_loss")
                 if choice=="two_curves":v=left;meaning="intersection"
                 else:v=0.;meaning="root"
                 label=meaning+" (approx. position)" if algebraic else None
@@ -650,7 +797,7 @@ def scalar_graph(problem,choice,checked):
             "Residual (left − right); its zero markers are checked solutions.")
         if any(root["value"].startswith("RootOf(") for root in claim["roots"]):
             summary+=" Algebraic-root marks show approximate positions from exact isolating intervals."
-        exclusions.extend(claim["exclusions"])
+        exclusions.extend(v.replace(" != "," ≠ ") for v in claim["exclusions"])
     else:
         summary="Explicit function; confirmed axes and domain. Labelled marks are bounded display coordinates, not a complete root or extrema list."
         if problem.operation=="differentiate":summary="Original and checked derivative use the same variable; derivative retains the original domain."
@@ -667,11 +814,16 @@ def scalar_graph(problem,choice,checked):
                 u,v=real_number(c["x"]),real_number(c["y"])
                 marks.append(marker(u,v,c["classification"]) if var=="x" else marker(v,u,c["classification"]))
     marks=unique_markers(marks)
-    if equation and any(c["engine_version"].endswith("/square-free-Sturm-isolation") for c in checked["checks"][0]):
+    if equation and claim["set_kind"]=="finite":
         # A finite float graph may not distinguish extremely close exact
         # roots. Refuse an incomplete marker set rather than draw one zero
         # for two independently certified distinct roots.
-        if len(marks)!=len(claim["roots"]):refuse("resource_limit")
+        if len(marks)!=len(claim["roots"]) or len({m[var] for m in marks})!=len(claim["roots"]):refuse("precision_loss")
+    if stabilized:
+        if equation and claim["set_kind"]=="all_allowed_reals":summary="Coincident on the allowed domain; equivalent exact polynomial avoids precision loss. No finite intersection list."
+        elif equation:summary=("Two curves; checked intersections." if choice=="two_curves" else "Residual; checked zero markers.")+" Equivalent exact polynomial avoids precision loss; original reading unchanged."
+        elif problem.operation=="differentiate":summary="Original and checked derivative retain their domain. Equivalent exact polynomial avoids precision loss; original reading unchanged."
+        else:summary="Equivalent exact polynomial avoids precision loss; confirmed axes, domain and original reading unchanged."
     dependent.extend(m["y"] if var=="x" else m["x"] for m in marks)
     # All important declared endpoints and exact markers must fit; unknown
     # extrema are not certified by a sampled view. For unbounded poles the
@@ -720,8 +872,14 @@ def poly2(tree):
             if op in ("+","-"):return add(a,b,-1 if op=="-" else 1)
             if op=="*":return mul(a,b)
             if op=="/" and set(b)=={(0,0)} and b[(0,0)]:return {p:bounded(v/b[(0,0)]) for p,v in a.items()}
-            if op=="^" and set(b)=={(0,0)} and b[(0,0)] in (1,2):
-                return mul(a,a) if b[(0,0)]==2 else a
+            if op=="^" and set(b)<= {(0,0)}:
+                exponent=b.get((0,0),F(0))
+                if set(a)<= {(0,0)} and exponent.denominator==1 and abs(exponent)<=MAX_POWER:
+                    base=a.get((0,0),F(0))
+                    if not base and exponent<=0:raise FamilyError("undefined")
+                    value=bounded(base**int(exponent))
+                    return {(0,0):value} if value else {}
+                if exponent in (1,2):return mul(a,a) if exponent==2 else a
         raise FamilyError()
     return visit(tree)
 
@@ -752,6 +910,26 @@ def quadratic_extrema(p,xlo,xhi,ylo,yhi):
             meaning="minimum" if a>0 else "maximum"
             marks.append(marker(float(x),float(y),meaning,z=float(z),transfer="scene_point"))
     return low,high,marks
+
+
+def stable_surface(expr,tree,witnesses):
+    if witnesses_match(tree,witnesses):return expr
+    # The existing exact bivariate coefficient oracle accepts only bounded
+    # total degree <=2 polynomials (including constant divisions). It
+    # cannot erase a variable guard. Preserve the full established rectangle.
+    try:
+        coefficients=poly2(tree);terms=[]
+        for (i,j),c in sorted(coefficients.items(),key=lambda item:(sum(item[0]),item[0]),reverse=True):
+            factors=[v if p==1 else f"{v}^{p}" for v,p in (("x",i),("y",j)) if p]
+            factor="*".join(factors);magnitude=abs(c)
+            sign="-" if c<0 else "+" if terms else ""
+            terms.append(sign+(polynomial_literal(magnitude) if not factor else factor if magnitude==1 else polynomial_literal(magnitude)+"*"+factor))
+        stable=exact_text("".join(terms) or "0")
+        candidate=_parse_side(stable,0,("x","y"),L.GRAPH_MAX_NUMERIC_LITERAL).tree
+        _analyse(candidate,[])
+        if poly2(candidate)!=coefficients or not witnesses_match(candidate,witnesses):refuse("precision_loss")
+        return stable
+    except (FamilyError,ExactInputError):refuse("precision_loss")
 
 
 def surface_box(node,x,y):
@@ -839,16 +1017,24 @@ def surface_graph(problem):
     except FamilyError as e:
         if e.reason!="unsupported_family":raise
         values.extend(enclosure)
+    positions=[{"x":x1.value+(x2.value-x1.value)*i/8,"y":y1.value+(y2.value-y1.value)*j/8} for i in range(9) for j in range(9)]
+    positions.extend({"x":m["x"],"y":m["y"]} for m in marks)
+    witnesses=witness_values(tree,positions)
+    native_expr=stable_surface(expr,tree,witnesses)
+    rendered_tree=tree if native_expr==expr else _parse_side(native_expr,0,("x","y"),L.GRAPH_MAX_NUMERIC_LITERAL).tree
+    display_samples={(at["x"],at["y"]):value_at(rendered_tree,at) for at,_ in witnesses}
     for i in range(9):
         for j in range(9):
             x=x1.value+(x2.value-x1.value)*i/8;y=y1.value+(y2.value-y1.value)*j/8
-            z=value_at(tree,{"x":x,"y":y})
+            z=display_samples[(x,y)]
             if z is None:refuse("unsupported_domain")
             values.append(finite(z))
             if i in (0,4,8) and j in (0,4,8):points.append({"series":0,"x":x,"y":y,"z":z})
-    return {"kind":"3d","orientation":"z=f(x,y)","expression":expr,"x_domain":interval(x1.value,x2.value),"y_domain":interval(y1.value,y2.value),
+    summary="Explicit height surface; finite viewing box and independently established points in numerical display coordinates."
+    if native_expr!=expr:summary="Equivalent exact height polynomial avoids precision loss. Confirmed axes and rectangle; original reading unchanged."
+    return {"kind":"3d","orientation":"z=f(x,y)","expression":native_expr,"x_domain":interval(x1.value,x2.value),"y_domain":interval(y1.value,y2.value),
             "exclusions":[],"view_x":padded(x1.value,x2.value),"view_y":padded(y1.value,y2.value),"view_z":padded(min(values),max(values)),
-            "markers":marks,"points":points,"summary":"Explicit height surface; finite viewing box and independently established points in numerical display coordinates.",
+            "markers":marks,"points":points,"summary":summary,
             "confirmation_required":xp or yp,"transfer_notice":TRANSFER}
 
 
@@ -904,22 +1090,59 @@ def verify_native(plot,spec):
     from app.graph3d.evaluate import evaluate as ordinary_eval, Budget
     errs=validate_graph_spec(spec) if plot["kind"]=="2d" else validate_scene_spec(spec)
     if errs:refuse("native_validation")
-    # Cross-check independently computed spot values against the ordinary
-    # evaluator. Sampling only disproves; domain proof/mathematical claims
-    # originate from the exact rational/tree checks above, not samples.
+    axes=("x","y") if plot["kind"]=="2d" else ("x","y","z")
+    if any(not all(plot["view_"+a]["min"]<=p[a]<=plot["view_"+a]["max"] for a in axes)
+           for p in [*plot["points"],*plot["markers"]]):refuse("precision_loss")
+    # Check the actual native definition, not another evaluation of the
+    # proposal's source. Domain proof/checked claims originate in the
+    # original-tree analysis; these witnesses can disprove a render.
     if plot["kind"]=="2d":
         var="x" if plot["orientation"]=="y=f(x)" else "y"
+        other="y" if var=="x" else "x"
+        native=spec["definition"]["curves"]
+        if len(native)!=len(plot["curves"]):refuse("native_validation")
+        series=[]
+        for c,actual in zip(plot["curves"],native):
+            if (actual["expression"]!=c["expression"] or actual["restriction"]!=c["restriction"] or actual.get("independentVariable","x")!=var
+                or c["expression"]!=plot["expressions"][c["series"]]):refuse("native_validation")
+            ast=parse_expression(actual["expression"],(),variables=(var,)).ast
+            series.append((c["series"],c["restriction"],ast))
+        def available(u,index=None):
+            return [(i,ast) for i,restriction,ast in series if (index is None or i==index) and restriction["min"]<=u<=restriction["max"]]
+        for i,r,_ in series:
+            if not any(pt["series"]==i and r["min"]<pt[var]<r["max"] for pt in plot["points"]):refuse("precision_loss")
         for pt in plot["points"]:
-            expr=plot["expressions"][pt["series"]]
-            ast=parse_expression(expr,(),variables=(var,)).ast
-            result=ordinary_eval(ast,{var:pt[var]},Budget(512))
-            expected=pt["y" if var=="x" else "x"]
-            if not math.isfinite(result) or not math.isclose(result,expected,rel_tol=1e-9,abs_tol=1e-10):refuse("conflicting_checks")
+            available_curves=available(pt[var],pt["series"])
+            if not available_curves or any(not precision_close(ordinary_eval(ast,{var:pt[var]},budget=Budget(512)),pt[other]) for _,ast in available_curves):
+                refuse("precision_loss")
+        for m in plot["markers"]:
+            if not plot["domain"]["min"]<=m[var]<=plot["domain"]["max"]:refuse("precision_loss")
+            native_curves=available(m[var])
+            if m["meaning"]=="hole":
+                # A hole is an independently proved absent point, never an
+                # instruction to evaluate its undefined expression.
+                if len({i for i,_ in native_curves})==len(plot["expressions"]):refuse("precision_loss")
+                continue
+            matches={i for i,ast in native_curves if precision_close(ordinary_eval(ast,{var:m[var]},budget=Budget(512)),m[other])}
+            if m["meaning"]=="root" and m[other]!=0:refuse("precision_loss")
+            if m["meaning"]=="intersection":
+                if matches!={0,1}:refuse("precision_loss")
+            elif not matches:refuse("precision_loss")
     else:
-        ast=parse_expression(plot["expression"],(),variables=("x","y")).ast
-        for pt in plot["points"]:
-            result=ordinary_eval(ast,{"x":pt["x"],"y":pt["y"]},Budget(512))
-            if not math.isfinite(result) or not math.isclose(result,pt["z"],rel_tol=1e-9,abs_tol=1e-10):refuse("conflicting_checks")
+        objects=spec["definition"]["objects"]
+        if not objects or objects[0]["kind"]!="surface" or objects[0]["expression"]!=plot["expression"] or objects[0]["domain"]!={"x":plot["x_domain"],"y":plot["y_domain"]}:refuse("native_validation")
+        ast=parse_expression(objects[0]["expression"],(),variables=("x","y")).ast
+        for pt in [*plot["points"],*plot["markers"]]:
+            if not all(plot[a+"_domain"]["min"]<=pt[a]<=plot[a+"_domain"]["max"] for a in ("x","y")):refuse("precision_loss")
+            result=ordinary_eval(ast,{"x":pt["x"],"y":pt["y"]},budget=Budget(512))
+            if not precision_close(result,pt["z"]):refuse("precision_loss")
+        scene_marks=[m for m in plot["markers"] if m["transfer"]=="scene_point"]
+        if len(objects)!=1+len(scene_marks):refuse("native_validation")
+        for actual,m in zip(objects[1:],scene_marks):
+            if actual["kind"]!="point":refuse("native_validation")
+            for a in ("x","y","z"):
+                coordinate=ordinary_eval(parse_expression(actual[a],(),variables=()).ast,budget=Budget(512))
+                if not precision_close(coordinate,m[a]):refuse("precision_loss")
 
 
 def build_plot(problem:Problem,*,choice="residual",units=(),checked=None):

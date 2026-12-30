@@ -159,6 +159,10 @@ class RoomConnectionManager:
         self._graph_operations: dict[str, OrderedDict[str, tuple[str, int, str]]] = (
             defaultdict(OrderedDict)
         )
+        # Digests of legacy expression fields from prior accepted graph
+        # revisions, for exact undo of an explicit notation conversion.
+        # This volatile history uses the existing graph operation cap.
+        self._legacy_graph_fields: dict[str, OrderedDict[str, str]] = defaultdict(OrderedDict)
         # Applied board operations: room_id -> OrderedDict of operation_id ->
         # record (content digest, original revision, applied/conflict result).
         # Bounded oldest-first so a room's memory does not grow without limit.
@@ -946,6 +950,17 @@ class RoomConnectionManager:
         """What this room already did for one operation id, if anything."""
         return self._graph_operations.get(room_id, {}).get(operation_id)
 
+    def prior_legacy_graph_fields(self, room_id: str, graph_id: str) -> set[str]:
+        return {key for key,value in self._legacy_graph_fields.get(room_id, {}).items() if value==graph_id}
+
+    def remember_legacy_graph_fields(self, room_id: str, graph_id: str, digests) -> None:
+        if not digests:return
+        ledger=self._legacy_graph_fields[room_id]
+        for digest in digests:
+            ledger[digest]=graph_id
+            ledger.move_to_end(digest)
+        while len(ledger)>_MAX_GRAPH_OPERATIONS:ledger.popitem(last=False)
+
     def remember_graph_operation(
         self,
         room_id: str,
@@ -970,6 +985,8 @@ class RoomConnectionManager:
         retransmission from before a delete-and-restore would be answered as a
         duplicate of a write whose effects that graph no longer has.
         """
+        legacy=self._legacy_graph_fields.get(room_id, {})
+        for key in [key for key,value in legacy.items() if value==graph_id]:del legacy[key]
         ledger = self._graph_operations.get(room_id)
         if not ledger:
             return
@@ -1139,6 +1156,7 @@ class RoomConnectionManager:
         self._deleted_graph_by.pop(room_id, None)
         self._deleted_equation_by.pop(room_id, None)
         self._graph_operations.pop(room_id, None)
+        self._legacy_graph_fields.pop(room_id, None)
         self._object_operations.pop(room_id, None)
         self._graph_annotations[room_id] = []
         self._removed_graph_annotations.pop(room_id, None)
@@ -1181,6 +1199,7 @@ class RoomConnectionManager:
         self._deleted_graph_by.pop(room_id, None)
         self._deleted_equation_by.pop(room_id, None)
         self._graph_operations.pop(room_id, None)
+        self._legacy_graph_fields.pop(room_id, None)
         self._board_operations.pop(room_id, None)
         self._object_operations.pop(room_id, None)
         self._annotation_operations.pop(room_id, None)

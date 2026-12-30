@@ -1,6 +1,7 @@
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import { captureVisualSelection,visualStillCurrent,type BoardVisualSelection } from './visualSource.ts'
 import type { EquationObject } from '../types/board.ts'
+import { ambiguousMathSpan } from '../graph/notation.ts'
 
 export interface CapturedSource {
   id:string
@@ -19,13 +20,18 @@ export interface CapturedSelection {
 }
 const MAX_SOURCES=8
 const bounded=(text:string)=>text.trim().length>0&&Array.from(text).length<=2000
+/** An ambiguous selected equation is not translated. Its original text is
+ * available as a private, unresolved draft for an explicit teacher correction. */
+export function reviewedSourceDraft(source:CapturedSource):string{
+  return source.formula??(ambiguousMathSpan(source.original)?source.original:'')
+}
 
 /** A deliberately small presentation-to-grammar translator. No arbitrary
  * macros, rendered HTML, numeric conversion, inferred operator or units.
  * Every translated copy still requires teacher review and server grammar check.
  * Unhandled presentation syntax requests a manual correction. */
 export function translateEquation(latex:string):string|null {
-  if(!bounded(latex)||latex.length>2000)return null
+  if(!bounded(latex)||latex.length>2000||ambiguousMathSpan(latex))return null
   let index=0, nodes=0
   const fail=()=>{throw new Error('Unsupported notation')}
   const spaces=()=>{while(/\s/.test(latex[index]??''))index++}
@@ -68,7 +74,7 @@ export function translateEquation(latex:string):string|null {
         } else if(cmd==='sqrt'){if(/[a-z]$/.test(result))return fail();result+='sqrt('+group(depth)+')'}
         else if(cmd==='cdot'||cmd==='times')result+='*'
         else if(cmd==='div')result+='/'
-        else if(cmd==='pi'){if(/[a-z]$/.test(result))return fail();result+='pi'}
+        else if(cmd==='pi'){if(/[a-z]$/.test(result))return fail();spaces();if(/[a-z0-9_]/.test(latex[index]??''))return fail();result+='pi'}
         else if(['sin','cos','tan','ln','log','exp','asin','acos','atan'].includes(cmd??'')){
           if(/[a-z]$/.test(result))return fail()
           spaces()

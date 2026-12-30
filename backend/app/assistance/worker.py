@@ -250,7 +250,7 @@ def main():
                     try:independent_graph(problem,proposal)
                     except PlotError as error:
                         reason=error.args[0]
-                        proposal={"status":"no_suitable_graph","reason":reason if reason in ("unsupported_domain","unsupported_family","resource_limit") else "conflicting_checks"}
+                        proposal={"status":"no_suitable_graph","reason":reason if reason in ("unsupported_domain","unsupported_family","resource_limit","precision_loss") else "conflicting_checks"}
                     except (ExactInputError,ValueError,KeyError,OverflowError):
                         proposal={"status":"no_suitable_graph","reason":"conflicting_checks"}
                 result={"status":"plot_complete","prepared":{"original":problem.original,"operation":problem.operation,

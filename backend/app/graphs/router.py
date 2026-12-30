@@ -98,6 +98,10 @@ def validate_graph_expression(
         )
 
     try:
+        from app.graphs.grammar import authoring_notation_error
+        notation_error = authoring_notation_error(payload.expression)
+        if notation_error:
+            raise ExpressionError(notation_error)
         parsed = parse_expression(payload.expression, declared, variables=(payload.independentVariable,))
     except ExpressionError as error:
         return GraphExpressionValidateResponse(

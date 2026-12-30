@@ -16,6 +16,7 @@ const pinned:ReviewedExample[]=files.flatMap(f=>JSON.parse(readFileSync(new URL(
 describe('P08 exact local candidate matching, no automatic exclusion',()=>{
   it('superscript exponent runs match caret and double-star, preserve ordinary identifier, subscript and decimal',()=>{
     for(const s of ['x^13','x**13','x¹³'])expect(ids(s,[power])).toEqual(['power'])
+    for(const s of ['x¹3','x^2²','x².5','x²e3','x¹³^2','x₁2'])expect(exactFormula(s)).toBeNull()
     expect(ids('x13',[power])).toEqual([]);expect(ids('x^13\n\n'+'z'.repeat(16000),[power])).toEqual([]);expect(ids('x 13',[power])).toEqual([])
     expect(exactFormula('x₁+2.0')).toBe(exactFormula('x_1+2.0'));expect(exactFormula('x1+2')).not.toBe(exactFormula('x_1+2.0'))
     expect(exactFormula('x⁻²')).toBe(exactFormula('x^(-2)'));expect(exactFormula('xᵃ+1')).toBeNull()

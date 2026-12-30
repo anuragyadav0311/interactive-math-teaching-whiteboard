@@ -21,6 +21,7 @@
 
 import { ExpressionError, type GraphError } from './errors.ts'
 import { GRAPH_LIMITS } from './limits.ts'
+import { ambiguousMathSpan,notationMessage } from './notation.ts'
 
 /** The 2D independent variable. Kept as a name for the 2D call sites. */
 export const INDEPENDENT_VARIABLE = 'x'
@@ -118,6 +119,8 @@ export interface ParseOptions {
    * point is written: `(1.5, -2, 3)` cannot depend on anything.
    */
   variables?: readonly string[]
+  /** Explicitly request the new-entry guard. Old lesson graphs remain v1. */
+  authoring?: true
 }
 
 interface Token {
@@ -142,6 +145,11 @@ export function normaliseExpression(raw: string): string {
     if (text.includes(from)) text = text.split(from).join(to)
   }
   return text
+}
+
+export function authoringNotationError(raw:string):GraphError|null {
+  const span=ambiguousMathSpan(raw)
+  return span?{code:'AMBIGUOUS_NOTATION',message:notationMessage,position:span.start,length:span.end-span.start}:null
 }
 
 export function isLegalParameterName(name: string): boolean {
@@ -529,6 +537,10 @@ export function parseExpression(
   parameters: readonly string[] = [],
   options: ParseOptions = {},
 ): ParsedExpression {
+  if(options.authoring){
+    const issue=authoringNotationError(raw)
+    if(issue)throw new ExpressionError(issue)
+  }
   const text = normaliseExpression(raw).trim()
   if (!text) fail('EMPTY_EXPRESSION', 'Enter an expression.')
   if (text.length > GRAPH_LIMITS.maxExpressionChars) {

@@ -1,6 +1,7 @@
 /** Conservative local-only literal matching. No algebraic equivalence,
  * fuzzy exclusion, regrouping, case folding or arbitrary expression eval. */
 import type {BankTier} from './questionBankClient.ts'
+import {ambiguousMathSpan} from '../graph/notation.ts'
 export type ExampleProvenance={title:string;author:string;edition:string;locator:string}
 export type ReviewedExample={id:string;topic:string;tier:BankTier;expressions:string[];question:string[];source?:ExampleProvenance}
 export type ExampleCandidate={id:string;topic:string;tier:BankTier;question:string[];source?:ExampleProvenance;kind:'complete-context'|'simple-formula'|'ordered-system'}
@@ -10,6 +11,9 @@ const subDigits:Readonly<Record<string,string>>=Object.fromEntries(Array.from('�
 const supers=/[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁽⁾ⁿⁱ]+/gu,subs=/[₀₁₂₃₄₅₆₇₈₉₊₋₍₎ₐₑₕᵢⱼₖₗₘₙₒₚᵣₛₜᵤᵥₓ]+/gu
 const mapped=(s:string,table:Readonly<Record<string,string>>)=>Array.from(s,c=>table[c]).join('')
 export function foldExampleMath(value:string):string{
+  // A complete script run is meaningful, but never join baseline digits or
+  // a second caret to it (x¹3 is not x^13; x₁2 is not x_12).
+  if(ambiguousMathSpan(value,true)||/[₀₁₂₃₄₅₆₇₈₉₊₋₍₎ₐₑₕᵢⱼₖₗₘₙₒₚᵣₛₜᵤᵥₓ][0-9]/u.test(value))return ''
   const converted=value.replace(supers,s=>{const x=mapped(s,superDigits);return '^'+(/^[+-]/.test(x)?'('+x+')':x)})
     .replace(subs,s=>'_'+mapped(s,subDigits))
   // Never compatibility-fold an unrecognized superscript/subscript modifier

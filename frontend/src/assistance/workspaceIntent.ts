@@ -1,6 +1,7 @@
 import type { DraftSnapshot, InterpretRequest, ProposedReading } from './contracts.ts'
 import type { PrivateCapabilities } from './client.ts'
 import { canonicalData } from '../store/lessonIdentity.ts'
+import { ambiguousMathSpan,notationMessage } from '../graph/notation.ts'
 
 export type WorkspaceOperation=Exclude<InterpretRequest['operation'],'word_problem'>
 type DomainKind=ProposedReading['domain']['kind']|'complex'
@@ -13,6 +14,16 @@ export interface WorkspaceForm {
   secondLower:string;secondUpper:string;secondLowerClosed:boolean;secondUpperClosed:boolean
   bound:string;side:'lower'|'upper';closed:boolean
   point:string;angles:''|'radians'|'degrees'
+}
+/** Only the active mathematical fields count. Hidden values from an earlier
+ * operation/domain cannot block a new, otherwise complete draft. */
+export function workspaceNotationIssues(form:WorkspaceForm){
+  const inputs:[string,string][]=[['Private formula',form.text]]
+  if(form.domain==='interval'||form.domain==='rectangle')inputs.push(['Lower bound',form.lower],['Upper bound',form.upper])
+  if(form.domain==='rectangle')inputs.push(['Second lower bound',form.secondLower],['Second upper bound',form.secondUpper])
+  if(form.domain==='halfline')inputs.push(['Bound',form.bound])
+  if(form.operation==='evaluate')inputs.push(['Evaluation point',form.point])
+  return inputs.flatMap(([label,raw])=>{const span=ambiguousMathSpan(raw);return span?[{label,raw,span}]:[]})
 }
 export const operationLabels:Record<WorkspaceOperation,string>={
   solve:'Solve',create_graph:'Create graph',solve_and_graph:'Solve & graph',simplify:'Simplify',evaluate:'Evaluate',
@@ -40,8 +51,10 @@ export function buildIntent(form:WorkspaceForm,explicitComplexCorrection=false):
   const variables=form.variables.trim()?form.variables.split(',').map(v=>v.trim()):[]
   if(variables.length>3||new Set(variables).size!==variables.length||variables.some(v=>!/^[a-z][a-z0-9_]{0,15}$/.test(v)))throw new Error('Use up to three distinct variable names, separated by commas.')
   if(!form.text.trim()||Array.from(form.text).length>2000)throw new Error('Enter an expression or equation up to 2,000 characters.')
+  if(ambiguousMathSpan(form.text))throw new Error(notationMessage)
   const interval=(variable:string, lower:string,upper:string,lower_closed:boolean,upper_closed:boolean)=>{
     if(!variable||!lower.trim()||!upper.trim())throw new Error('Enter both interval bounds and the variable.')
+    if(ambiguousMathSpan(lower)||ambiguousMathSpan(upper))throw new Error('Interval bound: '+notationMessage)
     return {kind:'interval' as const,variable,lower,upper,lower_closed,upper_closed}
   }
   let domain:IntentFields['domain']
@@ -49,6 +62,7 @@ export function buildIntent(form:WorkspaceForm,explicitComplexCorrection=false):
     case 'interval':domain=interval(variables[0]??'',form.lower,form.upper,form.lowerClosed,form.upperClosed);break
     case 'halfline':
       if(!variables[0]||!form.bound.trim())throw new Error('Enter a variable and half-line bound.')
+      if(ambiguousMathSpan(form.bound))throw new Error('Half-line bound: '+notationMessage)
       domain={kind:'halfline',variable:variables[0],bound:form.bound,side:form.side,closed:form.closed};break
     case 'rectangle':domain={kind:'rectangle',first:interval(variables[0]??'',form.lower,form.upper,form.lowerClosed,form.upperClosed),
       second:interval(variables[1]??'',form.secondLower,form.secondUpper,form.secondLowerClosed,form.secondUpperClosed)};break
@@ -57,6 +71,7 @@ export function buildIntent(form:WorkspaceForm,explicitComplexCorrection=false):
       domain={kind:'unspecified'};break
     default:domain={kind:form.domain}
   }
+  if(form.operation==='evaluate'&&ambiguousMathSpan(form.point))throw new Error('Evaluation point: '+notationMessage)
   return {operation:form.operation,variables,domain,assumptions:[],
     units:form.angles&&variables.length===1?[{variable:variables[0],unit:form.angles}]:[],
     evaluation_point:form.operation==='evaluate'&&form.point.trim()&&variables.length===1?{variable:variables[0],value:form.point}:null}

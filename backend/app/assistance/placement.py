@@ -15,7 +15,7 @@ import time
 from uuid import uuid4
 
 from app.assistance.contracts import PlacementItem, PlacementReview, PlacementReceipt, MAX_RESULT_BYTES
-from app.assistance.plot import backend_spec
+from app.assistance.plot import backend_spec,verify_native,PlotError,PLOT_VERSION
 from app.assistance.native_order import NativeOrderError, append_native_indices
 from app.assistance.state import AssistanceError, conflict
 from app.core import limits
@@ -72,6 +72,11 @@ def _source_refs(request,elements,equations):
 
 def _graph(outcome,position,user_id,count):
     plot=outcome.plot.model_dump(mode='json',exclude_none=True)
+    # An old receipt (or a native proposal whose geometry disagrees with its
+    # witnesses) cannot authorize a new public graph or exportable object.
+    if not any(r.check_type=="plot_validation" and r.engine_version==PLOT_VERSION for r in outcome.receipts):refuse()
+    try:verify_native(plot,backend_spec(plot))
+    except PlotError:refuse()
     # Do not retain even otherwise legal native checked-answer constructions or
     # extrema point objects. Rebuild the ordinary curve/surface without any
     # private marker, root list, explanation, answer metadata or derived layer.
@@ -82,7 +87,10 @@ def _graph(outcome,position,user_id,count):
         raw['definition']['objects']=[o for o in raw['definition']['objects'] if o['kind']=='surface'];raw['definition']['constructions']=[]
     else:raw['definition']['constructions']=[]
     if validate_any_graph(raw):refuse()
-    return canonical_graph(graph_model(raw),meta=build_meta(created_by=user_id,created_at=utc_now_iso(),updated_by=None,updated_at=None,revision=1))
+    canonical=canonical_graph(graph_model(raw),meta=build_meta(created_by=user_id,created_at=utc_now_iso(),updated_by=None,updated_at=None,revision=1))
+    try:verify_native(plot,canonical)
+    except PlotError:refuse()
+    return canonical
 
 
 _INTEGER=re.compile(r'-?[0-9]+\Z')

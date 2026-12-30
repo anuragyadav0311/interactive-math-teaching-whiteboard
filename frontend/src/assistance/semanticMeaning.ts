@@ -2,6 +2,7 @@
  * an authority for signs, ordered operations, variables, bounds or units.
  * Wire v1 stays unchanged. Unrecognized prose must remain manual. */
 import type {SemanticProposal} from './semanticProblem.ts'
+import { ambiguousMathSpan,notationMessage } from '../graph/notation.ts'
 type Node=readonly unknown[]
 type Role='quantity'|'variable'|'relation'|'expression'|'domain'|'assumption'
 export type MeaningSpan={start:number;end:number;text:string;role:Role}
@@ -13,10 +14,11 @@ const numbersRE=/^(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)$/
 const functions=new Set(['sin','cos','tan','asin','acos','atan','sqrt','abs','ln','log','exp','floor','ceil'])
 const constants=new Set(['pi','e'])
 const lookalike:Record<string,string>={'−':'-','×':'*','÷':'/','²':'^2','³':'^3'}
-const norm=(s:string)=>Array.from(s,c=>lookalike[c]??c).join('')
+const norm=(s:string)=>{if(ambiguousMathSpan(s))throw new Error(notationMessage);return Array.from(s,c=>lookalike[c]??c).join('')}
 const fail=():never=>{throw new Error('Source meaning could not be verified. Review or enter the exact question manually.')}
 function lex(text:string):{token:string;start:number;end:number}[]{
   if(!text||text.length>512)fail()
+  if(ambiguousMathSpan(text))throw new Error(notationMessage)
   let normalized='';const positions:number[]=[]
   for(let i=0;i<text.length;i++){const part=lookalike[text[i]]??text[i];normalized+=part;for(let j=0;j<part.length;j++)positions.push(i)}
   const lexer=/[0-9]{1,18}(?:\.[0-9]{1,18})?|\.[0-9]{1,18}|[A-Za-z][A-Za-z0-9_]{0,15}|[()+\-*/^=]/y
@@ -56,6 +58,7 @@ function tree(text:string):{tree:Node;names:Set<string>;tokens:ReturnType<typeof
 export function isExplicitMath(text:string):boolean{
   try{
     const raw=text.trim();let p:ReturnType<typeof tree>
+    if(ambiguousMathSpan(raw))return true
     try{p=tree(raw)}catch{
       const parts:string[]=[];let previous=''
       for(const {token} of lex(raw)){
@@ -93,6 +96,7 @@ const match=(pattern:string,value:string):Indexed|null=>new RegExp(pattern,'id')
  * infers relations from an unordered list of magnitudes. */
 export function sourceMeaning(original:string):Meaning{
   if(!original.trim()||Array.from(original).length>2000||new TextEncoder().encode(original).length>8000)fail()
+  if(ambiguousMathSpan(original))throw new Error(notationMessage)
   const left=original.length-original.trimStart().length
   let body=original.trim();if(body.endsWith('.'))body=body.slice(0,-1).trimEnd()
   const right=left+body.length,spans:MeaningSpan[]=[]

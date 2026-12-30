@@ -17,6 +17,46 @@ import re
 from dataclasses import dataclass
 
 from app.core import limits
+# Authoring guard, intentionally separate from the historical native graph
+# renderer. Reject lossy folding before either ordered meaning or exact maths
+# can independently agree on the same mistranslated tree. Offsets refer to
+# the untouched source in Unicode code points.
+NOTATION_MESSAGE = "Write the full exponent as x^23. Use * for multiplication."
+_SCRIPT = re.compile(r"[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁽⁾ⁿⁱ]+")
+_COMPLETE_INTEGER_SCRIPT = re.compile(r"[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+\Z")
+
+def ambiguous_math_span(text, *, allow_integer_run=False):
+    for match in _SCRIPT.finditer(text):
+        a,b=match.span()
+        run=match.group()
+        before=text[:a].rstrip()
+        after=text[b:]
+        right=after.lstrip()
+        # A second caret/exponent, joined baseline numeral, decimal or
+        # scientific suffix is never inferred. A following identifier without
+        # a separator must be written as an explicit product.
+        nested=re.search(r"\^\s*[+\-−]?\s*[A-Za-z0-9_.]+\Z",before)
+        if before.endswith(")"):
+            depth=1;j=len(before)-2
+            while j>=0 and depth:
+                if before[j]==")":depth+=1
+                elif before[j]=="(":depth-=1
+                j-=1
+            if not depth:
+                prefix=before[:j+1].rstrip()
+                nested=nested or re.search(r"\^\s*(?:[A-Za-z]+)?\Z",prefix)
+        if (not before or before.endswith("^") or nested or
+                (not allow_integer_run and run not in ("²","³")) or
+                (allow_integer_run and not _COMPLETE_INTEGER_SCRIPT.fullmatch(run)) or
+                (right and re.match(r"(?:[0-9^]|\.[0-9])",right)) or
+                (after and re.match(r"[A-Za-z_(]",after))):
+            return a,b
+    for i,c in enumerate(text):
+        if c=="π" and ((i and re.match(r"[A-Za-z_π]",text[i-1])) or
+                        (i+1<len(text) and re.match(r"[A-Za-z0-9_π]",text[i+1]))):
+            return i,i+1
+    return None
+
 
 # The only variable in a 2D graph. A graph is y = f(x); x is not a parameter.
 INDEPENDENT_VARIABLE = "x"
@@ -148,6 +188,12 @@ def normalise_expression(raw: str) -> str:
         if source in text:
             text = text.replace(source, target)
     return text
+
+
+def authoring_notation_error(raw: str) -> GraphError | None:
+    """New-entry validation only. Stored native expressions remain v1 reads."""
+    span = ambiguous_math_span(raw)
+    return GraphError("AMBIGUOUS_NOTATION", NOTATION_MESSAGE, span[0], span[1]-span[0]) if span else None
 
 
 def check_identifier_shape(name: str) -> bool:

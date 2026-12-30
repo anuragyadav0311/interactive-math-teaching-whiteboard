@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { captureSources, sourceStillCurrent, translateEquation, sourceDigest } from './workspaceSource.ts'
+import { captureSources, sourceStillCurrent, translateEquation, sourceDigest,reviewedSourceDraft } from './workspaceSource.ts'
 import type { EquationObject } from '../types/board.ts'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 
@@ -14,10 +14,18 @@ describe('S6 explicit selected source conversion and lineage',()=>{
     expect(translateEquation('\\frac{x^2-1}{x-1}=0')).toBe('((x^2-1)/(x-1))=0')
     expect(translateEquation('\\sqrt{x-1}=x-3')).toBe('sqrt(x-1)=x-3')
     expect(translateEquation('x^{2}+0.10000000000000000001')).toBe('x^(2)+0.10000000000000000001')
+    expect(translateEquation('x^{23}')).toBe('x^(23)')
     expect(translateEquation('\\sin\\left(x\\right)')).toBe('sin(x)')
     for(const str of ['\\text{hello}','\\frac{1}{2}x_2','\\sqrt[3]{x}','x^12','\\log_{2}(x)','\\int x dx','\\sin x','\\left(x\\right]','\\frac{1}{0','x<3','x^{a=b}','1 2','xy','x2','x\\pi','\\pi x']){
       expect(translateEquation(str),str).toBeNull()
     }
+  })
+  it('retains unresolved Unicode powers in the selected raw draft without translating them',()=>{
+    const native=captureSources(api({a:true},[{...elements[0],originalText:'2²³'}]),[],null).items[0]
+    expect(reviewedSourceDraft(native)).toBe('2²³')
+    const mathlive=captureSources(api(),[equation('x²³')],'equation:equation-safe').items[0]
+    expect(mathlive).toMatchObject({original:'x²³',formula:null})
+    expect(reviewedSourceDraft(mathlive)).toBe('x²³')
   })
   it('captures native original text, stable id/version, selected set and revalidates deletion/edit/selection',()=>{
     const set=captureSources(api({a:true,b:true}),[],null)

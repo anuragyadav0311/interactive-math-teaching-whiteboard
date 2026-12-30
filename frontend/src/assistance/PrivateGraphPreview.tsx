@@ -40,7 +40,7 @@ function TimedPrivateGraphPreview({parsed,navigate,onRevealNativeScene}:{parsed:
     return null
   },[parsed,expired])
   if(expired)return <p role="status">Private preview expired.</p>
-  if(parsed.outcome.status==='no_suitable_graph')return <p role="status">No suitable graph. Your earlier checked answer is unchanged.</p>
+  if(parsed.outcome.status==='no_suitable_graph')return <p role="status">{parsed.outcome.reason==='precision_loss'?(parsed.outcome.reading.operation==='create_graph'?'The graph loses precision. No graph was shared.':'The graph loses precision. You can still share the checked answer.'):'No suitable graph. Your earlier checked answer is unchanged.'}</p>
   if(!result)return <p role="status">No private native graph preview is available.</p>
   return <section aria-label="Private graph preview" data-private-preview={result.kind}>
     <header>{navigate?<span className="assist-badge" data-status="plot_only">Validated graph proposal</span>:null}<strong>Private graph preview</strong><p>{result.summary}</p></header>

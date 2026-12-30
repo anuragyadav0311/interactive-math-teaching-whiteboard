@@ -755,7 +755,7 @@ class Failure(StrictModel):
 class NoSuitableGraph(StrictModel):
     status: Literal["no_suitable_graph"]
     reading: ProposedReading
-    reason: Literal["no_relation","unsupported_domain","unsupported_family","resource_limit","conflicting_checks","native_validation"]
+    reason: Literal["no_relation","unsupported_domain","unsupported_family","resource_limit","conflicting_checks","native_validation","precision_loss"]
 
 
 class Retired(StrictModel):
