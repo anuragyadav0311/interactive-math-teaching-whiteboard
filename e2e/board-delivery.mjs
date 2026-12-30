@@ -19,6 +19,102 @@ async function draftRows(page, owner, room) {
   }, [owner.user.id, room.room_code])
 }
 
+// Test-only metadata for a failing, disposable partial-drawing fixture. This
+// wrapper observes only this synthetic writer/room's already occurring storage
+// calls; never modify their outcome or read/retain unrelated records.
+function installPartialRecoveryDiagnostic({ ownerId, roomCode }) {
+  const prefix = 'inkplot:recovery:v1:' + encodeURIComponent(ownerId) + ':' + encodeURIComponent(roomCode)
+  const events = []
+  Object.defineProperty(window, '__inkplotPartialRecoveryDiagnostic', { value: events })
+  const matches = (storage, key) => storage === window.localStorage && typeof key === 'string' &&
+    (key === prefix || key.startsWith(prefix + ':'))
+  const shape = raw => {
+    try {
+      const row = JSON.parse(raw)
+      return { ownerMatches: row.ownerId === ownerId, roomMatches: row.roomCode === roomCode,
+        writer: !!row.writer, recordId: row.recordId, baseRevision: row.baseRevision,
+        elements: (row.scene?.elements ?? []).filter(e => e.type === 'freedraw').slice(0,32)
+          .map(e => ({ id: e.id, points: e.points?.length ?? null, version: e.version, isDeleted: !!e.isDeleted })) }
+    } catch { return null }
+  }
+  const record = (kind, raw) => {
+    if (events.length === 48) events.shift()
+    events.push({ kind, monotonicMs: performance.now(), shape: shape(raw) })
+  }
+  const actualSet = Storage.prototype.setItem
+  const actualRemove = Storage.prototype.removeItem
+  const actualGet = Storage.prototype.getItem
+  Storage.prototype.setItem = function(key, value) {
+    const result = actualSet.call(this, key, value)
+    try { if (matches(this, key)) record('set', value) } catch { /* diagnostics only */ }
+    return result
+  }
+  Storage.prototype.removeItem = function(key) {
+    let previous, matched = false
+    try { if ((matched = matches(this, key))) previous = actualGet.call(this, key) } catch { /* diagnostics only */ }
+    const result = actualRemove.call(this, key)
+    try { if (matched) record('remove', previous) } catch { /* diagnostics only */ }
+    return result
+  }
+}
+
+const syntheticIdDigest = value => typeof value === 'string' ? createHash('sha256').update(value).digest('hex') : null
+function partialInkMetadata(elements, pointsAreCounts = false) {
+  return (Array.isArray(elements) ? elements : []).filter(e => e &&
+    (pointsAreCounts || e.type === 'freedraw')).slice(0,32).map(e => ({
+    idDigest: syntheticIdDigest(e.id),
+    points: pointsAreCounts ? (Number.isSafeInteger(e.points) ? e.points : null) : Array.isArray(e.points) ? e.points.length : null,
+    version: Number.isSafeInteger(e.version) ? e.version : null, deleted: !!e.isDeleted
+  }))
+}
+function partialRowMetadata(row, owner, room, projected = false) {
+  if (!row) return null
+  return { ownerMatches: projected ? row.ownerMatches === true : row.ownerId === owner.user.id,
+    roomMatches: projected ? row.roomMatches === true : row.roomCode === room.room_code,
+    writer: !!row.writer, recordDigest: syntheticIdDigest(row.recordId),
+    baseRevision: Number.isSafeInteger(row.baseRevision) ? row.baseRevision : null,
+    elements: partialInkMetadata(projected ? row.elements : row.scene?.elements, projected) }
+}
+async function partialRecoveryFailureEvidence({writer,delivery,owner,room,stack,peerBoards}) {
+  // A diagnostic can never replace the original test failure or retain a raw
+  // scene, account ID, invitation, credential or other localStorage entry.
+  const bounded = async read => {
+    let timer
+    try {
+      return await Promise.race([read(),new Promise(resolve => {timer=setTimeout(()=>resolve(null),2500)})])
+    } catch { return null } finally { clearTimeout(timer) }
+  }
+  const rows = await bounded(async () => (await draftRows(writer,owner,room)).slice(0,16)
+    .map(row=>partialRowMetadata(row,owner,room)))
+  const browser = await bounded(() => writer.evaluate(() => ({
+    events: window.__inkplotPartialRecoveryDiagnostic ?? [],
+    status: document.body.innerText.split('\n').map(line => line.trim()).filter(line => ['Not saved yet','Unsaved changes','Saving…','Saved',
+      'Save conflict','Live','Reconnecting…','Compare your private draft','A newer saved copy exists'].includes(line))
+  })))
+  const durable = await bounded(async () => {
+    const response = await writer.request.get(stack.apiUrl + '/rooms/' + room.id + '/lesson', {
+      headers: { Authorization: 'Bearer ' + owner.access_token }, timeout: 2000
+    })
+    if (!response.ok()) return { status: response.status() }
+    const data = await response.json()
+    return { status: response.status(), revision: data.revision, elements: partialInkMetadata(data.elements) }
+  })
+  return { firstLost: delivery.firstLost ? { connection: delivery.firstLost.connection,
+      elements: partialInkMetadata(delivery.firstLost.payload.elements) } : null,
+    sent: delivery.sent.slice(0,32).map(frame=>({ connection: frame.connection, elements: partialInkMetadata(frame.payload.elements) })),
+    lastPeer: peerBoards.slice(-3).map(board=>partialInkMetadata(board)),
+    heldJoinReceipt: (() => {
+      const received = delivery.trace.findLast(event => event.kind === 'join-ready-received' && event.connection > 1)
+      return !!received && !delivery.trace.some(event => event.kind === 'join-ready-forwarded' &&
+        event.connection === received.connection && event.sequence > received.sequence)
+    })(),
+    realJoinTrace: delivery.trace.filter(e => /join-ready|snapshot|close/.test(e.kind)),
+    scopedDrafts: rows,
+    scopedStorageEvents: browser?.events?.slice(-48).map(e=>({kind:e.kind,monotonicMs:e.monotonicMs,
+      shape:partialRowMetadata(e.shape,owner,room,true)})) ?? null,
+    visibleStatus: browser?.status ?? null, authorizedDurable: durable }
+}
+
 function eventOf(raw) {
   try { return typeof raw === 'string' ? JSON.parse(raw) : null } catch { return null }
 }
@@ -207,6 +303,7 @@ async function verify({ stack, browser, owner, peer, mode, iteration = 1, thrott
   const room = await createRoom(stack, owner, peer, mode)
   const writer = await browser.newPage({ viewport })
   const observer = await browser.newPage({ viewport })
+  if (mode === 'reconnect-partial') await writer.addInitScript(installPartialRecoveryDiagnostic, { ownerId:owner.user.id, roomCode:room.room_code })
   const errors = []
   const peerBoards = []
   for (const page of [writer, observer]) page.on('pageerror', error => errors.push(error.message))
@@ -456,6 +553,11 @@ async function verify({ stack, browser, owner, peer, mode, iteration = 1, thrott
     if (process.env.INKPLOT_DRAWING_TRACE === '1') console.log('DRAWING_TRACE', JSON.stringify({mode,iteration,throttle,trace:delivery.trace}))
   } catch (error) {
     if (delivery) console.log('DRAWING_FAILURE_TRACE', JSON.stringify({mode,iteration,throttle,trace:delivery.trace}))
+    if (delivery && mode === 'reconnect-partial') {
+      try { console.log('DRAWING_PARTIAL_PRIVATE_FAILURE_EVIDENCE', JSON.stringify(
+        await partialRecoveryFailureEvidence({writer,delivery,owner,room,stack,peerBoards}))) }
+      catch { console.log('DRAWING_PARTIAL_PRIVATE_FAILURE_EVIDENCE_UNAVAILABLE') }
+    }
     throw error
   } finally { allowWrite(); await throttleSession?.detach().catch(()=>{}); await Promise.all([writer.close(), observer.close()]) }
 }

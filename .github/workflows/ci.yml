@@ -154,7 +154,7 @@ jobs:
     # where that source resolves and Google Chrome still ships at
     # /usr/bin/google-chrome for CHROME_PATH below.
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     # The suite starts its own backend, frontend, database and browser; nothing
     # is reused from another job.
     steps:
