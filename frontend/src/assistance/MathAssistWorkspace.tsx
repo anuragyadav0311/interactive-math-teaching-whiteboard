@@ -1,4 +1,4 @@
-import {type QuestionLineage,type QuestionSourceKind,currentQuestionLineage,questionReadingChanged} from './questionLineage.ts'
+import {type QuestionLineage,type QuestionSourceKind,currentQuestionLineage,questionReadingChanged,sourceUnitsForForm} from './questionLineage.ts'
 import { privateSharingGuidance } from './privateSharingGuidance.ts'
 import { ambiguousMathSpan,notationMessage } from '../graph/notation.ts'
 import { lazy,Suspense,useCallback,useEffect,useRef,useState } from 'react'
@@ -27,7 +27,7 @@ import { deferPrivateFormulaFocus } from './privateFormulaFocus.ts'
 import AISettingsPanel from './AISettingsPanel.tsx'
 import { initialProviderPreferences,effectiveReader,type ProviderPreferences } from './providerPreferences.ts'
 import type { LocalSettingsState } from './LocalCompanionSettings.tsx'
-import {interpretHostedProblem,type HostedReader,type HostedRecognitionRoute} from './hostedVisual.ts'
+import {interpretHostedReview,type HostedReader,type HostedRecognitionRoute} from './hostedVisual.ts'
 import SemanticProblemPanel,{type SemanticRoute} from './SemanticProblemPanel.tsx'
 import type { SameHostState } from './SameHostSettings.tsx'
 import './workspace.css'
@@ -246,12 +246,12 @@ export default function MathAssistWorkspace(props:Props){
   const localRoute=localReady&&reader.offered(visualFeature)&&localState?.model?.vision?{session:localState.session,model:localState.model}:undefined
   const semanticEnabled=reader.offered('word_problem')
   const semanticRoute:SemanticRoute|null=semanticEnabled&&localReady&&localState?.model?.semantic===true?{
-    key:'device:'+localEpoch+':'+localState.model.digest,label:localState.model.name,destination:'device',interpret:(text,signal)=>localState.session.interpret(localState.model!,text,signal)
+    key:'device:'+localEpoch+':'+localState.model.digest,label:localState.model.name,destination:'device',interpret:(text,signal)=>localState.session.interpretReview(localState.model!,text,signal)
   }:semanticEnabled&&selectedServerReader?.sources.includes('word_problem')?{
     key:(selectedServer?'server:':'hosted:')+selectedServerReader.revision,label:selectedServerReader.label,destination:selectedServer?'server':'hosted',
-    interpret:(text,signal)=>interpretHostedProblem({profile:selectedServerReader,roomId,mode:selectedServer?'same_host':'hosted'},text,signal)
+    interpret:(text,signal)=>interpretHostedReview({profile:selectedServerReader,roomId,mode:selectedServer?'same_host':'hosted'},text,signal)
   }:null
-  const visibleQuestionLineage=questionLineage?.readerKey===semanticRoute?.key?questionLineage:null
+  const visibleQuestionLineage=currentQuestionLineage(questionLineage,semanticRoute?.key??null)
   useEffect(()=>{
     if(!questionLineage)return
     const expire=()=>{if(!currentQuestionLineage(questionLineage,semanticRoute?.key??null))setQuestionLineage(old=>old===questionLineage?null:old)}
@@ -290,7 +290,7 @@ export default function MathAssistWorkspace(props:Props){
     const g=generation.current
     let request:InterpretRequest
     try{
-      const params=buildIntent(form,Boolean(earlier)),v=++revision.current
+      const params=buildIntent(form,Boolean(earlier),sourceUnitsForForm(visibleQuestionLineage,form)),v=++revision.current
       request={schema_version:1,kind:'interpret',request_id:createPrivateTabScope().slice(0,32),tab_scope:scope,input_revision:v,
         source:{kind:'typed',origin:'teacher_authored',source_version:v,text:form.text},...params}
     }catch(error){setMessage(error instanceof Error?error.message:'Correct the private input.');return}
@@ -527,7 +527,7 @@ export default function MathAssistWorkspace(props:Props){
           <div className="assist-actions"><button className="workspace-inspector-action" onClick={()=>setReviewOpen(true)}>Review selected sources</button><button className="workspace-inspector-action" onClick={useTyped}>Use typed input instead</button></div>
           <p className="workspace-inspector-note">Only your reviewed typed copy is submitted. The original and its lineage remain in this tab.</p>
         </section>:null}
-        {visibleQuestionLineage?<details className="assist-reader-details" aria-label="Private question interpretation provenance"><summary>Private question interpretation details</summary><dl><dt>Source</dt><dd>{visibleQuestionLineage.sourceKind==='typed'?'Typed question':visibleQuestionLineage.sourceKind==='image'?'Teacher-reviewed image text':'Teacher-reviewed ink text'}</dd><dt>Reader</dt><dd>{visibleQuestionLineage.readerLabel}</dd><dt>Reader version binding</dt><dd>{visibleQuestionLineage.readerKey.split(':').at(-1)?.slice(0,16)}…</dd><dt>Original question</dt><dd>{visibleQuestionLineage.original}</dd><dt>Reviewed extraction</dt><dd><code>{visibleQuestionLineage.reviewedForm.text}</code></dd><dt>Current input</dt><dd>{questionReadingChanged(visibleQuestionLineage,form)?'Teacher edited the extraction or its constraints; review this revision independently.':'Matches the teacher-reviewed extraction.'}</dd><dt>Checked math version</dt><dd>{answer?.outcome.status==='exact_checked'?answer.provenance?.engine_version??'Independently checked; version unavailable':plot?.outcome.status==='plot_only'?plot.provenance?.engine_version??'Native graph checked; version unavailable':'Not independently checked yet'}</dd></dl><p className="workspace-inspector-note">Private, short-lived in this tab only. A checked calculation or graph certifies the reviewed mathematical input, not the original real-world context.</p></details>:null}
+        {visibleQuestionLineage?<details className="assist-reader-details" aria-label="Private question interpretation provenance"><summary>Private question interpretation details</summary><dl><dt>Source</dt><dd>{visibleQuestionLineage.sourceKind==='typed'?'Typed question':visibleQuestionLineage.sourceKind==='image'?'Teacher-reviewed image text':'Teacher-reviewed ink text'}</dd><dt>Reader</dt><dd>{visibleQuestionLineage.readerLabel}</dd><dt>Reader version binding</dt><dd>{visibleQuestionLineage.readerKey.split(':').at(-1)?.slice(0,16)}…</dd><dt>Original question</dt><dd>{visibleQuestionLineage.original}</dd><dt>Reviewed extraction</dt><dd><code>{visibleQuestionLineage.reviewedForm.text}</code></dd>{visibleQuestionLineage.localProof?<><dt>Checked source relation</dt><dd>{visibleQuestionLineage.localProof.relation.replaceAll('_',' ')}</dd><dt>Source units</dt><dd>{sourceUnitsForForm(visibleQuestionLineage,form).map(u=>u.variable+': '+u.unit).join(', ')||'None retained for current input'}</dd></>:null}<dt>Current input</dt><dd>{questionReadingChanged(visibleQuestionLineage,form)?'Teacher edited the extraction or its constraints; review this revision independently.':'Matches the teacher-reviewed extraction.'}</dd><dt>Checked math version</dt><dd>{answer?.outcome.status==='exact_checked'?answer.provenance?.engine_version??'Independently checked; version unavailable':plot?.outcome.status==='plot_only'?plot.provenance?.engine_version??'Native graph checked; version unavailable':'Not independently checked yet'}</dd></dl><p className="workspace-inspector-note">Private, short-lived in this tab only. A checked calculation or graph certifies the reviewed mathematical input, not the original real-world context.</p></details>:null}
         {!ready&&(detached||!selection.visual||visualReviewed)?<section className="assist-form" aria-label="Mathematical input">
           {correction?<h3>Correct the mathematical reading</h3>:null}
           {correction?<>

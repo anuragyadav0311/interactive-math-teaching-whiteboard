@@ -209,8 +209,9 @@ def available_memory():
 
 class OllamaRuntime:
     """Own a dedicated fenced local process, never the user's existing daemon."""
-    def __init__(self, root, directory, max_bytes):
+    def __init__(self, root, directory, max_bytes, *, semantic_hint_enabled=False):
         self.root, self.directory, self.max_bytes = root, directory, max_bytes
+        self.semantic_hint_enabled=semantic_hint_enabled is True
         self.process = None
         self.lock = threading.RLock()
 
@@ -307,7 +308,7 @@ class OllamaRuntime:
                 vision = "vision" in capabilities
                 completion = "completion" in capabilities
                 result.append({"name": name, "digest": digest, "size_bytes": size, "vision": vision,
-                               "eligible": bool((vision or completion) and eligible), "engine": "ollama", "semantic":bool(completion and eligible)})
+                               "eligible": bool((vision or completion) and eligible), "engine": "ollama", "semantic":bool(completion and eligible),**({"semantic_hint_version":2} if self.semantic_hint_enabled and completion and eligible else {})})
             except Exception:
                 continue
         return result
@@ -316,10 +317,14 @@ class OllamaRuntime:
         return self._read(name,digest,image,cancel,False)
 
     def interpret(self,name,digest,text,cancel):
-        if not semantic.valid_source(text) or semantic.is_explicit_math(text):raise Refusal("use exact maths tools for explicit notation")
+        if not semantic.valid_source(text) or semantic.is_explicit_math(text) or semantic.locally_determined(text):raise Refusal("use built-in reading or exact maths tools for determined notation")
         return self._read(name,digest,text,cancel,True)
 
-    def _read(self,name,digest,content,cancel,is_text):
+    def interpret_v2(self,name,digest,text,cancel):
+        if not self.semantic_hint_enabled or not semantic.valid_source(text) or semantic.is_explicit_math(text) or semantic.locally_determined(text):raise Refusal("versioned private hint unavailable; use built-in or manual reading")
+        return self._read(name,digest,text,cancel,True,semantic_version=2)
+
+    def _read(self,name,digest,content,cancel,is_text,*,semantic_version=1):
         size = exact_manifest(self.root, name, digest)
         if size > self.max_bytes or available_memory() < size*1.3+512*1024*1024:
             raise Refusal("insufficient free memory for selected model")
@@ -357,8 +362,8 @@ class OllamaRuntime:
                     # Exact manifest verified before request, no cloud/pull;
                     # reject changed model identity and ungrounded output.
                     exact_manifest(self.root,name,digest)
-                    return semantic.validate(content,strict_json(result["message"]["content"]))
-                except Exception:return semantic.refusal("clarification","unrepresented_constraint")
+                    return (semantic.semantic_review_v2 if semantic_version==2 else semantic.validate)(content,strict_json(result["message"]["content"]))
+                except Exception:return {"schema_version":2,"proposal":semantic.refusal("clarification","unrepresented_constraint"),"unverified_hint":None} if semantic_version==2 else semantic.refusal("clarification","unrepresented_constraint")
             return proposal(result)
         finally:
             finished.set()
@@ -474,6 +479,12 @@ class LocalRuntime:
         if not self.ollama or name==NATIVE_NAME:raise Refusal("semantic model not enabled")
         try:return self.ollama.interpret(name,digest,text,cancel)
         finally:self.ollama.stop()
+    @property
+    def semantic_hint_enabled(self):return bool(self.ollama and self.ollama.semantic_hint_enabled)
+    def interpret_v2(self,name,digest,text,cancel):
+        if not self.semantic_hint_enabled or name==NATIVE_NAME:raise Refusal("private hint mode not enabled")
+        try:return self.ollama.interpret_v2(name,digest,text,cancel)
+        finally:self.ollama.stop()
     def stop(self):
         if self.ollama:
             self.ollama.stop()
@@ -510,14 +521,17 @@ class State:
             if self.token is None or time.monotonic()>self.expires or not hmac.compare_digest(auth, "Bearer "+self.token):
                 raise Refusal("paired session expired or unavailable")
     def recognize(self, body, auth, is_text=False):
-        if set(body)!={"schema_version","request_id","model","digest","source","text" if is_text else "image_base64","consent"} or type(body["schema_version"]) is not int or body["schema_version"]!=1 or body["consent"] is not True or body["source"] not in ({"word_problem"} if is_text else {"image","ink"}):
+        if set(body)!={"schema_version","request_id","model","digest","source","text" if is_text else "image_base64","consent"} or type(body["schema_version"]) is not int or body["schema_version"] not in ((1,2) if is_text else (1,)) or body["consent"] is not True or body["source"] not in ({"word_problem"} if is_text else {"image","ink"}):
             raise Refusal("invalid recognition request")
+        v2=is_text and body["schema_version"]==2
+        if v2 and getattr(self.runtime,"semantic_hint_enabled",False) is not True:raise Refusal("private hint mode unavailable")
         rid, name, digest = body["request_id"],body["model"],body["digest"]
         if not isinstance(rid,str) or not REQUEST.fullmatch(rid) or not local_name(name) or not isinstance(digest,str) or not DIGEST.fullmatch(digest):
             raise Refusal("invalid request identity")
         if is_text:
             if not semantic.valid_source(body["text"]) or semantic.is_explicit_math(body["text"]) or name==NATIVE_NAME:raise Refusal("invalid semantic request; use exact maths tools for explicit expressions")
             content=body["text"]
+            if v2 and semantic.locally_determined(content):raise Refusal("use built-in or manual reading")
         else:content=private_png(body["image_base64"])
         self.authorized(auth)
         with self.lock:
@@ -533,14 +547,17 @@ class State:
         try:
             with self.discovery:
                 if cancel.is_set(): raise Refusal("recognition cancelled")
-                result=self.runtime.interpret(name,digest,content,cancel) if is_text else self.runtime.recognize(name,digest,content,cancel)
-                if is_text:
+                result=self.runtime.interpret_v2(name,digest,content,cancel) if v2 else self.runtime.interpret(name,digest,content,cancel) if is_text else self.runtime.recognize(name,digest,content,cancel)
+                if v2:
+                    try:review=semantic.validate_semantic_review_v2(content,result);result=review['proposal'];hint=review['unverified_hint']
+                    except Exception:result=semantic.refusal("clarification","unrepresented_constraint");hint=None
+                elif is_text:
                     try:result=semantic.validate(content,result)
                     except Exception:result=semantic.refusal("clarification","unrepresented_constraint")
             self.authorized(auth)
             if cancel.is_set():
                 raise Refusal("recognition cancelled")
-            return {"schema_version":1,"request_id":rid,"model":name,"digest":digest,"proposal":result}
+            return {"schema_version":2 if v2 else 1,"request_id":rid,"model":name,"digest":digest,"proposal":result,**({"unverified_hint":hint} if v2 else {})}
         finally:
             expiry_timer.cancel()
             with self.lock:
@@ -684,6 +701,7 @@ def main():
     parser.add_argument("--macos-text-only",action="store_true",help="native literal text only; do not start Ollama")
     parser.add_argument("--runtime-dir",type=Path,default=None,help="local scratch parent (optional external SSD)")
     parser.add_argument("--max-model-bytes",type=int,default=3_000_000_000)
+    parser.add_argument("--semantic-unverified-hints",action="store_true",help="explicitly enable private editable V2 unverified word-problem hints; no solver or publication")
     args=parser.parse_args()
     def stop_signal(*_):
         raise KeyboardInterrupt
@@ -698,7 +716,7 @@ def main():
             parser.error("installed Ollama model directory required")
     with tempfile.TemporaryDirectory(prefix="inkplot-local-",dir=args.runtime_dir) as home:
         native=NativeTextRuntime(Path(home)) if args.macos_text_reading or args.macos_text_only else None
-        ollama=OllamaRuntime(root,Path(home),args.max_model_bytes) if root else None
+        ollama=OllamaRuntime(root,Path(home),args.max_model_bytes,semantic_hint_enabled=args.semantic_unverified_hints) if root else None
         runtime=LocalRuntime(ollama,native)
         state=State(origin,runtime)
         server=Server(state)

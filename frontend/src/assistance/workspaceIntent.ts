@@ -47,7 +47,7 @@ export function checkedCalculusPreview(base:InterpretRequest,parent:DraftSnapsho
     sameConfirmedReading(parent.outcome.reading,reading)&&base.source.kind==='typed'&&reading.expressions.length===1&&base.source.text===reading.expressions[0]
 }
 export type IntentFields=Pick<InterpretRequest,'operation'|'variables'|'domain'|'assumptions'|'units'|'evaluation_point'>
-export function buildIntent(form:WorkspaceForm,explicitComplexCorrection=false):IntentFields {
+export function buildIntent(form:WorkspaceForm,explicitComplexCorrection=false,sourceUnits:IntentFields['units']=[]):IntentFields {
   const variables=form.variables.trim()?form.variables.split(',').map(v=>v.trim()):[]
   if(variables.length>3||new Set(variables).size!==variables.length||variables.some(v=>!/^[a-z][a-z0-9_]{0,15}$/.test(v)))throw new Error('Use up to three distinct variable names, separated by commas.')
   if(!form.text.trim()||Array.from(form.text).length>2000)throw new Error('Enter an expression or equation up to 2,000 characters.')
@@ -72,8 +72,9 @@ export function buildIntent(form:WorkspaceForm,explicitComplexCorrection=false):
     default:domain={kind:form.domain}
   }
   if(form.operation==='evaluate'&&ambiguousMathSpan(form.point))throw new Error('Evaluation point: '+notationMessage)
+  if(sourceUnits.length>1||sourceUnits.some(u=>variables.length!==1||u.variable!==variables[0]||!/^INR\/(?:notebook|pencil|pen|book|ticket)$/.test(u.unit))||sourceUnits.length&&form.angles)throw new Error('Check the original unit roles again.')
   return {operation:form.operation,variables,domain,assumptions:[],
-    units:form.angles&&variables.length===1?[{variable:variables[0],unit:form.angles}]:[],
+    units:form.angles&&variables.length===1?[{variable:variables[0],unit:form.angles}]:sourceUnits.map(u=>({...u})),
     evaluation_point:form.operation==='evaluate'&&form.point.trim()&&variables.length===1?{variable:variables[0],value:form.point}:null}
 }
 export function domainLabel(domain:ProposedReading['domain']):string {

@@ -1,15 +1,15 @@
 /** Device-local recognition only. No URL input, browser persistence, room JWT,
  * provider secret or source metadata crosses this fixed loopback boundary. */
 import { decodeVisualReading,type VisualReadingProposal } from './visualReading.ts'
-import {decodeSemanticProposal,validSemanticText,type SemanticProposal} from './semanticProblem.ts'
-import {isExplicitMath} from './semanticMeaning.ts'
+import {decodeSemanticProposal,decodeSemanticReviewV2,validSemanticText,type SemanticProposal,type SemanticReview} from './semanticProblem.ts'
+import {isExplicitMath,localSourceProof} from './semanticMeaning.ts'
 
 const BASE='http://127.0.0.1:17643'
 const MAX_RESPONSE=128*1024,MAX_PNG=1024*1024
 const tokenPattern=/^[A-Za-z0-9_-]{43}$/
 const namePattern=/^(?:[a-z0-9_-]+\/)?[a-z0-9_.-]+:[a-z0-9_.-]+$/i
 const digestPattern=/^[a-f0-9]{64}$/
-export interface LocalModel{name:string;digest:string;size_bytes:number;vision:boolean;eligible:boolean;engine:'ollama'|'macos_text';semantic?:boolean}
+export interface LocalModel{name:string;digest:string;size_bytes:number;vision:boolean;eligible:boolean;engine:'ollama'|'macos_text';semantic?:boolean;semantic_hint_version?:2}
 const object=(v:unknown):v is Record<string,unknown>=>Boolean(v)&&typeof v==='object'&&!Array.isArray(v)
 const keys=(v:Record<string,unknown>,wanted:string[])=>Object.keys(v).length===wanted.length&&wanted.every(k=>Object.hasOwn(v,k))
 const localName=(v:unknown):v is string=>typeof v==='string'&&v.length<=120&&namePattern.test(v)&&!/:cloud|-cloud|\.\./i.test(v)&&v.split(/[/:]/).every(p=>p!=='.')
@@ -26,12 +26,12 @@ export function decodeLocalModels(raw:unknown):LocalModel[]{
   if(!object(raw)||!keys(raw,['schema_version','models'])||raw.schema_version!==1||!Array.isArray(raw.models)||raw.models.length>32)throw error()
   const seen=new Set<string>()
   return raw.models.map(m=>{
-    if(!object(m)||!keys(m,['name','digest','size_bytes','vision','eligible','engine',...(Object.hasOwn(m,'semantic')?['semantic']:[])])||!localName(m.name)||!digest(m.digest)||
+    if(!object(m)||!keys(m,['name','digest','size_bytes','vision','eligible','engine',...(Object.hasOwn(m,'semantic')?['semantic']:[]),...(Object.hasOwn(m,'semantic_hint_version')?['semantic_hint_version']:[])])||!localName(m.name)||!digest(m.digest)||
       typeof m.size_bytes!=='number'||!Number.isSafeInteger(m.size_bytes)||m.size_bytes<=0||m.size_bytes>1e12||
       typeof m.vision!=='boolean'||typeof m.eligible!=='boolean'||m.eligible&&!m.vision&&m.semantic!==true||Object.hasOwn(m,'semantic')&&(typeof m.semantic!=='boolean'||m.semantic===true&&(!m.eligible||m.engine!=='ollama'))||
-      (m.engine!=='ollama'&&m.engine!=='macos_text')|| (m.engine==='macos_text')!==(m.name==='apple-vision:literal-text')||seen.has(m.name))throw error()
+      Object.hasOwn(m,'semantic_hint_version')&&(m.semantic_hint_version!==2||m.semantic!==true||m.engine!=='ollama'||!m.eligible)||(m.engine!=='ollama'&&m.engine!=='macos_text')|| (m.engine==='macos_text')!==(m.name==='apple-vision:literal-text')||seen.has(m.name))throw error()
     seen.add(m.name)
-    return {name:m.name,digest:m.digest,size_bytes:m.size_bytes,vision:m.vision,eligible:m.eligible,engine:m.engine,...(Object.hasOwn(m,'semantic')?{semantic:m.semantic as boolean}:{})}
+    return {name:m.name,digest:m.digest,size_bytes:m.size_bytes,vision:m.vision,eligible:m.eligible,engine:m.engine,...(Object.hasOwn(m,'semantic')?{semantic:m.semantic as boolean}:{}),...(m.semantic_hint_version===2?{semantic_hint_version:2 as const}:{})}
   })
 }
 async function request(path:'/v1/pair'|'/v1/models'|'/v1/recognize'|'/v1/interpret'|'/v1/cancel'|'/v1/revoke',authorization:string,body?:unknown,signal?:AbortSignal,timeout=15_000):Promise<unknown>{
@@ -118,6 +118,20 @@ export class LocalCompanionSession{
       if(!this.available||controller.signal.aborted||!object(raw)||!keys(raw,['schema_version','request_id','model','digest','proposal'])||
         raw.schema_version!==1||raw.request_id!==id||raw.model!==model.name||raw.digest!==model.digest)throw error()
       return decodeSemanticProposal(text,raw.proposal)
+    }catch(e){void request('/v1/cancel',auth,{request_id:id},undefined,3000).catch(()=>undefined);throw e}
+    finally{if(this.#active===controller)this.#active=null;signal.removeEventListener('abort',stop)}
+  }
+  async interpretReview(model:LocalModel,text:string,signal:AbortSignal):Promise<SemanticReview>{
+    if(localSourceProof(text)||isExplicitMath(text))throw error()
+    if(model.semantic_hint_version!==2)return this.interpret(model,text,signal)
+    if(!this.available||signal.aborted||this.#active||!model.eligible||model.semantic!==true||model.engine!=='ollama'||!localName(model.name)||!digest(model.digest)||!validSemanticText(text))throw error()
+    const controller=new AbortController();this.#active=controller
+    const stop=()=>controller.abort();signal.addEventListener('abort',stop,{once:true})
+    const id=crypto.randomUUID().replaceAll('-',''),auth='Bearer '+this.#token
+    try{
+      const raw=await request('/v1/interpret',auth,{schema_version:2,request_id:id,model:model.name,digest:model.digest,source:'word_problem',text,consent:true},controller.signal,75_000)
+      if(!this.available||controller.signal.aborted||!object(raw)||!keys(raw,['schema_version','request_id','model','digest','proposal','unverified_hint'])||raw.schema_version!==2||raw.request_id!==id||raw.model!==model.name||raw.digest!==model.digest)throw error()
+      return decodeSemanticReviewV2(text,{schema_version:2,proposal:raw.proposal,unverified_hint:raw.unverified_hint})
     }catch(e){void request('/v1/cancel',auth,{request_id:id},undefined,3000).catch(()=>undefined);throw e}
     finally{if(this.#active===controller)this.#active=null;signal.removeEventListener('abort',stop)}
   }

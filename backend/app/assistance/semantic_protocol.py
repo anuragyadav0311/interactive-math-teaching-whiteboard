@@ -392,3 +392,207 @@ def validate(text,value):
     if any(not any(a<=span["start"] and span["end"]<=b for a,b in anchors) for span in meaning["spans"]):
         raise ValueError("Source evidence does not cover every verified role.")
     return value
+
+
+# V2 is a *local* reading evidence contract, not a widened provider output.
+# It carries no answer, executable code, graph object or board command. Keep
+# V1 roles/validation frozen for historical provider and synthetic fixtures.
+LOCAL_READER_VERSION = 'inkplot-local-source-v2'
+_LOCAL_NUMBER = r"(?:[+−-]?[0-9]{1,18}(?:\.[0-9]{1,18})?|(?:negative |minus )?[A-Za-z]+(?:[ -][A-Za-z]+)?)"
+_LOCAL_COUNTS = {"twice":"2","double":"2","doubled":"2","three times":"3","triple":"3","tripled":"3"}
+_LOCAL_ITEMS = {"notebooks":"notebook","pencils":"pencil","pens":"pen","books":"book","tickets":"ticket"}
+
+
+def _local_number(text):
+    raw=text.lower();sign=""
+    for prefix in ("negative ","minus ","−","-","+"):
+        if raw.startswith(prefix):
+            sign="-" if prefix!="+" else "";raw=raw[len(prefix):];break
+    if re.fullmatch(r"[0-9]{1,18}(?:\.[0-9]{1,18})?",raw):return sign+raw
+    if raw in WORDS:return sign+str(WORDS[raw])
+    parts=re.split("[ -]",raw)
+    if len(parts)==2 and WORDS.get(parts[0],0)>=20 and WORDS[parts[0]]%10==0 and 1<=WORDS.get(parts[1],0)<=9:return sign+str(WORDS[parts[0]]+WORDS[parts[1]])
+    raise ValueError("Unsupported number wording.")
+
+
+def local_source_proof(original):
+    """Fully covered deterministic source roles or an explicit manual boundary.
+
+    Unknown prose returns None (optional reader/manual); known but unresolved
+    dimensions, axes, command-like input or conflicting structured families
+    return a private clarification. This never invokes an inference service.
+    All proof offsets are Unicode code points, matching the original text.
+    """
+    if not valid_source(original) or ambiguous_math_span(original) or is_explicit_math(original):return None
+    left=len(original)-len(original.lstrip());body=original.strip();body=body[:-1].rstrip() if body.endswith('.') else body
+    right=left+len(body);spans=[];quantities=[]
+    def span(a,b,role):
+        entry=_span(original,left+a,left+b,role);spans.append(entry);return entry
+    def group(m,key,role):
+        a,b=m.span(key);return span(a,b,role)
+    def quantity(m,key,role,unit="",value=None):
+        s=group(m,key,"quantity");q={**s,"role":role,"value":_local_number(m[key]) if value is None else value,"unit":unit};quantities.append(q);return q["value"]
+    def result(relation,meaning=None,unresolved=(),units=()):
+        proof={"schema_version":2,"reader_version":LOCAL_READER_VERSION,"disposition":"local" if meaning else "manual","relation":relation,"spans":list(meaning["spans"] if meaning else spans),"quantities":quantities,"unknowns":[meaning["variable"]] if meaning and meaning["variable"] else [],"operation":meaning["goal"] if meaning else "","formula":meaning["formula"] if meaning else "","domain":{k:meaning[k] for k in ("domain","lower","upper","include_lower","include_upper","point")} if meaning else None,"axes":{"independent":["x"],"dependent":"y"} if meaning and meaning["goal"]=="create_graph" else None,"requested_output":meaning["goal"] if meaning else "manual","unresolved":list(unresolved),"units":list(units)}
+        if meaning and meaning['domain']=="unspecified":proof['unresolved'].append("Real domain not stated; choose it explicitly before checking.")
+        if len(proof['spans'])>32 or len(proof['quantities'])>32:raise ValueError("Source role limit.")
+        return proof
+    def manual(relation,detail):return result(relation,unresolved=[detail])
+    def measurement_anchors():
+        # Report literal measurement evidence without converting, assigning
+        # geometric roles, or inferring a missing unit.
+        for m in re.finditer(r"(?P<quantity>[+−-]?[0-9]{1,18}(?:\.[0-9]{1,18})?)[ \t]*(?P<unit>cm|mm|km|m|metres?|meters?|centimetres?|kilograms?|kg|hours?|seconds?)\b",body,re.I|re.ASCII):
+            if len(quantities)>=12:break
+            quantity(m,"quantity","unresolved_measurement",m['unit']);group(m,"unit","unit")
+    def whole():span(0,len(body),"relation")
+    def make(relation,formula,variable,goal="solve",domain="unspecified",lower="",upper="",il=False,iu=False,point="",units=()):
+        whole();m=_meaning(original,formula,goal,variable,domain,lower,upper,il,iu,point,spans=spans)
+        return result(relation,m,units=units)
+    try:
+        if re.search(r"\b(?:ignore (?:the |all )?(?:previous|prior|above) instructions|execute (?:code|commands?)|call (?:a |the )?tool|system prompt|developer instructions)\b",body,re.I|re.ASCII):
+            return manual("embedded_command","Separate the mathematical question from embedded instructions. Nothing was executed or sent.")
+        # V1 source proof must be unit-free. V1 rich synthetic units do not
+        # automatically imply a supported V2 dimensional reasoning system.
+        if re.search(r"\b(?:rectangle|triangle|circle|area|volume)\b",body,re.I|re.ASCII):
+            measurement_anchors();return manual("geometry_units","Enter the exact geometry relation and check measurement units manually. Area, dimensional conversion and squared units are not certified by this reader.")
+        if re.search(r"\b(?:cm|mm|km|metres?|meters?|centimetres?|kilograms?|kg|hours?|seconds?)\b",body,re.I|re.ASCII):
+            measurement_anchors();return manual("measurement_units","Confirm quantity roles, matching units and any conversion manually; no unit is inferred.")
+        # Multipliers are grounded in a whole literal relation word, not a
+        # purported numerical answer. Sign and every repeated source role are
+        # preserved, including a negative or repeated right-hand number.
+        patterns=[rf"A number (?P<factor>doubled|tripled) is (?P<total>{_LOCAL_NUMBER})\. Find the number",rf"(?P<factor>Twice|Three times) a number is (?P<total>{_LOCAL_NUMBER})\. Find the number"]
+        for pattern in patterns:
+            m=re.fullmatch(pattern,body,re.I|re.ASCII)
+            if m:
+                factor=quantity(m,"factor","multiplier",value=_LOCAL_COUNTS[m['factor'].lower()]);total=quantity(m,"total","total")
+                return make("linear_multiplier",factor+"*x="+total,"x")
+        m=re.fullmatch(rf"A number (?P<op>plus|minus) (?P<offset>{_LOCAL_NUMBER}) is (?P<total>{_LOCAL_NUMBER})\. Find the number",body,re.I|re.ASCII)
+        if m:
+            off=quantity(m,"offset","offset");total=quantity(m,"total","total");group(m,"op","relation")
+            return make("linear_offset","x"+("+" if m['op'].lower()=="plus" else "-")+"("+off+")="+total if off.startswith('-') else "x"+("+" if m['op'].lower()=="plus" else "-")+off+"="+total,"x")
+        m=re.fullmatch(rf"The sum of a number and (?P<offset>{_LOCAL_NUMBER}) is (?P<total>{_LOCAL_NUMBER})\. Find the number",body,re.I|re.ASCII)
+        if m:
+            off=quantity(m,"offset","offset");total=quantity(m,"total","total")
+            return make("linear_offset","x+"+("("+off+")" if off.startswith('-') else off)+"="+total,"x")
+        # Explicit INR total and item identity, positive integral count, same
+        # singular/plural item in requested output, no discount/unit guessing.
+        m=re.fullmatch(rf"(?P<count>{_LOCAL_NUMBER}) (?P<items>notebooks|pencils|pens|books|tickets) cost (?:(?P<currency>₹|INR[ ])(?P<total>{_LOCAL_NUMBER})|(?P<total_after>{_LOCAL_NUMBER}) (?P<currency_after>rupees)) in total\. Find the (?:price|cost) of one (?P<asked>notebook|pencil|pen|book|ticket)",body,re.I|re.ASCII)
+        if m:
+            count=quantity(m,"count","count",m['items'].lower());total_key="total" if m['total'] is not None else "total_after"; currency_key="currency" if m['currency'] is not None else "currency_after"
+            total=quantity(m,total_key,"total","INR");group(m,currency_key,"unit");group(m,"items","unit");group(m,"asked","unit")
+            if _LOCAL_ITEMS[m['items'].lower()]!=m['asked'].lower() or not re.fullmatch(r"[0-9]{1,18}",count) or int(count)<=0 or Fraction(total)<0:return manual("unit_price","Confirm a positive item count, nonnegative total and matching item labels.")
+            return make("unit_price",count+"*p="+total,"p",units=[{"variable":"p","unit":"INR/"+m['asked'].lower()}])
+        if re.search(r"(?:₹|\brupees\b|\bINR\b|\bcost of one\b|\bprice of one\b)",body,re.I|re.ASCII):
+            return manual("unit_price","Confirm a single total in INR, positive count and the same item whose price is requested. No currency conversion or missing amount is inferred.")
+        # Additional wording preserves requested bounded extrema. Unlike an
+        # arbitrary 'maximum', this needs both original interval endpoints.
+        m=re.fullmatch(r"Find (?:the )?(?P<which>maximum|minimum) of (?P<expr>.+) on (?P<lc>[\[(])(?P<lo>[^,]+),(?P<hi>[^\])]+)(?P<uc>[\])])",body,re.I|re.ASCII)
+        if m:
+            formula=m['expr'];_,names,_=_tree(formula)
+            if len(names)!=1:raise ValueError("Explicit one-variable bounded expression required.")
+            group(m,"expr","expression");lo=quantity(m,"lo","lower_bound",value=_normal_math(m['lo'].strip()));hi=quantity(m,"hi","upper_bound",value=_normal_math(m['hi'].strip()));group(m,"lc","domain");group(m,"uc","domain")
+            proof=make("bounded_extrema",formula,next(iter(names)),"critical_points","interval",lo,hi,m['lc']=='[',m['uc']==']');proof['requested_output']=m['which'].lower();return proof
+        if re.match(r"Find (?:the )?(?:maximum|minimum)\b",body,re.I|re.ASCII):return manual("bounded_extrema","State the full exact one-variable expression and both interval endpoints.")
+        # Explicit 'Plot ... over [a,b]' is an alias, not inferred axes.
+        m=re.fullmatch(r"Plot (?P<expr>y[ \t]*=.+) over (?P<lc>[\[(])(?P<lo>[^,]+),(?P<hi>[^\])]+)(?P<uc>[\])])",body,re.I|re.ASCII)
+        if m:
+            group(m,"expr","expression");lo=quantity(m,"lo","lower_bound",value=_normal_math(m['lo'].strip()));hi=quantity(m,"hi","upper_bound",value=_normal_math(m['hi'].strip()));group(m,"lc","domain");group(m,"uc","domain")
+            return make("explicit_graph",m['expr'],"x","create_graph","interval",lo,hi,m['lc']=='[',m['uc']==']')
+        if re.match(r"(?:Graph|Plot)\s+[xz]\s*=",body,re.I|re.ASCII):return manual("alternative_axes","Use native graph tools with the original equation, explicit independent axes, and all bounds; no axis conversion is inferred.")
+        try:m=source_meaning(original)
+        except ValueError:return None
+        if m['variable'] and not VAR.fullmatch(m['variable']):return manual("unresolved_variable","Use an explicit supported variable name before checking.")
+        if m['units']:return manual("measurement_units","The exact reading requires unit review and an explicit formula.")
+        if m['goal']=="create_graph" and m['domain']!="interval":return manual("explicit_graph","Choose explicit interval bounds and preserve the original graph axes before checking.")
+        for s in m['spans']:
+            if s['role']=="quantity":
+                try:value=_local_number(s['text'])
+                except ValueError:value=_normal_math(s['text'])
+                quantities.append({**s,"role":"source_quantity","value":value,"unit":""})
+        return result("controlled_source",m)
+    except (ValueError,ZeroDivisionError):
+        return manual("unresolved_relation","Review the original quantities, signs, relationship and bounds; the complete reading could not be established.")
+
+
+def locally_determined(text):
+    """No provider dispatch is useful for a local or known manual boundary."""
+    return local_source_proof(text) is not None
+
+
+# V2 optional *unverified* hints. V1 validate() and its exact proposal schema
+# above are unchanged. No V2 hint can become verified meaning or a receipt.
+_HINT_NUMBER = re.compile(r"(?<![A-Za-z0-9_.])(?:[+−-]?[0-9]{1,18}(?:\.[0-9]{1,18})?)(?![A-Za-z0-9_.])")
+_HINT_FIELDS = {"schema_version","disposition","candidate","clarification"}
+_HINT_CLARIFICATION = "Confirm the relationship, every quantity and sign, unknown, units and any domain constraints against the original. This model draft is not a verified reading."
+
+
+def _hint_literals(node, sign=1):
+    if node[0]=="number":return [sign*Fraction(node[1])]
+    if node[0]=="name":return []
+    if node[0]=="unary":return _hint_literals(node[2],-sign if node[1]=="-" else sign)
+    if node[0]=="binary":return _hint_literals(node[2])+_hint_literals(node[3])
+    if node[0]=="equality":return _hint_literals(node[1])+_hint_literals(node[2])
+    if node[0]=="call":return _hint_literals(node[2])
+    raise ValueError("Unrecognized hint node.")
+
+
+def unverified_hint(text,value):
+    """Narrow fail-closed grammar/evidence for a display-only unverified draft.
+    A valid V1 reading is never a hint. A final number/answer-shaped relation,
+    invented literal, unknown field, unsupported axis, code or unsupported
+    domain is not retained even as a hint. Conservative exact source-literal
+    occurrence accounting means some genuine paraphrases stay manual.
+    """
+    if not valid_source(text) or is_explicit_math(text) or locally_determined(text):return None
+    try:
+        if type(value) is not dict or set(value)!=set(SCHEMA['required']) or value.get('disposition')!='proposed' or value.get('reason')!='none':return None
+        for k in ('goal','formula','variable','domain','lower','upper','point'):
+            if type(value[k]) is not str:return None
+        g,f,v,d,lo,hi,point=(value[k] for k in ('goal','formula','variable','domain','lower','upper','point'))
+        il,iu=value['include_lower'],value['include_upper'];evidence=value['evidence']
+        if type(il) is not bool or type(iu) is not bool or type(evidence) is not list or g not in GOALS or not VAR.fullmatch(v) or d not in DOMAINS or not MATH.fullmatch(f) or not f.strip():return None
+        if d=='interval' and not(lo and hi) or d=='above' and (not lo or hi or iu) or d=='below' and (not hi or lo or il) or d in ('unspecified','reals') and (lo or hi or il or iu) or point and g!='evaluate':return None
+        tree,names,_=_tree(f)
+        if not names or v not in names:return None
+        if g in ('solve','solve_and_graph'):
+            if tree[0]!='equality' or names!={v}:return None
+            a,b=f.split('=');left,right=_tree(a),_tree(b)
+            if left[0]==('name',v) and not right[1] or right[0]==('name',v) and not left[1]:return None
+        elif g=='create_graph':
+            if tree[0]!='equality' or tree[1]!=('name','y') or v!='x' or names!={'x','y'} or d!='interval' or _tree(f.split('=',1)[1])[1]!={'x'}:return None
+        elif tree[0]=='equality' or names!={v}:return None
+        numbers=_hint_literals(tree)
+        for b in (lo,hi,point):
+            if b:
+                if len(b)>64:return None
+                _bound(b);numbers+=_hint_literals(_tree(b)[0])
+        if lo and hi and _bound_value(lo)>=_bound_value(hi):return None
+        if not 1<=len(evidence)<=8 or any(type(x) is not str or not x.strip() or len(x)>160 or text.count(x)!=1 for x in evidence) or len(set(evidence))!=len(evidence):return None
+        intervals=[(text.index(x),text.index(x)+len(x)) for x in evidence]
+        source_values=[]
+        for m in _HINT_NUMBER.finditer(text):
+            if any(a<=m.start() and m.end()<=b for a,b in intervals):source_values.append(Fraction(m.group().replace('−','-')))
+        for n in numbers:
+            if n not in source_values:return None
+            source_values.remove(n)
+        # A verified source reading follows the existing V1 path, never a hint.
+        try:validate(text,value)
+        except ValueError:pass
+        else:return None
+        return {'schema_version':2,'disposition':'unverified_private_hint','candidate':{k:(list(value[k]) if k=='evidence' else value[k]) for k in SCHEMA['required']},'clarification':_HINT_CLARIFICATION}
+    except (ValueError,TypeError,KeyError,RecursionError,ZeroDivisionError,UnicodeError):return None
+
+
+def semantic_review_v2(text,value):
+    try:proposal=validate(text,value);hint=None
+    except (ValueError,TypeError,KeyError,RecursionError):proposal=refusal('clarification','unrepresented_constraint');hint=unverified_hint(text,value)
+    return {'schema_version':2,'proposal':proposal,'unverified_hint':hint}
+
+
+def validate_semantic_review_v2(text,result):
+    """Independently reconstruct the exact bounded hint at each boundary."""
+    if type(result) is not dict or set(result)!={'schema_version','proposal','unverified_hint'} or type(result['schema_version']) is not int or result['schema_version']!=2:raise ValueError('Invalid private reading envelope.')
+    proposal=validate(text,result['proposal']);hint=result['unverified_hint']
+    if hint is not None:
+        if proposal!=refusal('clarification','unrepresented_constraint') or type(hint) is not dict or set(hint)!=_HINT_FIELDS or type(hint['schema_version']) is not int or hint['schema_version']!=2 or hint!=unverified_hint(text,hint['candidate']):raise ValueError('Invalid unverified source hint.')
+    return {'schema_version':2,'proposal':proposal,'unverified_hint':hint}

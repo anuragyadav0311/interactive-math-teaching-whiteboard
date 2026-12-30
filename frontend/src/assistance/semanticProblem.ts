@@ -1,5 +1,5 @@
 /** Untrusted semantic reading, never an answer, authority or graph receipt. */
-import { verifySourceMeaning } from './semanticMeaning.ts'
+import { localSourceProof,verifySourceMeaning,safeUnverifiedCandidate,HINT_CLARIFICATION,type LocalSourceProof } from './semanticMeaning.ts'
 import type { PrivateCapabilities } from './client.ts'
 import { availableOperations,initialForm,type WorkspaceForm,type WorkspaceOperation } from './workspaceIntent.ts'
 
@@ -33,12 +33,34 @@ export function decodeSemanticProposal(text:string,value:unknown):SemanticPropos
   verifySourceMeaning(text,p)
   return p
 }
+export interface UnverifiedSemanticHint{schema_version:2;disposition:'unverified_private_hint';candidate:SemanticProposal;clarification:typeof HINT_CLARIFICATION}
+export interface SemanticReviewV2{schema_version:2;proposal:SemanticProposal;unverified_hint:UnverifiedSemanticHint|null}
+export type SemanticReview=SemanticProposal|SemanticReviewV2
+export function decodeSemanticReviewV2(text:string,value:unknown):SemanticReviewV2{
+  if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).length!==3||!['schema_version','proposal','unverified_hint'].every(k=>Object.hasOwn(value,k)))throw failure()
+  const v=value as SemanticReviewV2;if(v.schema_version!==2)throw failure()
+  const proposal=decodeSemanticProposal(text,v.proposal),hint=v.unverified_hint
+  if(hint!==null){if(!hint||typeof hint!=='object'||Array.isArray(hint)||Object.keys(hint).length!==4||!['schema_version','disposition','candidate','clarification'].every(k=>Object.hasOwn(hint,k))||hint.schema_version!==2||hint.disposition!=='unverified_private_hint'||hint.clarification!==HINT_CLARIFICATION||proposal.disposition!=='clarification'||proposal.reason!=='unrepresented_constraint'||!safeUnverifiedCandidate(text,hint.candidate))throw failure()}
+  return {schema_version:2,proposal,unverified_hint:hint}
+}
+export function decodeSemanticReview(text:string,value:unknown):{proposal:SemanticProposal;hint:UnverifiedSemanticHint|null}{
+  if(value&&typeof value==='object'&&Object.hasOwn(value,'schema_version')){const review=decodeSemanticReviewV2(text,value);return {proposal:review.proposal,hint:review.unverified_hint}}
+  return {proposal:decodeSemanticProposal(text,value),hint:null}
+}
 export function proposalToForm(proposal:SemanticProposal,capabilities:PrivateCapabilities):WorkspaceForm{
   if(proposal.disposition!=='proposed'||!availableOperations(capabilities).includes(proposal.goal as WorkspaceOperation))throw failure()
   const p=proposal,form={...initialForm(capabilities,p.formula),operation:p.goal as WorkspaceOperation,variables:p.variable}
   if(p.domain==='interval')return {...form,domain:'interval',lower:p.lower,upper:p.upper,lowerClosed:p.include_lower,upperClosed:p.include_upper,point:p.point}
   if(p.domain==='above'||p.domain==='below')return {...form,domain:'halfline',bound:p.domain==='above'?p.lower:p.upper,side:p.domain==='above'?'lower':'upper',closed:p.domain==='above'?p.include_lower:p.include_upper,point:p.point}
   return {...form,domain:p.domain==='reals'?'reals':'unspecified',point:p.point}
+}
+/** V2 comparison proof remains private; only its exact ordered formula enters
+ * the already-existing teacher-confirmed native work flow. Re-derive it from
+ * the current ORIGINAL just before accepting; never trust a mutated proof. */
+export function localProofToForm(text:string,proof:LocalSourceProof,capabilities:PrivateCapabilities):WorkspaceForm{
+  const exact=localSourceProof(text)
+  if(!exact||exact.disposition!=='local'||!exact.domain||JSON.stringify(exact)!==JSON.stringify(proof))throw failure()
+  return proposalToForm({disposition:'proposed',goal:exact.operation,formula:exact.formula,variable:exact.unknowns[0]??'',...exact.domain,evidence:[],reason:'none'},capabilities)
 }
 export const reasonText:Record<SemanticProposal['reason'],string>={
   none:'Review each quantity and constraint against your original question.',

@@ -46,11 +46,11 @@ export function providerFeatureState(preferences:ProviderPreferences,feature:Pro
  * feature preference, per-request consent and successful inference. This
  * pure projection neither discovers a model nor calls any reader. */
 export function effectiveReader(capabilities:PrivateCapabilities,preferences:ProviderPreferences,local:LocalSettingsState|null,hosted:HostedReader|null,server:SameHostState|null){
-  const localReady=capabilities.local_companion===true&&preferences.mode==='local'&&local?.session.available===true&&Boolean(local.model?.eligible&&local.models.some(m=>m.eligible&&m.name===local.model?.name&&m.digest===local.model?.digest&&m.vision===local.model?.vision&&m.semantic===local.model?.semantic))
+  const localReady=capabilities.local_companion===true&&preferences.mode==='local'&&local?.session.available===true&&Boolean(local.model?.eligible&&local.models.some(m=>m.eligible&&m.name===local.model?.name&&m.digest===local.model?.digest&&m.vision===local.model?.vision&&m.semantic===local.model?.semantic&&m.semantic_hint_version===local.model?.semantic_hint_version))
   const selectedHosted=preferences.mode==='hosted'&&hosted?.state==='configured'?capabilities.hosted_readers?.find(p=>p.id===hosted.id&&p.revision===hosted.revision&&p.state==='configured'):undefined
   const discovered=server?.selected
   const declaredServer=preferences.mode==='same_host'&&discovered?.state==='ready'?capabilities.same_host_readers?.find(p=>p.id===discovered.id&&p.revision===discovered.revision&&p.state==='configured'):undefined
-  const selectedServer=declaredServer&&discovered&&declaredServer.sources.length===discovered.sources.length&&declaredServer.sources.every(s=>discovered.sources.includes(s))?discovered:undefined
+  const selectedServer=declaredServer&&discovered&&declaredServer.semantic_hint_version===discovered.semantic_hint_version&&declaredServer.sources.length===discovered.sources.length&&declaredServer.sources.every(s=>discovered.sources.includes(s))?discovered:undefined
   const selected=selectedHosted??selectedServer
   const kind=localReady?'local':selectedHosted?'hosted':selectedServer?'same_host':null
   const supported=(feature:ProviderFeature):boolean=>{

@@ -21,7 +21,7 @@ from app.assistance import semantic_protocol as semantic
 from app.assistance.contracts import _pairs, _nonfinite
 from app.assistance.language_models import LanguageModelIdentity
 from app.assistance.provider_accounting import MeteredPrice
-from app.assistance.hosted_visual import reviewed_semantic
+from app.assistance.hosted_visual import reviewed_semantic,reviewed_semantic_v2
 
 NativeProtocol = Literal['openai-responses-v1', 'vllm-chat-v1']
 MAX_COMPLETE_BYTES = 64 * 1024
@@ -41,9 +41,11 @@ class NativeReaderBinding:
     model_id: str
     revision: str
     served_model: str
+    semantic_hint_version: int = 1
 
     def __post_init__(self):
         try:
+            if type(self.semantic_hint_version) is not int or self.semantic_hint_version not in (1,2):raise ValueError()
             LanguageModelIdentity(transport_id=self.protocol, model_id=self.model_id, revision=self.revision)
             LanguageModelIdentity(transport_id=self.protocol, model_id=self.served_model, revision=self.revision)
             if self.protocol == 'openai-responses-v1':
@@ -78,9 +80,9 @@ def _json(raw,limit):
     except Exception:raise GatewayRejected() from None
 
 
-def _proposal(text,raw):
+def _proposal(text,raw,version=1):
     if type(raw) is not str or len(raw.encode('utf-8'))>MAX_COMPLETE_BYTES:return semantic.refusal('clarification','unrepresented_constraint')
-    try:return reviewed_semantic(text,_json(raw.encode('utf-8'),MAX_COMPLETE_BYTES))
+    try:return (reviewed_semantic_v2 if version==2 else reviewed_semantic)(text,_json(raw.encode('utf-8'),MAX_COMPLETE_BYTES))
     except (GatewayRejected,UnicodeError):return semantic.refusal('clarification','unrepresented_constraint')
 
 
@@ -102,6 +104,9 @@ class NativeReadingGateway:
     In production the caller must be the authenticated P11 gateway boundary
     (not a browser), and supply its separately approved transport. This
     module has no connector implementation that could silently spend money.
+    The production caller must run the local-source V2 preflight before it
+    admits/reserves this envelope; the direct offline codec remains available
+    to the frozen V1 protocol fixtures.
     """
     def __init__(self,binding:NativeReaderBinding,price:MeteredPrice,transport:NativeTransport):
         if not isinstance(binding,NativeReaderBinding) or not isinstance(price,MeteredPrice) or price.max_image or price.image_rate:raise GatewayRejected()
@@ -109,7 +114,8 @@ class NativeReadingGateway:
 
     def _verify(self,body):
         b=self.binding;p=self.price
-        if type(body) is not dict or set(body)!={'schema_version','model_id','revision','source','text','task','accounting'} or type(body['schema_version']) is not int or body['schema_version']!=1 or body['model_id']!=b.model_id or body['revision']!=b.revision or body['source']!='word_problem' or body['task']!='extract_single_math_problem_no_solve' or not semantic.valid_source(body['text']) or semantic.is_explicit_math(body['text']):raise GatewayRejected()
+        if type(body) is not dict or set(body)!={'schema_version','model_id','revision','source','text','task','accounting'} or type(body['schema_version']) is not int or body['schema_version'] not in (1,2) or body['schema_version']!=b.semantic_hint_version or body['model_id']!=b.model_id or body['revision']!=b.revision or body['source']!='word_problem' or body['task']!='extract_single_math_problem_no_solve' or not semantic.valid_source(body['text']) or semantic.is_explicit_math(body['text']):raise GatewayRejected()
+        if body['schema_version']==2 and semantic.locally_determined(body['text']):raise GatewayRejected()
         a=body['accounting']
         if type(a) is not dict or type(a.get('dispatch_id')) is not str or not re.fullmatch(r'[a-f0-9]{32}',a['dispatch_id']):raise GatewayRejected()
         expected={'contract':p.contract,'dispatch_id':a['dispatch_id'],'price_version':p.price_version,'currency':p.currency,'max_input_units':p.max_input,'max_output_units':p.max_output,'max_image_units':0,'maximum_micros':p.max_cost}
@@ -141,7 +147,7 @@ class NativeReadingGateway:
         if type(value['tokens']) is not list or len(value['tokens'])!=n or any(type(t) is not int or not 0<=t<=2**31-1 for t in value['tokens']) or type(value['max_model_len']) is not int or value['max_model_len']<n+self.price.max_output:raise GatewayRejected()
         return n
 
-    def _result(self,text,value,count):
+    def _result(self,text,value,count,version=1):
         b=self.binding;p=self.price
         if value.get('model')!=b.served_model or type(value.get('usage')) is not dict:raise GatewayRejected()
         u=value['usage']
@@ -167,7 +173,7 @@ class NativeReadingGateway:
             part=parts[0]
             if part.get('type')=='refusal':return semantic.refusal('refusal','unsupported_math'),i,o
             if part.get('type')!='output_text' or part.get('annotations',[])!=[]:return semantic.refusal('clarification','unrepresented_constraint'),i,o
-            return _proposal(text,part.get('text')),i,o
+            return _proposal(text,part.get('text'),version),i,o
         if value.get('object')!='chat.completion':raise GatewayRejected()
         i=_int(u.get('prompt_tokens'),p.max_input);o=_int(u.get('completion_tokens'),p.max_output)
         if i!=count or _int(u.get('total_tokens'),65536)!=i+o or set(u)-{'prompt_tokens','completion_tokens','total_tokens','prompt_tokens_details','completion_tokens_details'}:raise GatewayRejected()
@@ -181,7 +187,7 @@ class NativeReadingGateway:
         c=choices[0];m=c.get('message')
         if type(m) is not dict or c.get('index')!=0 or m.get('role')!='assistant' or c.get('finish_reason')!='stop':return semantic.refusal('clarification','unrepresented_constraint'),i,o
         if m.get('refusal') or m.get('tool_calls') or m.get('function_call'):return semantic.refusal('refusal','unsupported_math'),i,o
-        return _proposal(text,m.get('content')),i,o
+        return _proposal(text,m.get('content'),version),i,o
 
     def interpret(self,body,current,cancelled):
         # One admitted call, no loop, retry, fallback, raw provider output or
@@ -194,10 +200,15 @@ class NativeReadingGateway:
             if counted<1:raise GatewayRejected()
             _current(current,cancelled)
             value=_json(self.transport.complete(self.binding.protocol,native),MAX_COMPLETE_BYTES)
-            proposal,i,o=self._result(text,value,counted)
+            version=body['schema_version'];proposal,i,o=self._result(text,value,counted,version)
+            hint=None
+            if version==2:
+                if type(proposal) is dict and proposal.get('schema_version')==2:
+                    checked=semantic.validate_semantic_review_v2(text,proposal);hint=checked['unverified_hint'];proposal=checked['proposal']
+                else:proposal=semantic.validate(text,proposal)
             # A trusted completed usage receipt remains settleable even if a
             # concurrent End/role loss has happened: P11 independently checks
             # current authority before exposing the eventual private result.
-            return {'schema_version':1,'model_id':self.binding.model_id,'revision':self.binding.revision,'proposal':proposal,'accounting_usage':{'dispatch_id':dispatch,'price_version':self.price.price_version,'input_units':i,'output_units':o,'image_units':0}}
+            return {'schema_version':version,'model_id':self.binding.model_id,'revision':self.binding.revision,'proposal':proposal,**({'unverified_hint':hint} if version==2 else {}),'accounting_usage':{'dispatch_id':dispatch,'price_version':self.price.price_version,'input_units':i,'output_units':o,'image_units':0}}
         except GatewayRejected:raise
         except Exception:raise GatewayRejected() from None

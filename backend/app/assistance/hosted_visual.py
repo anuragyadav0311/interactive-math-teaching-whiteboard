@@ -58,13 +58,13 @@ def _json(raw):
 class HostedVisualProfile(StrictModel):
     id: IDENTITY
     label: LABEL
-    protocol: Literal["inkplot-visual-v1","inkplot-reading-v1"]
+    protocol: Literal["inkplot-visual-v1","inkplot-reading-v1","inkplot-reading-v2"]
     declaration: ProviderDeclaration
     sources: Annotated[tuple[PROFILE_SOURCE,...],Field(min_length=1,max_length=3)]
     metering: MeteredPrice | None = None
     @model_validator(mode="after")
     def authorized_profile(self):
-        if self.declaration.mode!="hosted" or not self.declaration.operator_approved or len(set(self.sources))!=len(self.sources) or "word_problem" in self.sources and self.protocol!="inkplot-reading-v1":
+        if self.declaration.mode!="hosted" or not self.declaration.operator_approved or len(set(self.sources))!=len(self.sources) or "word_problem" in self.sources and self.protocol not in ("inkplot-reading-v1","inkplot-reading-v2") or self.protocol=="inkplot-reading-v2" and self.sources!=("word_problem",):
             raise ValueError("Approved hosted profile required.")
         if self.metering is not None and any(source in ('image','ink') for source in self.sources) and self.metering.max_image==0:
             raise ValueError("Visual source requires an approved image-unit bound.")
@@ -124,7 +124,7 @@ def parse_request(raw):
 
 
 class HostedSemanticRequest(StrictModel):
-    schema_version: Literal[1]
+    schema_version: Literal[1,2]
     request_id: PIN
     profile_id: IDENTITY
     profile_revision: PIN
@@ -135,7 +135,7 @@ class HostedSemanticRequest(StrictModel):
 def parse_semantic_request(raw):
     try:
         value=_json(raw)
-        if type(value.get("schema_version")) is not int or value.get("schema_version")!=1 or value.get("consent") is not True:
+        if type(value.get("schema_version")) is not int or value.get("schema_version") not in (1,2) or value.get("consent") is not True:
             raise ValueError()
         result=HostedSemanticRequest.model_validate(value)
         if not semantic.valid_source(result.text) or semantic.is_explicit_math(result.text):raise ValueError()
@@ -165,6 +165,19 @@ def reviewed_semantic(text,value):
         return value
     except Exception:
         return semantic.refusal("clarification","unrepresented_constraint")
+
+
+def reviewed_semantic_v2(text,value):
+    result=semantic.semantic_review_v2(text,value)
+    return checked_semantic_v2(text,result)
+
+
+def checked_semantic_v2(text,result):
+    # Receiving boundary repeats the exact hint proof. A V1-valid proposal is
+    # subjected to the existing independent rich grounding as before.
+    checked=semantic.validate_semantic_review_v2(text,result)
+    checked['proposal']=reviewed_semantic(text,checked['proposal'])
+    return checked
 
 
 def validate_crop(encoded):
@@ -328,7 +341,7 @@ class HostedVisualRuntime:
         ready=self.fixture_only or self.accounting is not None and self.accounting.available()
         return [{"id":p.id,"label":p.label,"revision":self.revisions[p.id],
                  "sources":[s for s in p.sources if getattr(flags,s)],
-                 "state":("configured" if ready else "unavailable") if all(self._qualified(p,s) for s in p.sources if getattr(flags,s)) else "unqualified"}
+                 "state":("configured" if ready else "unavailable") if all(self._qualified(p,s) for s in p.sources if getattr(flags,s)) else "unqualified",**({"semantic_hint_version":2} if p.protocol=="inkplot-reading-v2" and getattr(flags,"word_problem") else {})}
                 for p in self.config.profiles if any(getattr(flags,s) for s in p.sources)]
     def close(self):
         self.transport.close()
@@ -338,8 +351,14 @@ class HostedVisualRuntime:
         if self.revisions[profile.id]!=payload.profile_revision:raise HostedVisualError("expired")
         if payload.consent is not True:raise HostedVisualError("invalid")
         is_text=isinstance(payload,HostedSemanticRequest)
+        v2=is_text and payload.schema_version==2
+        if is_text and v2!=(profile.protocol=="inkplot-reading-v2"):raise HostedVisualError("invalid")
         if is_text and (not semantic.valid_source(payload.text) or semantic.is_explicit_math(payload.text)):
             raise HostedVisualError("invalid")
+        # Known local readings and known manual boundaries never reserve,
+        # resolve a credential or dispatch a provider. Historic isolated
+        # fixture-only wire contracts remain callable without real inference.
+        if is_text and (v2 or not self.fixture_only) and semantic.locally_determined(payload.text):raise HostedVisualError("invalid")
         if not is_text:validate_crop(payload.image_base64)
         if not self._qualified(profile,payload.source):raise HostedVisualError("budget")
         key=self.admission.admit(access,payload.request_id)
@@ -355,7 +374,7 @@ class HostedVisualRuntime:
             if not isinstance(credential,str) or not 1<=len(credential)<=4096 or not credential.isascii() or any(ord(c)<=32 or ord(c)>=127 for c in credential):
                 raise HostedVisualError("credential")
             identity=profile.declaration.identity
-            body={"schema_version":1,"model_id":identity.model_id,"revision":identity.revision,"source":payload.source}
+            body={"schema_version":2 if v2 else 1,"model_id":identity.model_id,"revision":identity.revision,"source":payload.source}
             if is_text:body.update(text=payload.text,task="extract_single_math_problem_no_solve")
             else:body.update(image_base64=payload.image_base64,task="transcribe_one_mathematical_reading_no_solve")
             if not current() or cancelled():raise HostedVisualError("cancelled")
@@ -369,14 +388,19 @@ class HostedVisualRuntime:
                 if type(result) is not dict or 'accounting_usage' not in result:raise HostedVisualError('accounting')
                 usage=result['accounting_usage'];result={k:v for k,v in result.items() if k!='accounting_usage'}
             if is_text:
-                if type(result) is not dict or set(result)!={"schema_version","model_id","revision","proposal"} or type(result["schema_version"]) is not int or result["schema_version"]!=1 or result["model_id"]!=identity.model_id or result["revision"]!=identity.revision:raise HostedVisualError()
-                proposal=reviewed_semantic(payload.text,result["proposal"])
+                expected={"schema_version","model_id","revision","proposal"}|({"unverified_hint"} if v2 else set())
+                if type(result) is not dict or set(result)!=expected or type(result["schema_version"]) is not int or result["schema_version"]!=(2 if v2 else 1) or result["model_id"]!=identity.model_id or result["revision"]!=identity.revision:raise HostedVisualError()
+                if v2:
+                    try:review=checked_semantic_v2(payload.text,{"schema_version":2,"proposal":result['proposal'],"unverified_hint":result['unverified_hint']})
+                    except ValueError:raise HostedVisualError() from None
+                    proposal=review['proposal'];hint=review['unverified_hint']
+                else:proposal=reviewed_semantic(payload.text,result["proposal"])
             else:proposal=decode_proposal(result,identity)
             if ticket is not None:
                 self.accounting.settle(ticket,usage);settled=True
             if not current() or cancelled():raise HostedVisualError("cancelled")
-            return {"schema_version":1,"request_id":payload.request_id,"profile_id":profile.id,
-                    "profile_revision":payload.profile_revision,"proposal":proposal}
+            return {"schema_version":2 if v2 else 1,"request_id":payload.request_id,"profile_id":profile.id,
+                    "profile_revision":payload.profile_revision,"proposal":proposal,**({"unverified_hint":hint} if v2 else {})}
         except AccountingDenied as error:
             raise HostedVisualError('busy' if error.reason in ('busy','duplicate','capacity') else 'budget' if error.reason=='budget' else 'accounting') from None
         finally:
