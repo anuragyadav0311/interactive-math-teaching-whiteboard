@@ -210,7 +210,7 @@ def provider_accounting_command(args) -> int:
     from sqlalchemy.exc import SQLAlchemyError
     from app.database import session
     from app.database.models import ProviderReservation
-    from app.assistance.provider_accounting import AccountingDenied,ProviderAccounting,ProviderLimits,load_provider_limits
+    from app.assistance.provider_accounting import AccountingDenied,ProviderAccounting,ProviderLimits,load_provider_limits,capacity_snapshot
     try:
         if not session.schema_state().ready:
             print('Provider accounting schema unavailable; use the reviewed migration workflow.')
@@ -221,6 +221,8 @@ def provider_accounting_command(args) -> int:
                 counts=dict(conn.execute(select(table.c.state,func.count()).group_by(table.c.state)).all())
                 pending=list(conn.execute(select(table.c.id,table.c.mode,table.c.price_version,table.c.currency,table.c.max_cost,table.c.state,table.c.expires_ms).where(table.c.state.in_(['unknown','dispatched','reserved'])).order_by(table.c.created_ms).limit(100)).mappings())
             print(json.dumps({'counts':counts,'pending':[dict(row) for row in pending],'pending_limit':100},sort_keys=True))
+        elif args.command=='provider-accounting-capacity':
+            print(json.dumps(capacity_snapshot(session.engine),sort_keys=True))
         elif args.command=='provider-accounting-reconcile':
             if not args.confirm_invoice:raise AccountingDenied('invalid')
             usage=None
@@ -289,6 +291,7 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     subparsers.add_parser('provider-accounting-status',help='Read redacted durable accounting counts and pending opaque dispatch receipts (operator only)')
+    subparsers.add_parser('provider-accounting-capacity',help='Read content-free ledger capacity warning and aggregate counts (operator only; no mutation)')
     reconcile=subparsers.add_parser('provider-accounting-reconcile',help='Reconcile one unknown provider dispatch against an independently reviewed invoice or the entire held maximum')
     reconcile.add_argument('--dispatch-id',required=True)
     reconcile.add_argument('--confirm-invoice',action='store_true',help='Explicit operator confirmation of reviewed invoice/maximum and no still-running local inference')

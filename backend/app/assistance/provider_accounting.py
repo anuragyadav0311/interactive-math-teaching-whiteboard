@@ -10,7 +10,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 import hashlib
 import json
+import logging
 import re
+import threading
+import time
 from typing import Annotated, Literal
 from uuid import uuid4
 
@@ -25,6 +28,45 @@ S = ProviderAccountingState.__table__
 R = ProviderReservation.__table__
 OPEN = ('reserved','dispatched','unknown')
 MAX_LEDGER_ROWS = 100_000  # Never discard spend, idempotency or unknown invoices.
+CAPACITY_WARNING_ROWS = 80_000
+CAPACITY_CRITICAL_ROWS = 95_000
+CAPACITY_NOTICE_INTERVAL_SECONDS = 3600
+MAX_GLOBAL_UTC_DAY_ADMISSIONS = 1440
+CAPACITY_STATES = ('reserved','dispatched','unknown','settled','void','max_charge')
+_capacity_logger = logging.getLogger(__name__)
+
+
+def capacity_level(total):
+    if type(total) is not int or total<0:raise AccountingDenied('invalid')
+    if total>=MAX_LEDGER_ROWS:return 'blocked'
+    if total>=CAPACITY_CRITICAL_ROWS:return 'critical'
+    if total>=CAPACITY_WARNING_ROWS:return 'warning'
+    return 'normal'
+
+
+def capacity_projection(total):
+    """Content-free row capacity; not a budget, average load or forecast."""
+    level=capacity_level(total);remaining=max(0,MAX_LEDGER_ROWS-total)
+    return {'level':level,'rows':total,'remaining_rows':remaining,'maximum_rows':MAX_LEDGER_ROWS,
+            'warning_at_rows':CAPACITY_WARNING_ROWS,'critical_at_rows':CAPACITY_CRITICAL_ROWS,
+            'full_maximum_utc_admission_days_remaining':remaining//MAX_GLOBAL_UTC_DAY_ADMISSIONS,
+            'admission_ceiling_reached':total>=MAX_LEDGER_ROWS,'automatic_rotation':False}
+
+
+def capacity_snapshot(engine):
+    """One consistent read-only aggregate; never lock, expire, purge or rotate.
+    All statuses including unknown count toward the immutable row ceiling.
+    The operator-only command intentionally returns no per-row/account IDs,
+    provider identity, invoice, model, scope, room, content or credentials.
+    """
+    if engine.dialect.name not in ('sqlite','postgresql'):raise AccountingDenied('configuration')
+    try:
+        with engine.connect() as conn:
+            counts={row[0]:int(row[1]) for row in conn.execute(select(R.c.state,func.count()).group_by(R.c.state))}
+        if set(counts)-set(CAPACITY_STATES):raise AccountingDenied('configuration')
+        counts={state:counts.get(state,0) for state in CAPACITY_STATES}
+        return {**capacity_projection(sum(counts.values())),'counts':counts,'held_rows':sum(counts[k] for k in OPEN),'unknown_rows':counts['unknown'],'read_only':True}
+    except SQLAlchemyError:raise AccountingDenied() from None
 MINUTE_MS, DAY_MS = 60_000, 86_400_000
 Currency = Annotated[str,StringConstraints(pattern=r'^[A-Z]{3}$')]
 Version = Annotated[str,StringConstraints(pattern=r'^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$')]
@@ -43,7 +85,7 @@ class ProviderLimits(StrictModel):
     owner_per_minute: Annotated[int,Field(ge=1,le=2)] = 2
     owner_per_day: Annotated[int,Field(ge=1,le=120)] = 30
     global_per_minute: Annotated[int,Field(ge=1,le=8)] = 8
-    global_per_day: Annotated[int,Field(ge=1,le=1440)] = 120
+    global_per_day: Annotated[int,Field(ge=1,le=MAX_GLOBAL_UTC_DAY_ADMISSIONS)] = 120
     global_concurrency: Annotated[int,Field(ge=1,le=2)] = 2
     owner_daily_micros: Cost = 0
     global_daily_micros: Cost = 0
@@ -146,6 +188,25 @@ class ProviderAccounting:
         if type(limits) is not ProviderLimits:raise AccountingDenied('configuration')
         self.engine=engine;self.limits=ProviderLimits.model_validate_json(limits.model_dump_json());self.clock=clock or _clock
         self.policy_key=_digest("provider-limits-v1",self.limits.model_dump_json())
+        self._capacity_notice_lock=threading.Lock()
+        self._capacity_notice_level='normal'
+        self._capacity_notice_at=0.0
+
+    def _capacity_notice(self,total):
+        # Emit after DB transaction exit, not while holding the shared lock.
+        # Per-process rate limit only suppresses duplicate operator log lines;
+        # never controls admission, changes counters, leaks identities or
+        # lets logging failure hide an already committed reservation.
+        if total is None:return
+        try:
+            level=capacity_level(total)
+            if level=='normal':return
+            now=time.monotonic()
+            with self._capacity_notice_lock:
+                if level==self._capacity_notice_level and now-self._capacity_notice_at<CAPACITY_NOTICE_INTERVAL_SECONDS:return
+                self._capacity_notice_level=level;self._capacity_notice_at=now
+            _capacity_logger.warning('action=provider_accounting_capacity level=%s rows=%d maximum_rows=%d remaining_rows=%d review_required=true automatic_rotation=false',level,total,MAX_LEDGER_ROWS,max(0,MAX_LEDGER_ROWS-total))
+        except Exception:pass
 
     def available(self):
         """Read-only current shared accounting readiness, no provider contact."""
@@ -194,12 +255,14 @@ class ProviderAccounting:
         caps=(p.max_input,p.max_output,p.max_image) if p else (0,0,0)
         prices=(p.input_rate,p.output_rate,p.image_rate) if p else (0,0,0)
         maximum=p.max_cost if p else 0
+        observed_rows=None
         try:
             with self.engine.begin() as conn:
                 now,currency_current=self._lock(conn)
                 # Shared DB identity is independent of room, worker or process.
                 if self._count(conn,R.c.request_key==request):raise AccountingDenied('duplicate')
-                if self._count(conn)>=MAX_LEDGER_ROWS:raise AccountingDenied('capacity')
+                observed_rows=self._count(conn)
+                if observed_rows>=MAX_LEDGER_ROWS:raise AccountingDenied('capacity')
                 if self._count(conn,R.c.state.in_(OPEN))>=l.global_concurrency or self._count(conn,R.c.state.in_(OPEN),R.c.owner_key==owner):raise AccountingDenied('busy')
                 if binding.mode=='same_host' and self._count(conn,R.c.state.in_(OPEN),R.c.mode=='same_host'):raise AccountingDenied('busy')
                 # Count all admissions, including revoked/not-dispatched, to
@@ -221,8 +284,12 @@ class ProviderAccounting:
                      model_id=binding.model_id,model_revision=binding.model_revision,source=binding.source,mode=binding.mode,price_version=version,
                      currency=currency,max_input=caps[0],max_output=caps[1],max_image=caps[2],input_rate=prices[0],output_rate=prices[1],image_rate=prices[2],
                      max_cost=maximum,state='reserved',created_ms=now,expires_ms=now+90_000))
-                return ProviderTicket(tid,scope,binding.binding_key,binding.mode,version)
+                ticket=ProviderTicket(tid,scope,binding.binding_key,binding.mode,version)
+            # Only claim the additional row after the transaction commits.
+            observed_rows+=1
+            return ticket
         except SQLAlchemyError:raise AccountingDenied() from None
+        finally:self._capacity_notice(observed_rows)
 
     @staticmethod
     def _ticket_row(conn,ticket):
