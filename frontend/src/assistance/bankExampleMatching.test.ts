@@ -1,7 +1,7 @@
 import {describe,it,expect} from 'vitest'
 import {readFileSync} from 'node:fs'
 import {matchReviewedExamples,representation,exactFormula,type ReviewedExample} from './bankExampleMatching.ts'
-import {poolExclusions,recordPool,replacePool,reviewedPools,sameBankIdentity,MAX_POOL_EXCLUSIONS,type PoolHistory} from './bankExclusions.ts'
+import {poolFreshCount,poolExclusions,recordPool,replacePool,reviewedPools,sameBankIdentity,MAX_POOL_EXCLUSIONS,type PoolHistory} from './bankExclusions.ts'
 const row=(id:string,topic:string,question:string[],expressions:string[],tier:ReviewedExample['tier']='Easy'):ReviewedExample=>({id,topic,tier,question,expressions})
 const power=row('power','powers',['Differentiate with respect to x.','x^13'],['x^13'])
 const system=row('system','linear-systems',['Solve both equations over the real numbers.','x+y=5','x-y=1'],['x+y','5','x-y','1'])
@@ -25,6 +25,20 @@ describe('P08 exact local candidate matching, no automatic exclusion',()=>{
   it('prefix removal does not consume minus, alter case/grouping, or match a different explicit operation',()=>{
     for(const s of ['Differentiate -x^13','Differentiate: -x^13','Differentiate −x¹³','X^13','(x)^13','Integrate: x^13','Differentiate with respect to y.\nx^13','Differentiate: x^13\nx=1'])expect(ids(s,[power])).toEqual([])
     expect(ids('Differentiate: x^13',[power,integral])).toEqual(['power']);expect(ids('Integrate: x^13',[power,integral])).toEqual(['integral'])
+  })
+  it('never drops an unclassified neighbouring constraint or diagram/equation role',()=>{
+    for(const extra of ['w.r.t. y','using y as the variable','for positive x','for y','when x is negative','mod 2','shown in the diagram','x=1','a second exercise','Differentiate x+'])expect(ids('Differentiate x^13\n'+extra,[power]),extra).toEqual([])
+    for(const input of ['Differentiate x¹3','Differentiate x₁2','Differentiate x₁y','Differentiate ｘ^13'])expect(ids(input,[power])).toEqual([])
+    expect(ids('Differentiate x¹³',[power])).toEqual(['power']);expect(ids('x^13',[power])).toEqual(['power'])
+    expect(ids('w.r.t. y\n\nDifferentiate x^13',[power])).toEqual(['power'])
+  })
+  it('retains explicit separate questions and complete single-operation multiline lists',()=>{
+    const second=row('second','powers',['Differentiate with respect to x.','x^12'],['x^12'])
+    for(const input of ['Differentiate x^13\nDifferentiate x^12','Differentiate x^13\n\nDifferentiate x^12','Differentiate with respect to x.\nx^13\nx^12','Differentiate\nx^13\nx^12'])expect(ids(input,[power,second]),input).toEqual(['power','second'])
+    expect(ids('x^13\nx^12',[power,second])).toEqual([])
+    expect(ids('Differentiate with respect to x.\nx^13\ny^2',[power])).toEqual([])
+    expect(ids('Differentiate x^13\nIntegrate x^13',[power,integral])).toEqual(['power','integral'])
+    expect(ids('Differentiate x^13\n---\nDifferentiate x^12',[power,second])).toEqual(['power','second'])
   })
   it('complete ordered system must remain together, never one equation or context across separate examples',()=>{
     expect(ids('Solve: x+y=5\nx-y=1',[system])).toEqual(['system'])
@@ -61,6 +75,7 @@ describe('P08 exact local candidate matching, no automatic exclusion',()=>{
     let seen:PoolHistory=recordPool(new Map(),'unrelated','Challenge',Array.from({length:257},(_,i)=>'u-'+i));const matched=recordPool(new Map(),'powers','Easy',['power']);
     expect(poolExclusions(seen,matched,'unrelated','Challenge').size).toBeGreaterThan(MAX_POOL_EXCLUSIONS)
     expect(poolExclusions(seen,matched,'powers','Easy')).toEqual(new Set(['power']))
+    expect(poolFreshCount(300,new Set(Array.from({length:256},(_,i)=>String(i))))).toBe(44);expect(poolFreshCount(300,poolExclusions(seen,matched,'unrelated','Challenge'))).toBeNull();expect(poolFreshCount(4,poolExclusions(seen,matched,'powers','Easy'))).toBe(3);expect(poolFreshCount(0,new Set(['unknown']))).toBeNull()
     seen=recordPool(seen,'powers','Easy',['p2']);expect(poolExclusions(seen,matched,'powers','Easy')).toEqual(new Set(['p2','power']))
     const cleared=replacePool(seen,'powers','Easy',new Set());expect(poolExclusions(cleared,matched,'powers','Easy')).toEqual(new Set(['power']));expect(poolExclusions(cleared,matched,'unrelated','Challenge').size).toBe(257)
     const identity={roomId:'room-a',generation:1,version:2 as const,revision:'a'.repeat(64)}

@@ -186,6 +186,26 @@ def test_stale_scope_and_seal_fail_closed(indexed,monkeypatch):
     assert tampered.value.status==503
 
 
+def test_metadata_is_not_a_fresh_export_receipt_after_sealed_index_changes(indexed,client,classroom):
+    owner,room,*_=classroom;url=f"/rooms/{room['room_code']}/assistance/v1/question-bank/v2"
+    headers=auth_headers(owner['access_token']);assert client.get(url,headers=headers).status_code==200
+    active=bank._runtime.index.path;active.touch()
+    result=client.get(url,headers=headers)
+    assert result.status_code==503 and result.json()['detail']['code']=='QUESTION_BANK_UNAVAILABLE'
+
+
+def test_exact_availability_256_exclusion_limit_257_rejected_without_fallback(indexed,client,classroom):
+    owner,room,*_=classroom;url=f"/rooms/{room['room_code']}/assistance/v1/question-bank/v2/availability"
+    headers=auth_headers(owner['access_token']);bank.catalogue()
+    with bank._runtime.index.open() as store:
+        ids=[i for (i,) in store.db.execute("SELECT id FROM q WHERE topic != 'powers' ORDER BY id LIMIT 257")]
+    assert len(ids)==257
+    query={'schema_version':2,'revision':bank.REVISION,'topic':'powers','tier':'Easy','count':10,'exclude_ids':ids[:256]}
+    r=client.post(url,headers=headers,json=query);assert r.status_code==200 and r.json()['available']==1
+    r=client.post(url,headers=headers,json={**query,'exclude_ids':ids});assert r.status_code==422 and 'available' not in r.json()
+    r=client.post(url,headers=headers,json={**query,'exclude_ids':[]});assert r.status_code==200 and r.json()['available']==1
+
+
 def test_owner_identity_change_after_selection_discards_answer_receipt(client,classroom,indexed,monkeypatch):
     owner,room,*_=classroom
     url=f"/rooms/{room['room_code']}/assistance/v1/question-bank/v2"
@@ -221,3 +241,24 @@ def test_corrupt_requested_index_reports_operator_failure_without_legacy_downgra
     assert "no raw contents in logs" not in caplog.text and str(corrupt) not in caplog.text
     # A separately requested explicit legacy route remains legacy, not a silent substitute for v2.
     assert client.get(base+"question-bank",headers=headers).json()["count"]==len(json.loads(legacy.FILE.read_bytes())["questions"])
+
+
+def test_explicit_index_rollback_retires_old_identity_without_silent_source_substitution(indexed,client,classroom,monkeypatch):
+    owner,room,*_=classroom
+    base=f"/rooms/{room['room_code']}/assistance/v1/question-bank"
+    headers=auth_headers(owner["access_token"])
+    rev2=client.get(base+"/v2",headers=headers).json()
+    assert rev2["count"]==876 and rev2["revision"]==bank.REVISION
+    query={"schema_version":2,"revision":bank.REVISION,"topic":"powers","tier":"Easy","count":1,"exclude_ids":[]}
+    assert client.post(base+"/v2",headers=headers,json=query).status_code==200
+    monkeypatch.delenv("ASSISTANCE_QUESTION_BANK_INDEXED",raising=False)
+    for response in (client.get(base+"/v2",headers=headers),client.post(base+"/v2",headers=headers,json=query)):
+        assert response.status_code==503 and "questions" not in response.json()
+    explicit=client.get(base,headers=headers).json()
+    assert explicit["count"]==544 and explicit["revision"]==legacy.REVISION
+    wrong_v1=client.post(base,headers=headers,json={**query,"schema_version":1})
+    assert wrong_v1.status_code==409 and "questions" not in wrong_v1.json()
+    monkeypatch.setenv("ASSISTANCE_QUESTION_BANK_INDEXED","1")
+    wrong_v2=client.post(base+"/v2",headers=headers,json={**query,"revision":legacy.REVISION})
+    assert wrong_v2.status_code==409 and "questions" not in wrong_v2.json()
+    assert client.get(base+"/v2",headers=headers).json()==rev2

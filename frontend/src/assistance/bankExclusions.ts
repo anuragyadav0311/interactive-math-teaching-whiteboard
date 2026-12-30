@@ -5,6 +5,9 @@ import type {ExampleCandidate} from './bankExampleMatching.ts'
 export type BankIdentity={roomId:string;generation:number;version:1|2;revision:string}
 export type PoolHistory=ReadonlyMap<string,ReadonlySet<string>>
 export const MAX_POOL_EXCLUSIONS=256
+/** The selected pool is the only authority for exclusions; never truncate an
+ * oversized request, and never guess a count from contradictory history. */
+export const poolFreshCount=(stored:number,excluded:ReadonlySet<string>):number|null=>excluded.size>MAX_POOL_EXCLUSIONS||excluded.size>stored?null:stored-excluded.size
 export const poolKey=(topic:string,tier:BankTier)=>JSON.stringify([topic,tier])
 export const sameBankIdentity=(a:BankIdentity,b:BankIdentity)=>a.roomId===b.roomId&&a.generation===b.generation&&a.version===b.version&&a.revision===b.revision
 export const poolIds=(history:PoolHistory,topic:string,tier:BankTier):ReadonlySet<string>=>history.get(poolKey(topic,tier))??new Set()

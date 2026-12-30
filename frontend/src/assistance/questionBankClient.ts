@@ -5,7 +5,8 @@ import {ApiError,apiRequest} from '../services/api.ts'
 
 /** Explicit refusal, stale revision or invalid pinned bank: retire every private
  * result/page instead of leaving old version content exportable. */
-export const bankAccessInvalidated=(error:unknown):boolean=>error instanceof ApiError&&[401,403,404,409,503].includes(error.status)
+export class BankContractError extends Error{}
+export const bankAccessInvalidated=(error:unknown):boolean=>error instanceof BankContractError||error instanceof ApiError&&[401,403,404,409,503].includes(error.status)
 import {getSessionGeneration,isSessionCurrent} from '../services/session.ts'
 export const bankTiers=['Easy','Standard','Challenge'] as const
 export type BankTier=typeof bankTiers[number]
@@ -26,7 +27,7 @@ const rev=(v:unknown):v is string=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v)
 const count=(v:unknown,min=0,max=3000):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=min&&v<=max
 const lines=(v:unknown,max=10):v is string[]=>Array.isArray(v)&&v.length>0&&v.length<=max&&v.every(t=>txt(t))
 const unique=(ids:string[])=>new Set(ids).size===ids.length
-const bad=()=>{throw new Error('Invalid or unavailable reviewed question bank.')}
+const bad=()=>{throw new BankContractError('Invalid or unavailable reviewed question bank.')}
 const tiers=bankTiers as readonly string[]
 function safeSource(v:unknown):boolean {
   if(!exact(v,['title','author','edition','rights','url'])||!txt(v.title,180)||!txt(v.author,180)||!txt(v.edition,180)||!txt(v.rights,240)||!txt(v.url,300))return false
@@ -125,7 +126,7 @@ async function scanPages<T extends {id:string}>(room:string,kind:IndexedPageKind
 export async function questionBankCatalogue(room:string,signal?:AbortSignal,indexed=false):Promise<BankCatalogue>{
   if(!indexed){
     const gen=getSessionGeneration(),value=await apiRequest<unknown>(path(room),{cache:'no-store',signal})
-    if(!isSessionCurrent(gen))return bad()
+    if(!isSessionCurrent(gen)||signal?.aborted)return bad()
     return decodeBankCatalogue(value)
   }
   const gen=getSessionGeneration(),meta=await indexedFetch(room,'',decodeIndexedMetadata,signal),topics:BankTopic[]=[]
@@ -178,7 +179,7 @@ export async function retrieveBank(room:string,catalogue:BankCatalogue,topic:str
   const gen=getSessionGeneration()
   const query=bankQuery(catalogue,topic,tier,n,excluded)
   const value=await apiRequest<unknown>(path(room)+(indexed?'/v2':''),{method:'POST',body:JSON.stringify(query),cache:'no-store',signal})
-  if(!isSessionCurrent(gen))return bad()
+  if(!isSessionCurrent(gen)||signal?.aborted)return bad()
   return indexed?decodeIndexedSelection(value,query,catalogue):decodeBankSelection(value,query,catalogue)
 }
 

@@ -123,12 +123,37 @@ export async function readLocalPptxParts(raw:Uint8Array):Promise<{index:number;x
   }
   return result
 }
-export type LocalSlideExcerpt={slides:number;paragraphs:number;excerpt:string;truncated:boolean;pictures:number;mathObjects:number;slidesWithoutText:number;slidesWithUnsupported:number;omittedTextSlides:number;unsafeLines:number}
+export type HeldSlideText={index:number;text:string;reason:string}
+export type LocalSlideExcerpt={slides:number;paragraphs:number;excerpt:string;truncated:boolean;pictures:number;mathObjects:number;slidesWithoutText:number;slidesWithUnsupported:number;omittedTextSlides:number;unsafeLines:number;ambiguousLayouts:number;heldSlides:HeldSlideText[]}
+/** XML tree order is not a slide's reading order. Only one text body or a
+ * provably vertical, non-overlapping sequence of plain text shapes can enter
+ * local automatic matching. Diagrams, tables, connectors, groups and unknown
+ * shape positions are not silently flattened into a matching question. */
+function ambiguousSlideLayout(doc:Document,ns:string,drawing:string,bodies:Element[]):boolean{
+  if(doc.getElementsByTagNameNS(ns,'graphicFrame').length||doc.getElementsByTagNameNS(ns,'cxnSp').length||doc.getElementsByTagNameNS(ns,'grpSp').length||doc.getElementsByTagNameNS(ns,'contentPart').length||doc.getElementsByTagNameNS(ns,'sp').length>bodies.length)return true
+  if(bodies.some(b=>Array.from(b.getElementsByTagNameNS(drawing,'bodyPr')).some(p=>p.hasAttribute('numCol')&&p.getAttribute('numCol')!=='1')))return true
+  if(bodies.length<=1)return false
+  const direct=(node:Element|undefined|null,namespace:string,name:string)=>Array.from(node?.children??[]).find(e=>e.namespaceURI===namespace&&e.localName===name)
+  const coordinate=(el:Element|undefined,k:string)=>{const value=el?.getAttribute(k);return value!==null&&value!==undefined&&/^-?\d{1,12}$/.test(value)?Number(value):NaN}
+  const boxes=bodies.map(body=>{
+    const shape=body.parentElement,props=shape?.namespaceURI===ns&&shape.localName==='sp'?direct(shape,ns,'spPr'):undefined
+    const xfrm=direct(props,drawing,'xfrm'),off=direct(xfrm,drawing,'off'),ext=direct(xfrm,drawing,'ext')
+    if(!xfrm||['rot','flipH','flipV'].some(k=>xfrm.hasAttribute(k)&&!['0','false'].includes(xfrm.getAttribute(k)??'')))return null
+    const x=coordinate(off,'x'),y=coordinate(off,'y'),w=coordinate(ext,'cx'),h=coordinate(ext,'cy')
+    return [x,y,w,h].every(Number.isSafeInteger)&&w>0&&h>0?{x,y,w,h}:null
+  })
+  if(boxes.some(b=>!b))return true
+  // Require XML sequence to agree with the slide's visible top-to-bottom
+  // reading order, with horizontally overlapping columns. Side-by-side or
+  // merely touching vertical columns are held for explicit manual review.
+  return boxes.some((b,i)=>{if(!i)return false;const a=boxes[i-1]!,c=b!;return c.y<a.y+a.h||c.x>=a.x+a.w||a.x>=c.x+c.w})
+}
 export async function readLocalPptx(file:File):Promise<LocalSlideExcerpt>{
   requireValue(/\.pptx$/i.test(file.name)&&file.size>0&&file.size<=PPTX_FILE_LIMIT,
     'Choose a .pptx file up to 12 MiB. Older .ppt files, PDF and images are not read.')
   const parts=await readLocalPptxParts(new Uint8Array(await file.arrayBuffer())),blocks:string[]=[]
-  let textBytes=0,paragraphs=0,truncated=false,pictures=0,mathObjects=0,slidesWithoutText=0,slidesWithUnsupported=0,omittedTextSlides=0,unsafeLines=0
+  let textBytes=0,heldBytes=0,paragraphs=0,truncated=false,pictures=0,mathObjects=0,slidesWithoutText=0,slidesWithUnsupported=0,omittedTextSlides=0,unsafeLines=0,ambiguousLayouts=0
+  const heldSlides:HeldSlideText[]=[]
   for(const part of parts){
     const doc=new DOMParser().parseFromString(part.xml,'application/xml'),root=doc.documentElement
     requireValue(root.localName==='sld'&&[P,strictP].includes(root.namespaceURI??'')&&doc.getElementsByTagName('parsererror').length===0,'Unreadable PowerPoint slide XML.')
@@ -138,7 +163,7 @@ export async function readLocalPptx(file:File):Promise<LocalSlideExcerpt>{
     const mathCount=mathNS.reduce((n,ns)=>n+doc.getElementsByTagNameNS(ns,'oMath').length,0)
     pictures+=pictureCount;mathObjects+=mathCount
     if(pictureCount||mathCount)slidesWithUnsupported++
-    const lines:string[]=[],unsafeBefore=unsafeLines
+    const lines:string[]=[],unsafeBefore=unsafeLines,bodies=new Set<Element>()
     const paragraphsOnSlide=Array.from(doc.getElementsByTagNameNS(drawing,'p')).filter(p=>{
       const parent=p.parentElement
       return parent?.localName==='txBody'&&[drawing,root.namespaceURI].includes(parent.namespaceURI)
@@ -152,7 +177,7 @@ export async function readLocalPptx(file:File):Promise<LocalSlideExcerpt>{
     for(const paragraph of paragraphsOnSlide){
       // Only DrawingML shape/table text. Ignore relationships, notes, embedded
       // files and explicit external links. Preserve runs; split on line breaks.
-      let line=''
+      const before=lines.length;let line=''
       for(const run of Array.from(paragraph.children)){
         if(run.namespaceURI!==drawing)continue
         if(run.localName==='br'){addLine(line);line='';continue}
@@ -161,15 +186,24 @@ export async function readLocalPptx(file:File):Promise<LocalSlideExcerpt>{
         }
       }
       addLine(line)
+      if(lines.length>before&&paragraph.parentElement)bodies.add(paragraph.parentElement)
     }
     if(!lines.length){slidesWithoutText++;continue}
     if(pictureCount||mathCount||unsafeLines!==unsafeBefore){omittedTextSlides++;continue}
+    const layoutUncertain=ambiguousSlideLayout(doc,root.namespaceURI!,drawing,[...bodies])
+    if(layoutUncertain){
+      ambiguousLayouts++;slidesWithUnsupported++;omittedTextSlides++
+      const text=lines.join('\n')
+      if(textBytes+heldBytes+text.length<=TEXT_LIMIT){heldSlides.push({index:part.index,text,reason:'Multiple columns, shapes or uncertain visual order. Review the original slide and explicitly split complete questions.'});heldBytes+=text.length}
+      else truncated=true
+      continue
+    }
     // A slide is an indivisible block: never expose a truncated premise or
     // combine equation sides/conditions across slide boundaries. Retain only
     // whole preceding blocks once the excerpt budget is reached.
     const block=lines.join('\n'),size=block.length+(blocks.length?2:0)
-    if(truncated||textBytes+size>TEXT_LIMIT){truncated=true;omittedTextSlides++;continue}
+    if(truncated||textBytes+heldBytes+size>TEXT_LIMIT){truncated=true;omittedTextSlides++;continue}
     textBytes+=size;paragraphs+=lines.length;blocks.push(block)
   }
-  return {slides:parts.length,paragraphs,excerpt:blocks.join('\n\n'),truncated,pictures,mathObjects,slidesWithoutText,slidesWithUnsupported,omittedTextSlides,unsafeLines}
+  return {slides:parts.length,paragraphs,excerpt:blocks.join('\n\n'),truncated,pictures,mathObjects,slidesWithoutText,slidesWithUnsupported,omittedTextSlides,unsafeLines,ambiguousLayouts,heldSlides}
 }

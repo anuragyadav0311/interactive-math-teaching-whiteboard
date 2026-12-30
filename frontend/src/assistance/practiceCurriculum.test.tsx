@@ -32,7 +32,7 @@ describe('teacher-first topic index selection',()=>{
   it('renders clean four-step local active state and fail-closed unsupported state, with no required book or user data',()=>{
     const props={onChange:()=>{},onGenerate:()=>{},busy:false}
     const html=renderToStaticMarkup(<PracticeCurriculumPicker {...props} choice={defaultCurriculumChoice}/>)
-    for(const expected of ['1. Maths branch','2. Topic','3. Difficulty','4. Number of questions','Generate private questions','Local library','One-step equations with integers'])expect(html).toContain(expected)
+    for(const expected of ['1. Maths branch','2. Topic','3. Difficulty','4. Number of questions','Generate private questions','Local generator','One-step equations with integers'])expect(html).toContain(expected)
     expect(html).not.toContain('Reviewed formula');expect(html).not.toContain('Choose a book');expect(html).not.toContain('Wentworth');expect(html).not.toContain('source_url')
     const unsupported=renderToStaticMarkup(<PracticeCurriculumPicker {...props} choice={{...defaultCurriculumChoice,branch:'proofs',topic:'proof-logic'}}/>)
     expect(unsupported).toContain('Not yet available for generation');expect(unsupported).toMatch(/class="btn btn-primary practice-curriculum-generate" disabled=""/)

@@ -184,7 +184,7 @@ try{
    await bank.getByRole('button',{name:'Show private answer key'}).waitFor()
    await btn(bank,'Show private answer key').click()
    check('optional indexed stored question key is teacher-only, viewer has no answer or generation UI',await bank.getByLabel('Private checked answer').count()===1&&await dialog(v.p).count()===0&&await btn(v.p,'AI tools').count()===0)
-   await btn(bank,'Hide private answer key').click();await btn(dialog(p),'Original variants').click()
+   await btn(bank,'Hide private answer key').click();await btn(dialog(p),'Generate similar').click()
    for(let i=0;i<3;i++){
      await p.bringToFront();const picker=dialog(p).getByRole('region',{name:'Generate by maths topic'});await picker.waitFor()
      await picker.getByLabel('1. Maths branch').selectOption('calculus');await picker.getByLabel('2. Topic').selectOption('polynomial-integrals');await picker.getByLabel('3. Difficulty').selectOption('Standard');await picker.getByLabel('4. Number of questions').selectOption('10')
@@ -197,7 +197,7 @@ try{
      check('native writer stroke reaches viewer while same actual ten-item request still pending '+(i+1),(await status()).status==='pending')
      await p.bringToFront();await dialog(p).getByRole('status').filter({hasText:'10 of 10 independently checked'}).waitFor({timeout:45000});sample('practiceTenReadyUi',at)
      await btn(dialog(p),'Discard private set').click()
-     if(await btn(dialog(p),'Original variants').count())await btn(dialog(p),'Original variants').click()
+     if(await btn(dialog(p),'Generate similar').count())await btn(dialog(p),'Generate similar').click()
    }
    check('three actual comparable native mouse samples while verified ten-item practice pending',timings.filter(x=>x.label==='pendingPracticeMousePeer').length===3)
    await btn(dialog(p),'Close').click()

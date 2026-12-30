@@ -1,7 +1,7 @@
 import {afterEach,describe,expect,it,vi} from 'vitest'
 import {ApiError,apiRequest} from '../services/api.ts'
 import {clearStoredAuthToken,setStoredAuthToken} from '../services/session.ts'
-import {bankAccessInvalidated,decodeIndexedMetadata,decodeIndexedPage,decodeIndexedSelection,questionBankCatalogue,indexedSourceSummary,retrieveBank,type BankCatalogue,type BankMatch} from './questionBankClient.ts'
+import {BankContractError,bankAccessInvalidated,decodeIndexedMetadata,decodeIndexedPage,decodeIndexedSelection,questionBankCatalogue,indexedSourceSummary,retrieveBank,type BankCatalogue,type BankMatch} from './questionBankClient.ts'
 import {reviewBankExamples} from './bankExampleClient.ts'
 import {practiceFeatures} from './practiceClient.ts'
 import {bankStudentProjection} from './questionBankPublication.ts'
@@ -24,7 +24,7 @@ describe('default-off indexed source-bank transport',()=>{
   it('retires stale or explicitly unavailable bank access without treating transient failure as a revision',()=>{
     for(const status of [401,403,404,409,503])expect(bankAccessInvalidated(new ApiError(status,'Synthetic bank refusal'))).toBe(true)
     for(const status of [0,422,429,500])expect(bankAccessInvalidated(new ApiError(status,'Synthetic bank retry'))).toBe(false)
-    expect(bankAccessInvalidated(new Error('Temporary network failure'))).toBe(false)
+    expect(bankAccessInvalidated(new Error('Temporary network failure'))).toBe(false);expect(bankAccessInvalidated(new BankContractError('Malformed private index receipt'))).toBe(true)
   })
   it('accepts compact bounded metadata and rejects wrong revision, counts, page limits or answer fields',()=>{
     expect(decodeIndexedMetadata(meta).topics).toBe(1)
@@ -50,7 +50,7 @@ describe('default-off indexed source-bank transport',()=>{
     expect(await indexedSourceSummary(room,value)).toEqual([sourceRow])
     api.mockResolvedValueOnce(page('examples',examples.slice(0,128),examples[127].id)).mockResolvedValueOnce(page('examples',examples.slice(128))).mockResolvedValueOnce(meta)
     const progress:number[]=[]
-    const result=await reviewBankExamples(room,value,'PRIVATE_TEACHER_TEXT\nDifferentiate: x^131',undefined,seen=>progress.push(seen))
+    const result=await reviewBankExamples(room,value,'PRIVATE_TEACHER_TEXT\n\nDifferentiate: x^131',undefined,seen=>progress.push(seen))
     expect(result.candidates.map(row=>row.id)).toEqual(['source-128']);expect(progress).toEqual([128,129])
     expect(JSON.stringify(api.mock.calls)).not.toContain('PRIVATE_TEACHER_TEXT')
     const scans=api.mock.calls.filter(([url])=>url.includes('/examples?'))
@@ -78,6 +78,8 @@ describe('default-off indexed source-bank transport',()=>{
     await expect(reviewBankExamples(room,cat,'x^3')).rejects.toThrow()
     api.mockReset();api.mockResolvedValueOnce(page('examples',examples.slice(0,128),examples[127].id)).mockResolvedValueOnce(page('examples',[{...examples[128],tier:'Challenge'}]))
     await expect(reviewBankExamples(room,cat,'x^3')).rejects.toThrow()
+    api.mockReset();api.mockResolvedValueOnce(page('examples',[{...examples[0],source:{...examples[0].source,author:'Wrong author'}}]))
+    await expect(reviewBankExamples(room,cat,'x^3')).rejects.toBeInstanceOf(BankContractError)
   })
   it('checks exact per-question topic/tier and no duplicate/excluded IDs without eagerly downloading all IDs',async()=>{
     const receipt=decodeIndexedSelection(selection,query,cat)
@@ -90,6 +92,7 @@ describe('default-off indexed source-bank transport',()=>{
     vi.mocked(apiRequest).mockResolvedValueOnce(selection)
     expect((await retrieveBank(room,cat,'powers','Easy',1,[])).questions[0].id).toBe('source-000')
     expect(JSON.parse(vi.mocked(apiRequest).mock.calls[0][1]!.body as string)).toEqual({schema_version:2,...query})
+    const ctrl=new AbortController();vi.mocked(apiRequest).mockImplementationOnce(async()=>{ctrl.abort();return selection});await expect(retrieveBank(room,cat,'powers','Easy',1,[],ctrl.signal)).rejects.toBeInstanceOf(BankContractError)
   })
   it('accepts only the three exact newly reviewed editions and preserves their distinct redistribution terms in student worksheets',async()=>{
     const share='CC BY-SA 4.0 International; adapted question and checked key licensed CC BY-SA 4.0; https://creativecommons.org/licenses/by-sa/4.0/'

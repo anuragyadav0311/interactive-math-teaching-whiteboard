@@ -84,11 +84,28 @@ def _read_pinned():
         raise _unavailable() from e
 
 
-# Static content is immutable for this process. A source revision change
-# requires an explicitly reviewed new artifact and process restart.
+# Static content is immutable and pinned to this exact code revision. A
+# cached index cannot certify a changed backing file at a later export check.
+def _source_identity():
+    try:
+        if FILE.is_symlink() or not FILE.is_file():raise ValueError()
+        st=FILE.stat()
+        return (str(FILE),st.st_dev,st.st_ino,st.st_size,st.st_mtime_ns,st.st_ctime_ns)
+    except (OSError,ValueError) as error:raise _unavailable() from error
+
+
 @lru_cache(maxsize=1)
+def _index_at(identity):
+    index=_read_pinned()
+    if _source_identity()!=identity:raise _unavailable()
+    return index
+
+
 def _index():
-    return _read_pinned()
+    identity=_source_identity()
+    index=_index_at(identity)
+    if _source_identity()!=identity:raise _unavailable()
+    return index
 
 
 def catalogue():

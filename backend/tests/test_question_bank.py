@@ -163,6 +163,17 @@ def test_tampered_artifact_rejected_without_loading(monkeypatch,tmp_path):
     assert err.value.status==503
 
 
+def test_loaded_legacy_catalogue_refuses_changed_file_and_verifies_exact_restoration(monkeypatch,tmp_path):
+    original=bank.FILE.read_bytes();target=tmp_path/'legacy-copy.json';target.write_bytes(original)
+    monkeypatch.setattr(bank,'FILE',target)
+    assert bank.catalogue()['revision']==bank.REVISION
+    target.write_bytes(original+b' ')
+    with pytest.raises(AssistanceError) as err:bank.catalogue()
+    assert err.value.status==503
+    target.write_bytes(original)
+    assert bank.catalogue()['revision']==bank.REVISION
+
+
 def test_exact_coverage_index_and_unique_exclusions():
     cat=bank.catalogue()
     assert cat["count"]==len(cat["matching"])==544 and cat["sources"]==15

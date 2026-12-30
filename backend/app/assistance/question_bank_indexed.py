@@ -7,6 +7,7 @@ pending curation DB or uploaded teacher material is an input to this builder.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from copy import deepcopy
 import json
 import logging
 import os
@@ -162,7 +163,14 @@ def _current():
 
 
 def catalogue():
-    return _current().meta
+    # Also verify the actual sealed read-only store when metadata is used as
+    # a fresh export/handoff authority receipt. A cached revision alone is
+    # not evidence that the indexed database still exists unchanged.
+    runtime=_current()
+    try:
+        with runtime.index.open():return deepcopy(runtime.meta)
+    except (OSError,PackError,sqlite3.Error) as error:
+        raise _unavailable('seal') from error
 
 
 def _open(revision):

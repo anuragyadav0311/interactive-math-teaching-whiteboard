@@ -26,12 +26,16 @@ with ZipFile(b,"w",ZIP_DEFLATED) as z:
  z.writestr("_rels/.rels", '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/></Relationships>')
  z.writestr("ppt/presentation.xml", '<p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><p:sldIdLst><p:sldId id="256" r:id="rId1"/></p:sldIdLst></p:presentation>')
  z.writestr("ppt/_rels/presentation.xml.rels", '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide1.xml"/></Relationships>')
- if mode!='picture':
+ if mode not in ('picture','columns','vertical'):
   z.writestr("ppt/slides/slide1.xml", '<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><p:cSld><p:spTree><p:sp><p:txBody><a:p><a:r><a:t>PRIVATE PPTX CANARY</a:t></a:r></a:p><a:p><a:r><a:t>Quadratic equation</a:t></a:r></a:p><a:p><a:r><a:t>Solve: x^2 - </a:t></a:r><a:r><a:t>12*x + 27 = 0</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>')
  ns='xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"'
  def slide(n,body): z.writestr('ppt/slides/slide'+str(n)+'.xml','<p:sld '+ns+'><p:cSld><p:spTree>'+body+'</p:spTree></p:cSld></p:sld>')
  def text(t): return '<p:txBody><a:p><a:r><a:t>'+t+'</a:t></a:r></a:p></p:txBody>'
+ def shape(t,x,y,w,h):
+  return '<p:sp><p:spPr><a:xfrm><a:off x="'+str(x)+'" y="'+str(y)+'"/><a:ext cx="'+str(w)+'" cy="'+str(h)+'"/></a:xfrm></p:spPr>'+text(t)+'</p:sp>'
  if mode=='picture': slide(1,'<p:pic/>')
+ if mode=='columns': slide(1,shape('Differentiate x^13',100,100,200,100)+shape('w.r.t. y',400,100,200,100))
+ if mode=='vertical': slide(1,shape('Differentiate',100,100,200,100)+shape('x^13',100,250,200,100)+shape('exp(x)*sin(x)^2',100,400,200,100))
  if mode=='partial':
   slide(2,'<p:pic/>')
   slide(3,text('PRIVATE OMML CONTEXT MUST NOT MATCH')+'<m:oMath><m:r><m:t>x^13</m:t></m:r></m:oMath>')
@@ -76,11 +80,11 @@ try{
   await dialog.waitFor()
   if(!on){
     await btn(dialog,'By topic').waitFor()
-    check('default off preserves original practice mode with no bank discovery',await btn(dialog,'Question bank').count()===0&&teacher.requests.every(r=>!r.path.includes('/question-bank'))&&await btn(dialog,'By topic').getAttribute('aria-pressed')==='true')
+    check('default off preserves original practice mode with no bank discovery',await btn(dialog,'From books').count()===0&&teacher.requests.every(r=>!r.path.includes('/question-bank'))&&await btn(dialog,'By topic').getAttribute('aria-pressed')==='true')
   }else{
     const bank=dialog.getByRole('region',{name:'Source question bank'})
     await bank.getByLabel('Question bank topic').waitFor()
-    check('actual AI tools entry opens the source library first',await btn(dialog,'Question bank').getAttribute('aria-pressed')==='true'&&await bank.getByText(indexed?'876 stored':'544 stored',{exact:true}).count()===1)
+    check('actual AI tools entry opens the source library first',await btn(dialog,'From books').getAttribute('aria-pressed')==='true'&&await bank.getByText(indexed?'876 stored':'544 stored',{exact:true}).count()===1)
     if(indexed)check('indexed opening fetches compact metadata and topic pages only, not matching/source pages or legacy catalogue',teacher.requests.some(r=>r.path.endsWith('/question-bank/v2/topics'))&&teacher.requests.every(r=>!r.path.endsWith('/question-bank/v2/matching')&&!r.path.endsWith('/question-bank/v2/examples')&&!r.path.endsWith('/question-bank/v2/sources')&&!r.path.endsWith('/question-bank')))
     if(indexed){
       // Initial previous generator choice is Algebra Easy 5. Engineering
@@ -99,16 +103,16 @@ try{
       check('actual related Engineering skill shows explicit narrower offer, no inherited generator selection',await dialog.getByLabel('2. Topic').inputValue()===''&&await btn(dialog,'Generate private questions').isDisabled()&&await dialog.getByText(/Only 2×2 inverse/).count()===1)
       await dialog.getByRole('button',{name:/Use related skill: Find the inverse of a rational matrix/}).click()
       check('explicit related choice preserves Standard 10 and specific inverse topic',await dialog.getByLabel('2. Topic').inputValue()==='two-by-two-matrix-skills'&&await dialog.getByLabel('3. Difficulty').inputValue()==='Standard'&&await dialog.getByLabel('4. Number of questions').inputValue()==='10'&&await btn(dialog,'Generate private questions').isEnabled())
-      await btn(dialog,'Question bank').click();await bank.getByLabel('Question bank topic').waitFor()
+      await btn(dialog,'From books').click();await bank.getByLabel('Question bank topic').waitFor()
       for(const n of [1,3,5,10]){
         await bank.getByLabel('Question bank maths branch').selectOption('algebra');await bank.getByLabel('Question bank topic').selectOption('quadratic-equations');await bank.getByLabel('Question bank difficulty').selectOption('Easy');await bank.getByLabel('Question bank count').selectOption(String(n))
         await btn(bank,'Generate original variants instead').click();await dialog.getByRole('region',{name:'Reviewed library handoff'}).waitFor()
         check('exact bank handoff '+n+' questions does not auto-use stale count or start a job',await dialog.getByLabel('2. Topic').inputValue()==='quadratic-equations'&&await dialog.getByLabel('3. Difficulty').inputValue()==='Easy'&&await dialog.getByLabel('4. Number of questions').inputValue()===(n===5||n===10?String(n):'')&&await btn(dialog,'Generate private questions').isDisabled()===(n===1||n===3)&&teacher.requests.every(r=>!(r.method==='POST'&&r.path.endsWith('/assistance/v1/practice'))))
         if(n===1||n===3){await dialog.getByLabel('4. Number of questions').selectOption('10');assert(await btn(dialog,'Generate private questions').isEnabled())}
-        await btn(dialog,'Question bank').click();await bank.getByLabel('Question bank topic').waitFor()
+        await btn(dialog,'From books').click();await bank.getByLabel('Question bank topic').waitFor()
       }
       const boundaries=[['engineering','eng-dft','Easy',0],['calculus','powers','Easy',1],['calculus','chain-rule','Standard',3],['calculus','polynomial-derivatives','Easy',4],['calculus','indefinite-integrals','Easy',5],['algebra','quadratic-equations','Easy',9],['algebra','collect-terms','Easy',10],['algebra','quadratic-equations','Standard',11]]
-      for(const [branch,topic,tier,n] of boundaries){await bank.getByLabel('Question bank maths branch').selectOption(branch);await bank.getByLabel('Question bank topic').selectOption(topic);await bank.getByLabel('Question bank difficulty').selectOption(tier);await bank.getByLabel('Question bank count').selectOption('10');assert(await bank.getByText(new RegExp('^'+n+' eligible remaining after exclusions')).count()===1);assert((await bank.getByText(/Shortage:/).count()>0)===(n<10));assert((await btn(bank,'Retrieve stored questions').isDisabled())===(n===0))}
+      for(const [branch,topic,tier,n] of boundaries){await bank.getByLabel('Question bank maths branch').selectOption(branch);await bank.getByLabel('Question bank topic').selectOption(topic);await bank.getByLabel('Question bank difficulty').selectOption(tier);await bank.getByLabel('Question bank count').selectOption('10');assert(await bank.getByText(new RegExp('^'+n+' fresh questions? available')).count()===1);assert((await bank.getByText(/Shortage:/).count()>0)===(n<10));assert((await btn(bank,'Retrieve stored questions').isDisabled())===(n===0))}
       check('actual 0/1/3/4/5/9/10/11 stored versus eligible exact shortages, no automatic other tier or job',true)
       await bank.getByLabel('Question bank count').selectOption('5')
     }
@@ -429,6 +433,20 @@ try{
       await btn(bank,'Clear excerpt').click()
       await bank.getByText('Exclude examples you already taught (optional)',{exact:true}).click()
     }
+    if(indexed){
+      await bank.getByLabel('Question bank maths branch').selectOption('algebra')
+      await bank.getByLabel('Question bank topic').selectOption('quadratic-equations')
+      await bank.getByLabel('Question bank difficulty').selectOption('Easy')
+      let ready,release;const started=new Promise(r=>{ready=r}),hold=new Promise(r=>{release=r})
+      await p.route(u=>u.pathname.endsWith('/question-bank/v2'),async route=>{if(route.request().method()!=='POST')return route.continue();const response=await route.fetch();ready();await hold;try{await route.fulfill({response})}catch{/* filter retired the request */}})
+      await btn(bank,'Retrieve stored questions').click();await started
+      try{await bank.getByLabel('Question bank difficulty').selectOption('Challenge')}finally{release()}
+      await p.unrouteAll({behavior:'wait'})
+      check('a delayed real retrieval is retired on a rapid filter change',await bank.getByLabel('Question bank difficulty').inputValue()==='Challenge'&&await bank.getByRole('region',{name:'Private retrieved exercises'}).count()===0&&await bank.getByLabel('Private checked answer').count()===0)
+      await btn(dialog,'Generate similar').click()
+      check('direct mode switch retains requested tier and does not inherit a generator skill',await dialog.getByLabel('3. Difficulty').inputValue()==='Challenge'&&await dialog.getByLabel('2. Topic').inputValue()===''&&await btn(dialog,'Generate private questions').isDisabled())
+      await btn(dialog,'From books').click();await bank.getByLabel('Question bank topic').waitFor()
+    }
     const baselinePosts=teacher.requests.filter(r=>r.method==='POST'&&bankRequest(r.path)).length
     const baselineReceipts=teacher.receipts.length
     await bank.getByLabel('Question bank maths branch').selectOption('calculus')
@@ -449,18 +467,39 @@ try{
     check('actual picture-only slide explicitly unsupported, no editable formula or candidate',await bank.getByText(/1 pictures; 0 mathematical PowerPoint objects; 1 slides without readable text/).count()===1&&await bank.getByLabel('Local slide text').inputValue()===''&&await btn(bank,'Review exact example matches').isDisabled())
     await chooseDeck('truncated');await bank.getByText(/Read 3 slide parts locally/).waitFor()
     check('truncation preserves complete preceding slide and omits later partial examples',await bank.getByText(/excerpt limit was reached/).count()===1&&await bank.getByText(/2 text slides omitted/).count()===1&&!(await bank.getByLabel('Local slide text').inputValue()).includes('TRUNCATED_LATER_EXAMPLE'))
+    await chooseDeck('columns');await bank.getByText(/1 uncertain-layout slide/).waitFor()
+    check('two-column slide is held locally and cannot yield an automatic shorthand match',await bank.getByLabel('Local slide text').inputValue()===''&&await btn(bank,'Review exact example matches').isDisabled())
+    await bank.getByText('Slide 1: manual split needed',{exact:true}).click();await btn(bank,'Split slide 1 manually').click()
+    await bank.getByLabel('Manual complete questions').fill('Differentiate x^13\nw.r.t. y')
+    check('manual split requires explicit complete-context attestation',await btn(bank,'Add manually reviewed blocks').isDisabled())
+    await bank.getByLabel('I compared the original slide and included every condition, equation role and relevant context.').check()
+    await btn(bank,'Add manually reviewed blocks').click();await btn(bank,'Review exact example matches').click()
+    await bank.getByText(/0 exact text candidates for inspection/).waitFor();check('manual split with qualifier retained refuses the wrong derivative',await bank.getByText(/Uncertain excerpt block/).count()===1)
+    await chooseDeck('vertical');await bank.getByText(/Read 1 slide part locally/).waitFor()
+    check('provably vertical text-shape order preserves every complete formula',await bank.getByLabel('Local slide text').inputValue()==='Differentiate\nx^13\nexp(x)*sin(x)^2')
+    await btn(bank,'Review exact example matches').click();await bank.getByText(/2 exact text candidates for inspection/).waitFor()
     await chooseDeck('partial');await bank.getByText(/Read 4 slide parts locally/).waitFor()
     const partial=await bank.getByLabel('Local slide text').inputValue()
     check('actual partial deck keeps separate complete text slides, flags picture/Office Math unsupported and omits its premise',partial.includes('\n\nDifferentiate: x¹³')&&!partial.includes('PRIVATE OMML')&&await bank.getByText(/1 pictures; 1 mathematical PowerPoint objects; 1 slides without readable text/).count()===1&&await bank.getByText(/1 text slides omitted/).count()===1)
+    await btn(bank,'Review exact example matches').click();await bank.getByText(/1 exact text candidate for inspection/).waitFor()
+    check('unclassified context on the first slide cannot be dropped to get a shorthand exclusion',await bank.getByRole('checkbox',{name:'Exclude example wentworth-1904-72-01',exact:true}).count()===0&&await bank.getByText(/Uncertain excerpt block 1/).count()===1)
+    await bank.getByLabel('Local slide text').fill(partial.replace('Quadratic equation\nSolve:', 'Quadratic equation\n\nSolve:'))
     await btn(bank,'Review exact example matches').click();await bank.getByText(/2 exact text candidates for inspection/).waitFor()
     const powerCandidate=bank.getByRole('checkbox',{name:/Exclude example thompson-1914/}),quadraticCandidate=bank.getByRole('checkbox',{name:'Exclude example wentworth-1904-72-01',exact:true})
-    check('actual partial deck candidates are unchecked and no exclusions applied automatically',!(await powerCandidate.isChecked())&&!(await quadraticCandidate.isChecked())&&await bank.getByText(/^9 eligible remaining after exclusions/).count()===1)
-    await quadraticCandidate.check();await btn(bank,'Apply selected exclusions (1)').click();await bank.getByText(/^8 eligible remaining after exclusions/).waitFor()
+    check('actual partial deck candidates are unchecked and no exclusions applied automatically',!(await powerCandidate.isChecked())&&!(await quadraticCandidate.isChecked())&&await bank.getByText(/^9 fresh questions? available/).count()===1)
+    if(indexed){
+      await p.route(u=>u.pathname.endsWith('/question-bank/v2/availability'),route=>route.abort('internetdisconnected'))
+      await quadraticCandidate.check();await btn(bank,'Apply selected exclusions (1)').click()
+      await bank.getByText('Fresh availability could not be checked.',{exact:true}).waitFor()
+      check('degraded network cannot reuse pre-history availability or retrieve stale questions',await btn(bank,'Retrieve stored questions').isDisabled()&&await bank.getByText(/^9 fresh questions? available/).count()===0)
+      await p.unrouteAll({behavior:'wait'});await btn(bank,'Retry fresh availability').click()
+    }else{await quadraticCandidate.check();await btn(bank,'Apply selected exclusions (1)').click()}
+    await bank.getByText(/^8 fresh questions? available/).waitFor()
     check('teacher explicitly selects only one of two candidates for current pool, no automatic power exclusion',await bank.getByText(/1 selected exact example excluded/).count()===1&&!(await powerCandidate.isChecked()))
-    await bank.getByLabel('Question bank maths branch').selectOption('calculus');await bank.getByLabel('Question bank topic').selectOption('powers');await bank.getByLabel('Question bank difficulty').selectOption('Easy');await bank.getByText(/^1 eligible remaining after exclusions/).waitFor()
+    await bank.getByLabel('Question bank maths branch').selectOption('calculus');await bank.getByLabel('Question bank topic').selectOption('powers');await bank.getByLabel('Question bank difficulty').selectOption('Easy');await bank.getByText(/^1 fresh questions? available/).waitFor()
     check('switching to a different topic/tier does not carry across an unrelated exclusion',await bank.getByText(/0 taught examples excluded in this pool/).count()===1)
-    await bank.getByLabel('Question bank maths branch').selectOption('algebra');await bank.getByLabel('Question bank topic').selectOption('quadratic-equations');await bank.getByLabel('Question bank difficulty').selectOption('Easy');await bank.getByText(/^8 eligible remaining after exclusions/).waitFor()
-    await quadraticCandidate.uncheck();await btn(bank,'Apply selected exclusions (0)').click();await bank.getByText(/^9 eligible remaining after exclusions/).waitFor()
+    await bank.getByLabel('Question bank maths branch').selectOption('algebra');await bank.getByLabel('Question bank topic').selectOption('quadratic-equations');await bank.getByLabel('Question bank difficulty').selectOption('Easy');await bank.getByText(/^8 fresh questions? available/).waitFor()
+    await quadraticCandidate.uncheck();await btn(bank,'Apply selected exclusions (0)').click();await bank.getByText(/^9 fresh questions? available/).waitFor()
     check('manual uncheck and reapply restores candidate inclusion in its exact pool',!(await quadraticCandidate.isChecked()))
     await btn(bank,'Clear excerpt').click()
     if(indexed){
@@ -484,13 +523,14 @@ try{
     const excerpt=await bank.getByLabel('Local slide text').inputValue()
     check('real deflated PPTX reassembles split text runs and ignores notes/relationship URLs',excerpt==='PRIVATE PPTX CANARY\nQuadratic equation\nSolve: x^2 - 12*x + 27 = 0'&&!excerpt.includes('PRIVATE NOTES')&&!excerpt.includes('never-contact'))
     check('reader presents editable excerpt first and does not silently exclude',await bank.getByRole('region',{name:'Inspect exact example candidates'}).count()===0)
+    await bank.getByLabel('Local slide text').fill(excerpt.replace('Quadratic equation\nSolve:', 'Quadratic equation\n\nSolve:'))
     await btn(bank,'Review exact example matches').click();await bank.getByText(/1 exact text candidate for inspection/).waitFor()
     check('actual local PPT matching streams all bounded answer-free pages with no excerpt query or body',teacher.requests.filter(r=>r.path.endsWith(examplesPath)).length-baselineExamplePages===Math.ceil(seeded.questions.length/128)&&teacher.requests.filter(r=>r.path.endsWith(examplesPath)).every(r=>r.method==='GET'&&!r.body&&!r.search.includes('PRIVATE')))
-    const exact=bank.getByRole('checkbox',{name:'Exclude example wentworth-1904-72-01',exact:true});assert(!(await exact.isChecked()));await exact.check();await btn(bank,'Apply selected exclusions (1)').click();await bank.getByText(/^8 eligible remaining after exclusions/).waitFor()
+    const exact=bank.getByRole('checkbox',{name:'Exclude example wentworth-1904-72-01',exact:true});assert(!(await exact.isChecked()));await exact.check();await btn(bank,'Apply selected exclusions (1)').click();await bank.getByText(/^8 fresh questions? available/).waitFor()
     check('local PowerPoint exact exercise matching excludes only explicitly selected reviewed source ID',await bank.getByText(/1 selected exact example excluded/).count()===1)
-    await btn(bank,'Review exact example matches').click();await bank.getByText(/1 exact text candidate for inspection/).waitFor();await bank.getByText(/^9 eligible remaining after exclusions/).waitFor()
+    await btn(bank,'Review exact example matches').click();await bank.getByText(/1 exact text candidate for inspection/).waitFor();await bank.getByText(/^9 fresh questions? available/).waitFor()
     check('repeated review retires previous exclusion and requires fresh manual selection',!(await exact.isChecked()))
-    await exact.check();await btn(bank,'Apply selected exclusions (1)').click();await bank.getByText(/^8 eligible remaining after exclusions/).waitFor()
+    await exact.check();await btn(bank,'Apply selected exclusions (1)').click();await bank.getByText(/^8 fresh questions? available/).waitFor()
     check('local topic suggestions can be reviewed without any request',await btn(bank,'Use Quadratic equations').count()===1)
     await btn(bank,'Use Quadratic equations').click()
     check('reviewed matching topic updates teacher filter',await bank.getByLabel('Question bank topic').inputValue()==='quadratic-equations')
@@ -512,6 +552,11 @@ try{
     const pdf=execFileSync('pdftotext',[f,'-'],{encoding:'utf8'})
     check('actual downloaded PDF includes citations, not solutions',pdf.includes('Wentworth')&&!pdf.includes('Real solution')&&!pdf.includes('PRIVATE TEACHER KEY'))
     await btn(p,'Back to teacher review').click()
+    await bank.getByText(/^3 fresh questions available/).waitFor()
+    check('shortage offers exact smaller count without automatic changes',await bank.getByLabel('Question bank count').inputValue()==='5'&&await btn(bank,'Use 3 available').count()===1)
+    await btn(bank,'Use 3 available').click()
+    check('explicit supported smaller count stays same exact source topic and tier',await bank.getByLabel('Question bank count').inputValue()==='3'&&await bank.getByLabel('Question bank topic').inputValue()==='quadratic-equations'&&await bank.getByLabel('Question bank difficulty').inputValue()==='Easy')
+    await bank.getByLabel('Question bank count').selectOption('5')
     await btn(bank,'Retrieve stored questions').click()
     const second=await until(()=>teacher.receipts[baselineReceipts+1],'second bank receipt')
     check('next set returns honest partial count and no repeated or excluded item',second.available===3&&second.questions.length===3&&second.questions.every(q=>!first.questions.some(f=>f.id===q.id)&&q.id!=='wentworth-1904-72-01'))
@@ -521,21 +566,21 @@ try{
     const key=execFileSync('pdftotext',[keyFile,'-'],{encoding:'utf8'})
     check('teacher PDF includes separate private answer key plus source',key.includes('PRIVATE TEACHER KEY')&&key.includes('Real solution')&&key.includes('Wentworth'))
     await btn(bank,'Generate original variants instead').click();await dialog.getByRole('region',{name:'Reviewed library handoff'}).waitFor()
-    check('fallback is explicitly chosen and leaves existing generator topic available',await btn(dialog,'Original variants').getAttribute('aria-pressed')==='true'&&await dialog.getByLabel('2. Topic').inputValue()==='quadratic-equations')
+    check('fallback is explicitly chosen and leaves existing generator topic available',await btn(dialog,'Generate similar').getAttribute('aria-pressed')==='true'&&await dialog.getByLabel('2. Topic').inputValue()==='quadratic-equations')
     check('clicking fallback alone generates nothing',teacher.requests.every(r=>!(r.method==='POST'&&r.path.endsWith('/assistance/v1/practice'))))
     if(indexed){
       // An explicit revision refusal after a real successful private retrieval
       // is delivered to the compiled UI. No simulated question or key is used.
-      await btn(dialog,'Question bank').click();await bank.getByLabel('Question bank topic').waitFor()
+      await btn(dialog,'From books').click();await bank.getByLabel('Question bank topic').waitFor()
       await bank.getByLabel('Question bank maths branch').selectOption('algebra')
       await bank.getByLabel('Question bank topic').selectOption('quadratic-equations')
       await bank.getByLabel('Question bank difficulty').selectOption('Easy')
-      await bank.getByText(/^0 eligible remaining after exclusions/).waitFor()
+      await bank.getByText(/^0 fresh questions? available/).waitFor()
       check('return from generator preserves prior retrieval and taught exclusions, no duplicate available',await btn(bank,'Retrieve stored questions').isDisabled())
       // Explicit teacher reset is necessary before a fresh real result can
       // exercise the existing stale-export refusal fixture.
       await btn(bank,'Allow previously retrieved exercises').click()
-      await bank.getByText(/^8 eligible remaining after exclusions/).waitFor()
+      await bank.getByText(/^8 fresh questions? available/).waitFor()
       await btn(bank,'Retrieve stored questions').click()
       await bank.getByRole('region',{name:'Private retrieved exercises'}).waitFor()
       await btn(bank,'Show private answer key').click()
@@ -557,7 +602,7 @@ try{
         handoffRefused++;await r.fulfill({status:409,contentType:'application/json',body:JSON.stringify({detail:{code:'QUESTION_BANK_CHANGED',message:'The question bank changed. Reopen the library.'}})})
       })
       await btn(bank,'Generate original variants instead').click();await bank.getByText('Question bank access changed or the requested revision is unavailable. Reopen the library.',{exact:true}).waitFor()
-      check('stale manifest actual fallback refuses stale generator handoff and retires the catalogue',handoffRefused===1&&await btn(dialog,'Question bank').getAttribute('aria-pressed')==='true'&&await dialog.getByLabel('2. Topic').count()===0&&teacher.requests.every(r=>!(r.method==='POST'&&r.path.endsWith('/assistance/v1/practice'))))
+      check('stale manifest actual fallback refuses stale generator handoff and retires the catalogue',handoffRefused===1&&await btn(dialog,'From books').getAttribute('aria-pressed')==='true'&&await dialog.getByLabel('2. Topic').count()===0&&teacher.requests.every(r=>!(r.method==='POST'&&r.path.endsWith('/assistance/v1/practice'))))
       await p.unrouteAll({behavior:'wait'});await btn(dialog,'Close').click();await btn(p,'AI tools').click();await btn(p,'Practice questions').click();await bank.getByLabel('Question bank topic').waitFor()
       await bank.getByLabel('Question bank maths branch').selectOption('algebra');await bank.getByLabel('Question bank topic').selectOption('quadratic-equations');await bank.getByLabel('Question bank difficulty').selectOption('Challenge');await bank.getByLabel('Question bank count').selectOption('10')
       await btn(bank,'Generate original variants instead').click();await dialog.getByRole('region',{name:'Reviewed library handoff'}).waitFor()
@@ -569,6 +614,39 @@ try{
       await btn(dialog,'Preview student worksheet').click();const generated=p.getByRole('dialog',{name:'Student worksheet preview'});await generated.waitFor()
       check('actual generated worksheet is 10 checked originals, not mixed with bank/source exercises',await generated.locator('.student-worksheet-question').count()===10&&!(await generated.innerText()).includes('Wentworth')&&!(await generated.innerText()).includes('Source:'))
       await btn(generated,'Close').click()
+    }
+    if(indexed){
+      // From the real retained bank response, not a fabricated marker, check
+      // both app-origin browser stores and the ordinary public export path.
+      const keys=[...first.questions,...second.questions].flatMap(q=>q.answer)
+      const forbidden=['PRIVATE TEACHER KEY','PRIVATE PPTX CANARY','PRIVATE NOTES CANARY','wentworth-1904-72-01',...keys]
+      const clean=value=>forbidden.every(s=>!JSON.stringify(value??'').includes(s))
+      const inspectStore=async page=>page.evaluate(async ()=>{
+        const values=[Object.entries(localStorage),Object.entries(sessionStorage)]
+        for(const info of await indexedDB.databases()){
+          if(!info.name)continue
+          const db=await new Promise((resolve,reject)=>{const req=indexedDB.open(info.name);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})
+          try{for(const name of db.objectStoreNames){
+            const records=await new Promise((resolve,reject)=>{const req=db.transaction(name,'readonly').objectStore(name).getAll(undefined,101);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})
+            if(records.length>100)throw Error('Unexpected synthetic browser store size');values.push(records)
+          }}finally{db.close()}
+        }
+        return values
+      })
+      check('actual teacher and admitted-student local/session/IndexedDB stores contain no retrieved teacher answers or slide text',clean(await inspectStore(p))&&clean(await inspectStore(student.p)))
+      if(await dialog.isVisible())await btn(dialog,'Close').click()
+      await p.setViewportSize({width:1440,height:960});await p.bringToFront();await p.locator('label:has([data-testid="toolbar-freedraw"]):visible').first().click()
+      const point=await p.evaluate(()=>{for(let y=310;y<760;y+=47)for(let x=110;x<1140;x+=53)if(document.elementFromPoint(x,y)?.matches('canvas.excalidraw__canvas.interactive')&&document.elementFromPoint(x+64,y+35)?.matches('canvas.excalidraw__canvas.interactive'))return{x,y};return null})
+      assert(point);await p.mouse.move(point.x,point.y);await p.mouse.down();await p.mouse.move(point.x+64,point.y+35,{steps:8});await p.mouse.up()
+      await until(()=>student.frames.some(s=>{const f=JSON.parse(s);return f.type==='BOARD_UPDATE'&&f.payload?.elements?.some(e=>e.type==='freedraw'&&!e.isDeleted)}),'ordinary board stroke visible on admitted student')
+      const down=p.waitForEvent('download');await btn(p,'Board menu').click();await p.getByText('Export board…',{exact:true}).click()
+      await p.getByRole('dialog',{name:'Export board'}).getByRole('button',{name:/Export PDF/}).click()
+      const publicFile=join(evidence,'ordinary-public-board-no-private-bank.pdf');await(await down).saveAs(publicFile)
+      const pdf=execFileSync('pdftotext',[publicFile,'-'],{encoding:'utf8'})
+      check('actual public board PDF contains the classroom but none of the bank teacher keys or private source attribution',pdf.includes('Disposable bank classroom')&&clean(pdf)&&!pdf.includes('Wentworth'))
+      const lesson=await until(async()=>{const saved=await apiRequest(stack.apiUrl,'GET','/rooms/'+room.id+'/lesson',{token:owner.access_token}).catch(()=>null);return saved?.elements?.some(e=>e.type==='freedraw'&&!e.isDeleted)&&saved},'actual durable ordinary board stroke',20000)
+      check('ordinary board broadcast and current lesson retrieval do not carry bank keys',clean(teacher.frames)&&clean(student.frames)&&clean(lesson))
+      await p.keyboard.press('Escape')
     }
     check('no external requests or participant bank exposure during review',teacher.requests.every(r=>!r.origin.includes('gutenberg')&&!r.origin.includes('wikimedia')&&!r.origin.includes('math.hkust.edu.hk')&&!r.origin.includes('jirka.org')&&!r.origin.includes('activecalculus.org')&&!r.origin.includes('creativecommons.org')&&!r.origin.includes('never-contact.example.invalid'))&&student.requests.every(r=>!r.path.includes('/question-bank'))&&student.frames.every(f=>!f.includes('wentworth-1904')&&!f.includes('PRIVATE PPTX CANARY')&&!f.includes('PRIVATE NOTES CANARY')))
   }
