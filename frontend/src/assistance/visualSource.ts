@@ -67,3 +67,11 @@ export function isolatedInk(selection:Extract<BoardVisualSelection,{kind:'ink'}>
       isDeleted:false,groupIds:[],frameId:null,boundElements:null,link:null,locked:false} as ExcalidrawFreeDrawElement
   })
 }
+/** The visible raw geometry is part of the review identity: element IDs and
+ * ordinary version stamps alone can miss a same-stamp native geometry edit. */
+export function visualInkIdentity(selection:Extract<BoardVisualSelection,{kind:'ink'}>,api:ExcalidrawImperativeAPI):string {
+  return JSON.stringify(isolatedInk(selection,api))
+}
+export function sameVisualInk(selection:Extract<BoardVisualSelection,{kind:'ink'}>,api:ExcalidrawImperativeAPI,identity:string):boolean {
+  try{return visualInkIdentity(selection,api)===identity}catch{return false}
+}

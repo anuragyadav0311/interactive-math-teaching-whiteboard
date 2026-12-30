@@ -273,6 +273,12 @@ try{
     check('explicit destination consent required; no checker request before crop/review',await btn(edit(p),'Confirm crop and review reading').isDisabled()&&host.requests.slice(normalMark).every(r=>!r.url.includes('/assistance/v1/interpret')))
     await edit(p).getByRole('checkbox',{name:/Keep this crop/}).check();await btn(edit(p),'Confirm crop and review reading').click()
     await edit(p).getByLabel('Editable visual reading').waitFor()
+    for(const unsafe of ['pix','pi2','x^2^3','2 1/3','sqrt(4)2','x_1y']){
+      await edit(p).getByLabel('Editable visual reading').fill(unsafe)
+      assert(await edit(p).getByRole('checkbox',{name:/compared the crop/}).isDisabled(),unsafe+' cannot be confirmed as a visual formula')
+      assert(await btn(edit(p),'Use reviewed formula').isDisabled())
+    }
+    check('actual manual visual editor requires explicit correction of ambiguous joins and repeated scripts',true)
     await edit(p).getByLabel('Editable visual reading').fill(privateFormula)
     check('private original crop and typeset draft visible, manual confirmation required',await btn(edit(p),'Use reviewed formula').isDisabled()&&await edit(p).locator('.katex').count()>0&&(await previewPixels(p,[...colors,[0,0,0]])).counts[4]===4000)
     const layout=await edit(p).evaluate(el=>{
@@ -519,6 +525,9 @@ try{
           assert(await btn(fixtureBox,'Use reviewed formula').isDisabled())
           if(row.proposal.uncertain.length){
             assert(await fixtureBox.getByLabel('Uncertain notation').count()===1);await btn(fixtureBox,'Resolve symbols manually').click()
+            const marked=fixtureBox.getByLabel('Original proposal with uncertain ranges')
+            assert.equal(await marked.textContent(),row.proposal.notation)
+            assert.deepEqual(await marked.locator('mark').allTextContents(),row.proposal.uncertain.map(u=>Array.from(row.proposal.notation).slice(u.start,u.end).join('')))
             assert(await fixtureBox.getByRole('checkbox',{name:/compared the crop/}).isDisabled(), 'mere manual resolve click must not approve unchanged uncertainty')
             if(row.expected_notation===row.proposal.notation){for(const [i,u] of row.proposal.uncertain.entries())await fixtureBox.getByLabel('Resolve symbol '+(i+1)).selectOption(Array.from(row.proposal.notation).slice(u.start,u.end).join(''))}
             else await fixtureBox.getByLabel('Editable visual reading').fill(row.expected_notation)

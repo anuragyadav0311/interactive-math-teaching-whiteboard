@@ -21,6 +21,7 @@ from app.assistance.contracts import StrictModel
 from app.assistance import semantic_protocol as semantic
 from app.assistance.provider_accounting import AccountingDenied, ProviderAccounting, ProviderBinding
 from app.assistance.hosted_visual import HostedVisualError, VisualAdmission, IDENTITY, LABEL, PROFILE_SOURCE, HostedSemanticRequest, reviewed_semantic, NOTATION, MANUAL, _json, validate_crop
+from app.assistance.visual_notation import valid_plain_visual_notation
 
 HOST,PORT="127.0.0.1",11434
 MAX_CONFIG=12_288
@@ -161,6 +162,7 @@ class SameHostOllamaTransport:
             if source=="word_problem":return reviewed_semantic(content,_json(msg["content"].encode()))
             content=_json(msg["content"].encode());notation=content["notation"]
             if set(content)!={"disposition","notation"} or content["disposition"]!="review_required" or type(notation) is not str or not NOTATION.fullmatch(notation) or not notation.strip() or notation.count("=")>1:raise ValueError()
+            if not valid_plain_visual_notation(notation):return MANUAL.copy()
             return {"schemaVersion":1,"disposition":"review_required","notation":notation,"uncertain":[],"clarification":[]}
         except Exception:return semantic.refusal() if source=="word_problem" else MANUAL.copy()
 

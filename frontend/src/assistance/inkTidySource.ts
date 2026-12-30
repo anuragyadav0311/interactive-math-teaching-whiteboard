@@ -34,7 +34,7 @@ export function validateTidyRows(scene:readonly ExcalidrawElement[],wantedIds:re
   const wanted=new Set(wantedIds)
   if(!wanted.size||wanted.size!==wantedIds.length||wanted.size>INK_MAX_STROKES)throw error()
   const selected=scene.filter(e=>wanted.has(e.id))
-  if(selected.length!==wanted.size||!selected.every(eligible)||selected.reduce((n,e)=>n+e.points.length,0)>INK_MAX_TOTAL_POINTS)throw error()
+  if(selected.length!==wanted.size||new Set(selected.map(e=>e.id)).size!==wanted.size||!selected.every(eligible)||selected.reduce((n,e)=>n+e.points.length,0)>INK_MAX_TOTAL_POINTS)throw error()
   const groups=new Set(selected.flatMap(e=>e.groupIds))
   if(groups.size&&scene.some(e=>!e.isDeleted&&!wanted.has(e.id)&&e.groupIds.some(g=>groups.has(g))))throw error()
   return selected

@@ -2,6 +2,7 @@
  * a solver request. No production adapter is selected or connected in S9.
  * A test fixture may supply this data only in an isolated review harness. */
 import { parseExpression,FUNCTIONS,CONSTANTS,type Node } from '../graph/expr.ts'
+import {validPlainVisualNotation} from './visualNotation.ts'
 
 export interface VisualUncertainty{start:number;end:number;alternatives:string[]}
 export interface VisualReadingProposal{
@@ -20,7 +21,7 @@ export function decodeVisualReading(value:unknown):VisualReadingProposal{
     typeof value.disposition!=='string'||!['review_required','selection_required','manual_required'].includes(value.disposition)||!plain(value.notation,2000,true)||
     !Array.isArray(value.uncertain)||value.uncertain.length>32||!Array.isArray(value.clarification)||value.clarification.length>8||
     !value.clarification.every(v=>plain(v,160)))return fail()
-  if(value.disposition==='review_required'&&!value.notation.trim()||value.disposition!=='review_required'&&!value.clarification.length)return fail()
+  if(value.disposition==='review_required'&&!value.notation.trim()||value.disposition!=='review_required'&&(!value.clarification.length||value.notation!==''||value.uncertain.length!==0))return fail()
   const len=Array.from(value.notation).length;let last=0
   for(const u of value.uncertain){
     if(!obj(u)||!exactKeys(u,['start','end','alternatives'])||typeof u.start!=='number'||typeof u.end!=='number'||
@@ -48,7 +49,7 @@ export function applyUncertaintyChoices(proposal:VisualReadingProposal,choices:R
  * from the original lexemes, never the graph parser's binary64 values. For
  * unsupported/ambiguous structure retain plain exact text, do not guess. */
 export function visualDraftLatex(text:string):string|null{
-  if(!text.trim()||text.length>512||!/^[A-Za-z0-9_.()+*/^= \t-]+$/.test(text)||text.split('=').length>2)return null
+  if(!text.trim()||text.length>512||!/^[A-Za-z0-9_.()+*/^=<> \t-]+$/.test(text)||!validPlainVisualNotation(text))return null
   // Adjacent numeric tokens are ambiguous (e.g. a decimal point or lost
   // separator). The ordinary graph parser permits implicit multiplication;
   // visual review must not silently invent that operator.
@@ -82,6 +83,8 @@ export function visualDraftLatex(text:string):string|null{
       }
       const result=tree(parsed.ast);if(used!==nums.length)throw new Error();return result
     }
-    return text.split('=').map(side).join('=')
+    const relation=/<=|>=|=|<|>/.exec(text)
+    if(!relation)return side(text)
+    return side(text.slice(0,relation.index))+({'<=':'\\le ', '>=':'\\ge ', '=':'=', '<':'<', '>':'>'}[relation[0]]??'')+side(text.slice(relation.index+relation[0].length))
   }catch{return null}
 }

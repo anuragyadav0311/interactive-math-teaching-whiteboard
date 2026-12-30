@@ -1,6 +1,8 @@
 import { describe,expect,it } from 'vitest'
 import { decodeVisualReading,visualDraftLatex,applyUncertaintyChoices } from './visualReading.ts'
 import { rotateRect,validRect } from './privateRaster.ts'
+import {validPlainVisualNotation} from './visualNotation.ts'
+import rows from '../../../backend/tests/fixtures/visual-notation-v1.json'
 describe('S9 unconfirmed visual readings',()=>{
   it('bounded exact uncertainty spans on original code points, no confidence or hidden field can certify a reading',()=>{
     const sample={schemaVersion:1,disposition:'review_required',notation:'x²−5x+8=0',uncertain:[{start:6,end:7,alternatives:['6','8']}],clarification:[]}
@@ -33,4 +35,11 @@ it('applies only explicit non-overlapping uncertainty choices and preserves orig
   expect(applyUncertaintyChoices(proposal,{0:'y',1:'l',2:'0'})).toBe('y+l=0')
   expect(()=>applyUncertaintyChoices(proposal,{0:'z'})).toThrow()
   expect(proposal.notation).toBe('y+1=0')
+})
+
+it('checks the same frozen plain notation corpus at the visual UI boundary',()=>{
+  for(const [notation,expected] of rows as [string,boolean][])expect(validPlainVisualNotation(notation),notation).toBe(expected)
+  expect(visualDraftLatex('y^(2)<=10')).toContain('\\le ')
+  for(const text of ['x^2^3','sqrt(4)2','pix','pi2','2 1/3'])expect(visualDraftLatex(text),text).toBeNull()
+  expect(()=>decodeVisualReading({schemaVersion:1,disposition:'selection_required',notation:'x=2',uncertain:[{start:2,end:3,alternatives:['2','3']}],clarification:['Only part covered.']})).toThrow()
 })

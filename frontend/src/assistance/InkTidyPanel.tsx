@@ -24,6 +24,18 @@ function capture(p:Common):Frozen{
   try{return {rows:freezeTidyRows(p.api,p.selection),error:''}}catch{return {rows:[],error:'Select complete, unlocked ordinary pen strokes. Protected, mixed or changed ink cannot be tidied.'}}
 }
 const still=(p:Common,rows:ExcalidrawFreeDrawElement[])=>isSessionCurrent(p.sessionGeneration)&&p.isCurrent()&&sameTidyRows(p.api,p.selection,rows)
+/** An observed change retires the private review even if a later native Undo
+ * restores its old geometry. The source is never silently captured again. */
+function useRetiredInk(p:Common,rows:ExcalidrawFreeDrawElement[],retire:()=>void){
+  const [retired,setRetired]=useState(false),retiredRef=useRef(false),callback=useRef(retire)
+  callback.current=retire
+  useEffect(()=>{
+    if(!rows.length)return
+    const check=()=>{if(!retiredRef.current&&!still(p,rows)){retiredRef.current=true;setRetired(true);callback.current()}}
+    const stop=p.api.onChange(check);check();return stop
+  },[p.api,p.selection,p.sessionGeneration,p.isCurrent,rows])
+  return {retired,retiredRef}
+}
 function safeError(error:unknown){
   if(error instanceof ApiError){
     const code=(error.detail as {code?:unknown}|null)?.code
@@ -90,9 +102,10 @@ function SmoothPanel(p:Common){
   const [{rows,error}]=useState(()=>capture(p)),[strength,setStrength]=useState(50),[zoom,setZoom]=useState(100)
   const [ready,setReady]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[uncertain,setUncertain]=useState(false),[done,setDone]=useState(false),[expired,setExpired]=useState(false),[review,setReview]=useState<InkSmoothReview|null>(null)
   const active=useRef(false),locked=useRef(false),attempt=useRef<InkSmoothReview|null>(null),confirmed=useRef(false)
+  const {retired,retiredRef}=useRetiredInk(p,rows,()=>{const item=attempt.current;if(item&&!confirmed.current){attempt.current=null;void discardInkCopy(p.roomId,p.scope,item).catch(()=>{})}setReview(null);setMessage('The selected ink changed. Close and reselect the current original; this proposal was retired.')})
   useEffect(()=>{active.current=true;return()=>{active.current=false;const item=attempt.current;if(item&&!confirmed.current&&isSessionCurrent(p.sessionGeneration))void discardInkCopy(p.roomId,p.scope,item).catch(()=>{})}},[p.roomId,p.scope,p.sessionGeneration])
   const proposal=useMemo(()=>{try{const edits=tidyEdits(rows,strength);return {edits,projected:projectedTidyRows(rows,edits),supported:true}}catch{return {edits:[],projected:rows,supported:false}}},[rows,strength])
-  const token=strength+':'+zoom+':'+theme,valid=Boolean(rows.length)&&proposal.supported&&proposal.edits.length>0&&ready===token&&still(p,rows)
+  const token=strength+':'+zoom+':'+theme,valid=!retired&&Boolean(rows.length)&&proposal.supported&&proposal.edits.length>0&&ready===token&&still(p,rows)
   useEffect(()=>{
     if(!review)return
     const check=()=>{if(Date.now()>=Date.parse(review.expires_at))setExpired(true)}
@@ -108,16 +121,16 @@ function SmoothPanel(p:Common){
       attempt.current=null;setReview(null);confirmed.current=false
       const request={schema_version:1,kind:'smooth_preview',request_id:createPrivateTabScope().slice(0,32),tab_scope:p.scope,
         sources:await tidyRefs(rows),strength,proposal_digest:await tidyProposalDigest(proposal.edits),board_revision:p.inkBoardRevision(),confirmed:true} satisfies SmoothRequest
-      if(!active.current||!still(p,rows)||!p.inkBoardSettled())return
+      if(!active.current||retiredRef.current||!still(p,rows)||!p.inkBoardSettled())return
       const response=await previewInkSmooth(p.roomId,request,proposal.projected)
-      if(!active.current||!still(p,rows)){void discardInkCopy(p.roomId,p.scope,response).catch(()=>{});return}
+      if(!active.current||retiredRef.current||!still(p,rows)){void discardInkCopy(p.roomId,p.scope,response).catch(()=>{});return}
       attempt.current=response;setReview(response)
     }catch(e){if(active.current)setMessage(safeError(e))}
     finally{locked.current=false;if(active.current)setBusy(false)}
   }
   const apply=async()=>{
     const item=attempt.current
-    if(!valid||!item||locked.current||done||expired||Date.now()>=Date.parse(item.expires_at))return
+    if(!valid||retiredRef.current||!still(p,rows)||!item||locked.current||done||expired||Date.now()>=Date.parse(item.expires_at))return
     if(!p.inkBoardSettled()){setMessage('Wait for the ordinary board to finish syncing before adding a copy.');return}
     locked.current=true;setBusy(true);setMessage('');confirmed.current=true
     if(!p.track({operationId:item.operation_id,objectIds:item.rows.map(e=>e.id),layer:'ink',expires:Date.parse(item.expires_at)})){locked.current=false;setBusy(false);confirmed.current=false;setMessage('Wait for earlier classroom operations to settle.');return}
@@ -149,7 +162,8 @@ function SmoothPanel(p:Common){
 function CopyPanel(p:Common&{reviewedText:string;reviewedRows:readonly ExcalidrawFreeDrawElement[]}){
   const [{rows,error}]=useState<Frozen>(()=>{try{return {rows:reviewedInkCopyRows(p.api,p.selection,p.reviewedRows),error:''}}catch{return {rows:[],error:'The reviewed ink changed. Reselect the original and review it again. No copy was made.'}}}),[review,setReview]=useState<InkCopyReview|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[expired,setExpired]=useState(false),[uncertain,setUncertain]=useState(false),[done,setDone]=useState(false)
   const active=useRef(false),locked=useRef(false),attempt=useRef<InkCopyReview|null>(null),confirmed=useRef(false)
-  const valid=()=>active.current&&Boolean(rows.length)&&still(p,rows)
+  const {retired,retiredRef}=useRetiredInk(p,rows,()=>{const item=attempt.current;if(item&&!confirmed.current){attempt.current=null;void discardInkCopy(p.roomId,p.scope,item).catch(()=>{})}setReview(null);setMessage('The reviewed ink changed. Close and reselect the current original; this copy proposal was retired.')})
+  const valid=()=>active.current&&!retiredRef.current&&Boolean(rows.length)&&still(p,rows)
   useEffect(()=>{active.current=true;return()=>{active.current=false;const item=attempt.current;if(item&&!confirmed.current&&isSessionCurrent(p.sessionGeneration))void discardInkCopy(p.roomId,p.scope,item).catch(()=>{})}},[p.roomId,p.scope,p.sessionGeneration])
   useEffect(()=>{
     if(!review)return
@@ -160,11 +174,12 @@ function CopyPanel(p:Common&{reviewedText:string;reviewedRows:readonly Excalidra
   },[review])
   const prepare=async()=>{
     if(!valid()||locked.current||done||uncertain)return
+    if(!p.inkBoardSettled()){setMessage('Wait for the ordinary board to finish syncing before preparing a copy.');return}
     locked.current=true;setBusy(true);setMessage('');setExpired(false)
     try{
       if(attempt.current&&!confirmed.current)await discardInkCopy(p.roomId,p.scope,attempt.current).catch(()=>{})
       attempt.current=null;setReview(null);confirmed.current=false
-      const sources=await tidyRefs(rows);if(!valid())return
+      const sources=await tidyRefs(rows);if(!valid()||!p.inkBoardSettled())return
       const response=await previewInkCopy(p.roomId,{schema_version:1,kind:'convert_preview',request_id:createPrivateTabScope().slice(0,32),tab_scope:p.scope,sources,reviewed_text:p.reviewedText,confirmed:true})
       if(!valid()){void discardInkCopy(p.roomId,p.scope,response).catch(()=>{});return}
       attempt.current=response;setReview(response)
@@ -180,7 +195,7 @@ function CopyPanel(p:Common&{reviewedText:string;reviewedRows:readonly Excalidra
     try{
       const receipt=await applyInkCopy(p.roomId,p.scope,item)
       if(active.current){setDone(true);setUncertain(false);setMessage(receipt.status==='accepted_live'?'Editable text was added to the live classroom. Your original ink remains.':'The copy was accepted earlier, then changed or removed. Check the live classroom.')}
-    }catch(e){if(active.current){setMessage(safeError(e));setUncertain(!knownRejected(e));if(knownRejected(e)){confirmed.current=false;setExpired(true)}}}
+    }catch(e){if(active.current){setMessage(safeError(e));setUncertain(!knownRejected(e));if(knownRejected(e)){confirmed.current=false;setExpired(true);p.forgetInkIntent(item.operation_id)}}}
     finally{locked.current=false;if(active.current)setBusy(false)}
   }
   const typeset=visualDraftLatex(p.reviewedText)
@@ -189,10 +204,10 @@ function CopyPanel(p:Common&{reviewedText:string;reviewedRows:readonly Excalidra
     <div className="assist-visual-typeset" aria-label="Private typeset preview">{typeset?<EquationRenderer latex={typeset}/>:<pre className="assist-public-text">{p.reviewedText}</pre>}</div>
     <p className="workspace-inspector-note">The separate classroom copy is editable text. Use the exact math tools for a checked native equation or graph.</p>
     {error?<p role="alert">{error}</p>:<>
-      {!done&&!uncertain&&(!review||expired)?<button type="button" className="workspace-inspector-action" disabled={busy} onClick={()=>void prepare()}>Preview editable text position</button>:null}
+      {!done&&!uncertain&&(!review||expired)?<button type="button" className="workspace-inspector-action" disabled={busy||retired} onClick={()=>void prepare()}>Preview editable text position</button>:null}
       {review&&!done?<div className="assist-source"><strong>Exact public copy</strong>
         <pre className="assist-public-text">{review.text.text}</pre><p>Board position: ({Math.round(review.text.x)}, {Math.round(review.text.y)})</p>
-        <button type="button" className="workspace-inspector-action is-primary" disabled={busy||expired} onClick={()=>void confirm()}>{busy?'Confirming…':uncertain?'Retry same confirmation':'Add editable text copy'}</button>
+        <button type="button" className="workspace-inspector-action is-primary" disabled={busy||expired||retired} onClick={()=>void confirm()}>{busy?'Confirming…':uncertain?'Retry same confirmation':'Add editable text copy'}</button>
       </div>:null}
     </>}
     {message?<p role="status">{message}</p>:null}

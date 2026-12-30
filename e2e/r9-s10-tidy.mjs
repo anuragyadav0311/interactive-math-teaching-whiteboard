@@ -281,6 +281,26 @@ try{
     check('genuine ordinary exported board PDF after native accepted copies',/Pages:\s+\d+/.test(info))
     await p.reload();await btn(p,'AI tools').waitFor();await waitRow(host,ink.id,e=>JSON.stringify(e)===JSON.stringify(originalNow),'reconnected exact original');await waitRow(host,text.id,e=>e.text===reading,'reconnected native text copy');await waitRow(host,id,e=>samePoints(e.points,expected),'reconnected native smooth copy')
     check('reconnect preserves original and both ordinary copies, no stale private dialog',await panel(p).count()===0)
+    if(mode==='dev'&&process.env.INKPLOT_P03_EXACT_LIFECYCLE==='1'){
+      await selectOriginal(host,otherInk,nearby.id);await btn(p,'AI tools').click();await panel(p).waitFor();await btn(panel(p),'Read handwriting').click()
+      await btn(edit(p),'Load selected source').click();await p.locator('[data-private-crop-canvas]').waitFor()
+      await edit(p).getByRole('checkbox',{name:/Keep this crop/}).check();await btn(edit(p),'Confirm crop and review reading').click();await edit(p).getByLabel('Editable visual reading').fill('x+2=5');await edit(p).getByRole('checkbox',{name:/compared the crop/}).check()
+      const stamp=await p.evaluate(ident=>{
+        const api=window.__s10FixtureAPI,rows=api.getSceneElementsIncludingDeleted(),old=rows.find(e=>e.id===ident)
+        window.__p03OldRows=structuredClone(rows);window.__p03Crop=document.querySelector('[data-private-crop-canvas]')
+        // Deliberately exercise a synthetic same-stamp native scene update,
+        // not a collaborator operation or spoofed recognition result.
+        const changed={...old,angle:old.angle+.125,points:old.points.map((v,i)=>i===1?[v[0]+.25,v[1]]:v)}
+        api.updateScene({elements:rows.map(e=>e.id===ident?changed:e),captureUpdate:'NEVER'})
+        const current=api.getSceneElementsIncludingDeleted().find(e=>e.id===ident)
+        return {same:current.id===old.id&&current.version===old.version&&current.versionNonce===old.versionNonce,geometry:current.angle!==old.angle&&current.points[1][0]!==old.points[1][0]}
+      },nearby.id)
+      assert(stamp.same&&stamp.geometry,'actual same-stamp geometry fixture observed')
+      await until(async()=>await edit(p).getByLabel('Editable visual reading').count()===0,'same-stamp source review retired')
+      check('same-ID same-stamp changed native geometry retires approved crop and releases actual pixels',await p.evaluate(()=>{const c=window.__p03Crop;return c&&!c.isConnected&&c.width===0&&c.height===0}))
+      await p.evaluate(()=>{const api=window.__s10FixtureAPI;api.updateScene({elements:window.__p03OldRows,captureUpdate:'NEVER'});delete window.__p03OldRows;delete window.__p03Crop})
+      check('restoring previous geometry cannot resurrect the consumed private reading',await edit(p).getByLabel('Editable visual reading').count()===0&&await p.locator('[data-private-crop-canvas]').count()===0)
+    }
   }
   }
   await writeFile(join(evidence,'result.json'),JSON.stringify({checks,errors,engine,mode},null,2)+'\n');console.log('S10 tidy '+checks.length+'/'+checks.length)

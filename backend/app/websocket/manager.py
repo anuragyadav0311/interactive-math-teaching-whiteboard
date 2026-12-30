@@ -321,6 +321,8 @@ class RoomConnectionManager:
         offline = self._remove_socket(self._rooms, room_id, user_id, websocket)
         if offline:
             self.forget_laser_bucket(room_id, user_id)
+            from app.assistance.state import assistance_store
+            assistance_store.retire_offline_ink(room_id,user_id)
         return offline
 
     def disconnect_waiting(

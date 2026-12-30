@@ -4,7 +4,7 @@ import { useCallback,useLayoutEffect,useRef,useState,useEffect,type PointerEvent
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import { acquireBoardVisual } from './visualAcquisition.ts'
 import { abortIfNeeded,decodePrivateRaster,encodePrivateCrop,FULL_CROP,MAX_REDACTIONS,releaseCanvas,renderPrivateCrop,rotateRect,validRect,type RasterRect,type CropRotation } from './privateRaster.ts'
-import type { BoardVisualSelection } from './visualSource.ts'
+import {visualInkIdentity,sameVisualInk,type BoardVisualSelection} from './visualSource.ts'
 import { VisualReadingReview } from './VisualReadingReview.tsx'
 import type { LocalRecognitionRoute } from './localCompanion.ts'
 import { readHostedCrop,type HostedRecognitionRoute } from './hostedVisual.ts'
@@ -26,14 +26,15 @@ function RectInputs({rect,onChange,prefix}:{rect:RasterRect;onChange:(v:RasterRe
     <input type="number" min={key==='x'||key==='y'?0:1} max={100} step={1} value={percent(rect[key])} aria-label={prefix+' '+['left','top','width','height'][i]+' percent'}
       onChange={e=>onChange(rectPatch(rect,key,Number(e.target.value)))}/></label>)}</div>
 }
-interface Props {handwriting?:boolean;roomId:string;scope:string;api:ExcalidrawImperativeAPI;source:BoardVisualSelection|null;localRoute?:LocalRecognitionRoute;hostedRoute?:HostedRecognitionRoute;isCurrent:()=>boolean;onAccept:(text:string)=>void;onAcceptQuestion?:(text:string)=>void;onClose:()=>void}
-export default function PrivateVisualEditor({handwriting=false,roomId,scope,api,source,localRoute,hostedRoute,isCurrent,onAccept,onAcceptQuestion,onClose}:Props){
+export interface ReviewedInkIdentity {identity:string;rows:ReturnType<typeof freezeTidyRows>|null}
+interface Props {handwriting?:boolean;allowLiteralCopy?:boolean;roomId:string;scope:string;api:ExcalidrawImperativeAPI;source:BoardVisualSelection|null;localRoute?:LocalRecognitionRoute;hostedRoute?:HostedRecognitionRoute;isCurrent:()=>boolean;onAccept:(text:string,ink?:ReviewedInkIdentity)=>void;onAcceptQuestion?:(text:string,ink?:ReviewedInkIdentity)=>void;onClose:()=>void}
+export default function PrivateVisualEditor({handwriting=false,allowLiteralCopy=false,roomId,scope,api,source,localRoute,hostedRoute,isCurrent,onAccept,onAcceptQuestion,onClose}:Props){
   const sourceName=source?.kind==='ink'?'Selected ink':source?.kind==='image'?'Selected classroom image':'Private local image'
   const base=useRef<HTMLCanvasElement|null>(null),preview=useRef<HTMLCanvasElement>(null),request=useRef<AbortController|null>(null),alive=useRef(false),expiresAt=useRef(0)
   const [loaded,setLoaded]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('')
-  const frozenInk=useRef<ReturnType<typeof freezeTidyRows>|null>(null),approvedCropDigest=useRef<string|null>(null)
+  const frozenInk=useRef<ReturnType<typeof freezeTidyRows>|null>(null),approvedCropDigest=useRef<string|null>(null),selectedIdentity=useRef<string|null>(null)
   const [strokeSummary,setStrokeSummary]=useState<{strokes:number;points:number}|null>(null)
-  const sourceCurrent=()=>isCurrent()&&(!frozenInk.current||source?.kind==='ink'&&sameTidyRows(api,source,frozenInk.current))
+  const sourceCurrent=()=>isCurrent()&&(!expiresAt.current||Date.now()<expiresAt.current)&&(!selectedIdentity.current||source?.kind==='ink'&&sameVisualInk(source,api,selectedIdentity.current))&&(!frozenInk.current||source?.kind==='ink'&&sameTidyRows(api,source,frozenInk.current))
   const [stage,setStage]=useState<'crop'|'reading'>('crop'),[crop,setCrop]=useState<RasterRect>(FULL_CROP)
   const [rotation,setRotation]=useState<CropRotation>(0),[masks,setMasks]=useState<RasterRect[]>([]),[mask,setMask]=useState<RasterRect>(START_MASK)
   const [destination,setDestination]=useState(false),[redactMode,setRedactMode]=useState(false),[drag,setDrag]=useState<RasterRect|null>(null)
@@ -44,27 +45,33 @@ export default function PrivateVisualEditor({handwriting=false,roomId,scope,api,
   const localConsent=!!consentedRoute&&consentedRoute.session===localRoute?.session&&consentedRoute.model.name===localRoute.model.name&&consentedRoute.model.digest===localRoute.model.digest
   const setLocalConsent=(approved:boolean)=>setConsentedRoute(approved?localRoute??null:null)
   const [proposal,setProposal]=useState<VisualReadingProposal|null>(null)
-  const routeRef=useRef(localRoute),hostedRef=useRef(hostedRoute)
-  useLayoutEffect(()=>{const previous=routeRef.current;routeRef.current=localRoute;if(previous?.session!==localRoute?.session||previous?.model.name!==localRoute?.model.name||previous?.model.digest!==localRoute?.model.digest)request.current?.abort()},[localRoute])
-  useLayoutEffect(()=>{const previous=hostedRef.current;hostedRef.current=hostedRoute;if(previous?.profile.id!==hostedRoute?.profile.id||previous?.profile.revision!==hostedRoute?.profile.revision||previous?.roomId!==hostedRoute?.roomId||previous?.mode!==hostedRoute?.mode)request.current?.abort()},[hostedRoute])
+  const routeRef=useRef(localRoute),hostedRef=useRef(hostedRoute),attempted=useRef<'local'|'hosted'|null>(null)
   const [dimensions,setDimensions]=useState<{width:number;height:number}|null>(null)
   const dragStart=useRef<{x:number;y:number;pointer:number}|null>(null)
   const release=useCallback(()=>{
-    expiresAt.current=0;frozenInk.current=null;approvedCropDigest.current=null;request.current?.abort();request.current=null;releaseCanvas(base.current);base.current=null;releaseCanvas(preview.current);dragStart.current=null
+    expiresAt.current=0;frozenInk.current=null;selectedIdentity.current=null;approvedCropDigest.current=null;attempted.current=null;request.current?.abort();request.current=null;releaseCanvas(base.current);base.current=null;releaseCanvas(preview.current);dragStart.current=null
   },[])
+  const invalidate=useCallback((message:string)=>{
+    release();setStrokeSummary(null);setBusy(false);setLoaded(false);setStage('crop');setCrop(FULL_CROP);setRotation(0);setMasks([]);setDestination(false);setConsentedRoute(null);setConsentedHosted(null);setReaderAttempted(null);setProposal(null);setDrag(null);setRedactMode(false);setDimensions(null);setError(message)
+  },[release])
+  useLayoutEffect(()=>{const previous=routeRef.current;routeRef.current=localRoute;if(previous?.session!==localRoute?.session||previous?.model.name!==localRoute?.model.name||previous?.model.digest!==localRoute?.model.digest){if(attempted.current==='local')invalidate('The approved local reading session changed. Load and review the source again.');else request.current?.abort()}},[localRoute,invalidate])
+  useLayoutEffect(()=>{const previous=hostedRef.current;hostedRef.current=hostedRoute;if(previous?.profile.id!==hostedRoute?.profile.id||previous?.profile.revision!==hostedRoute?.profile.revision||previous?.roomId!==hostedRoute?.roomId||previous?.mode!==hostedRoute?.mode){if(attempted.current==='hosted')invalidate('The approved reading destination changed. Load and review the source again.');else request.current?.abort()}},[hostedRoute,invalidate])
+  useEffect(()=>{
+    const changed=()=>{if(alive.current&&selectedIdentity.current&&!sourceCurrent())invalidate('Selected ink changed. Close and reselect handwriting; the earlier crop was released.')}
+    return api.onChange(changed)
+  },[api,source,isCurrent,invalidate])
   useEffect(()=>{
     if(!loaded||!expiresAt.current)return
     const deadline=expiresAt.current
     const expire=()=>{
       if(!alive.current||expiresAt.current!==deadline||Date.now()<deadline)return
-      release();setStrokeSummary(null);setBusy(false);setLoaded(false);setStage('crop');setCrop(FULL_CROP);setRotation(0);setMasks([]);setDestination(false);setConsentedRoute(null);setConsentedHosted(null);setReaderAttempted(null);setProposal(null);setDrag(null);setRedactMode(false);setDimensions(null)
-      setError('Private crop expired. Load the source again or return to typed input.')
+      invalidate('Private crop expired. Load the source again or return to typed input.')
     }
     const timer=setTimeout(expire,Math.max(0,deadline-Date.now()))
     document.addEventListener('visibilitychange',expire);window.addEventListener('focus',expire)
     return ()=>{clearTimeout(timer);document.removeEventListener('visibilitychange',expire);window.removeEventListener('focus',expire)}
-  },[loaded,release])
-  useEffect(()=>{alive.current=true;return()=>{alive.current=false;frozenInk.current=null;approvedCropDigest.current=null;request.current?.abort();request.current=null;releaseCanvas(base.current);base.current=null;dragStart.current=null}},[])
+  },[loaded,invalidate])
+  useEffect(()=>{alive.current=true;return()=>{alive.current=false;release()}},[release])
   useLayoutEffect(()=>{const c=preview.current;return()=>releaseCanvas(c)},[loaded])
   useLayoutEffect(()=>{
     if(!loaded||stage!=='crop'||!base.current||!preview.current)return
@@ -77,8 +84,12 @@ export default function PrivateVisualEditor({handwriting=false,roomId,scope,api,
     setBusy(true);setError('')
     let candidate:HTMLCanvasElement|undefined
     try{
+      if(source?.kind==='ink'){
+        selectedIdentity.current=visualInkIdentity(source,api)
+        try{frozenInk.current=freezeTidyRows(api,source)}catch(e){if(handwriting)throw e}
+      }
       if(handwriting&&source?.kind==='ink'){
-        const frozen=freezeTidyRows(api,source),packet=normalizeHandwritingStrokes(frozen)
+        const frozen=frozenInk.current!,packet=normalizeHandwritingStrokes(frozen)
         await strokePacketDigest(packet);abortIfNeeded(controller.signal)
         if(!alive.current||!isCurrent()||!sameTidyRows(api,source,frozen))throw new Error('Selected strokes changed. Close and reselect handwriting.')
         // Only in-tab preview metadata. No normalized vector or digest is
@@ -89,7 +100,7 @@ export default function PrivateVisualEditor({handwriting=false,roomId,scope,api,
       abortIfNeeded(controller.signal)
       if(!candidate||!alive.current||request.current!==controller||!sourceCurrent()){releaseCanvas(candidate);return}
       base.current=candidate;candidate=undefined;expiresAt.current=Date.now()+PRIVATE_VISUAL_TTL_MS;setLoaded(true)
-    }catch(e){if(alive.current&&!controller.signal.aborted&&request.current===controller){frozenInk.current=null;setStrokeSummary(null);setError(e instanceof Error?e.message:'Could not load the private source.')}}
+    }catch(e){if(alive.current&&!controller.signal.aborted&&request.current===controller){frozenInk.current=null;selectedIdentity.current=null;setStrokeSummary(null);setError(e instanceof Error?e.message:'Could not load the private source.')}}
     finally{releaseCanvas(candidate);if(alive.current&&request.current===controller){request.current=null;setBusy(false)}}
   }
   const update=()=>{approvedCropDigest.current=null;setDestination(false);setLocalConsent(false);setHostedConsent(false);dragStart.current=null;setDrag(null)}
@@ -112,15 +123,16 @@ export default function PrivateVisualEditor({handwriting=false,roomId,scope,api,
       const digest=handwriting?Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer())),v=>v.toString(16).padStart(2,'0')).join(''):null
       if(!alive.current||controller.signal.aborted||request.current!==controller||!sourceCurrent())return
       let reading:VisualReadingProposal|null=null
+      if(method==='manual')attempted.current=null
       if(method==='local'&&route){
         if(blob.size>1024*1024)throw new Error('Local reading is limited to a 1 MiB, 1024 × 1024 crop. Crop a smaller area.')
-        setReaderAttempted('local')
+        attempted.current='local';setReaderAttempted('local')
         reading=await route.session.recognize(route.model,source?.kind==='ink'?'ink':'image',blob,controller.signal)
         if(routeRef.current?.session!==route.session||routeRef.current.model.digest!==route.model.digest||!route.session.available)return
       }
       if(method==='hosted'&&hosted){
         if(blob.size>1024*1024)throw new Error('Hosted reading is limited to a 1 MiB, 1024 × 1024 crop. Crop a smaller area.')
-        setReaderAttempted(hosted.mode==='same_host'?'same_host':'hosted')
+        attempted.current='hosted';setReaderAttempted(hosted.mode==='same_host'?'same_host':'hosted')
         reading=await readHostedCrop(hosted,source?.kind==='ink'?'ink':'image',blob,controller.signal)
         if(hostedRef.current?.profile.id!==hosted.profile.id||hostedRef.current.profile.revision!==hosted.profile.revision||hostedRef.current.roomId!==hosted.roomId||hostedRef.current.mode!==hosted.mode)return
       }
@@ -128,6 +140,11 @@ export default function PrivateVisualEditor({handwriting=false,roomId,scope,api,
       approvedCropDigest.current=digest;setProposal(reading);releaseCanvas(base.current);base.current=null;setStage('reading');setRedactMode(false);setDrag(null)
     }catch(e){if(alive.current&&request.current===controller&&!controller.signal.aborted)setError(e instanceof Error?e.message:'Could not finalize the crop.')}
     finally{if(alive.current&&request.current===controller){request.current=null;setBusy(false);if(method==='local')setConsentedRoute(null);if(method==='hosted')setConsentedHosted(null)}}
+  }
+  const acceptReading=(text:string,accept:(text:string,ink?:ReviewedInkIdentity)=>void)=>{
+    if(!sourceCurrent()||!expiresAt.current||handwriting&&!approvedCropDigest.current||attempted.current==='local'&&!routeRef.current?.session.available){invalidate('The handwriting source, reading session or crop changed. Reopen and review the current selection.');return}
+    const reviewed=selectedIdentity.current?{identity:selectedIdentity.current,rows:frozenInk.current}:undefined
+    release();accept(text,reviewed)
   }
   const manualChoice=<><label className="assist-check"><input type="checkbox" checked={destination} disabled={busy} onChange={e=>{setDestination(e.target.checked);if(e.target.checked){setLocalConsent(false);setHostedConsent(false)}}}/>{readerAttempted?'Continue with manual reading. Do not send another image; only my reviewed text will go to the checker.':'Keep this crop in this private tab only. No image goes to the checker or a model; only my reviewed text will be sent.'}</label>
       <button type="button" className={localRoute||hostedRoute?"workspace-inspector-action":"workspace-inspector-action is-primary"} disabled={busy||!destination||!dimensions} onClick={()=>void finishCrop('manual')}>Confirm crop and review reading</button></>
@@ -152,7 +169,7 @@ export default function PrivateVisualEditor({handwriting=false,roomId,scope,api,
           {drag?<span className="assist-visual-mask-gesture" style={{left:percent(drag.x)+'%',top:percent(drag.y)+'%',width:percent(drag.width)+'%',height:percent(drag.height)+'%'}}/>:null}
         </div>
       </div>
-      {stage==='reading'?<VisualReadingReview proposal={proposal} readerAttempted={readerAttempted} handwriting={handwriting} onAccept={text=>{if(sourceCurrent()&&(!handwriting||approvedCropDigest.current)){release();onAccept(text)}else setError('The handwriting source or crop changed; reopen and review the current selection.')}} onAcceptQuestion={onAcceptQuestion?text=>{if(sourceCurrent()&&(!handwriting||approvedCropDigest.current)){release();onAcceptQuestion(text)}else setError('The handwriting source or crop changed; reopen and review the current selection.')}:undefined}/>:null}
+      {stage==='reading'?<VisualReadingReview proposal={proposal} readerAttempted={readerAttempted} handwriting={handwriting} allowLiteralCopy={allowLiteralCopy} onAccept={text=>acceptReading(text,onAccept)} onAcceptQuestion={onAcceptQuestion?text=>acceptReading(text,onAcceptQuestion):undefined}/>:null}
     </div>
     {stage==='crop'?<>
       <div className="assist-actions"><button type="button" className="workspace-inspector-action" disabled={busy} onClick={rotate}>Rotate 90°</button><button type="button" className="workspace-inspector-action" disabled={busy} onClick={()=>{update();setCrop(FULL_CROP)}}>Reset crop</button></div>

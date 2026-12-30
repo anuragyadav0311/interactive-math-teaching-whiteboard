@@ -26,6 +26,7 @@ from pydantic import Field, StringConstraints, model_validator
 
 from app.assistance.contracts import StrictModel, Text, _pairs, _nonfinite
 from app.assistance import semantic_protocol as semantic
+from app.assistance.visual_notation import valid_plain_visual_notation
 from app.assistance.provider_config import ProviderDeclaration, _parse_endpoint
 from app.assistance.provider_accounting import AccountingDenied, MeteredPrice, ProviderAccounting, ProviderBinding
 
@@ -38,7 +39,7 @@ PIN = Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{32}$")]
 SOURCE = Literal["image","ink"]
 PROFILE_SOURCE = Literal["image","ink","word_problem"]
 MAX_SEMANTIC_BODY = 12_288
-NOTATION = re.compile(r"[A-Za-z0-9.()+*/^= \t-]{1,512}")
+NOTATION = re.compile(r"[A-Za-z0-9_.()+*/^=<> \t-]{1,512}")
 LABEL = Annotated[str, StringConstraints(min_length=1,max_length=64,pattern=r"^[A-Za-z0-9][A-Za-z0-9 ._()-]{0,63}$")]
 MANUAL = {"schemaVersion":1,"disposition":"manual_required","notation":"","uncertain":[],
           "clarification":["The approved reader did not return one supported mathematical reading. Enter the notation manually."]}
@@ -282,6 +283,7 @@ def decode_proposal(value,identity):
         notation=value["notation"]
         if value["disposition"]!="review_required" or type(notation) is not str or not NOTATION.fullmatch(notation) or not notation.strip() or notation.count("=")>1:
             raise ValueError()
+        if not valid_plain_visual_notation(notation):return MANUAL.copy()
         return {"schemaVersion":1,"disposition":"review_required","notation":notation,"uncertain":[],"clarification":[]}
     except Exception:
         raise HostedVisualError() from None

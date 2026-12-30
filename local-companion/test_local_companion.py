@@ -80,6 +80,13 @@ class TestContracts(unittest.TestCase):
         self.assertEqual(c.native_proposal({"lines":["2x+3=7"]})["notation"],"2x+3=7")
         for lines in [["x2 - 5x + 6 =0"],["3X - 2","- =7","5"],["x+3=7","y-2=9"],["foo <bar>"],[]]:
             self.assertEqual(c.native_proposal({"lines":lines})["disposition"],"manual_required")
+    def test_frozen_plain_visual_notation_parity(self):
+        rows=json.loads((Path(__file__).resolve().parents[1]/'backend/tests/fixtures/visual-notation-v1.json').read_text())
+        for notation,expected in rows:
+            with self.subTest(notation=notation):
+                response=c.proposal({'done':True,'message':{'role':'assistant','content':json.dumps({'disposition':'review_required','notation':notation})}})
+                self.assertEqual(response['disposition']=='review_required',expected)
+                self.assertEqual(c.native_proposal({'lines':[notation]})['disposition']=='review_required',expected)
     def test_redacted_resource_codes(self):
         self.assertEqual(c.safe_error(c.Refusal("insufficient free memory for selected model")),"insufficient_memory")
         self.assertEqual(c.safe_error(Exception("private local file")),"request_refused")

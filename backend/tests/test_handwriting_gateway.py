@@ -28,7 +28,7 @@ def test_exact_selected_stroke_lease_no_guess_timing_and_native_payload(protocol
         assert native['strokes']==[{'x':[0,1024],'y':[0,512]},{'x':[512],'y':[512]}] and native['scaleX']==native['scaleY']==.05
         reply=br'\frac{x_1}{2}=3'
     assert not any(k in json.dumps(native) for k in ['ink-a','ink-b','owner','room','pressure','timestamp','999'])
-    result=accept_specialist_reply(lease,who,'a'*64,'b'*32,'c'*32,rows,chosen,reply,now=102)
+    result=accept_specialist_reply(lease,who,'a'*64,'b'*32,'c'*32,rows,chosen,reply,now=102,response_version='synthetic-revision' if protocol.startswith('myscript') else None)
     assert result['disposition']=='review_required' and result['notation']=='((x_1)/(2))=3'
     with pytest.raises(HandwritingRejected):accept_specialist_reply(lease,who,'a'*64,'b'*32,'c'*32,rows,chosen,reply,now=103)
     assert rows==selected()
@@ -37,11 +37,14 @@ def test_exact_selected_stroke_lease_no_guess_timing_and_native_payload(protocol
 def test_wrong_scope_stale_source_mixed_group_and_no_confirmation_refuse():
     rows=selected();chosen=refs(rows);receipt=selection_receipt(rows,chosen);who=AccessIdentity('owner','room',2)
     with pytest.raises(HandwritingRejected):HandwritingLease.strokes(who,'a'*64,'b'*32,'c'*32,'mathpix-strokes-v1','synthetic-revision',rows,chosen,receipt,False,now=100)
-    lease=HandwritingLease.strokes(who,'a'*64,'b'*32,'c'*32,'mathpix-strokes-v1','synthetic-revision',rows,chosen,receipt,True,now=100)
     for authority,tab,request,revision,scene,source,now in [(AccessIdentity('other','room',2),'a'*64,'b'*32,'c'*32,rows,chosen,101),(AccessIdentity('owner','other',2),'a'*64,'b'*32,'c'*32,rows,chosen,101),(AccessIdentity('owner','room',3),'a'*64,'b'*32,'c'*32,rows,chosen,101),(who,'d'*64,'b'*32,'c'*32,rows,chosen,101),(who,'a'*64,'d'*32,'c'*32,rows,chosen,101),(who,'a'*64,'b'*32,'d'*32,rows,chosen,101),(who,'a'*64,'b'*32,'c'*32,rows[:1],chosen,101),(who,'a'*64,'b'*32,'c'*32,rows,chosen,401)]:
+        lease=HandwritingLease.strokes(who,'a'*64,'b'*32,'c'*32,'mathpix-strokes-v1','synthetic-revision',rows,chosen,receipt,True,now=100)
         with pytest.raises(HandwritingRejected):prepare_specialist_strokes(lease,authority,tab,request,revision,scene,source,now=now)
     changed=deepcopy(rows);changed[0]['points'][1][0]=19
+    lease=HandwritingLease.strokes(who,'a'*64,'b'*32,'c'*32,'mathpix-strokes-v1','synthetic-revision',rows,chosen,receipt,True,now=100)
     with pytest.raises(HandwritingRejected):prepare_specialist_strokes(lease,who,'a'*64,'b'*32,'c'*32,changed,chosen,now=101)
+    with pytest.raises(HandwritingRejected):prepare_specialist_strokes(lease,who,'a'*64,'b'*32,'c'*32,rows,chosen,now=101)
+    lease=HandwritingLease.strokes(who,'a'*64,'b'*32,'c'*32,'mathpix-strokes-v1','synthetic-revision',rows,chosen,receipt,True,now=100)
     prepare_specialist_strokes(lease,who,'a'*64,'b'*32,'c'*32,rows,chosen,now=101)
     with pytest.raises(HandwritingRejected):accept_specialist_reply(lease,who,'a'*64,'b'*32,'c'*32,changed,chosen,b'{}',now=102)
     with pytest.raises(HandwritingRejected):accept_specialist_reply(lease,who,'a'*64,'b'*32,'c'*32,rows,chosen,b'{}',now=103)
@@ -74,7 +77,7 @@ def test_never_merge_adjacent_numerals_or_unbraced_script_extent(raw):
 
 
 def test_space_between_distinct_symbols_preserved_and_unsupported_reply_manual():
-    assert normalize_ocr_latex('3 x^{2}')=='3 x^(2)'
+    assert normalize_ocr_latex('3 x^{2}')=='3*x^(2)'
     rows=selected();chosen=refs(rows);receipt=selection_receipt(rows,chosen);who=AccessIdentity('owner','room',2)
     lease=HandwritingLease.strokes(who,'a'*64,'b'*32,'c'*32,'mathpix-strokes-v1','synthetic-revision',rows,chosen,receipt,True,now=100)
     prepare_specialist_strokes(lease,who,'a'*64,'b'*32,'c'*32,rows,chosen,now=101)
@@ -85,8 +88,8 @@ def test_space_between_distinct_symbols_preserved_and_unsupported_reply_manual()
 
 def test_fraction_exponent_binds_whole_fraction_and_adjacent_functions_keep_boundary():
     assert normalize_ocr_latex(r'\frac{x}{2}^{2}')=='((x)/(2))^(2)'
-    assert normalize_ocr_latex(r'x\sqrt{y}')=='x sqrt(y)'
-    assert normalize_ocr_latex(r'3\pi')=='3 pi'
+    assert normalize_ocr_latex(r'x\sqrt{y}')=='x*sqrt(y)'
+    assert normalize_ocr_latex(r'3\pi')=='3*pi'
     with pytest.raises(HandwritingRejected):normalize_ocr_latex(r'^{2}')
 
 

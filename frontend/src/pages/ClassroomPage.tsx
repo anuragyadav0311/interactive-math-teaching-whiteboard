@@ -4995,7 +4995,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           placementLocation:()=>visibleCardBox(480,360,graphsRef.current.length)??{x:220,y:180,width:480,height:360},
           inkBoardSettled:()=>sceneFingerprint(excalidrawAPI.getSceneElementsIncludingDeleted())===sceneFingerprint(syncController.getAcceptedElements()),
           inkBoardRevision:()=>syncController.getAcceptedRevision(),
-          forgetInkIntent:operationId=>{const entry=assistanceIntents.current.get(operationId);if(entry?.layer==='ink'&&entry.room===room.roomCode&&entry.owner===currentUser.id)assistanceIntents.current.delete(operationId)},
+          forgetInkIntent:operationId=>{const entry=assistanceIntents.current.get(operationId);if((entry?.layer==='ink'||entry?.layer==='text')&&entry.room===room.roomCode&&entry.owner===currentUser.id)assistanceIntents.current.delete(operationId)},
           trackPlacement:intent=>{
             const map=assistanceIntents.current
             for(const [id,item] of map)if(item.expires<=Date.now()||item.room!==room.roomCode||item.owner!==currentUser.id)map.delete(id)

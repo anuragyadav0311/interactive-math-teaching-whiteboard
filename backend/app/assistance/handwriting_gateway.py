@@ -99,16 +99,31 @@ class HandwritingLease:
         self.consumed=True
 
     def _scope(self,authority,tab,request,revision,now):
-        if self.consumed or self.authority!=authority or self.tab!=tab or self.request!=request or self.profile_revision!=revision or (time.monotonic() if now is None else now)>=self.expires_at:raise HandwritingRejected()
+        if self.consumed:raise HandwritingRejected()
+        at=time.monotonic() if now is None else now
+        if at>=self.expires_at:
+            self.cancel();raise HandwritingRejected()
+        if self.authority!=authority or self.tab!=tab or self.request!=request:raise HandwritingRejected()
+        if self.profile_revision!=revision:
+            self.cancel();raise HandwritingRejected()
 
     def source(self,authority,tab,request,revision,source,refs,now):
+        # A new credential generation for this exact owner/room retires the
+        # previous authority even if the original geometry later reappears.
+        if isinstance(authority,AccessIdentity) and (authority.user_id,authority.room_id)==(self.authority.user_id,self.authority.room_id) and authority.token_version!=self.authority.token_version:
+            self.cancel();raise HandwritingRejected()
         self._scope(authority,tab,request,revision,now)
-        if self.protocol=='mathpix-image-v1':
-            if refs is not None or not hmac.compare_digest(self.source_digest,_crop_digest(source)):raise HandwritingRejected()
-            return source
-        r=selection_receipt(source,refs)
-        if not hmac.compare_digest(self.source_digest,r['source_digest']) or not hmac.compare_digest(self.stroke_digest,r['stroke_digest']):raise HandwritingRejected()
-        rows,_=_selected(source,refs);return normalize_strokes(rows)
+        try:
+            if self.protocol=='mathpix-image-v1':
+                if refs is not None or not hmac.compare_digest(self.source_digest,_crop_digest(source)):raise HandwritingRejected()
+                return source
+            r=selection_receipt(source,refs)
+            if not hmac.compare_digest(self.source_digest,r['source_digest']) or not hmac.compare_digest(self.stroke_digest,r['stroke_digest']):raise HandwritingRejected()
+            rows,_=_selected(source,refs);return normalize_strokes(rows)
+        except HandwritingRejected:
+            # Retire a stale exact source, not just this attempt. Returning
+            # to its earlier geometry must not resurrect the reading lease.
+            self.cancel();raise
 
 
 def _mathpix_options():return {'formats':['text','latex_styled'],'metadata':{'improve_mathpix':False}}
@@ -133,92 +148,18 @@ def prepare_mathpix_crop(lease,authority,tab,request,revision,encoded,*,now=None
     return {'src':'data:image/png;base64,'+crop,**_mathpix_options()}
 
 
-# Deliberately small non-evaluating OCR presentation parser: exact grouping,
-# indices and powers; unsupported structures are refused, never flattened.
+# The bounded structural codec retains complete atom boundaries and explicit
+# multiplication. Neither vendor confidence nor agreeing lossy strings can
+# turn a malformed presentation into a mathematical reading.
 def normalize_ocr_latex(raw):
-    if type(raw) is not str or not 0<len(raw)<=1000 or any(c in raw for c in ('\n','\r','\x00')):raise HandwritingRejected()
     from app.assistance.semantic_protocol import ambiguous_math_span
-    # Complete integer superscript runs have always been grouped as one
-    # exponent here; do not guess across adjacent baseline digits or carets.
-    if ambiguous_math_span(raw,allow_integer_run=True):raise HandwritingRejected()
-    raw=raw.strip().replace('−','-').replace('×','*').replace('÷','/').replace('≤','<=').replace('≥','>=')
-    raw=re.sub(r'([⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+)',lambda m:'^{'+m.group(1).translate(str.maketrans('⁻⁰¹²³⁴⁵⁶⁷⁸⁹','-0123456789'))+'}',raw)
-    i=0;nodes=0
-    def spaces():
-        nonlocal i
-        while i<len(raw) and raw[i] in ' \t':i+=1
-    def atom(depth,subscript=False):
-        nonlocal i
-        spaces()
-        if i>=len(raw):raise HandwritingRejected()
-        if raw[i]=='{':
-            i+=1;v=sequence('}',depth+1)
-            if not v:raise HandwritingRejected()
-            return v
-        c=raw[i];i+=1
-        if not re.fullmatch(r'[A-Za-z0-9]',c):raise HandwritingRejected()
-        return c
-    def sequence(end,depth):
-        nonlocal i,nodes
-        if depth>12:raise HandwritingRejected()
-        out=''
-        while i<len(raw):
-            nodes+=1
-            if nodes>512:raise HandwritingRejected()
-            c=raw[i]
-            if end and c==end:i+=1;return out
-            if c in ' \t':
-                spaces();following=raw[i] if i<len(raw) else ''
-                if out and following and re.fullmatch(r'[0-9.]',out[-1]) and re.fullmatch(r'[0-9.]',following):raise HandwritingRejected()
-                if out and following and re.fullmatch(r'[A-Za-z0-9_)]',out[-1]) and re.fullmatch(r'[A-Za-z0-9_(]',following):out+=' '
-                continue
-            if c=='\\':
-                m=re.match(r'\\([A-Za-z]+)',raw[i:])
-                if not m:raise HandwritingRejected()
-                cmd=m[1];i+=len(m[0]);spaces()
-                if cmd=='frac':out+='(('+atom(depth)+')/('+atom(depth)+'))'
-                elif cmd=='sqrt':
-                    if i>=len(raw) or raw[i]=='[':raise HandwritingRejected()
-                    if raw[i]!='{':raise HandwritingRejected()
-                    if out and re.fullmatch(r'[A-Za-z0-9_)]',out[-1]):out+=' '
-                    out+='sqrt('+atom(depth)+')'
-                elif cmd in ('cdot','times','div','le','leq','ge','geq'):out+=dict(cdot='*',times='*',div='/',le='<=',leq='<=',ge='>=',geq='>=')[cmd]
-                elif cmd=='left':
-                    if i>=len(raw) or raw[i]!='(':raise HandwritingRejected()
-                    i+=1;out+='('+sequence('right',depth+1)+')'
-                elif cmd=='right':
-                    if end!='right' or i>=len(raw) or raw[i]!=')':raise HandwritingRejected()
-                    i+=1;return out
-                elif cmd=='pi':
-                    if out and re.fullmatch(r'[A-Za-z0-9_)]',out[-1]):out+=' '
-                    out+='pi'
-                elif cmd in ('sin','cos','tan','log','ln','exp','abs'):
-                    if i>=len(raw) or raw[i] not in ('{','('):raise HandwritingRejected()
-                    if raw[i]=='{':v=atom(depth)
-                    else:i+=1;v=sequence(')',depth+1)
-                    if out and re.fullmatch(r'[A-Za-z0-9_)]',out[-1]):out+=' '
-                    out+=cmd+'('+v+')'
-                else:raise HandwritingRejected()
-            elif c=='(':
-                i+=1;out+='('+sequence(')',depth+1)+')'
-            elif c in '^_':
-                if not out or not re.fullmatch(r'[A-Za-z0-9_)]',out[-1]):raise HandwritingRejected()
-                i+=1;spaces();braced=i<len(raw) and raw[i]=='{';v=atom(depth)
-                if not braced and i<len(raw) and re.fullmatch(r'[A-Za-z0-9_.]',raw[i]):raise HandwritingRejected()
-                if c=='_':
-                    if not re.search(r'(?<![A-Za-z0-9_])[A-Za-z]$',out) or not re.fullmatch(r'[A-Za-z0-9]{1,8}',v):raise HandwritingRejected()
-                    out+='_'+v
-                else:out+='^('+v+')'
-            elif c=='{':i+=1;out+='('+sequence('}',depth+1)+')'
-            elif c in ')},[]' or not re.fullmatch(r'[A-Za-z0-9.+=*/<>-]',c):raise HandwritingRejected()
-            else:out+=c;i+=1
-        if end:raise HandwritingRejected()
-        return out
-    value=sequence('',0)
-    if not value or len(value)>512 or re.search(r'\d(?:\.\d*){2,}',value) or len(re.findall(r'<=|>=|=|<|>',value))>1 or value[0] in '<>=' or value[-1] in '<>=':raise HandwritingRejected()
-    # Consecutive unseparated numeric tokens or unsafe markup are not
-    # silently repaired. A teacher can preserve/resolve them manually.
-    return value
+    from app.assistance.visual_notation import normalize_visual_notation,valid_plain_visual_notation
+    try:
+        if type(raw) is not str or ambiguous_math_span(raw,allow_integer_run=True):raise ValueError()
+        reading=normalize_visual_notation(raw,latex=True)
+        if not valid_plain_visual_notation(reading):raise ValueError()
+        return reading
+    except (ValueError,TypeError,RecursionError):raise HandwritingRejected() from None
 
 
 def _manual(reason='Read one complete expression manually; the specialist result is unsupported.'):
@@ -228,7 +169,7 @@ def _review(notation):
     # These are conservative review prompts, not vendor-reported probabilities.
     # Exact character ranges refer to the normalized plain draft only.
     uncertain=[]
-    rules=[(r'(?<![A-Za-z0-9_])(?:y|Y)(?![A-Za-z0-9_])',lambda m:['y','Y']),(r'(?<![A-Za-z0-9_])(?:1|l)(?![A-Za-z0-9_])',lambda m:['1','l']),(r'(?<![A-Za-z0-9_])(?:0|O)(?![A-Za-z0-9_])',lambda m:['0','O']),(r'<=|>=|<|>',lambda m:[m[0][0],m[0][0]+'='])]
+    rules=[(r'(?<![A-Za-z0-9])(?:y|Y)(?![A-Za-z0-9_])',lambda m:['y','Y']),(r'(?<![A-Za-z0-9])(?:1|l)(?![A-Za-z0-9_])',lambda m:['1','l']),(r'(?<![A-Za-z0-9])(?:0|O)(?![A-Za-z0-9_])',lambda m:['0','O']),(r'<=|>=|<|>',lambda m:[m[0][0],m[0][0]+'='])]
     spans=[]
     for pattern,candidates in rules:
         for m in re.finditer(pattern,notation):spans.append((m.start(),m.end(),candidates(m)))
@@ -244,7 +185,10 @@ def _review(notation):
 
 def _mathpix_reply(raw,version):
     data=json.loads(raw.decode('utf-8'),object_pairs_hook=_pairs,parse_constant=_nonfinite)
-    if type(data) is not dict or data.get('version')!=version or data.get('error') or data.get('error_info'):return _manual()
+    # Offline qualified reply shape only. Unknown evidence (partial coverage,
+    # alternate lines, clipping etc.) is not silently ignored. A real adapter
+    # requires qualification of its exact documented metadata contract.
+    if type(data) is not dict or set(data)-{'version','text','latex_styled','confidence','confidence_rate','error','error_info'} or data.get('version')!=version or data.get('error') or data.get('error_info'):return _manual()
     if any(type(data.get(k)) not in (int,float) or not .8<=data[k]<=1 for k in ('confidence','confidence_rate')):return _manual('The proposed reading has missing or low confidence; compare the original and enter it manually.')
     text=data.get('text');latex=data.get('latex_styled')
     if type(text) is not str or not text.strip():return _manual('Blank or unclear writing. Select one complete problem again.')
@@ -254,17 +198,28 @@ def _mathpix_reply(raw,version):
         m=re.fullmatch(r'\s*\\\((.*?)\\\)\s*|\s*\\\[(.*?)\\\]\s*',text)
         if not m or type(latex) is not str:return _manual('Select one mathematical expression; multiple or mixed readings need manual review.')
         a=normalize_ocr_latex(latex);b=normalize_ocr_latex(m[1] if m[1] is not None else m[2]);return _review(a) if a==b else _manual('The two native math readings disagree; verify the original manually.')
-    if len(text)<=512 and all(ord(c)>=32 for c in text) and not re.search(r'[\\<>`{}\[\]]|https?://',text):return _review(text.strip())
+    # Separately validate literal text without treating it as TeX. A single
+    # complete prose question can be copied literally for teacher review, but
+    # a malformed/partial expression cannot fall through as prose.
+    from app.assistance.visual_notation import normalize_visual_notation
+    if len(text)<=512 and all(ord(c)>=32 for c in text):
+        try:return _review(normalize_visual_notation(text))
+        except ValueError:pass
+        if re.fullmatch(r'(?:Find|Determine|Calculate|Show|Prove|Explain) [A-Za-z]+(?: [A-Za-z]+){2,}[.?]?',text.strip()):return _review(text.strip())
     return _manual('Unstructured, multiline or mixed text/diagram requires a manual selection.')
 
 
-def accept_specialist_reply(lease,authority,tab,request,revision,source,refs,raw,*,now=None):
+def accept_specialist_reply(lease,authority,tab,request,revision,source,refs,raw,*,now=None,response_version=None):
     if not lease.dispatched or lease.consumed:raise HandwritingRejected()
     try:
         lease.source(authority,tab,request,revision,source,refs,now)
         if type(raw) is not bytes or not 0<len(raw)<=64*1024:raise HandwritingRejected()
         try:
             if lease.protocol.startswith('mathpix'):return _mathpix_reply(raw,lease.specialist_version)
+            # Raw MyScript LaTeX does not carry a revision. Only a trusted
+            # qualified transport may attest its matching version. Currently
+            # all such attestations are synthetic test inputs only.
+            if response_version!=lease.specialist_version:return _manual('The specialist response revision could not be verified.')
             return _review(normalize_ocr_latex(raw.decode('utf-8')))
         except Exception:return _manual('Unsupported structure or uncertain specialist reply. Compare the source and enter it manually.')
     except HandwritingRejected:

@@ -46,7 +46,7 @@ def validate_tidy_rows(scene,wanted_ids):
     wanted=set(wanted_ids)
     if not 1<=len(wanted)<=INK_MAX_STROKES or len(wanted)!=len(wanted_ids):raise ValueError("Invalid selected ink.")
     selected=[e for e in scene if e.get("id") in wanted]
-    if len(selected)!=len(wanted) or not all(eligible(e) for e in selected) or sum(len(e["points"]) for e in selected)>INK_MAX_TOTAL_POINTS:
+    if len(selected)!=len(wanted) or {e.get("id") for e in selected}!=wanted or not all(eligible(e) for e in selected) or sum(len(e["points"]) for e in selected)>INK_MAX_TOTAL_POINTS:
         raise ValueError("Invalid selected ink.")
     groups={g for e in selected for g in e["groupIds"]}
     if groups and any(not e.get("isDeleted") and e.get("id") not in wanted and groups.intersection(e.get("groupIds",[])) for e in scene):

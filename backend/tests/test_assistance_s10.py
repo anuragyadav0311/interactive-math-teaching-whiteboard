@@ -179,6 +179,54 @@ def test_tidy_strict_source_group_and_private_record_retirement():
     with pytest.raises(AssistanceError):store.ink_tidy(scope,parse_ink_request(json.dumps(accept({**rv,"request_id":request.request_id})).encode()),ops)
 
 
+def test_same_stamp_geometry_stale_preview_eraser_and_disconnect_retire_exact_copy(client,classroom,monkeypatch):
+    owner,room,writer,*_=classroom;flags(monkeypatch)
+    first=stroke();room_id=room['id']
+    with joined(client,room,owner,writer) as (host,peer):
+        send(host,peer,[first],0)
+        req=copy([first]);rv=call(client,room,owner,'ink_tidy',req).json()
+        # Deliberately inject a same-version geometry revision into the
+        # disposable canonical room. Ordinary wire conflict controls remain
+        # unchanged; the private CAS must also reject this state independently.
+        changed=deepcopy(first);changed['points'][1][0]+=.25;changed['angle']=.2
+        assert changed['version']==first['version'] and changed['id']==first['id']
+        room_manager.update_snapshot(room_id,[changed]);before=room_manager.get_snapshot(room_id)
+        assert call(client,room,owner,'ink_tidy',req).status_code==409
+        assert room_manager.get_snapshot(room_id)==before
+        room_manager.update_snapshot(room_id,[first]);before=room_manager.get_snapshot(room_id)
+        assert call(client,room,owner,'ink_tidy',accept(rv)).status_code==409
+        assert call(client,room,owner,'ink_tidy',req).status_code==409
+        assert room_manager.get_snapshot(room_id)==before
+        req=copy([first]);rv=call(client,room,owner,'ink_tidy',req).json()
+        assert call(client,room,owner,'ink_tidy',{**accept(rv),'tab_scope':SCOPE_B}).status_code==404
+        # Actual deletion by admitted writer through the ordinary board path.
+        erased={**first,'isDeleted':True,'version':2,'versionNonce':31}
+        send(peer,host,[erased],before[1]);after=room_manager.get_snapshot(room_id)
+        assert call(client,room,owner,'ink_tidy',accept(rv)).status_code==409
+        assert room_manager.get_snapshot(room_id)==after
+        restored={**first,'version':3,'versionNonce':33}
+        send(peer,host,[restored],after[1]);req=copy([restored]);rv=call(client,room,owner,'ink_tidy',req).json()
+    # No stale confirmation was even attempted while disconnected. A later
+    # connection with the exact same owner and source must not resurrect it.
+    with joined(client,room,owner):
+        before=room_manager.get_snapshot(room_id)
+        assert call(client,room,owner,'ink_tidy',req).status_code==409
+        assert call(client,room,owner,'ink_tidy',accept(rv)).status_code==409
+        assert room_manager.get_snapshot(room_id)==before
+
+
+def test_last_live_owner_disconnect_without_retry_cannot_reopen_exact_copy(client,classroom,monkeypatch):
+    owner,room,writer,*_=classroom;flags(monkeypatch);first=stroke()
+    with joined(client,room,owner,writer) as (host,peer):
+        send(host,peer,[first],0)
+        req=copy([first]);rv=call(client,room,owner,'ink_tidy',req).json()
+    with joined(client,room,owner):
+        before=room_manager.get_snapshot(room['id'])
+        assert call(client,room,owner,'ink_tidy',accept(rv)).status_code==409
+        assert call(client,room,owner,'ink_tidy',req).status_code==409
+        assert room_manager.get_snapshot(room['id'])==before
+
+
 def test_exact_cross_language_signature_at_json_boundary():
     row=stroke('fixture-pen',x=-0.0,y=150.00000000000003,angle=.72,version=9,groupIds=['group-one'],pressures=[.4]*9,simulatePressure=False)
     digest=ink_source_digest(row)

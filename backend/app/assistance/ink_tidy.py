@@ -212,6 +212,11 @@ class InkOperations:
                 "translation":translation,"copies":descriptors,"expires_at":expiry.isoformat()}
         return review,base[0]
 
+    def review_current(self,request,expected_base):
+        base=self._base();_sources(request,base[1])
+        if base[0]!=expected_base or request.kind=='smooth_preview' and base[5]!=request.board_revision:
+            refuse("ASSISTANCE_BOARD_CHANGED","The board changed. Review a new copy position. Nothing was added.")
+
     def smooth_copy(self,request,review,expected_base):
         base=self._base();rows=_sources(request,base[1])
         if base[0]!=expected_base or base[5]!=request.board_revision:refuse("ASSISTANCE_BOARD_CHANGED","The board changed. Review a new copy position. Nothing was added.")
@@ -229,7 +234,7 @@ class InkOperations:
 
     def preview(self,request,expiry):
         base=self._base();rows=_sources(request,base[1])
-        boxes=[_box(e) for e in rows];x=max(b[2] for b in boxes)+24;y=min(b[1] for b in boxes)
+        boxes=[_ink_box(e) for e in rows];x=max(b[2] for b in boxes)+24;y=min(b[1] for b in boxes)
         text=_native_text(request.reviewed_text,x,y)
         items=_fit_public_items([_item("text",text)],base);operation_id=uuid4().hex
         _preflight(self.room_id,self.user_id,self.room_code,items,operation_id,base)

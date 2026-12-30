@@ -20,6 +20,8 @@ import { ReadingDifference,RevisionNotice } from './RevisionReview.tsx'
 import { PublicPlacement } from './PublicPlacement.tsx'
 import { ApiError } from '../services/api.ts'
 import { currentTidyRows,freezeTidyRows,sameTidyRows } from './inkTidySource.ts'
+import {sameVisualInk} from './visualSource.ts'
+import type {ReviewedInkIdentity} from './PrivateVisualEditor.tsx'
 import { createGraphRevealIntent,type GraphRevealIntent } from './graphRevealIntent.ts'
 import { deferPrivateFormulaFocus } from './privateFormulaFocus.ts'
 import AISettingsPanel from './AISettingsPanel.tsx'
@@ -153,6 +155,7 @@ export default function MathAssistWorkspace(props:Props){
   const [tidyMode,setTidyMode]=useState<'smooth'|'copy'|null>(null)
   const [conversionPending,setConversionPending]=useState(false)
   const [inkReading,setInkReading]=useState<{text:string;rows:ReturnType<typeof freezeTidyRows>}|null>(null)
+  const reviewedInkIdentity=useRef<ReviewedInkIdentity|null>(null)
   const [handwritingEligible]=useState(()=>{
     if(!capabilities.ink||selection.visual?.kind!=='ink')return false
     try{currentTidyRows(api,selection.visual);return true}catch{return false}
@@ -188,11 +191,11 @@ export default function MathAssistWorkspace(props:Props){
     if(!preserveQuestionLineage)setQuestionLineage(null)
     cancelFormulaFocus();cancelGraphReveal();++generation.current;jobs.retire();reviewSubmitting.current=false;setRecheckInterrupted(false);setPhase('idle');setPrepared(null);setAnswer(null);setPlot(null);setMessage('');setExpired(false);setCorrection(null);setHistory([]);setHistorical(null);setTeacherComment('')
   }
-  const isSourceCurrent=()=>detachedRef.current||sourceStillCurrent(selection,api,currentProps.current.readEquations())
+  const isSourceCurrent=()=>detachedRef.current||sourceStillCurrent(selection,api,currentProps.current.readEquations())&&(!reviewedInkIdentity.current||selection.visual?.kind==='ink'&&sameVisualInk(selection.visual,api,reviewedInkIdentity.current.identity)&&(!reviewedInkIdentity.current.rows||sameTidyRows(api,selection.visual,reviewedInkIdentity.current.rows)))
   const localCurrent=()=>!closed.current&&!staleRef.current&&isSessionCurrent(sessionGeneration)&&isSourceCurrent()
   const markStale=()=>{
     if(staleRef.current)return
-    staleRef.current=true;changeLocal(null);setHostedProfile(null);setSameHostState(null);retire();setVisualMode(null);setVisualReviewed(false);setTidyMode(null);setConversionPending(false);setInkReading(null);setStale(true);setSemanticText(null);setForm(f=>({...f,text:''}));setDigests(null)
+    staleRef.current=true;reviewedInkIdentity.current=null;changeLocal(null);setHostedProfile(null);setSameHostState(null);retire();setVisualMode(null);setVisualReviewed(false);setTidyMode(null);setConversionPending(false);setInkReading(null);setStale(true);setSemanticText(null);setForm(f=>({...f,text:''}));setDigests(null)
   }
   const staleHandler=useRef(markStale)
   useEffect(()=>{staleHandler.current=markStale})
@@ -200,7 +203,7 @@ export default function MathAssistWorkspace(props:Props){
     closed.current=false
     hubFocus.current?.focus()
     const unsubscribe=subscribeSession(()=>{if(!isSessionCurrent(sessionGeneration)){cancelGraphReveal();jobs.retire();currentProps.current.onClose()}})
-    const onChange=()=>{if(!detachedRef.current&&!staleRef.current&&!sourceStillCurrent(selection,api,currentProps.current.readEquations()))staleHandler.current()}
+    const onChange=()=>{if(!detachedRef.current&&!staleRef.current&&!isSourceCurrent())staleHandler.current()}
     const unboard=api.onChange(onChange)
     onChange()
     const closeWorkspace=()=>{closed.current=true;const previous=localRef.current;localRef.current=null;if(previous)void previous.session.disconnect();cancelFormulaFocus();cancelGraphReveal();++generation.current;jobs.retire()}
@@ -367,25 +370,28 @@ export default function MathAssistWorkspace(props:Props){
     finally{if(current(g)){reviewSubmitting.current=false;setPhase('idle')}}
   }
   const useTyped=()=>{
-    setSemanticText(null);retire();setVisualMode(null);setVisualReviewed(false);setTidyMode(null);setConversionPending(false);setInkReading(null);detachedRef.current=true;staleRef.current=false;setDetached(true);setStale(false);setDigests(null);setForm(initialForm(capabilities));setReviewOpen(false)
+    reviewedInkIdentity.current=null;setSemanticText(null);retire();setVisualMode(null);setVisualReviewed(false);setTidyMode(null);setConversionPending(false);setInkReading(null);detachedRef.current=true;staleRef.current=false;setDetached(true);setStale(false);setDigests(null);setForm(initialForm(capabilities));setReviewOpen(false)
     focusFormula()
   }
   const startVisual=(mode:'selected'|'local',convert=false,handwriting=false)=>{
     setSemanticText(null)
     if(mode==='selected'&&(!selection.visual||!valid()))return
     if(mode==='local'){detachedRef.current=true;staleRef.current=false;setDetached(true);setStale(false);setDigests(null)}
-    retire();setVisualReviewed(false);setInkReading(null);setTidyMode(null);setConversionPending(convert);setHandwritingMode(handwriting);setForm(initialForm(capabilities));setVisualMode(mode);setReviewOpen(false)
+    reviewedInkIdentity.current=null;retire();setVisualReviewed(false);setInkReading(null);setTidyMode(null);setConversionPending(convert);setHandwritingMode(handwriting);setForm(initialForm(capabilities));setVisualMode(mode);setReviewOpen(false)
   }
-  const acceptVisual=(text:string)=>{
-    if(!valid())return
+  const acceptVisual=(text:string,ink?:ReviewedInkIdentity)=>{
+    if(!valid())return false
     let reviewedInk:{text:string;rows:ReturnType<typeof freezeTidyRows>}|null=null
-    if(tidyEligible&&!detachedRef.current&&visualMode==='selected'&&selection.visual?.kind==='ink'){
-      try{reviewedInk={text,rows:freezeTidyRows(api,selection.visual)}}catch{markStale();return}
+    if(!detachedRef.current&&visualMode==='selected'&&selection.visual?.kind==='ink'){
+      if(!ink||!sameVisualInk(selection.visual,api,ink.identity)||ink.rows&&!sameTidyRows(api,selection.visual,ink.rows)){markStale();return false}
+      reviewedInkIdentity.current=ink
+      if(tidyEligible&&ink.rows)reviewedInk={text,rows:ink.rows}
     }
     const convert=Boolean(reviewedInk)&&conversionPending
     retire();setVisualMode(null);setVisualReviewed(true);setConversionPending(false);setInkReading(reviewedInk);setForm(f=>({...f,text}))
     if(convert)setTidyMode('copy')
     else focusFormula()
+    return true
   }
   const startConvert=()=>{
     if(!tidyEligible||!valid()||selection.visual?.kind!=='ink'||detachedRef.current)return
@@ -473,9 +479,9 @@ export default function MathAssistWorkspace(props:Props){
             isCurrent={()=>!closed.current&&!staleRef.current&&isSourceCurrent()} inkBoardSettled={props.inkBoardSettled} inkBoardRevision={props.inkBoardRevision} forgetInkIntent={props.forgetInkIntent} track={props.trackPlacement} onClose={()=>setTidyMode(null)}/>:null}
         </Suspense>:visualMode?<Suspense fallback={<p role="status">Opening private visual source…</p>}>
           {conversionPending?<p className="workspace-inspector-note">Review the selected ink first. You will then explicitly confirm a separate editable copy; your original strokes remain.</p>:null}
-          <VisualEditor key={visualMode+':'+handwritingMode} handwriting={handwritingMode} roomId={roomId} scope={scope} api={api}
+          <VisualEditor key={visualMode+':'+handwritingMode} handwriting={handwritingMode} allowLiteralCopy={conversionPending} roomId={roomId} scope={scope} api={api}
           source={visualMode==='selected'?selection.visual??null:null} isCurrent={()=>!closed.current&&isSessionCurrent(sessionGeneration)&&isSourceCurrent()}
-          localRoute={localRoute} hostedRoute={hostedRoute} onAccept={acceptVisual} onAcceptQuestion={capabilities.word_problem&&!conversionPending?text=>{if(valid()){setSemanticSourceKind(visualMode==='selected'&&selection.visual?.kind==='ink'?'ink':'image');acceptVisual(text);setSemanticText(text)}}:undefined} onClose={()=>{setVisualMode(null);setConversionPending(false)}}/></Suspense>:<>
+          localRoute={localRoute} hostedRoute={hostedRoute} onAccept={acceptVisual} onAcceptQuestion={capabilities.word_problem&&!conversionPending?(text,ink)=>{if(acceptVisual(text,ink)){setSemanticSourceKind(visualMode==='selected'&&selection.visual?.kind==='ink'?'ink':'image');setSemanticText(text)}}:undefined} onClose={()=>{setVisualMode(null);setConversionPending(false)}}/></Suspense>:<>
         {(capabilities.image||capabilities.ink)&&!busy?<section ref={visualSection} tabIndex={-1} className="assist-source assist-visual-source" aria-label="Private image or ink sources">
           {visualReviewed?<p className="workspace-inspector-note">Visual reading reviewed. Private image bytes have been released; only your copied formula remains.</p>:<h3>Image or ink</h3>}
           {!detached&&selection.visual?<button type="button" className="workspace-inspector-action" onClick={()=>startVisual('selected')}>{visualReviewed?'Review selected source again':selection.visual.kind==='image'?'Review selected image':'Review selected ink'}</button>:null}

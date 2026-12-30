@@ -234,6 +234,18 @@ class AssistanceStore:
             for key in list(self._tidy_records):
                 if key[0]==user_id:del self._tidy_records[key]
 
+    def retire_offline_ink(self,room_id:str,user_id:str):
+        """Unconfirmed copy positions cannot survive loss of live authority.
+
+        Keep bounded tombstones and already accepted idempotency receipts. A
+        reconnect may inspect an accepted copy, never confirm an old draft.
+        """
+        if not self._tidy_records:return
+        with self._lock:
+            for key,entry in self._tidy_records.items():
+                if key[:2]==(user_id,room_id) and entry.receipt is None:
+                    entry.discarded=True;entry.request=None;entry.review=None;entry.base=None
+
     def _check_flags(self):
         flags = self._flags()
         self._cleanup_locked(flags)
@@ -503,7 +515,12 @@ class AssistanceStore:
             if request.kind in ("smooth_preview","convert_preview"):
                 if entry is not None:
                     if entry.discarded or not hmac.compare_digest(entry.fingerprint,fingerprint):raise conflict()
-                    if entry.review is not None and entry.receipt is None:return dict(entry.review),None
+                    if entry.review is not None and entry.receipt is None:
+                        try:operations.review_current(entry.request,entry.base)
+                        except AssistanceError:
+                            entry.request=None;entry.review=None;entry.base=None;entry.discarded=True
+                            raise
+                        return dict(entry.review),None
                     raise conflict()
                 if len(self._tidy_records)>=MAX_TIDY_RECORDS or sum(k[:2]==key[:2] for k in self._tidy_records)>=MAX_TIDY_PER_OWNER_ROOM:raise busy()
                 deadline=self._clock()+TIDY_TTL_SECONDS;expiry=self._utcnow()+timedelta(seconds=TIDY_TTL_SECONDS)
@@ -524,7 +541,12 @@ class AssistanceStore:
                 return result,None
             expected="smooth_copy_apply" if entry.request.kind=="smooth_preview" else "convert_apply"
             if request.kind!=expected or not hmac.compare_digest(request.public_digest,entry.review["public_digest"]):raise conflict()
-            receipt,event,accepted=(operations.smooth_copy(entry.request,entry.review,entry.base) if expected=="smooth_copy_apply" else operations.convert(entry.request,entry.review,entry.base))
+            try:receipt,event,accepted=(operations.smooth_copy(entry.request,entry.review,entry.base) if expected=="smooth_copy_apply" else operations.convert(entry.request,entry.review,entry.base))
+            except AssistanceError:
+                # The exact source/base/authority is no longer current. Do
+                # not let an Undo or reconnect resurrect a rejected review.
+                entry.request=None;entry.review=None;entry.base=None;entry.discarded=True
+                raise
             entry.request=None;entry.review=None;entry.base=None;entry.accepted=accepted;entry.receipt=dict(receipt);entry.confirmed_fingerprint=fingerprint
             return receipt,event
 
