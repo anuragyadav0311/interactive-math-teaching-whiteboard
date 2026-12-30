@@ -2,7 +2,7 @@
 
 Mathpix standalone strokes/PNG and MyScript actual strokes are distinct from
 LLM token metering. Dedicated request contract below is deliberately fixture-
-only until an independently reviewed durable specialist ledger, exact vendor
+only until independently reviewed actual invoice terms, an expressly installed durable ledger, exact vendor
 revision/retention and actual invoice semantics exist. No route is enabled.
 """
 from __future__ import annotations
@@ -70,6 +70,7 @@ class SpecialistTicket:
     dispatch_id:str
     binding_id:str
     price_version:str
+    scope_key:str|None=None  # actual durable ticket binds exact owner/lifecycle scope
 
 @dataclass(frozen=True)
 class SpecialistUsage:
@@ -86,7 +87,7 @@ class SpecialistMeteringBoundary(Protocol):
     Reserve/dispatch CAS and lifetime replay before transport. Unknown charge
     retains whole maximum until reviewed reconciliation. Only a qualified
     trusted usage/invoice receipt settles; no provider model output authority.
-    No production implementation is installed by this source revision.
+    A separate SQL durable implementation exists; no actual runtime or provider qualification is installed by this source revision.
     """
     def reserve(self,owner,request_id,binding_id,price)->SpecialistTicket: ...
     def dispatch(self,ticket:SpecialistTicket): ...
@@ -187,7 +188,7 @@ class PinnedSpecialistTransport:
 
 class SpecialistOperatorAdapter:
     """Trusted synthetic boundary exercising real lease/codecs/metering contract.
-    No live ledger or vendor version attestation has been qualified. Default
+    An independently metered SQL ledger can be used with synthetic fixtures; no live provider billing or vendor version attestation is qualified. Default
     source module and no public route cannot call a provider. Fixture-only
     injection is never reachable from production settings or teacher requests.
     """

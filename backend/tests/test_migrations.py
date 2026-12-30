@@ -28,7 +28,7 @@ from app.database.migrations import (
 )
 from app.database.models import Base
 
-HEAD = "0009_provider_accounting"
+HEAD = "0010_specialist_request_meter"
 
 LEGACY_ROWS = (
     "INSERT INTO users (id,name,email,password_hash,role,token_version,created_at)"

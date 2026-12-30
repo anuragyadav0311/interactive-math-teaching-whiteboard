@@ -40,11 +40,14 @@ def test_migration_forward_rollback_preserves_ordinary_tables_and_refuses_accoun
     ac=config_for(db_engine.url);ac.attributes['engine']=db_engine
     command.upgrade(ac,'0008_room_lifecycle_and_file_commit')
     with db_engine.begin() as conn:conn.execute(text("INSERT INTO users(id,name,email,password_hash,role,token_version,created_at) VALUES('opaque_fixture','Synthetic','test@example.edu','notreal','MEMBER',0,'2026-01-01 00:00:00')"))
-    assert ensure_current(db_engine)=='0009_provider_accounting'
+    assert ensure_current(db_engine)=='0010_specialist_request_meter'
     assert {'provider_accounting_state','provider_reservations'}<=set(inspect(db_engine).get_table_names())
     command.downgrade(ac,'0008_room_lifecycle_and_file_commit');assert detect_revision(db_engine)=='0008_room_lifecycle_and_file_commit'
     with db_engine.connect() as conn:assert conn.scalar(text('SELECT count(*) FROM users'))==1
     ensure_current(db_engine);a=ledger(db_engine);a.reserve(scope(),rid(1),BINDING)
+    # The new empty specialist ledger safely downgrades by itself without
+    # touching the existing provider history. Then exercise its old guard.
+    command.downgrade(ac,'0009_provider_accounting');assert detect_revision(db_engine)=='0009_provider_accounting'
     with pytest.raises(RuntimeError,match='accounting history'):command.downgrade(ac,'0008_room_lifecycle_and_file_commit')
     assert detect_revision(db_engine)=='0009_provider_accounting' and len(rows(db_engine))==1
 
@@ -364,6 +367,13 @@ def test_global_daily_spend_includes_prior_owner_and_free_tariff_still_explicit(
 @pytest.mark.parametrize('image_units',[0,1])
 def test_real_word_problem_uses_exact_shared_metered_source_and_refuses_image_billing(client,db_engine,classroom,monkeypatch,image_units):
     from test_semantic_problem import SOURCE,PROPOSAL
+    from test_semantic_hint_v2 import TEXT
+    from app.assistance import semantic_protocol as semantic
+    # SOURCE is the unchanged earlier V1 fixture, now locally provable.
+    # TEXT is genuinely unresolved, valid prose: a consented V1 reader can
+    # only return an honest refusal here, not an unverified formula.
+    refusal=semantic.refusal('clarification','unrepresented_constraint')
+    assert semantic.locally_determined(SOURCE) and not semantic.locally_determined(TEXT) and semantic.valid_source(TEXT)
     enabled(monkeypatch);monkeypatch.setenv('ASSISTANCE_WORD_PROBLEM','1');owner,room,*_=classroom
     path=f'/rooms/{room["room_code"]}/assistance/v1/hosted_word_problem';head=auth_headers(owner['access_token'])
     cfg=h.parse_config(json.dumps({**CONFIG,'profiles':[{**PROFILE,'protocol':'inkplot-reading-v1','sources':['word_problem'],'metering':{**PRICE,'max_image':1}}]}))
@@ -371,12 +381,15 @@ def test_real_word_problem_uses_exact_shared_metered_source_and_refuses_image_bi
         def __init__(self):self.calls=[]
         def close(self):pass
         def post(self,profile,body,credential,current,cancelled):
-            assert current() and body['source']=='word_problem' and body['text']==SOURCE and 'image_base64' not in body;self.calls.append(body)
-            a=body['accounting'];return {'schema_version':1,'model_id':profile.declaration.identity.model_id,'revision':profile.declaration.identity.revision,'proposal':PROPOSAL,'accounting_usage':{'dispatch_id':a['dispatch_id'],'price_version':a['price_version'],'input_units':1,'output_units':2,'image_units':image_units}}
+            assert current() and body['source']=='word_problem' and body['text']==TEXT and 'image_base64' not in body;self.calls.append(body)
+            a=body['accounting'];return {'schema_version':1,'model_id':profile.declaration.identity.model_id,'revision':profile.declaration.identity.revision,'proposal':refusal,'accounting_usage':{'dispatch_id':a['dispatch_id'],'price_version':a['price_version'],'input_units':1,'output_units':2,'image_units':image_units}}
     fake=SemanticGateway();rt=h.HostedVisualRuntime(cfg,fake,lambda _:SECRET,ledger(db_engine));client.app.state.assistance_hosted_visual_runtime=rt
     body={'schema_version':1,'request_id':rid(1),'profile_id':cfg.profiles[0].id,'profile_revision':rt.revisions[cfg.profiles[0].id],'source':'word_problem','text':SOURCE,'consent':True}
+    # Earlier SOURCE must now refuse the external path even with consent.
+    local=client.post(path,headers=head,json=body);assert local.status_code==422 and not fake.calls and not rows(db_engine) and 'proposal' not in local.json()
+    body={**body,'request_id':rid(2),'text':TEXT}
     assert client.post(path,headers=head,json={**body,'consent':False}).status_code==422 and not fake.calls and not rows(db_engine)
     r=client.post(path,headers=head,json=body);assert len(fake.calls)==1
-    row=rows(db_engine)[0];assert row['source']=='word_problem' and SOURCE not in str(dict(row))
+    row=rows(db_engine)[0];assert row['source']=='word_problem' and SOURCE not in str(dict(row)) and TEXT not in str(dict(row))
     if image_units:assert r.status_code==503 and row['state']=='unknown' and 'proposal' not in r.json()
-    else:assert r.status_code==200 and r.json()['proposal']==PROPOSAL and row['state']=='settled' and row['actual_cost']==8
+    else:assert r.status_code==200 and r.json()['proposal']==refusal and refusal!=PROPOSAL and row['state']=='settled' and row['actual_cost']==8

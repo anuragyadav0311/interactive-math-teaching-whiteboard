@@ -446,3 +446,47 @@ class ProviderReservation(Base):
         Index("ix_provider_reservation_state", "state"),
         Index("ix_provider_reservation_completed", "completed_ms"),
     )
+
+
+class SpecialistAccountingState(Base):
+    """Separate request-unit policy and DB-clock serialization singleton."""
+    __tablename__ = "specialist_accounting_state"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    serial: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    last_epoch_ms: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    policy_key: Mapped[str | None] = mapped_column(String(64))
+    currency: Mapped[str | None] = mapped_column(String(3))
+    __table_args__ = (CheckConstraint("id = 1", name="ck_specialist_accounting_singleton"),)
+
+
+class SpecialistRequestReservation(Base):
+    """One separately billed specialist request; no token-rate approximation."""
+    __tablename__ = "specialist_request_reservations"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    request_key: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    owner_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    scope_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    binding_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    price_version: Mapped[str] = mapped_column(String(96), nullable=False)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False)
+    maximum_cost: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    billed_requests: Mapped[int | None] = mapped_column(Integer)
+    actual_cost: Mapped[int | None] = mapped_column(BigInteger)
+    invoice_evidence_sha256: Mapped[str | None] = mapped_column(String(64), unique=True)
+    state: Mapped[str] = mapped_column(String(16), nullable=False)
+    created_ms: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    expires_ms: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    dispatched_ms: Mapped[int | None] = mapped_column(BigInteger)
+    completed_ms: Mapped[int | None] = mapped_column(BigInteger)
+    __table_args__ = (
+        CheckConstraint("state IN ('reserved','dispatched','unknown','settled','void','max_charge')", name="ck_specialist_reservation_state"),
+        CheckConstraint("maximum_cost >= 0 AND (actual_cost IS NULL OR (actual_cost >= 0 AND actual_cost <= maximum_cost))", name="ck_specialist_reservation_cost"),
+        CheckConstraint("billed_requests IS NULL OR billed_requests IN (0,1)", name="ck_specialist_request_count"),
+        CheckConstraint("billed_requests IS NULL OR billed_requests != 0 OR actual_cost = 0", name="ck_specialist_zero_request_cost"),
+        CheckConstraint("state != 'settled' OR (billed_requests IS NOT NULL AND actual_cost IS NOT NULL AND invoice_evidence_sha256 IS NOT NULL)", name="ck_specialist_settlement_receipt"),
+        CheckConstraint("expires_ms > created_ms", name="ck_specialist_reservation_expiry"),
+        Index("ix_specialist_reservation_created", "created_ms"),
+        Index("ix_specialist_reservation_owner_created", "owner_key", "created_ms"),
+        Index("ix_specialist_reservation_state", "state"),
+        Index("ix_specialist_reservation_completed", "completed_ms"),
+    )

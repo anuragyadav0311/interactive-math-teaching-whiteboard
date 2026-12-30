@@ -14,7 +14,7 @@ WHO=AccessIdentity('synthetic-owner','synthetic-room',2);SCOPE=('a'*64,'b'*32,'c
 
 def plan(protocol):
     endpoint={'mathpix-strokes-v1':'https://api.mathpix.com/v3/strokes','mathpix-image-v1':'https://api.mathpix.com/v3/text','myscript-strokes-v1':'https://cloud.myscript.com/api/v4.0/iink/recognize/'}[protocol]
-    d=ProviderDeclaration.model_validate({'mode':'hosted','identity':{'transport_id':protocol,'model_id':'synthetic-specialist','revision':VERSION},'endpoint':endpoint,'pinned_addresses':['8.8.8.8'],'secret_ref':'SYNTHETIC_APP_ID','operator_approved':True})
+    d=ProviderDeclaration.model_validate({'mode':'hosted','identity':{'transport_id':protocol,'model_id':'synthetic-specialist','revision':VERSION},'endpoint':endpoint,'pinned_addresses':('8.8.8.8',),'secret_ref':'SYNTHETIC_APP_ID','operator_approved':True})
     return SpecialistPlan(protocol,d,'SYNTHETIC_AUTH_KEY',SpecialistRequestPrice('XTS','synthetic-price',100,True))
 
 def source(protocol):

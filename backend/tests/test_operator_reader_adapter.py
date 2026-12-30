@@ -21,8 +21,8 @@ LIMITS=ProviderLimits(allow_hosted=True,currency='XTS',owner_daily_micros=20000,
 
 def plan(protocol,*,enabled=False,qualification=None):
     b=replace(binding(protocol),semantic_hint_version=2);common={'identity':{'transport_id':b.protocol,'model_id':b.model_id,'revision':b.revision},'secret_ref':'SYNTHETIC_TEST_REFERENCE','operator_approved':True}
-    if protocol.startswith('openai'):a={'mode':'hosted','pinned_addresses':['8.8.8.8'],**common};urls=('https://api.openai.com/v1/responses/input_tokens','https://api.openai.com/v1/responses')
-    else:a={'mode':'local','pinned_addresses':['10.0.0.8'],**common};urls=('https://10.0.0.8:8443/tokenize','https://10.0.0.8:8443/v1/chat/completions')
+    if protocol.startswith('openai'):a={'mode':'hosted','pinned_addresses':('8.8.8.8',),**common};urls=('https://api.openai.com/v1/responses/input_tokens','https://api.openai.com/v1/responses')
+    else:a={'mode':'local','pinned_addresses':('10.0.0.8',),**common};urls=('https://10.0.0.8:8443/tokenize','https://10.0.0.8:8443/v1/chat/completions')
     return NativeOperatorPlan(b,ProviderDeclaration.model_validate({**a,'endpoint':urls[0]}),ProviderDeclaration.model_validate({**a,'endpoint':urls[1]}),PRICE,enabled,qualification)
 
 

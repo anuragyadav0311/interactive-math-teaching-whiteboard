@@ -675,6 +675,81 @@ async def _server_visual(room_id,request,credential,same_host,semantic=False):
         if acquired:runtime.body_slots.release()
 
 
+def _operator_native_runtime(request):
+    # Dedicated extra opt-in in addition to existing exact/word/hosted gate.
+    # No startup factory or default model config. Explicit qualified operator
+    # injection only; the disabled synthetic fixture is for tests, not an
+    # environment-driven fallback or normal provider discovery.
+    import os
+    from app.assistance.operator_native_api import OperatorNativeApi
+    flags=load_assistance_flags()
+    runtime=getattr(request.app.state,"assistance_operator_native_runtime",None)
+    if os.getenv("ASSISTANCE_OPERATOR_NATIVE","")!="1" or not (flags.core and flags.exact and flags.word_problem and flags.hosted) or type(runtime) is not OperatorNativeApi:
+        raise unavailable()
+    return runtime
+
+
+@router.get("/operator_native_reader",include_in_schema=False)
+async def operator_native_reader(room_id:str,request:Request,credential:HTTPAuthorizationCredentials|None=Depends(bearer_scheme)):
+    try:
+        await run_in_threadpool(_auth,room_id,credential)
+        runtime=_operator_native_runtime(request)
+        if request.url.query:raise AssistanceError(422,"ASSISTANCE_INVALID_REQUEST","Invalid reader discovery.")
+        return JSONResponse(runtime.descriptor(),headers=_PRIVATE_HEADERS)
+    except AssistanceError as error:return _error(error.status,error.code,error.message)
+    except HTTPException as error:return _error(error.status_code,"ASSISTANCE_UNAVAILABLE","Private operator reader unavailable.")
+    except SQLAlchemyError:return _error(503,"ASSISTANCE_UNAVAILABLE","Private operator reader unavailable.")
+
+
+@router.post("/operator_native/{action}",include_in_schema=False)
+async def operator_native_action(room_id:str,action:str,request:Request,credential:HTTPAuthorizationCredentials|None=Depends(bearer_scheme)):
+    from app.assistance.operator_native_api import MAX_OPERATOR_NATIVE_BODY,decode
+    from app.assistance.operator_native_reader import OperatorReaderRefused
+    cancel=threading.Event();runtime=None;acquired=False;delivery_record=None
+    try:
+        original=await run_in_threadpool(_auth,room_id,credential)
+        runtime=_operator_native_runtime(request)
+        if action not in ("preview","approve","dispatch","revoke"):raise AssistanceError(404,"ASSISTANCE_NOT_FOUND","Private action unavailable.")
+        if not runtime.body_slots.acquire(blocking=False):raise busy()
+        acquired=True
+        raw=await _read(request,MAX_OPERATOR_NATIVE_BODY)
+        payload=decode(action,raw);del raw
+        runtime.body_slots.release();acquired=False
+        def active():
+            if cancel.is_set():return False
+            try:return _operator_native_runtime(request) is runtime
+            except AssistanceError:return False
+        if await run_in_threadpool(_auth,room_id,credential)!=original or not active():raise OperatorReaderRefused()
+        if action!="dispatch":
+            result=await run_in_threadpool({"preview":runtime.prepare,"approve":runtime.approve,"revoke":runtime.revoke}[action],original,payload)
+        else:
+            job=asyncio.create_task(run_in_threadpool(runtime.read,original,payload,session.SessionLocal,room_id,credential,active,cancel.is_set))
+            try:
+                while not job.done():
+                    await asyncio.sleep(.05)
+                    if await request.is_disconnected():cancel.set()
+                delivery_record,result=await job
+            finally:
+                if not job.done():
+                    cancel.set()
+                    def retire_late(f):
+                        if f.cancelled():return
+                        try:r,_=f.result();runtime.registry.retire(r)
+                        except Exception:pass
+                    job.add_done_callback(retire_late)
+        if not active() or await run_in_threadpool(_auth,room_id,credential)!=original or not active():raise OperatorReaderRefused()
+        if delivery_record is not None:runtime.registry.deliver(delivery_record,original,payload)
+        return JSONResponse(result,headers=_PRIVATE_HEADERS)
+    except OperatorReaderRefused:return _error(409,"ASSISTANCE_AUTHORITY_CHANGED","Private reader preview or approval unavailable. Review manually or start a new approved reading.")
+    except AssistanceError as error:return _error(error.status,error.code,error.message)
+    except HTTPException as error:return _error(error.status_code,"ASSISTANCE_UNAVAILABLE","Private operator reader unavailable.")
+    except (ValueError,ValidationError,UnicodeError,RecursionError,ClientDisconnect,SQLAlchemyError):return _error(422,"ASSISTANCE_INVALID_REQUEST","Invalid private assistance request.")
+    finally:
+        cancel.set()
+        if delivery_record is not None:runtime.registry.retire(delivery_record)
+        if acquired:runtime.body_slots.release()
+
+
 @router.get("/same_host_readers",include_in_schema=False)
 async def same_host_readers(room_id:str,request:Request,credential:HTTPAuthorizationCredentials|None=Depends(bearer_scheme)):
     try:

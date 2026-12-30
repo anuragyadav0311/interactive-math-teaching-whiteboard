@@ -84,6 +84,7 @@ FILE_COMMIT_COLUMNS = frozenset({"content_hash", "committed"})
 
 # Both additive accounting tables must be present together. No guessed adoption.
 PROVIDER_ACCOUNTING_TABLES = frozenset({"provider_accounting_state", "provider_reservations"})
+SPECIALIST_ACCOUNTING_TABLES = frozenset({"specialist_accounting_state", "specialist_request_reservations"})
 
 # Revisions that change data but no DDL. Their schema is indistinguishable from
 # the revision they follow, so detection cannot tell them apart and must not
@@ -234,6 +235,16 @@ def detect_revision(engine: Engine) -> str | None:
         if ROOM_LIFECYCLE_COLUMN not in {c["name"] for c in inspector.get_columns("rooms")} or not FILE_COMMIT_COLUMNS <= {c["name"] for c in inspector.get_columns("lesson_files")}:
             raise SchemaMismatch("Provider accounting exists before room lifecycle schema")
 
+    specialist_tables = SPECIALIST_ACCOUNTING_TABLES & tables
+    if specialist_tables:
+        if specialist_tables != SPECIALIST_ACCOUNTING_TABLES or accounting_tables != PROVIDER_ACCOUNTING_TABLES:
+            raise SchemaMismatch("Specialist accounting schema is partially migrated or precedes provider accounting")
+        reservation_cols={c["name"] for c in inspector.get_columns("specialist_request_reservations")}
+        state_cols={c["name"] for c in inspector.get_columns("specialist_accounting_state")}
+        unique_cols={tuple(c["column_names"]) for c in inspector.get_unique_constraints("specialist_request_reservations")}
+        if not {"id","request_key","owner_key","scope_key","binding_key","price_version","currency","maximum_cost","billed_requests","actual_cost","invoice_evidence_sha256","state","created_ms","expires_ms","dispatched_ms","completed_ms"} <= reservation_cols or not {"id","serial","last_epoch_ms","policy_key","currency"} <= state_cols or not {("request_key",),("invoice_evidence_sha256",)} <= unique_cols:
+            raise SchemaMismatch("Specialist accounting schema lacks required columns or replay/receipt uniqueness")
+
     lesson_columns = {column["name"] for column in inspector.get_columns("lessons")}
     durable_present = LESSON_DURABLE_COLUMNS & lesson_columns
     if durable_present != LESSON_DURABLE_COLUMNS:
@@ -290,7 +301,7 @@ def detect_revision(engine: Engine) -> str | None:
             if present and present != PROVIDER_ACCOUNTING_TABLES:
                 raise SchemaMismatch("Provider accounting schema is partially migrated")
             if present:
-                return "0009_provider_accounting"
+                return "0010_specialist_request_meter" if specialist_tables else "0009_provider_accounting"
             return "0008_room_lifecycle_and_file_commit"
         if file_commit_present or lifecycle_present:
             raise SchemaMismatch(

@@ -10,7 +10,7 @@ from sqlalchemy import Engine, inspect, text
 from app.database.migrations import ALEMBIC_INI, current_revision
 from app.database.session import init_db
 
-HEAD = "0009_provider_accounting"
+HEAD = "0010_specialist_request_meter"
 
 
 def run_alembic(engine: Engine, *args: str) -> None:
