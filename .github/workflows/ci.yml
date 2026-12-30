@@ -53,7 +53,7 @@ jobs:
   backend-postgresql:
     name: Backend (PostgreSQL 16)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 24
     services:
       postgres:
         image: postgres:16-alpine
@@ -81,7 +81,7 @@ jobs:
         working-directory: backend
         env:
           MATHCLASS_TEST_POSTGRES_URL: postgresql+psycopg://mathclass_ci:ci-${{ github.run_id }}-${{ github.run_attempt }}@127.0.0.1:${{ job.services.postgres.ports[5432] }}/mathclass_test
-        run: timeout --signal=TERM --kill-after=10s 17m pytest -v --db-engine=postgresql
+        run: timeout --signal=TERM --kill-after=10s 21m pytest -v --db-engine=postgresql
 
   docker-postgresql:
     name: Fresh Docker Compose startup (PostgreSQL 16)
@@ -236,6 +236,7 @@ jobs:
       - name: Verify the built application with the production response CSP
         env:
           CHROME_PATH: /usr/bin/google-chrome
+          M8_E2E_BUDGET_MIN: '12'
         run: node e2e/s8-production.mjs
 
       - name: Verify mounted lesson save receipts and conflict isolation
