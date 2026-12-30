@@ -1,0 +1,2013 @@
+{
+  "schema": "inkplot-m9-hardening-exit-source-ledger-v1",
+  "utc": "2026-12-30T20:14:50.667441+00:00",
+  "classification": "final code identity and verified scope ledger only; no combined runtime/release tests",
+  "base": "5e4855c55bd4323595927ed3d2be0ee38f89ede8",
+  "base_tree": "c13a2b65a9131f46f6e96929664c75f7a5190310",
+  "local_reviewed_code_head": "7c052d251a59f695d8c928b75d8a2f051c43f8d3",
+  "local_reviewed_code_tree": "b3c75bcc36af7bab9e1009a784e4e2095dbd5506",
+  "origin_main_local_tracking_snapshot": "5e4855c55bd4323595927ed3d2be0ee38f89ede8",
+  "origin_ai_local_tracking_snapshot": "a00c5137587e29775808da0c60147b38aa40c414",
+  "remote_lookup": "No network refresh or new hosted CI performed in P11; local tracking refs preserved.",
+  "attachment_intake": {
+    "read_all_six_at_initial_intake": true,
+    "current_download_hashes": [
+      {
+        "name": "InkPlot-M9-Audit(1).md",
+        "bytes": 14183,
+        "sha256": "a950feaed5f971ddae4771da79cdfe150346d820efb39fff3d3cbfedf443b844"
+      },
+      {
+        "name": "InkPlot-M9-Next-Prompts.md",
+        "bytes": 29142,
+        "sha256": "31b5e806028303903ad52c3c009c3be47c0f115a349e818d066af5a5f0f9a560"
+      },
+      {
+        "name": "InkPlot-M9-Evidence-and-Patch.zip",
+        "bytes": 645266,
+        "sha256": "5359e847ab3aa222f376f0aa892f6644356be5e055bf2fe537456874bb501482"
+      }
+    ],
+    "candidate_patch_sha256": "cba6ae2a1d32f0e3cc00d2272b2b169711acdfb0a8855b3d7eb91fe5077eda9b",
+    "pasted_chat_lines": 917,
+    "audit_lines": 80,
+    "prompt_file_lines": 115,
+    "image_scope": "Graph reconstruction and workflow illustration, not live acceptance"
+  },
+  "baseline_receipt": {
+    "name": "00-reviewed-baseline-receipt.json",
+    "sha256": "5c97ec9b1ee460b22217e3a34209ba82e1de68b2ce0e7a6015d5fd559519dd5d",
+    "recorded_historical_CI": "52656107357",
+    "historical_CI_status": "eight successful at exact base; no later CI claim"
+  },
+  "P01_initial_review": {
+    "receipt": "01-final-review-receipt.json",
+    "sha256": "3bd33f09a0d58508a87b7e427bf5878e4b0e532f667cdb324abfdd27560de1d1",
+    "original_path_count": 30,
+    "P01_bytes_exact_in_grouped_commit": 28,
+    "intentional_P02_overlaps": [
+      "backend/app/assistance/router.py",
+      "frontend/src/assistance/MathAssistWorkspace.tsx"
+    ]
+  },
+  "commits": [
+    {
+      "prompt": "01+02",
+      "commit": "68479fb4dddfb54267ebaf5091f8e72fbed490e7",
+      "tree": "548368f22d9669a3387de9ff364d6c441e56a664",
+      "parent": "5e4855c55bd4323595927ed3d2be0ee38f89ede8",
+      "receipt": "02-final-review-receipt.json",
+      "receipt_sha256": "fc684116541a6000d4d4b1308fbb28b68f3757433f34a249a99f6b485a18adf1",
+      "path_scope_count": 41,
+      "classification": "LOCAL_SCOPE_VERIFIED",
+      "results": {
+        "broad_Python_passed": 260,
+        "exact_final_targeted_Python_passed": 49,
+        "exact_final_frontend": 203,
+        "exact_final_contract_and_typecheck": true,
+        "frozen_holdout": 202,
+        "frozen_factor_sweep_checked_confirmed_plotted": 210,
+        "actual_final_browser": 13,
+        "protected_quartic_browser": 18,
+        "prototype_receipt_refused": true,
+        "native_svg_and_png_raster": true,
+        "actual_PDF_export": true,
+        "no_standalone_PNG_SVG_UI_added": true,
+        "native_3D_framing_existing_small_no_redesign": true,
+        "live_provider_calls": 0,
+        "owner_data": 0,
+        "remote_push": false,
+        "source_commit": false,
+        "next_prompt_started": false
+      }
+    },
+    {
+      "prompt": "03",
+      "commit": "9c8240fd8809a3452d229251f1e02c21d47102ee",
+      "tree": "f5d57ef300e319b202c7719672c590120cd39601",
+      "parent": "68479fb4dddfb54267ebaf5091f8e72fbed490e7",
+      "receipt": "03-final-review-receipt.json",
+      "receipt_sha256": "55533a5ff32441efd51f4c4b9db9568d32aba9374d9627b47c3faba2ba5d718c",
+      "path_scope_count": 28,
+      "classification": "LOCAL_SCOPE_VERIFIED",
+      "results": {
+        "red": {
+          "specialist_codec": "39 red / 21 passed exact original test cases",
+          "generic_reader": "seven malformed literals accepted by original hosted, same-host, local model; native accepted six; x_1y was already held",
+          "stale_ticket": "two independently reproduced HTTP 200 failures at same-stamp duplicate preview and last socket reconnect",
+          "browser_same_stamp": "baseline also safely retired this actual native update, not itself a red"
+        },
+        "green": {
+          "backend": 218,
+          "standalone_companion": 19,
+          "frontend": 429,
+          "frontend_typecheck": "PASS",
+          "production_ink": 19,
+          "dev_ink": 22,
+          "rotated_group": 6,
+          "dev_visual": 54,
+          "synthetic_hosted_crop": 31,
+          "synthetic_semantic": 76,
+          "frozen_exact": "202 aligned / 0 inspect",
+          "factor_sweep": "210 checked/confirmed/plotted each"
+        },
+        "scope": "No provider or real handwriting/data calls, no push/deploy, theme files/AI icons/graph layout unchanged, special OCR remains disabled. Exact review and token safety local. Real educator handwriting, permissions/contracts/cost, physical acceptance P09/P10/P11 held."
+      }
+    },
+    {
+      "prompt": "04",
+      "commit": "272cf60e076b47efc5aaccc5491b9a5c2fc7ecc0",
+      "tree": "f57809b0ede7314710d2cfc7a305c1bac29d526b",
+      "parent": "9c8240fd8809a3452d229251f1e02c21d47102ee",
+      "receipt": "04-final-review-receipt.json",
+      "receipt_sha256": "8f3af8a17897d1301e4489f5464d7a8b17fbffc5b36179d4b499b071af9d313c",
+      "path_scope_count": 20,
+      "classification": "LOCAL_SCOPE_VERIFIED",
+      "results": {
+        "red": {
+          "matching": "2 failed, 7 passed; actual x^13 bound/variable/qualifier false exclusions and multi-line list false negative",
+          "index_seal": "2 failed, 1 passed; stale legacy and sealed v2 metadata accepted before repair"
+        },
+        "green": {
+          "pinned_bank_backend": 56,
+          "generator_practice_backend": 273,
+          "frontend_files": 142,
+          "frontend_tests": 2478,
+          "frontend_typecheck": "PASS",
+          "focused_lint": "PASS zero warnings",
+          "compiled_indexed_browser": 137,
+          "compiled_legacy_browser": 71,
+          "compiled_off_browser": 3,
+          "actual_rollback_test": 1,
+          "canonical_rows": 876,
+          "source_works": 19,
+          "topics": 122,
+          "topic_tier_cells": 366,
+          "empty_cells": 105,
+          "cells_at_least_5": 60,
+          "cells_at_least_10": 12,
+          "per_tier": {
+            "Challenge": 243,
+            "Easy": 200,
+            "Standard": 433
+          },
+          "mapping_kind_cells": {
+            "exact": 10,
+            "related": 34,
+            "unavailable": 322
+          },
+          "independent_key_samples": 10,
+          "actual_private_storage_board_and_public_pdf": "PASS synthetic source/teacher key excluded; student sources preserved; no network/participant bank exposure",
+          "canonical_full_rows_sha256": "33eb90f79c6e42206fa088c9668d62f7c89c17fc61ca63ceeb2ec416117a7c25",
+          "bank_revision": "871c404a403d768635a330baf6950c6a2499aaa734e0e01bccdca1d14dbfd922"
+        },
+        "scope": "No pinned source row, source-locator, licence, mapping, generated skill, theme or icon altered; no source acquisition, actual owner classroom material or provider calls, no push/deploy. Genuine faculty review of expansion rights, real provider/educator and later final cross-release gates remain held. No false claim of comprehensive coverage."
+      }
+    },
+    {
+      "prompt": "05",
+      "commit": "fb5306bfe3574b1b7f66e9a1c2bb235a776c957d",
+      "tree": "bf49966b950fa5a2a8e344415495a3d191c2f43e",
+      "parent": "272cf60e076b47efc5aaccc5491b9a5c2fc7ecc0",
+      "receipt": "05-final-review-receipt.json",
+      "receipt_sha256": "0cf13f515b497ca131c7b22f9482acef156e6a6b7858ffb0c9f6f9285e4c5c19",
+      "path_scope_count": 10,
+      "classification": "LOCAL_SCOPE_VERIFIED",
+      "results": {
+        "baseline_full_capability_words_before_formula": 143,
+        "candidate_words_before_formula": 37,
+        "baseline_target_checks": "28/64: 36 new-target failures, not product regression",
+        "desktop_initial_formula_top_px": "1042 -> 483",
+        "desktop_first_primary_top_px": "1507 -> 727",
+        "full_compiled_Chromium_layout": "82/82 across 12 physical/effective viewports and both shipped themes",
+        "focused_normal_keyboard": "18/18 before narrow status/dirty fixes; normal 17 checks again passed on exact product before additional local fixture",
+        "F3_compiled": {
+          "Chromium": "79/79",
+          "managed_WebKit": "79/79; existing runtime, not physical Safari"
+        },
+        "toolbar": {
+          "on": "23/23",
+          "off": "2/2"
+        },
+        "typed_pilot": "28/28",
+        "native_graph_reveal": "5/5",
+        "S6_private": "27/27",
+        "S6_lifecycle": "17/17",
+        "S7_recheck": "25/25",
+        "S8_placement": "21/21",
+        "P11_unqualified": "9/9",
+        "P11_metered_synthetic": "6/6",
+        "hosted_synthetic_visual": "31/31",
+        "same_host_synthetic_visual": "33/33",
+        "S9_visual_sources_unchanged": "52/52 after dirty guard fix",
+        "semantic_synthetic": "79/79 after explicit intentional-switch fixture, all original math/privacy assertions retained",
+        "reader_status_unit": "10/10; valid local markup red 1 fail/9 pass; incompatible hosted synthetic API attempt fail-closed by real decoder, fixture corrected not decoder",
+        "reader_valid_local_actual": "6/6",
+        "actual_mixed_invalid_native": "5/5",
+        "dirty_guard_red_green": "genuine crop reopen red then 7/7 green; actual domain-only, text protected, cancel retains",
+        "zoom_raster": "16/16 CSS effective 720x450 DPR2 actual 1440x900; both themes, real keyboard and hit targets, no claim of changing OS/browser zoom preference",
+        "frontend_typecheck": "PASS",
+        "frontend_unit": "142 files, 2482 tests passed (rerun after final test-only literal correction)",
+        "frontend_full_lint": "0 errors, 87 warnings vs exact baseline 88; shared inspector same 2 existing warnings",
+        "frontend_scoped_detector": "[]",
+        "frontend_production_build": "PASS 249 assets 12,355,882 bytes sealed; exact generated dist removed",
+        "external_provider_traffic": "No live provider, credentials, paid/real inference or real classroom sources; synthetic provider adapters explicitly consented only in fixtures",
+        "held": "Real provider/specialist/teacher acceptance and physical Safari/physical accessibility remain unverified; no remote push/deployment. No unrelated UI/theme work."
+      }
+    },
+    {
+      "prompt": "06",
+      "commit": "2a2cb112de71b886379d2c5256e9f6340bb931b7",
+      "tree": "2da6def703e7a0b8a6fd41d0bfb6c76ac1a6cdf2",
+      "parent": "fb5306bfe3574b1b7f66e9a1c2bb235a776c957d",
+      "receipt": "06-final-bounded-review-receipt.json",
+      "receipt_sha256": "b39da73a67ce14fa92a340cceef182cd32f9f1ba41d33fea26659f9feaef56a5",
+      "path_scope_count": 6,
+      "classification": "BOUNDED_BEHAVIOR_HOLD",
+      "results": {
+        "historical": "d51ca77 prior hosted run stopped before held join-ready receipt with private row missing predicate; no durable replacement evidence. 5e4855c exact source diagnostic only, later previous hosted one green. No cause established, no product fix claimed.",
+        "frozen_parent_baseline": "5 complete +5 held partial +5 timer and 1 offline durable pass, 2× CPU final.",
+        "matrix": {
+          "status": "60 actual trial cases pass, historical private row predicate not reproduced; underlying historical cause unresolved",
+          "ordinary": 30,
+          "held": 30,
+          "CPU2_per_cohort": 6,
+          "no_extra_movement_pen_up": 5,
+          "actual_slow_DB": 3,
+          "held_before_ready_404": 30,
+          "held_original_private_row_retained": 30,
+          "held_exact_cold_2_strokes": 30,
+          "ordinary_exact_cold": 30,
+          "held_extra_old_unready_generation_closes": 6,
+          "held_point_count_pairs": {
+            "(5, 16)": 30
+          },
+          "ordinary_initial_final_pairs": {
+            "(4, 16)": 21,
+            "(4, 6)": 5,
+            "(5, 16)": 3,
+            "(3, 16)": 1
+          },
+          "headless_actual_visibility_observed": 0,
+          "full_matrix_fixture_hashes": "b52472178aef2870860d2ec55c3230f5f75c0bd6c6c9f3e5b342feed0c4b32dc  e2e/board-delivery.mjs\n006b1d662201b07ef9b2b5a7018b152397e36d5a6a50f815673e90a8759ffba2  e2e/r9-p06-recovery-matrix.mjs\na1f2d7210a7bee16e87580f5ffea31f86810533455a58f88d99d7ee033220bcf  e2e/r9-p06-authority-controls.mjs\n"
+        },
+        "exact_authority_controls": "actual revoked participant and actual room switch both PASS; no stale scope publish, old draft retained, independent new room and cold exact.",
+        "current_deterministic": "7 suites,155/155",
+        "exact_controls": "complete/timer/offline durable 3/3",
+        "existing_F1": "actual concurrent JPEG paste + remote native action and drop PNG, both independent exact peer binary/render, archive, reload, Light/Dark PDF pixels PASS",
+        "dual_overlap": "actual simultaneous JPEG initialization held while PNG completes, both unique initialized authoritative image rows, two exact independent file digests/bytes, three real rendered tabs PASS. Additional direct insertion Undo disabled; composite dual undo/cold/PDF sequence stopped there rather than bypass assertion.",
+        "actual_history_diagnostic": "current single JPEG, single PNG and concurrent actual import Undo disabled in all; explicit native image deletion undo restored exact image references in all three. Exact prior/current image sync and wrapper and package pin unchanged (separate unrelated AI text change). Pinned native paste/drop code lacks picker-direct finalize call. Prior runtime diagnostic blocked missing old helper export; no assertion prior runtime/standalone vendor behavior. This is not proven P06 regression and no product history redesign undertaken.",
+        "headful_visibility": "one approved fresh profile loopback-only headful attempt actual visible→visible, no visibilitychange; no fabricated event, exact temporary profile removed, physical visibility held.",
+        "held": [
+          "Genuine document hidden→visible lifecycle not demonstrated under headless or one authorized headful attempt; physical visibility acceptance held.",
+          "Direct image insertion history qualification (single and concurrent, vendor/prior actual), and composite simultaneous-image cold/PDF after direct import-undo check: held test-only follow-up. Existing explicit image deletion Undo and separate actual JPEG/PNG cold/PDF already verified.",
+          "Historical private-row failure cause unresolved, bounded by actual 30+30 and frozen/pilot trials; original assertion retained.",
+          "No release/push/deploy/real provider; no product code modification for unproved issues."
+        ],
+        "next": "Owner now requests independent work other than tests. P07 has no dependency on P06 physical visibility or image history qualification; root can authorize source sequence while held tests remain explicit."
+      }
+    },
+    {
+      "prompt": "07",
+      "commit": "9341b6e555b84ddc27d13e660b17beb11898abf2",
+      "tree": "2b805334d4f5e6fb7f068062e7d6d0436dd140dd",
+      "parent": "2a2cb112de71b886379d2c5256e9f6340bb931b7",
+      "receipt": "07-combined-source-receipt.json",
+      "receipt_sha256": "d0f798d6762fa04c0be8b4251a1c879994ad8c57ca2035237a695f0344253d99",
+      "path_scope_count": 25,
+      "classification": "SOURCE_ONLY_BEHAVIOR_HOLD",
+      "results": {
+        "bounded_source": "V2 local proof and no-dispatch, 46 frozen corpus cases, source comparison, manual geometry/axes, contextual INR units, authored actual browser 5+ intents",
+        "hint_followup": "Literal model-proposed formula now retained in default-off V2 private editable hint, bounded grammar and repeated signed original literal evidence. Independent receiving validation; no V1 widening. Explicit hosted V2 protocol, native immutable V2 binding, same-host optional profile version not serialized if absent, paired device explicit CLI opt-in. Legacy incapable remains V1/manual, no retries. Separate source check and teacher-authored manual formula only; no hint lineage or old receipt promoted.",
+        "verification": "Python AST, Node parse (2), frontend native noEmit, diff/reverse apply PASS. Prior V1 Python protocol prefix and browser decoder byte-identical; six prior frozen fixture/test files unchanged. Existing actual V1 metered/browser fixtures require dispatch for now-locally-determined source; left frozen/historic, explicit reconciliation hold. New corpus/transport/ledger/actual browser and legacy behavioral tests authored but NOT RUN per owner.",
+        "geometry": "P07 seed rectangle and mixed/missing dimensions remain manual per original allowed fallback; literal measurement spans and no certified squared unit or guessed conversion.",
+        "provider_calls": 0,
+        "real_data": 0,
+        "paid_cost": 0,
+        "push_deploy": 0,
+        "activation": 0,
+        "full_prompt_accepted": false
+      }
+    },
+    {
+      "prompt": "08",
+      "commit": "319f16778f788749af8b46afea42b50e01f06ad7",
+      "tree": "72f70f9131327ac79e306b8c9cabc7dbb07f6b31",
+      "parent": "9341b6e555b84ddc27d13e660b17beb11898abf2",
+      "receipt": "08-source-receipt.json",
+      "receipt_sha256": "16eef14ddaa1298f336d9e85c3d8b0f1de6f7d720e9667e93f95fd8af144e9d4",
+      "path_scope_count": 6,
+      "classification": "SOURCE_ONLY_BEHAVIOR_HOLD",
+      "results": {
+        "capacity_warning": "80,000 warning,95,000 critical,100,000 hard cap; read-only aggregate and content-free hourly duplicate suppression log; no purge/rotation",
+        "tariff_quote": "Fraction exact declared linear rates, per-category ceil, nominal versus conservative vs actual invoice/approved budget unknown; synthetic example 3750 vs4500 from arithmetic not tested",
+        "future_archival": "documented invariants, no actual archival/rotation/migration",
+        "source_checks": "Python AST and diff/reverse apply PASS; behavioral/DB tests NOT RUN; no measured latency/query plan, no live qualification",
+        "provider_calls": 0,
+        "live_data": 0,
+        "purge": 0,
+        "actual_rotation": 0,
+        "remote_actions": 0,
+        "full_prompt_accepted": false
+      }
+    },
+    {
+      "prompt": "09",
+      "commit": "141b086029ead01aaf06333dcd2fcfe24e8378be",
+      "tree": "ac7fe4a08701bdc2beafa5e04b920d6b7cc4dd43",
+      "parent": "319f16778f788749af8b46afea42b50e01f06ad7",
+      "receipt": "09-source-receipt.json",
+      "receipt_sha256": "34c404ea60a39b58d5c71c4fd29f7771905df52379b4c41583175c9f1ca1f09b",
+      "path_scope_count": 6,
+      "classification": "BOUNDED_ADAPTER_SOURCE_LIVE_HOLD",
+      "results": [
+        "Actual server API route and trusted private tab-scoped source-preview/approval issuance integration not configured",
+        "Actual model/version access, upstream immutable revision/count parity, count fees/usage/hard cap, retention/terms and cost review; no real provider/model selection",
+        "Real specialist durable request ledger, invoice semantics, actual vendor response/immutable revision, physical device calibration and actual terms",
+        "Mock/behavior/physical tests and live acceptance not executed under owner deferral"
+      ]
+    },
+    {
+      "prompt": "10",
+      "commit": "7c052d251a59f695d8c928b75d8a2f051c43f8d3",
+      "tree": "b3c75bcc36af7bab9e1009a784e4e2095dbd5506",
+      "parent": "141b086029ead01aaf06333dcd2fcfe24e8378be",
+      "receipt": "10-source-receipt.json",
+      "receipt_sha256": "4319ab87be475004dd47d32aca926cc0185a8e0255826a0ef3675d40351d6ba9",
+      "path_scope_count": 6,
+      "classification": "STUDY_PREPARATION_ONLY",
+      "results": [
+        "synthetic dry run and scorer test execution explicitly deferred",
+        "independent math reviewers, family/writer holdouts, actual print/crop and 100 real consented handwritten captures, private blinded keys and independently frozen outputs",
+        "actual route/model selection and scoped permission, reviewed terms/retention/cost caps and live provider/educator/physical quality acceptance"
+      ]
+    }
+  ],
+  "scope_path_events": 148,
+  "unique_changed_paths": 131,
+  "reconciled_overlapping_paths": {
+    "backend/app/assistance/handwriting_gateway.py": [
+      "01+02",
+      "03"
+    ],
+    "backend/app/assistance/semantic_protocol.py": [
+      "01+02",
+      "07"
+    ],
+    "backend/app/websocket/manager.py": [
+      "01+02",
+      "03"
+    ],
+    "frontend/src/assistance/MathAssistWorkspace.tsx": [
+      "01+02",
+      "03",
+      "05",
+      "07"
+    ],
+    "frontend/src/assistance/SemanticProblemPanel.tsx": [
+      "01+02",
+      "07"
+    ],
+    "frontend/src/assistance/VisualReadingReview.tsx": [
+      "01+02",
+      "03"
+    ],
+    "frontend/src/assistance/bankExampleMatching.test.ts": [
+      "01+02",
+      "04"
+    ],
+    "frontend/src/assistance/bankExampleMatching.ts": [
+      "01+02",
+      "04"
+    ],
+    "frontend/src/assistance/semanticMeaning.ts": [
+      "01+02",
+      "07"
+    ],
+    "frontend/src/assistance/workspaceIntent.ts": [
+      "01+02",
+      "07"
+    ],
+    "local-companion/semantic_protocol.py": [
+      "01+02",
+      "07"
+    ],
+    "backend/app/assistance/hosted_visual.py": [
+      "03",
+      "07"
+    ],
+    "backend/app/assistance/same_host_visual.py": [
+      "03",
+      "07"
+    ],
+    "local-companion/inkplot_local_companion.py": [
+      "03",
+      "07"
+    ],
+    "frontend/src/assistance/providerPreferences.ts": [
+      "05",
+      "07"
+    ]
+  },
+  "latest_path_bytes": [
+    {
+      "path": "backend/app/assistance/contracts.py",
+      "status": "modified",
+      "bytes": 36632,
+      "sha256": "89adfa551699ead42ac128f7da872b73d7e2fefeb3500386932d1bd84fc0d326",
+      "commit": "68479fb4dddfb54267ebaf5091f8e72fbed490e7",
+      "prompt_history": [
+        "01+02"
+      ]
+    },
+    {
+      "path": "backend/app/assistance/exact.py",
+      "status": "modified",
+      "bytes": 17546,
+      "sha256": "1d6e66c82f6add4766820e258bb5be9f79f9150ceb92423f75155630b0dfa8a6",
+      "commit": "68479fb4dddfb54267ebaf5091f8e72fbed490e7",
+      "prompt_history": [
+        "01+02"
+      ]
+    },
+    {
+      "path": "backend/app/assistance/handwriting_gateway.py",
+      "status": "modified",
+      "bytes": 14950,
+      "sha256": "a593ca2a74d2f6a0572e3ff072df26e789e66174ce2c8536823d80b8c8a072b5",
+      "commit": "9c8240fd8809a3452d229251f1e02c21d47102ee",
+      "prompt_history": [
+        "01+02",
+        "03"
+      ]
+    },
+    {
+      "path": "backend/app/assistance/hosted_visual.py",
+      "bytes": 24021,
+      "sha256": "f64d91eb49f54fa1dc9faedb7933625de367a09b1e331a9efa519cbece7fab0b",
+      "status": "modified",
+      "commit": "9341b6e555b84ddc27d13e660b17beb11898abf2",
+      "prompt_history": [
+        "03",
+        "07"
+      ]
+    },
+    {
+      "path": "backend/app/assistance/ink_source.py",
+      "status": "modified",
+      "bytes": 4172,
+      "sha256": "3f2592625a553e8f92235c636cd3a9b9fde004b7698a8ecf11368b0009a09a01",
+      "commit": "9c8240fd8809a3452d229251f1e02c21d47102ee",
+      "prompt_history": [
+        "03"
+      ]
+    },
+    {
+      "path": "backend/app/assistance/ink_tidy.py",
+      "status": "modified",
+      "bytes": 14390,
+      "sha256": "0d38ab0ed0e2ff380d60ef600d24a985fe42a7acb3b9f47f48e2dde426a6cbe1",
+      "commit": "9c8240fd8809a3452d229251f1e02c21d47102ee",
+      "prompt_history": [
+        "03"
+      ]
+    },
+    {
+      "path": "backend/app/assistance/native_question_gateway.py",
+      "bytes": 14486,
+      "sha256": "9291fb7d313b7b1a02067640c0ed21b7fb9f7093c7ae3118209c78e78f5e2f27",
+      "status": "modified",
+      "commit": "9341b6e555b84ddc27d13e660b17beb11898abf2",
+      "prompt_history": [
+        "07"
+      ]
+    },
+    {
+      "path": "backend/app/assistance/operator_native_reader.py",
+      "bytes": 15163,
+      "sha256": "ae2986ded9419b830f41f58c7a27e3c8ab13a30bad2e9bf67c783735dcf6c23b",
+      "status": "new",
+      "commit": "141b086029ead01aaf06333dcd2fcfe24e8378be",
+      "prompt_history": [
+        "09"
+      ]
+    },
+    {
+      "path": "backend/app/assistance/operator_reader_eval.py",
+      "bytes": 1009,
+      "sha256": "cbdac65329dfda52354f6257e46ee338b650d0f44133948a7d513ec6d33994da",
+      "status": "new",
+      "commit": "141b086029ead01aaf06333dcd2fcfe24e8378be",
+      "prompt_history": [
+        "09"
+      ]
+    },
+    {
+      "path": "backend/app/assistance/operator_specialist_reader.py",
+      "bytes": 17000,
+      "sha256": "5544349e2225ae0a85d65185076c2a5a8a35cee251e2eb99f6708285adcd16a4",
+      "status": "new",
+      "commit": "141b086029ead01aaf06333dcd2fcfe24e8378be",
+      "prompt_history": [
+        "09"
+      ]
+    },
+    {
+      "path": "backend/app/assistance/placement.py",
+      "status": "modified",
+      "bytes": 24236,
+      "sha256": "79ce2197e0e6a37d5b1612799fb3229448396ac634ad2221a9888af99dc91895",
+      "commit": "68479fb4dddfb54267ebaf5091f8e72fbed490e7",
+      "prompt_history": [
+        "01+02"
+      ]
+    },
+    {
+      "path": "backend/app/assistance/plot.py",
+      "status": "modified",
+      "bytes": 60656,
+      "sha256": "15dac0dc65c418f0c57c68b48b937617a8e9297150ff1f61753f9ccba48b88c6",
+      "commit": "68479fb4dddfb54267ebaf5091f8e72fbed490e7",
+      "prompt_history": [
+        "01+02"
+      ]
+    },
+    {
+      "path": "backend/app/assistance/provider_accounting.py",
+      "bytes": 21947,
+      "sha256": "064c36d43b31a8aa1346fdc355bbcc8f33cc8181e49633b27ba9fed28279d0a0",
+      "status": "modified",
+      "commit": "319f16778f788749af8b46afea42b50e01f06ad7",
+      "prompt_history": [
+        "08"
+      ]
+    },
+    {
+      "path": "backend/app/assistance/provider_tariff.py",
+      "bytes": 5071,
+      "sha256": "01f17c3613bc4047722a707448d6bd877d946b379cdfee7b6d0c1adcc492541f",
+      "status": "new",
+      "commit": "319f16778f788749af8b46afea42b50e01f06ad7",
+      "prompt_history": [
+        "08"
+      ]
+    },
+    {
+      "path": "backend/app/assistance/question_bank.py",
+      "bytes": 8494,
+      "sha256": "8ffd66d840849614c0ea36ea6d402b758fb1496cf5212d4c8a31418ee058b913",
+      "status": "modified",
+      "commit": "272cf60e076b47efc5aaccc5491b9a5c2fc7ecc0",
+      "prompt_history": [
+        "04"
+      ]
+    },
+    {
+      "path": "backend/app/assistance/question_bank_indexed.py",
+      "bytes": 9164,
+      "sha256": "66587ccb7ca1f33357e1d4c84d1ab0763b090edb0e84a20c1866b5f7cde345ba",
+      "status": "modified",
+      "commit": "272cf60e076b47efc5aaccc5491b9a5c2fc7ecc0",
+      "prompt_history": [
+        "04"
+      ]
+    },
+    {
+      "path": "backend/app/assistance/recheck.py",
+      "status": "modified",
+      "bytes": 30156,
+      "sha256": "9c851823f9bcb9917332e487fb36f55e115139e6d5695c88ec01d3354efe49ca",
+      "commit": "68479fb4dddfb54267ebaf5091f8e72fbed490e7",
+      "prompt_history": [
+        "01+02"
+      ]
+    },
+    {
+      "path": "backend/app/assistance/router.py",
+      "status": "modified",
+      "bytes": 54968,
+      "sha256": "3e54549cbd21d2ed1633e6049f93d1a73aa0cfef1a5ca6e9791ea6b38ca43e90",
+      "commit": "68479fb4dddfb54267ebaf5091f8e72fbed490e7",
+      "prompt_history": [
+        "01+02"
+      ]
+    },
+    {
+      "path": "backend/app/assistance/same_host_visual.py",
+      "bytes": 16441,
+      "sha256": "87fb77182b861be8701a9ffec7649009b64e97aac302279bb351493759b9d7c6",
+      "status": "modified",
+      "commit": "9341b6e555b84ddc27d13e660b17beb11898abf2",
+      "prompt_history": [
+        "03",
+        "07"
+      ]
+    },
+    {
+      "path": "backend/app/assistance/semantic_protocol.py",
+      "bytes": 41880,
+      "sha256": "8f9687c5fe2d0c98b13d9e1b6f4d5bc3cee4b0c84da85346dd25390f5cd3527a",
+      "status": "modified",
+      "commit": "9341b6e555b84ddc27d13e660b17beb11898abf2",
+      "prompt_history": [
+        "01+02",
+        "07"
+      ]
+    },
+    {
+      "path": "backend/app/assistance/state.py",
+      "status": "modified",
+      "bytes": 39759,
+      "sha256": "cf2c545d2c91f1b12d448c2436bdb11bb838d09ded9615269d12b4518e15d106",
+      "commit": "9c8240fd8809a3452d229251f1e02c21d47102ee",
+      "prompt_history": [
+        "03"
+      ]
+    },
+    {
+      "path": "backend/app/assistance/visual_notation.py",
+      "status": "new",
+      "bytes": 8175,
+      "sha256": "36787da95273c8d340326e280f4bf60f33a44f002671f952ce08a56cb1212837",
+      "commit": "9c8240fd8809a3452d229251f1e02c21d47102ee",
+      "prompt_history": [
+        "03"
+      ]
+    },
+    {
+      "path": "backend/app/assistance/worker.py",
+      "status": "modified",
+      "bytes": 18737,
+      "sha256": "2ee9ea5e9297a32c2a7b322c8e4f81c6cc07094e5542e836953213a1c4d0fa69",
+      "commit": "68479fb4dddfb54267ebaf5091f8e72fbed490e7",
+      "prompt_history": [
+        "01+02"
+      ]
+    },
+    {
+      "path": "backend/app/cli.py",
+      "bytes": 14360,
+      "sha256": "3972bb747cb3f847d4f77ebdd92c98f200a6dee1e3df11efd1edaf1a11e06a41",
+      "status": "modified",
+      "commit": "319f16778f788749af8b46afea42b50e01f06ad7",
+      "prompt_history": [
+        "08"
+      ]
+    },
+    {
+      "path": "backend/app/graphs/grammar.py",
+      "status": "modified",
+      "bytes": 8002,
+      "sha256": "b24270ce9ad564311c8dde2842f62f53d5afedce291fccbff1b23ef75ce7a56a",
+      "commit": "68479fb4dddfb54267ebaf5091f8e72fbed490e7",
+      "prompt_history": [
+        "01+02"
+      ]
+    },
+    {
+      "path": "backend/app/graphs/router.py",
+      "status": "modified",
+      "bytes": 4371,
+      "sha256": "a85514045fd8bbaaa494dc1f0b752474d0ae591d0675d785f610979261760084",
+      "commit": "68479fb4dddfb54267ebaf5091f8e72fbed490e7",
+      "prompt_history": [
+        "01+02"
+      ]
+    },
+    {
+      "path": "backend/app/graphs/validate.py",
+      "status": "modified",
+      "bytes": 31152,
+      "sha256": "9ae5cb8bf1dcb0d3cfefefa69948c0d84b4ab01d42491ef91cb291c6a63001ac",
+      "commit": "68479fb4dddfb54267ebaf5091f8e72fbed490e7",
+      "prompt_history": [
+        "01+02"
+      ]
+    },
+    {
+      "path": "backend/app/lessons/service.py",
+      "status": "modified",
+      "bytes": 30085,
+      "sha256": "f8c0ec3971201a3b1b138d1c8c7e5d1fe4b945021262f8624bbe46ff70d8f02f",
+      "commit": "68479fb4dddfb54267ebaf5091f8e72fbed490e7",
+      "prompt_history": [
+        "01+02"
+      ]
+    },
+    {
+      "path": "backend/app/websocket/manager.py",
+      "status": "modified",
+      "bytes": 71083,
+      "sha256": "31fb25dcea8266c12b7a0549d6ab64e007202088fd01fde55cbfdc7598253c72",
+      "commit": "9c8240fd8809a3452d229251f1e02c21d47102ee",
+      "prompt_history": [
+        "01+02",
+        "03"
+      ]
+    },
+    {
+      "path": "backend/app/websocket/router.py",
+      "status": "modified",
+      "bytes": 205079,
+      "sha256": "40caa97f9b5465b6232e70a59800303c18b89522820dec155f7da7c325cf204b",
+      "commit": "68479fb4dddfb54267ebaf5091f8e72fbed490e7",
+      "prompt_history": [
+        "01+02"
+      ]
+    },
+    {
+      "path": "backend/tests/_score_independent_acceptance_study.py",
+      "bytes": 29363,
+      "sha256": "8f7b60e3eeecbbfb5d733aa37c4aa9b3299241c718fc48a621ca55e98543a76c",
+      "status": "new",
+      "commit": "7c052d251a59f695d8c928b75d8a2f051c43f8d3",
+      "prompt_history": [
+        "10"
+      ]
+    },
+    {
+      "path": "backend/tests/fixtures/math-notation-v1.json",
+      "status": "added",
+      "bytes": 1871,
+      "sha256": "dd32ade03a8027b7796f75ad04f174cc1ffd267422d334ff98586cbd2cc43da5",
+      "commit": "68479fb4dddfb54267ebaf5091f8e72fbed490e7",
+      "prompt_history": [
+        "01+02"
+      ]
+    },
+    {
+      "path": "backend/tests/fixtures/semantic-local-v2-frozen.json",
+      "bytes": 9190,
+      "sha256": "68884dbdc4586b9777ad0b71a872eb8151bd502aaf36fd0759da7e6f344df3a1",
+      "status": "new",
+      "commit": "9341b6e555b84ddc27d13e660b17beb11898abf2",
+      "prompt_history": [
+        "07"
+      ]
+    },
+    {
+      "path": "backend/tests/fixtures/semantic_hint_v2_fixture_app.py",
+      "bytes": 1685,
+      "sha256": "761d71559c49a2400f47b8d11bcf34e0ee70a8dcfeaf3654189b13d84fe76ce8",
+      "status": "new",
+      "commit": "9341b6e555b84ddc27d13e660b17beb11898abf2",
+      "prompt_history": [
+        "07"
+      ]
+    },
+    {
+      "path": "backend/tests/fixtures/visual-notation-v1.json",
+      "status": "new",
+      "bytes": 750,
+      "sha256": "efa772d5844919290fc19810c16c46124f23092a21ba11a093bb61babc0ef5ba",
+      "commit": "9c8240fd8809a3452d229251f1e02c21d47102ee",
+      "prompt_history": [
+        "03"
+      ]
+    },
+    {
+      "path": "backend/tests/test_assistance_s10.py",
+      "status": "modified",
+      "bytes": 16489,
+      "sha256": "b74230dc78f2f4633bf82535786e29f1cf64074d792052276b3acb9ba055cd0b",
+      "commit": "9c8240fd8809a3452d229251f1e02c21d47102ee",
+      "prompt_history": [
+        "03"
+      ]
+    },
+    {
+      "path": "backend/tests/test_assistance_s4.py",
+      "status": "modified",
+      "bytes": 20538,
+      "sha256": "c1e837cfcb812db74804e5049a0dfac2eb037fb83a8b47dee9310eb420738024",
+      "commit": "68479fb4dddfb54267ebaf5091f8e72fbed490e7",
+      "prompt_history": [
+        "01+02"
+      ]
+    },
+    {
+      "path": "backend/tests/test_handwriting_completion.py",
+      "status": "new",
+      "bytes": 9494,
+      "sha256": "a8c742456d9e9fa8b5cf8d41d1d07e775ab42d61a2bec198a5301a6a46b4595a",
+      "commit": "9c8240fd8809a3452d229251f1e02c21d47102ee",
+      "prompt_history": [
+        "03"
+      ]
+    },
+    {
+      "path": "backend/tests/test_handwriting_gateway.py",
+      "status": "modified",
+      "bytes": 10670,
+      "sha256": "7052c16503c73423352a07713dae8d64d4a80e481567219b3809c5e57840b423",
+      "commit": "9c8240fd8809a3452d229251f1e02c21d47102ee",
+      "prompt_history": [
+        "03"
+      ]
+    },
+    {
+      "path": "backend/tests/test_independent_acceptance_scoring.py",
+      "bytes": 7067,
+      "sha256": "d7aeae5c4ec546457ec5802ef9a42a2046f083402282e8e43cd0d7fd3528da04",
+      "status": "new",
+      "commit": "7c052d251a59f695d8c928b75d8a2f051c43f8d3",
+      "prompt_history": [
+        "10"
+      ]
+    },
+    {
+      "path": "backend/tests/test_math_notation.py",
+      "status": "added",
+      "bytes": 9931,
+      "sha256": "d2759f6d18048aa7296c09a53afb847521056aa43b9a13a07afe094d283deab9",
+      "commit": "68479fb4dddfb54267ebaf5091f8e72fbed490e7",
+      "prompt_history": [
+        "01+02"
+      ]
+    },
+    {
+      "path": "backend/tests/test_operator_reader_adapter.py",
+      "bytes": 10549,
+      "sha256": "3c58be3e71a093e0775d9076968f991e0fb10f3f63c6d1ecfa6256b3bcc09670",
+      "status": "new",
+      "commit": "141b086029ead01aaf06333dcd2fcfe24e8378be",
+      "prompt_history": [
+        "09"
+      ]
+    },
+    {
+      "path": "backend/tests/test_operator_specialist_adapter.py",
+      "bytes": 7814,
+      "sha256": "7f4f883746880c1c4e06cb6c62c0b60d0c4cd80f92c6750d341cbb904c8fa710",
+      "status": "new",
+      "commit": "141b086029ead01aaf06333dcd2fcfe24e8378be",
+      "prompt_history": [
+        "09"
+      ]
+    },
+    {
+      "path": "backend/tests/test_plot_precision.py",
+      "status": "added",
+      "bytes": 9379,
+      "sha256": "8206a434f541c9359cb43eaed5f7cd8ddad9cc29505b0a9dfbc3955233758987",
+      "commit": "68479fb4dddfb54267ebaf5091f8e72fbed490e7",
+      "prompt_history": [
+        "01+02"
+      ]
+    },
+    {
+      "path": "backend/tests/test_provider_accounting_capacity.py",
+      "bytes": 10345,
+      "sha256": "c88941e6268b7c8128ba7961af9aaaff0f61620b51d1a049f241367130bc8fb3",
+      "status": "new",
+      "commit": "319f16778f788749af8b46afea42b50e01f06ad7",
+      "prompt_history": [
+        "08"
+      ]
+    },
+    {
+      "path": "backend/tests/test_provider_tariff_quote.py",
+      "bytes": 3198,
+      "sha256": "1ef87272e1c97244932594f390cd98c05180fa403459d937934b4a046b26af61",
+      "status": "new",
+      "commit": "319f16778f788749af8b46afea42b50e01f06ad7",
+      "prompt_history": [
+        "08"
+      ]
+    },
+    {
+      "path": "backend/tests/test_question_bank.py",
+      "bytes": 17598,
+      "sha256": "aa43623c9a0519eb1faba0e23e92788b3683e35c157d7ee32106afd2ceca0fbd",
+      "status": "modified",
+      "commit": "272cf60e076b47efc5aaccc5491b9a5c2fc7ecc0",
+      "prompt_history": [
+        "04"
+      ]
+    },
+    {
+      "path": "backend/tests/test_question_bank_indexed.py",
+      "bytes": 16794,
+      "sha256": "fd8a26ca00ba7f2850ef459155ab109924c7faaee04941999dd6255d0a677b0d",
+      "status": "modified",
+      "commit": "272cf60e076b47efc5aaccc5491b9a5c2fc7ecc0",
+      "prompt_history": [
+        "04"
+      ]
+    },
+    {
+      "path": "backend/tests/test_semantic_hint_v2.py",
+      "bytes": 9776,
+      "sha256": "15f9f15189c0c93629839d8ef2818a2d61ba7219451eaf51a3b48e98dc504521",
+      "status": "new",
+      "commit": "9341b6e555b84ddc27d13e660b17beb11898abf2",
+      "prompt_history": [
+        "07"
+      ]
+    },
+    {
+      "path": "backend/tests/test_semantic_local_v2.py",
+      "bytes": 4534,
+      "sha256": "fe0c28c02ba177b4d398fccec80227e328f46287eb55a14fdb511b17b477a731",
+      "status": "new",
+      "commit": "9341b6e555b84ddc27d13e660b17beb11898abf2",
+      "prompt_history": [
+        "07"
+      ]
+    },
+    {
+      "path": "docs/assistance-handwriting-research.md",
+      "status": "modified",
+      "bytes": 34646,
+      "sha256": "3f59df4c0702cfd8bd0f6027a18fa1c3ae70f7abb1855a61c37a52c1504911fd",
+      "commit": "9c8240fd8809a3452d229251f1e02c21d47102ee",
+      "prompt_history": [
+        "03"
+      ]
+    },
+    {
+      "path": "docs/assistance-operator-reader-qualification.md",
+      "bytes": 12682,
+      "sha256": "85ef4d08e693a7671649fb72a1055a116de49153b4d0adee796524296b518289",
+      "status": "new",
+      "commit": "141b086029ead01aaf06333dcd2fcfe24e8378be",
+      "prompt_history": [
+        "09"
+      ]
+    },
+    {
+      "path": "docs/assistance-provider-accounting.md",
+      "bytes": 21827,
+      "sha256": "a5652d0d47318abd5f16a3c1799251db751a57846a34b2099e82e3e41bd6ecc7",
+      "status": "modified",
+      "commit": "319f16778f788749af8b46afea42b50e01f06ad7",
+      "prompt_history": [
+        "08"
+      ]
+    },
+    {
+      "path": "docs/assistance-semantic-hints-v2.md",
+      "bytes": 4279,
+      "sha256": "1eba4d9c896b3d78fd15d50fd959009b899752ea7c71eb9710b8544acb547216",
+      "status": "new",
+      "commit": "9341b6e555b84ddc27d13e660b17beb11898abf2",
+      "prompt_history": [
+        "07"
+      ]
+    },
+    {
+      "path": "docs/audits/m9-independent-acceptance-study/README.md",
+      "bytes": 15829,
+      "sha256": "654fc3167d0ab3c475cea455221332826fdfe42e9ef7fc8c969de4ad6c81c14c",
+      "status": "new",
+      "commit": "7c052d251a59f695d8c928b75d8a2f051c43f8d3",
+      "prompt_history": [
+        "10"
+      ]
+    },
+    {
+      "path": "docs/audits/m9-independent-acceptance-study/authored-synthetic-scoring-fixture.json",
+      "bytes": 43611,
+      "sha256": "82665278d43d58bc26877571c87a52615ceb8d7780626b91969786595a0b6fa3",
+      "status": "new",
+      "commit": "7c052d251a59f695d8c928b75d8a2f051c43f8d3",
+      "prompt_history": [
+        "10"
+      ]
+    },
+    {
+      "path": "docs/audits/m9-independent-acceptance-study/freeze.json",
+      "bytes": 801,
+      "sha256": "8291f039b0619ba5abe9fa74f0ee5ed8841fa4ea870743fde30fb0f5858dabbd",
+      "status": "new",
+      "commit": "7c052d251a59f695d8c928b75d8a2f051c43f8d3",
+      "prompt_history": [
+        "10"
+      ]
+    },
+    {
+      "path": "docs/audits/m9-independent-acceptance-study/planned-cases.json",
+      "bytes": 163867,
+      "sha256": "0eb0750106973d925744960197dede86d59057761fdb91f8019ad477f0ca4d05",
+      "status": "new",
+      "commit": "7c052d251a59f695d8c928b75d8a2f051c43f8d3",
+      "prompt_history": [
+        "10"
+      ]
+    },
+    {
+      "path": "docs/question-bank/audit_m9_coverage.py",
+      "bytes": 10589,
+      "sha256": "4e8a52ab2e019fe2916f3f7071c69db5aa9b2875a9b45d0056960aa1dff417a9",
+      "status": "new",
+      "commit": "272cf60e076b47efc5aaccc5491b9a5c2fc7ecc0",
+      "prompt_history": [
+        "04"
+      ]
+    },
+    {
+      "path": "e2e/board-delivery.mjs",
+      "bytes": 40943,
+      "sha256": "b52472178aef2870860d2ec55c3230f5f75c0bd6c6c9f3e5b342feed0c4b32dc",
+      "status": "modified",
+      "commit": "2a2cb112de71b886379d2c5256e9f6340bb931b7",
+      "prompt_history": [
+        "06"
+      ]
+    },
+    {
+      "path": "e2e/r9-bank-production-compose.mjs",
+      "bytes": 16763,
+      "sha256": "79e91d29fec591bb76fc4e14bec23dc6328685484984890baa32316409a17a50",
+      "status": "modified",
+      "commit": "272cf60e076b47efc5aaccc5491b9a5c2fc7ecc0",
+      "prompt_history": [
+        "04"
+      ]
+    },
+    {
+      "path": "e2e/r9-notation-authoring.mjs",
+      "status": "added",
+      "bytes": 14439,
+      "sha256": "abfd1b9a30796ba3d3fa1ee630f4ecb4b45c94e5f2c911b893a8ec555ad2d06d",
+      "commit": "68479fb4dddfb54267ebaf5091f8e72fbed490e7",
+      "prompt_history": [
+        "01+02"
+      ]
+    },
+    {
+      "path": "e2e/r9-p05-live-lesson.mjs",
+      "bytes": 30683,
+      "sha256": "c68083cc6dc4d455d5935af1b64e05fd8e612d96835055ffe72b1f979e9d0850",
+      "status": "new",
+      "commit": "fb5306bfe3574b1b7f66e9a1c2bb235a776c957d",
+      "prompt_history": [
+        "05"
+      ]
+    },
+    {
+      "path": "e2e/r9-p06-authority-controls.mjs",
+      "bytes": 12531,
+      "sha256": "a1f2d7210a7bee16e87580f5ffea31f86810533455a58f88d99d7ee033220bcf",
+      "status": "new",
+      "commit": "2a2cb112de71b886379d2c5256e9f6340bb931b7",
+      "prompt_history": [
+        "06"
+      ]
+    },
+    {
+      "path": "e2e/r9-p06-dual-image.mjs",
+      "bytes": 11530,
+      "sha256": "f8b7c7602d22c2959aa10d7281bae696f13b366ae61f0581d8bb893f2f2005a1",
+      "status": "new",
+      "commit": "2a2cb112de71b886379d2c5256e9f6340bb931b7",
+      "prompt_history": [
+        "06"
+      ]
+    },
+    {
+      "path": "e2e/r9-p06-image-history-probe.mjs",
+      "bytes": 7966,
+      "sha256": "552d79370b4e0b71b928987e742389337fead751fa02a065f80fbb8c92e7a6e8",
+      "status": "new",
+      "commit": "2a2cb112de71b886379d2c5256e9f6340bb931b7",
+      "prompt_history": [
+        "06"
+      ]
+    },
+    {
+      "path": "e2e/r9-p06-recovery-matrix.mjs",
+      "bytes": 17728,
+      "sha256": "006b1d662201b07ef9b2b5a7018b152397e36d5a6a50f815673e90a8759ffba2",
+      "status": "new",
+      "commit": "2a2cb112de71b886379d2c5256e9f6340bb931b7",
+      "prompt_history": [
+        "06"
+      ]
+    },
+    {
+      "path": "e2e/r9-p06-visibility.mjs",
+      "bytes": 9234,
+      "sha256": "ce2918ede752ff3e4511405459f23fd72dd96e244c1b3d45c111e858a0bce4f8",
+      "status": "new",
+      "commit": "2a2cb112de71b886379d2c5256e9f6340bb931b7",
+      "prompt_history": [
+        "06"
+      ]
+    },
+    {
+      "path": "e2e/r9-p07-local-reader.mjs",
+      "bytes": 10385,
+      "sha256": "c89a956a653ca6d454f17588cdee583b425a71e108df95b0984e2a8a16b13541",
+      "status": "new",
+      "commit": "9341b6e555b84ddc27d13e660b17beb11898abf2",
+      "prompt_history": [
+        "07"
+      ]
+    },
+    {
+      "path": "e2e/r9-p07-unverified-hint.mjs",
+      "bytes": 7349,
+      "sha256": "3dbf29f011142375cadfc0397d00a23086605315e0ac228053ef2503c5d33b70",
+      "status": "new",
+      "commit": "9341b6e555b84ddc27d13e660b17beb11898abf2",
+      "prompt_history": [
+        "07"
+      ]
+    },
+    {
+      "path": "e2e/r9-p10-typed-pilot.mjs",
+      "bytes": 28002,
+      "sha256": "258c1273865f350364c906a6e7568117e9e9a4e3bd21e20a5ae969ac0383b79c",
+      "status": "modified",
+      "commit": "272cf60e076b47efc5aaccc5491b9a5c2fc7ecc0",
+      "prompt_history": [
+        "04"
+      ]
+    },
+    {
+      "path": "e2e/r9-precision-first-preview.mjs",
+      "status": "added",
+      "bytes": 13666,
+      "sha256": "6dc009b1681d45e00c8d35027f3f03f0277cabb3af88fb3de6cac4ac1b39f924",
+      "commit": "68479fb4dddfb54267ebaf5091f8e72fbed490e7",
+      "prompt_history": [
+        "01+02"
+      ]
+    },
+    {
+      "path": "e2e/r9-question-bank.mjs",
+      "bytes": 90235,
+      "sha256": "dc31f57a3ae1daf7054bc0830ed5ff38a4fceda03e5be7a037434ba861237661",
+      "status": "modified",
+      "commit": "272cf60e076b47efc5aaccc5491b9a5c2fc7ecc0",
+      "prompt_history": [
+        "04"
+      ]
+    },
+    {
+      "path": "e2e/r9-s10-tidy.mjs",
+      "status": "modified",
+      "bytes": 37141,
+      "sha256": "752929629338a1d9f57eb1c6eeb9978069a592fc073858ff7962888f08903f03",
+      "commit": "9c8240fd8809a3452d229251f1e02c21d47102ee",
+      "prompt_history": [
+        "03"
+      ]
+    },
+    {
+      "path": "e2e/r9-s11-curriculum.mjs",
+      "bytes": 13319,
+      "sha256": "a1b602fb971adcd9ce4257cb96fd9a822d2e03cbaf74cd3b61dd2d3524742918",
+      "status": "modified",
+      "commit": "272cf60e076b47efc5aaccc5491b9a5c2fc7ecc0",
+      "prompt_history": [
+        "04"
+      ]
+    },
+    {
+      "path": "e2e/r9-s9-visual-sources.mjs",
+      "status": "modified",
+      "bytes": 55634,
+      "sha256": "8141608179fb99f5efda1d6ef8624657705fe439f14f84aa2816438faf5fc275",
+      "commit": "9c8240fd8809a3452d229251f1e02c21d47102ee",
+      "prompt_history": [
+        "03"
+      ]
+    },
+    {
+      "path": "e2e/r9-semantic-problem.mjs",
+      "bytes": 36224,
+      "sha256": "e4db38e59807a26e78dbc25ce57a7288165bd25190cfdda58fd0f3088fcc35b7",
+      "status": "modified",
+      "commit": "fb5306bfe3574b1b7f66e9a1c2bb235a776c957d",
+      "prompt_history": [
+        "05"
+      ]
+    },
+    {
+      "path": "frontend/src/assistance/AISettingsPanel.tsx",
+      "bytes": 11442,
+      "sha256": "81ddcd27261cde9f00435317baa12bbff4a379ee6da9a2ab46cd36034fc7d3b2",
+      "status": "modified",
+      "commit": "fb5306bfe3574b1b7f66e9a1c2bb235a776c957d",
+      "prompt_history": [
+        "05"
+      ]
+    },
+    {
+      "path": "frontend/src/assistance/InkTidyPanel.tsx",
+      "status": "modified",
+      "bytes": 20278,
+      "sha256": "9c790e284505f1c0b522a1087a801b8f3f4333d7eb9449b60fde8a4b50b5587f",
+      "commit": "9c8240fd8809a3452d229251f1e02c21d47102ee",
+      "prompt_history": [
+        "03"
+      ]
+    },
+    {
+      "path": "frontend/src/assistance/LocalCompanionSettings.tsx",
+      "bytes": 6656,
+      "sha256": "9677202b54eb0987db816452376858bf271b3e7437a3bfc2750698f7f48e8822",
+      "status": "modified",
+      "commit": "fb5306bfe3574b1b7f66e9a1c2bb235a776c957d",
+      "prompt_history": [
+        "05"
+      ]
+    },
+    {
+      "path": "frontend/src/assistance/MathAssistWorkspace.tsx",
+      "bytes": 63676,
+      "sha256": "a865b4447d3ae6546a39e863948dafcdf3cb44b8da338aaff236b076eb2f201e",
+      "status": "modified",
+      "commit": "9341b6e555b84ddc27d13e660b17beb11898abf2",
+      "prompt_history": [
+        "01+02",
+        "03",
+        "05",
+        "07"
+      ]
+    },
+    {
+      "path": "frontend/src/assistance/PracticeCurriculumPicker.tsx",
+      "bytes": 3517,
+      "sha256": "6b34108a596a4527c05291aa364dd4e8fb89abf26f4b716d49a73fe883cd7a37",
+      "status": "modified",
+      "commit": "272cf60e076b47efc5aaccc5491b9a5c2fc7ecc0",
+      "prompt_history": [
+        "04"
+      ]
+    },
+    {
+      "path": "frontend/src/assistance/PracticeDialog.tsx",
+      "bytes": 59703,
+      "sha256": "82157e8feca15721b7f8f45ea28d484b159e37a8cd8b171e51a5f423612ec10d",
+      "status": "modified",
+      "commit": "272cf60e076b47efc5aaccc5491b9a5c2fc7ecc0",
+      "prompt_history": [
+        "04"
+      ]
+    },
+    {
+      "path": "frontend/src/assistance/PrivateGraphPreview.tsx",
+      "status": "modified",
+      "bytes": 9546,
+      "sha256": "4cf408541a04c05b6d4bebbba199a98fabcf1a55c722a5b0d44a4112b988e63e",
+      "commit": "68479fb4dddfb54267ebaf5091f8e72fbed490e7",
+      "prompt_history": [
+        "01+02"
+      ]
+    },
+    {
+      "path": "frontend/src/assistance/PrivateVisualEditor.tsx",
+      "status": "modified",
+      "bytes": 23533,
+      "sha256": "ec3b9f154711852be9f9021192817dbed2bff31d07a72e93ddcec497280c5708",
+      "commit": "9c8240fd8809a3452d229251f1e02c21d47102ee",
+      "prompt_history": [
+        "03"
+      ]
+    },
+    {
+      "path": "frontend/src/assistance/QuestionBankPanel.tsx",
+      "bytes": 30441,
+      "sha256": "1e74d5af1120303a46a320a05024465ce2c88ecb9965b89b863bf4b4fe828070",
+      "status": "modified",
+      "commit": "272cf60e076b47efc5aaccc5491b9a5c2fc7ecc0",
+      "prompt_history": [
+        "04"
+      ]
+    },
+    {
+      "path": "frontend/src/assistance/SemanticProblemPanel.tsx",
+      "bytes": 18442,
+      "sha256": "8347acf7ca4651598268362c399fc6b05b8b16adecb2ce45b3bc993fdbd46d08",
+      "status": "modified",
+      "commit": "9341b6e555b84ddc27d13e660b17beb11898abf2",
+      "prompt_history": [
+        "01+02",
+        "07"
+      ]
+    },
+    {
+      "path": "frontend/src/assistance/VisualReadingReview.tsx",
+      "status": "modified",
+      "bytes": 7550,
+      "sha256": "9a89b2d6d01117bf099147c44cd3879b74d6156017cb9118430f1f641b93348a",
+      "commit": "9c8240fd8809a3452d229251f1e02c21d47102ee",
+      "prompt_history": [
+        "01+02",
+        "03"
+      ]
+    },
+    {
+      "path": "frontend/src/assistance/bankExampleClient.ts",
+      "bytes": 4420,
+      "sha256": "e9a66c88dd2ade76df142d9982d0a1322751bf98f359552975494789cb95b2da",
+      "status": "modified",
+      "commit": "272cf60e076b47efc5aaccc5491b9a5c2fc7ecc0",
+      "prompt_history": [
+        "04"
+      ]
+    },
+    {
+      "path": "frontend/src/assistance/bankExampleMatching.test.ts",
+      "bytes": 9174,
+      "sha256": "14f264884103803779250d5562bb43e79c9b872631c3dbdc02021306be06bcda",
+      "status": "modified",
+      "commit": "272cf60e076b47efc5aaccc5491b9a5c2fc7ecc0",
+      "prompt_history": [
+        "01+02",
+        "04"
+      ]
+    },
+    {
+      "path": "frontend/src/assistance/bankExampleMatching.ts",
+      "bytes": 11855,
+      "sha256": "bba199ec9a0687d640f3e8aeb7eee72347de542848a479e7c906d30a02358951",
+      "status": "modified",
+      "commit": "272cf60e076b47efc5aaccc5491b9a5c2fc7ecc0",
+      "prompt_history": [
+        "01+02",
+        "04"
+      ]
+    },
+    {
+      "path": "frontend/src/assistance/bankExclusions.ts",
+      "bytes": 2044,
+      "sha256": "5ae323179bcf677cfeb3745e69f27f8d6a4079d6de67f27290e433121b40c339",
+      "status": "modified",
+      "commit": "272cf60e076b47efc5aaccc5491b9a5c2fc7ecc0",
+      "prompt_history": [
+        "04"
+      ]
+    },
+    {
+      "path": "frontend/src/assistance/contracts.generated.ts",
+      "status": "modified",
+      "bytes": 52546,
+      "sha256": "bb3b7ace9458769f8e2a4994f1a092c800ba66cd244e552dc59137003f5f4fdb",
+      "commit": "68479fb4dddfb54267ebaf5091f8e72fbed490e7",
+      "prompt_history": [
+        "01+02"
+      ]
+    },
+    {
+      "path": "frontend/src/assistance/hostedVisual.ts",
+      "bytes": 8973,
+      "sha256": "286433b1d0f58e75eee701fc7caedd50f7ddef3d98b98411b6c12615ec01df6b",
+      "status": "modified",
+      "commit": "9341b6e555b84ddc27d13e660b17beb11898abf2",
+      "prompt_history": [
+        "07"
+      ]
+    },
+    {
+      "path": "frontend/src/assistance/inkTidySource.ts",
+      "status": "modified",
+      "bytes": 7075,
+      "sha256": "554dd99391d5ab1ed1d089871e2885cf85bf23fe92039f9205933c2ccad04d90",
+      "commit": "9c8240fd8809a3452d229251f1e02c21d47102ee",
+      "prompt_history": [
+        "03"
+      ]
+    },
+    {
+      "path": "frontend/src/assistance/localCompanion.ts",
+      "bytes": 11576,
+      "sha256": "55a80988a29bdf65afda2e73a11d1904848acaaf4cac274b1e3d29108f8da61f",
+      "status": "modified",
+      "commit": "9341b6e555b84ddc27d13e660b17beb11898abf2",
+      "prompt_history": [
+        "07"
+      ]
+    },
+    {
+      "path": "frontend/src/assistance/localPptx.ts",
+      "bytes": 13847,
+      "sha256": "24a2df231319bd431f3112e2ce7abaa199516657e21eeee663217c75ab6f8153",
+      "status": "modified",
+      "commit": "272cf60e076b47efc5aaccc5491b9a5c2fc7ecc0",
+      "prompt_history": [
+        "04"
+      ]
+    },
+    {
+      "path": "frontend/src/assistance/plotPreview.ts",
+      "status": "modified",
+      "bytes": 8743,
+      "sha256": "0d04dde5784178070b5a16b0b5cedb2fe774226a6f847e698e5530161453bbdc",
+      "commit": "68479fb4dddfb54267ebaf5091f8e72fbed490e7",
+      "prompt_history": [
+        "01+02"
+      ]
+    },
+    {
+      "path": "frontend/src/assistance/practiceCurriculum.test.tsx",
+      "bytes": 4138,
+      "sha256": "c43ccfa581e12a2a9c0c91466c1a1f7df72b9fad956e2749562c89d585ecf539",
+      "status": "modified",
+      "commit": "272cf60e076b47efc5aaccc5491b9a5c2fc7ecc0",
+      "prompt_history": [
+        "04"
+      ]
+    },
+    {
+      "path": "frontend/src/assistance/privateSharingGuidance.ts",
+      "bytes": 196,
+      "sha256": "85b2d32f6faf43264ba0568aea4a4cc06cb096ffe186f41fe030d4ce50b73800",
+      "status": "modified",
+      "commit": "fb5306bfe3574b1b7f66e9a1c2bb235a776c957d",
+      "prompt_history": [
+        "05"
+      ]
+    },
+    {
+      "path": "frontend/src/assistance/providerPreferences.test.tsx",
+      "bytes": 9865,
+      "sha256": "e22c44f1a6844d7983f58c7fcc30b320c42b6a0202746bab42c0ef67c56dfbd8",
+      "status": "modified",
+      "commit": "fb5306bfe3574b1b7f66e9a1c2bb235a776c957d",
+      "prompt_history": [
+        "05"
+      ]
+    },
+    {
+      "path": "frontend/src/assistance/providerPreferences.ts",
+      "bytes": 5573,
+      "sha256": "8b897740aec11d1f4f3fe1ae4ec8656bbe814d638ea4ba60c6df5d7e856ec5e4",
+      "status": "modified",
+      "commit": "9341b6e555b84ddc27d13e660b17beb11898abf2",
+      "prompt_history": [
+        "05",
+        "07"
+      ]
+    },
+    {
+      "path": "frontend/src/assistance/questionBankClient.ts",
+      "bytes": 22930,
+      "sha256": "f8cabc22a613773b5675e9cd1ab0cd7ee9fc6c95d89a7da101575ba324fc7f98",
+      "status": "modified",
+      "commit": "272cf60e076b47efc5aaccc5491b9a5c2fc7ecc0",
+      "prompt_history": [
+        "04"
+      ]
+    },
+    {
+      "path": "frontend/src/assistance/questionBankIndexedClient.test.ts",
+      "bytes": 12910,
+      "sha256": "6e5a2d61d9e854056b1b9e1983d3a70e3b2bf306c1ea8cb5cf19b41471c26f63",
+      "status": "modified",
+      "commit": "272cf60e076b47efc5aaccc5491b9a5c2fc7ecc0",
+      "prompt_history": [
+        "04"
+      ]
+    },
+    {
+      "path": "frontend/src/assistance/questionLineage.ts",
+      "bytes": 3292,
+      "sha256": "e61c050bdd355abe5a27b139913262bcc9eb125497203f6df6b3c2930318ae5a",
+      "status": "modified",
+      "commit": "9341b6e555b84ddc27d13e660b17beb11898abf2",
+      "prompt_history": [
+        "07"
+      ]
+    },
+    {
+      "path": "frontend/src/assistance/semanticHintV2.test.ts",
+      "bytes": 5083,
+      "sha256": "d83e31176c63b4f9be0b5a635fcede3a73e1e573313ad9661c8fe1ee64d4cbc0",
+      "status": "new",
+      "commit": "9341b6e555b84ddc27d13e660b17beb11898abf2",
+      "prompt_history": [
+        "07"
+      ]
+    },
+    {
+      "path": "frontend/src/assistance/semanticLocalV2.test.ts",
+      "bytes": 3262,
+      "sha256": "d9e27c1a99b29436796f756cd50e5009eb0c58316889b3c0aa118ee495eb1e7b",
+      "status": "new",
+      "commit": "9341b6e555b84ddc27d13e660b17beb11898abf2",
+      "prompt_history": [
+        "07"
+      ]
+    },
+    {
+      "path": "frontend/src/assistance/semanticMeaning.ts",
+      "bytes": 26764,
+      "sha256": "48d66ad4fba7604efdc2eb2d1f9050008a4b53eb18ee2fc7710bd8a3f1848521",
+      "status": "modified",
+      "commit": "9341b6e555b84ddc27d13e660b17beb11898abf2",
+      "prompt_history": [
+        "01+02",
+        "07"
+      ]
+    },
+    {
+      "path": "frontend/src/assistance/semanticProblem.ts",
+      "bytes": 7719,
+      "sha256": "cba690717d6de3a62d26240d19a455acf0a07086af005309014d9f509dd867b8",
+      "status": "modified",
+      "commit": "9341b6e555b84ddc27d13e660b17beb11898abf2",
+      "prompt_history": [
+        "07"
+      ]
+    },
+    {
+      "path": "frontend/src/assistance/visualNotation.ts",
+      "status": "new",
+      "bytes": 3895,
+      "sha256": "487ed12ed50ef3b3e7253ccf6e710d2e368a05593edb68ff088376c3ce902612",
+      "commit": "9c8240fd8809a3452d229251f1e02c21d47102ee",
+      "prompt_history": [
+        "03"
+      ]
+    },
+    {
+      "path": "frontend/src/assistance/visualReading.test.ts",
+      "status": "modified",
+      "bytes": 3669,
+      "sha256": "74b31ba77f0856c797380958407b76c1ca87e8dd06d5c719eafefd9e2b8b15bb",
+      "commit": "9c8240fd8809a3452d229251f1e02c21d47102ee",
+      "prompt_history": [
+        "03"
+      ]
+    },
+    {
+      "path": "frontend/src/assistance/visualReading.ts",
+      "status": "modified",
+      "bytes": 6665,
+      "sha256": "f8c77c8bd7dddf4422ed105ef2d224b2e2295c59c35b544c54894b79e441de60",
+      "commit": "9c8240fd8809a3452d229251f1e02c21d47102ee",
+      "prompt_history": [
+        "03"
+      ]
+    },
+    {
+      "path": "frontend/src/assistance/visualSource.ts",
+      "status": "modified",
+      "bytes": 6271,
+      "sha256": "cf5a33c6020e0b0127391dd2101bb05e408f14e39ff2217fc7c2c0023436fe08",
+      "commit": "9c8240fd8809a3452d229251f1e02c21d47102ee",
+      "prompt_history": [
+        "03"
+      ]
+    },
+    {
+      "path": "frontend/src/assistance/workspace.css",
+      "bytes": 19806,
+      "sha256": "9c965b52fc6774565226f9282bc20b8e8c5ab1526869f13d2bf429b2174dbe1a",
+      "status": "modified",
+      "commit": "fb5306bfe3574b1b7f66e9a1c2bb235a776c957d",
+      "prompt_history": [
+        "05"
+      ]
+    },
+    {
+      "path": "frontend/src/assistance/workspaceIntent.ts",
+      "bytes": 6925,
+      "sha256": "1575f34244b697081a7a301f79ac605282d7534ec0f8eed988812a621a4c7508",
+      "status": "modified",
+      "commit": "9341b6e555b84ddc27d13e660b17beb11898abf2",
+      "prompt_history": [
+        "01+02",
+        "07"
+      ]
+    },
+    {
+      "path": "frontend/src/assistance/workspaceSource.test.ts",
+      "status": "modified",
+      "bytes": 4035,
+      "sha256": "19667633889fef5f94bdce729bbef8727d646d51abeb35e3e9f577bb35b2ad46",
+      "commit": "68479fb4dddfb54267ebaf5091f8e72fbed490e7",
+      "prompt_history": [
+        "01+02"
+      ]
+    },
+    {
+      "path": "frontend/src/assistance/workspaceSource.ts",
+      "status": "modified",
+      "bytes": 7533,
+      "sha256": "1f39699c8e1d7a1e82b75c3d0816df27e1db90b0cd56fecf6befef01892e7417",
+      "commit": "68479fb4dddfb54267ebaf5091f8e72fbed490e7",
+      "prompt_history": [
+        "01+02"
+      ]
+    },
+    {
+      "path": "frontend/src/components/Graph/GraphEditor.tsx",
+      "status": "modified",
+      "bytes": 36208,
+      "sha256": "61efba20ff7e0680fc171eee5f584f07520c155869f2bed65550e45aca5b9b52",
+      "commit": "68479fb4dddfb54267ebaf5091f8e72fbed490e7",
+      "prompt_history": [
+        "01+02"
+      ]
+    },
+    {
+      "path": "frontend/src/components/Graph3D/Graph3DEditor.tsx",
+      "status": "modified",
+      "bytes": 53337,
+      "sha256": "2b23b20df16de910671bd233fb9a701be6e969421c7aefd34f5b644249f3daf0",
+      "commit": "68479fb4dddfb54267ebaf5091f8e72fbed490e7",
+      "prompt_history": [
+        "01+02"
+      ]
+    },
+    {
+      "path": "frontend/src/components/Inspector/inspectorContext.tsx",
+      "bytes": 9425,
+      "sha256": "7df51cb338e5729a2f6b02d0a66b70aafd48fb7ade16fe581b0402de0efc1320",
+      "status": "modified",
+      "commit": "fb5306bfe3574b1b7f66e9a1c2bb235a776c957d",
+      "prompt_history": [
+        "05"
+      ]
+    },
+    {
+      "path": "frontend/src/graph/authoring.ts",
+      "status": "added",
+      "bytes": 1941,
+      "sha256": "39ad233a43104d0d1224f9339b3ec656fa91af8bb0c0bf7b1d0a3a8d039f922e",
+      "commit": "68479fb4dddfb54267ebaf5091f8e72fbed490e7",
+      "prompt_history": [
+        "01+02"
+      ]
+    },
+    {
+      "path": "frontend/src/graph/errors.ts",
+      "status": "modified",
+      "bytes": 2345,
+      "sha256": "2b7dc6e17b6ff5340d42e0a234cf099d4db65696b1322f6094f7a54ccae9a591",
+      "commit": "68479fb4dddfb54267ebaf5091f8e72fbed490e7",
+      "prompt_history": [
+        "01+02"
+      ]
+    },
+    {
+      "path": "frontend/src/graph/expr.ts",
+      "status": "modified",
+      "bytes": 19537,
+      "sha256": "b9d6d4db14f8b700aaa0cdc17421e200939f369163fd3d6065b9e9f8c1243545",
+      "commit": "68479fb4dddfb54267ebaf5091f8e72fbed490e7",
+      "prompt_history": [
+        "01+02"
+      ]
+    },
+    {
+      "path": "frontend/src/graph/notation.test.ts",
+      "status": "added",
+      "bytes": 3203,
+      "sha256": "302bb4c8a133ff86c4c6b67de21f66b6811557729c43418f0fb1769a046e07b5",
+      "commit": "68479fb4dddfb54267ebaf5091f8e72fbed490e7",
+      "prompt_history": [
+        "01+02"
+      ]
+    },
+    {
+      "path": "frontend/src/graph/notation.ts",
+      "status": "added",
+      "bytes": 1611,
+      "sha256": "010cdc8704fefd286064feea94848b7be3d59af33b46b32de265b4851c3eac28",
+      "commit": "68479fb4dddfb54267ebaf5091f8e72fbed490e7",
+      "prompt_history": [
+        "01+02"
+      ]
+    },
+    {
+      "path": "frontend/src/pages/ClassroomPage.tsx",
+      "status": "modified",
+      "bytes": 243817,
+      "sha256": "10eafef90a200aa3499f691f3c9cf55c692f4c0707e533e3a846da1618b432a9",
+      "commit": "9c8240fd8809a3452d229251f1e02c21d47102ee",
+      "prompt_history": [
+        "03"
+      ]
+    },
+    {
+      "path": "local-companion/inkplot_local_companion.py",
+      "bytes": 38355,
+      "sha256": "f6db90cea83b35221dcac246ba250fbb7e30f46ff046e119da786418ef4eba28",
+      "status": "modified",
+      "commit": "9341b6e555b84ddc27d13e660b17beb11898abf2",
+      "prompt_history": [
+        "03",
+        "07"
+      ]
+    },
+    {
+      "path": "local-companion/semantic_protocol.py",
+      "bytes": 41880,
+      "sha256": "8f9687c5fe2d0c98b13d9e1b6f4d5bc3cee4b0c84da85346dd25390f5cd3527a",
+      "status": "modified",
+      "commit": "9341b6e555b84ddc27d13e660b17beb11898abf2",
+      "prompt_history": [
+        "01+02",
+        "07"
+      ]
+    },
+    {
+      "path": "local-companion/test_local_companion.py",
+      "status": "modified",
+      "bytes": 17488,
+      "sha256": "76798d0792f5d1c5182d245ce847256a2c1dc2918f7c6a9ffab775f05353fd61",
+      "commit": "9c8240fd8809a3452d229251f1e02c21d47102ee",
+      "prompt_history": [
+        "03"
+      ]
+    },
+    {
+      "path": "local-companion/test_semantic_hint_v2.py",
+      "bytes": 3323,
+      "sha256": "8bf6f031bf31a734581572a396d6650cc8ee18dbf17aa79bf954a26688041c8e",
+      "status": "new",
+      "commit": "9341b6e555b84ddc27d13e660b17beb11898abf2",
+      "prompt_history": [
+        "07"
+      ]
+    },
+    {
+      "path": "local-companion/visual_notation.py",
+      "status": "new",
+      "bytes": 8175,
+      "sha256": "36787da95273c8d340326e280f4bf60f33a44f002671f952ce08a56cb1212837",
+      "commit": "9c8240fd8809a3452d229251f1e02c21d47102ee",
+      "prompt_history": [
+        "03"
+      ]
+    }
+  ],
+  "frozen_artifacts_from_audited_base": [
+    {
+      "path": ".github/workflows/ci.yml",
+      "sha256": "0a2d4e15ffe1a39ff136195b0e3495923cbf51d89e0dde9387e677e4a7152a6e",
+      "bytes": 18140
+    },
+    {
+      "path": "backend/alembic/versions/0009_provider_accounting.py",
+      "sha256": "cdb704e0428a68f04cc0f8c61b63a9b319be5ab9d7587ac4790bf45bb2bdb00b",
+      "bytes": 3214
+    },
+    {
+      "path": "backend/app/assistance/bank_curriculum_crosswalk.json",
+      "sha256": "cf7babf388765b993b267493c70d15bfef20835cd1c8178877b57cc639096f83",
+      "bytes": 52934
+    },
+    {
+      "path": "backend/app/assistance/flags.py",
+      "sha256": "bceba3b81f0eb85603d9699d4add390c9dd77fee757d4ee8cecf49753a3a85ec",
+      "bytes": 1575
+    },
+    {
+      "path": "backend/app/assistance/practice_curriculum.json",
+      "sha256": "4c1b666d0e5bdad527c3bf248c57fc26f9155b91ab3b34ba3cbda889a7d3d583",
+      "bytes": 15067
+    },
+    {
+      "path": "backend/app/assistance/practice_sections.json",
+      "sha256": "a0091e40b699e4cfd7d39bba86e46659ac65c3e25ac91393f917027d4ec1365e",
+      "bytes": 27360
+    },
+    {
+      "path": "backend/app/assistance/provider_config.py",
+      "sha256": "1d4136002a6578808ad7afe5fd91b8b486a66a5a0fa274d23f9448366ccb102e",
+      "bytes": 11354
+    },
+    {
+      "path": "backend/app/assistance/question_bank_catalogue.json",
+      "sha256": "c3688f8a50482491ab3b71133ef3a6e19eed4acd696f3cead165d4d72a6886ac",
+      "bytes": 508708
+    },
+    {
+      "path": "backend/app/assistance/question_bank_index_manifest.json",
+      "sha256": "871c404a403d768635a330baf6950c6a2499aaa734e0e01bccdca1d14dbfd922",
+      "bytes": 765
+    },
+    {
+      "path": "backend/app/assistance/question_bank_packs/reviewed-author-64.json",
+      "sha256": "8ad8c96c6b50db01c00580722f37bb4f7c5e0ef160d0e8e17ba464819d23d590",
+      "bytes": 59522
+    },
+    {
+      "path": "backend/app/assistance/question_bank_packs/reviewed-distinct-author-86.json",
+      "sha256": "68d050295994904e268dedf60a70f1084ea28b2ecbcdbc56fcb065a639d8fbba",
+      "bytes": 110418
+    },
+    {
+      "path": "backend/app/assistance/question_bank_packs/reviewed-engineering-114.json",
+      "sha256": "cf174a96c86795e694b5cb756ab98c18b033167bbcb2b8827100f73c3666a736",
+      "bytes": 132487
+    },
+    {
+      "path": "backend/app/assistance/question_bank_packs/reviewed-engineering-68.json",
+      "sha256": "9252d9981150058b754dc82c34b22ec27b03a7050da084e89eeab9ffe459d072",
+      "bytes": 89011
+    },
+    {
+      "path": "backend/app/database/models.py",
+      "sha256": "ba6169f23184b98148017d96bb96c3912b58021e066676dd61fafec15bdb1fd3",
+      "bytes": 21571
+    },
+    {
+      "path": "backend/requirements.lock",
+      "sha256": "dfa1addcd98cea374f6fad4abe6800bad0ddb2b01c4a90642574344c6adb57c8",
+      "bytes": 81726
+    },
+    {
+      "path": "backend/tests/_evaluate_native_interpreter.py",
+      "sha256": "67c38c26a1d47de18d1f6180784179dc247554dbc0b398ae2c8c703e21df1a8f",
+      "bytes": 11342
+    },
+    {
+      "path": "backend/tests/_holdout_p14_final_eval.py",
+      "sha256": "2f4cb633f0d5b4e2e82c167f4abcf2bb91292c5552bb250dcff0a698510902e1",
+      "bytes": 6807
+    },
+    {
+      "path": "backend/tests/_holdout_rational_closeout_eval.py",
+      "sha256": "518305a09546e1da87a1c1d64252a258e3e5b6d86131c4214d569c7371a27b5b",
+      "bytes": 2759
+    },
+    {
+      "path": "backend/tests/_holdout_s13_eval.py",
+      "sha256": "fe34700715fa08de20c2990b1e6c4ce4d9bf303c864dd37c79cea12bf77e5628",
+      "bytes": 16708
+    },
+    {
+      "path": "docker-compose.prod.yml",
+      "sha256": "dede64eb1f29dfd09cd9d4114ecaa28e2ef7f0a533cafe16f08c906b87ae86ac",
+      "bytes": 4719
+    },
+    {
+      "path": "docker-compose.yml",
+      "sha256": "7cd53c4cb927c273d020f03c7ed0d027d0fe30fa3046390bf0fbe0f4e44c0eac",
+      "bytes": 2470
+    },
+    {
+      "path": "docs/ai-pipeline.md",
+      "sha256": "35d4e98a73f2b7dbaf9fdce9e814b5528931a592cc64ff460dcdf942ac7b0ac0",
+      "bytes": 47030
+    },
+    {
+      "path": "docs/assistance-m9-support.md",
+      "sha256": "7541c69fba43ce64a14f3d66e7a933738b42f2da8cc9b7c5a7f410fd6e1cb4d4",
+      "bytes": 6089
+    },
+    {
+      "path": "docs/audits/m9-final-developer-holdout/freeze.json",
+      "sha256": "614071ecd2112c2acfaf089d2704e8e944cf0ae85a3c25628343841bf21fd1cd",
+      "bytes": 1394
+    },
+    {
+      "path": "docs/audits/m9-final-developer-holdout/inputs.json",
+      "sha256": "dc3990662bfcf0c0f24cbb6540cfeb03b9043a310a5a9736de9ba425c9a51389",
+      "bytes": 29373
+    },
+    {
+      "path": "docs/audits/m9-final-developer-holdout/sealed-reference.json",
+      "sha256": "a689df85ad36470362ab02a6d5fb78bb6c85d94c06e9c205ffbac871884fd702",
+      "bytes": 17823
+    },
+    {
+      "path": "docs/audits/m9-final-requirement-crosswalk.md",
+      "sha256": "c794ddb726d7ab3f2d8117649eb5cbb2afb56341d273409c6c697777c40bc4c6",
+      "bytes": 7576
+    },
+    {
+      "path": "docs/audits/m9-heldout/freeze.json",
+      "sha256": "b3e48b0820e9d048ae94c5869d2fbdcb66a8a4b9808c741c2a8eab9c515ad11a",
+      "bytes": 872
+    },
+    {
+      "path": "docs/audits/m9-heldout/inputs.json",
+      "sha256": "fd7d3906dda4631a927a994e7b99c2fd1fbb4e118a95f684410f4893f029cd9b",
+      "bytes": 24469
+    },
+    {
+      "path": "docs/audits/m9-heldout/sealed-answers.json",
+      "sha256": "02d7ebe89f00ea2d9a3e03b9e01020028aafe194f177a61d8232999b343e4110",
+      "bytes": 18522
+    },
+    {
+      "path": "docs/audits/m9-native-interpreter-holdout/freeze.json",
+      "sha256": "e1025122f4b335ca90d0e2348a47c4e7dc2826a26c3fc1aec8b4086c256810bf",
+      "bytes": 524
+    },
+    {
+      "path": "docs/audits/m9-native-interpreter-holdout/inputs.json",
+      "sha256": "302a2425a0a15bca9b97b80971754a3f512ed9ddaef93794718ba5b7f21359ce",
+      "bytes": 3715
+    },
+    {
+      "path": "docs/audits/m9-native-interpreter-holdout/sealed-reference.json",
+      "sha256": "a7ff8acaf23898e7a4973512717672649fd331eaa3524e7b3d695b2fac908050",
+      "bytes": 7328
+    },
+    {
+      "path": "docs/audits/m9-native-interpreter-holdout/synthetic-native-responses.json",
+      "sha256": "55d091ee2c39361bcdf31b4c353ee16d43c6e0f0125c446b808b8dcdbbd7bf1e",
+      "bytes": 12487
+    },
+    {
+      "path": "frontend/package-lock.json",
+      "sha256": "cd57568dc8a5f2dba6190a19a403b09b5754ddeeace4b6e2eff119bb91972c1c",
+      "bytes": 179305
+    },
+    {
+      "path": "frontend/package.json",
+      "sha256": "77b74eb8d4933fae36db5818e159c8721068741fc2eadc162132716da3f136c1",
+      "bytes": 976
+    },
+    {
+      "path": "frontend/src/App.css",
+      "sha256": "4a09f1441cfc3cc0b7c745909d96234ef224cb5aa310406bc013e16177858fd5",
+      "bytes": 182223
+    },
+    {
+      "path": "frontend/src/assistance/AiToolsMark.test.tsx",
+      "sha256": "32a9f84a3f9cd6f63ac5f41cb6b848530599decb4d6b001675a2fdb0a0be538e",
+      "bytes": 2993
+    },
+    {
+      "path": "frontend/src/assistance/AiToolsMark.tsx",
+      "sha256": "ae06f126e20abf39339e9eb5395b77884b9e489a6928fb0d4b5be50c448729b7",
+      "bytes": 756
+    },
+    {
+      "path": "frontend/src/components/Backdrop/PageBackdrop.css",
+      "sha256": "2d03d7ae40492f5c57bfd549d18fc5973e9a3d4c39bb3bc08c4c2e1bf47f60e6",
+      "bytes": 1812
+    },
+    {
+      "path": "frontend/src/components/Backdrop/PageBackdrop.tsx",
+      "sha256": "5d03218cbccf23c70477de89c643f3ae37cd2d227dbb6e20731beccd06877b17",
+      "bytes": 2770
+    },
+    {
+      "path": "frontend/src/components/Classroom/ExportBoardDialog.tsx",
+      "sha256": "fe236bfdfff116c56a93f904e9b993791755dfbcdf4841779e79a1ba1530cb15",
+      "bytes": 11475
+    },
+    {
+      "path": "frontend/src/components/ThemeToggle.tsx",
+      "sha256": "044261138415469ac87fc5c3168da9cd9e4441b442201f48772cae53cca1c57e",
+      "bytes": 1418
+    },
+    {
+      "path": "frontend/src/index.css",
+      "sha256": "bed97ad11b27f10ddc9b519ce4ba101c857a2ef56b8a991fe157bd0d0ac70131",
+      "bytes": 1957
+    },
+    {
+      "path": "frontend/src/pages/Home.tsx",
+      "sha256": "eb21afb65bded0222af5a515f88b2c855bab64abc88084e21bda7e0dbe6d64af",
+      "bytes": 561
+    },
+    {
+      "path": "frontend/src/services/exportContent.ts",
+      "sha256": "416fd1f62f709456b6b9ebf5f2d416fc5843a74bb968063596d5134d9dc73125",
+      "bytes": 9262
+    },
+    {
+      "path": "frontend/src/services/exportInk.ts",
+      "sha256": "8351a583e57937ab617e54c232f5249e1221866eb9b1cf3108737d302bc0b5f1",
+      "bytes": 2408
+    },
+    {
+      "path": "frontend/src/services/exportLayout.ts",
+      "sha256": "21f5735ae56af124b242c919c9c0e50b4c41db61fbcd75000dd0257018a7fd7a",
+      "bytes": 7551
+    },
+    {
+      "path": "frontend/src/services/exportLesson.ts",
+      "sha256": "1bcfde504389f68cce7bc8be045463bb2741e8f0beb008579ec07b74953c5b5a",
+      "bytes": 30863
+    },
+    {
+      "path": "frontend/src/store/ThemeProvider.tsx",
+      "sha256": "ab37a17227781fd6cd24eebab50cfcd23e296d14563ed7dcba15325765feb0e2",
+      "bytes": 2998
+    },
+    {
+      "path": "frontend/src/store/theme.ts",
+      "sha256": "2d3caa5fd309be1502e027a00c660348d5aa1dc25bcb3d0fa0921624adc0568c",
+      "bytes": 955
+    },
+    {
+      "path": "frontend/src/store/themeContext.ts",
+      "sha256": "7c7dcceaab1c357949b62892db0de7835fccb16f1f6d18d59e6cc6a7032bd075",
+      "bytes": 366
+    },
+    {
+      "path": "interactive-math-whiteboard-master-roadmap-v2.md",
+      "sha256": "d448c441c0caf48451a776be23f264cb117e511779bbd9641a0091df4c0523f9",
+      "bytes": 60156
+    }
+  ],
+  "tracked_base_files": 1202,
+  "tracked_code_head_files": 1247,
+  "git_diff_check": "PASS",
+  "local_source_before_exit_docs_clean": true,
+  "acceptance": "P00–05 accepted for their exact bounded local scopes; P06 bounded only; P07–P10 source-only or preparation. All combined exact final verification, real provider/educator/physical and accepted P06–P11 gates remain open. P11 source support matrix only."
+}
