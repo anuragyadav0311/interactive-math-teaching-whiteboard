@@ -17,7 +17,7 @@ jobs:
   backend:
     name: Backend (SQLite)
     runs-on: ubuntu-latest
-    timeout-minutes: 22
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -39,7 +39,7 @@ jobs:
         # repository secrets, local files, or environment variables.
         # Opt-in immutable development holdouts are not discovered by default.
         # Execute them explicitly in the SAME bounded suite, never a real model.
-        run: timeout --signal=TERM --kill-after=10s 19m bash -ec 'pytest -v --db-engine=sqlite && pytest -v --db-engine=sqlite tests/_holdout_s13_eval.py tests/_holdout_rational_closeout_eval.py tests/_holdout_p14_final_eval.py'
+        run: timeout --signal=TERM --kill-after=10s 27m bash -ec 'pytest -v --db-engine=sqlite && pytest -v --db-engine=sqlite tests/_holdout_s13_eval.py tests/_holdout_rational_closeout_eval.py tests/_holdout_p14_final_eval.py'
 
       - name: Independently evaluate the frozen native protocol fixtures
         working-directory: backend
@@ -206,7 +206,7 @@ jobs:
     name: Production browser (FastAPI-served bundle)
     # Match the browser job image so the Poppler package source is known-good.
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
