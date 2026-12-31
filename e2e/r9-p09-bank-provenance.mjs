@@ -26,15 +26,31 @@ try{
  const p=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:'reduce',acceptDownloads:true})
  const frames=[],requests=[];p.on('pageerror',e=>errors.push(e.message));p.on('websocket',ws=>ws.on('framereceived',({payload})=>{if(typeof payload==='string')frames.push(JSON.parse(payload))}));p.on('request',r=>requests.push({url:r.url(),method:r.method()}))
  await p.addInitScript(token=>localStorage.setItem('math-classroom-auth-token-v1',token),owner.access_token);await p.goto(stack.webUrl+'/classroom/'+room.room_code);await until(()=>frames.some(f=>f.payload?.joinReady),'actual room')
- await btn(p,'Board menu').click();await btn(p,'Similar practice questions…').click()
- const bank=p.getByRole('region',{name:'Source question bank'});await bank.waitFor()
- await bank.getByLabel('Question bank maths branch').selectOption('calculus');await bank.getByLabel('Question bank topic').selectOption('powers');await bank.getByLabel('Question bank difficulty').selectOption('Easy');await bank.getByLabel('Question bank count').selectOption('1')
- const endpoint=indexed?'**/question-bank/v2':'**/question-bank'
+ const bank=p.getByRole('region',{name:'Source question bank'}),dialog=p.getByRole('dialog',{name:'Practice questions'})
+ const endpointPath=indexed?'/question-bank/v2':'/question-bank',endpoint='**'+endpointPath
+ const catalogueReceipts=[],retrievals=[],downloadEvents=[]
+ p.on('download',d=>downloadEvents.push(d))
+ p.on('response',r=>{if(r.request().method()==='GET'&&r.ok()&&new URL(r.url()).pathname.endsWith(endpointPath))void r.json().then(v=>catalogueReceipts.push({schema:v.schema_version,revision:v.revision,count:v.count})).catch(()=>{})})
+ let pinnedRevision=null
+ const openLibrary=async()=>{
+   const before=catalogueReceipts.length
+   await btn(p,'Board menu').click();await btn(p,'Similar practice questions…').click();await bank.waitFor()
+   await bank.getByLabel('Question bank maths branch').waitFor()
+   const fresh=await until(()=>catalogueReceipts.length>before&&catalogueReceipts.at(-1),'fresh exact reviewed catalogue receipt')
+   assert.equal(fresh.schema,indexed?2:1);assert.match(fresh.revision,/^[a-f0-9]{64}$/);assert(fresh.count>0)
+   if(pinnedRevision===null)pinnedRevision=fresh.revision;else assert.equal(fresh.revision,pinnedRevision,'a fresh explicit reopen negotiates the same reviewed immutable catalogue')
+   await bank.getByLabel('Question bank maths branch').selectOption('calculus');await bank.getByLabel('Question bank topic').selectOption('powers');await bank.getByLabel('Question bank difficulty').selectOption('Easy');await bank.getByLabel('Question bank count').selectOption('1')
+   await bank.getByText(/0 retrieved; 0 taught examples excluded in this pool/).waitFor()
+   await until(()=>btn(bank,'Retrieve stored questions').isEnabled(),'fresh exact selected stored exercise is available')
+ }
+ await openLibrary()
  let mode='rights',last=null
  await p.route(endpoint,async route=>{
    if(route.request().method()!=='POST'){await route.continue();return}
+   const query=route.request().postDataJSON();assert.deepEqual(query,{schema_version:indexed?2:1,revision:pinnedRevision,topic:'powers',tier:'Easy',count:1,exclude_ids:[]},'the same fresh exact known-source request has no duplicate exclusions')
+   retrievals.push({mode,revision:query.revision,excluded:query.exclude_ids.length})
    const response=await route.fetch()
-   const body=await response.json();assert(response.ok()&&body.questions.length===1)
+   const body=await response.json();assert(response.ok()&&body.questions.length===1&&body.revision===pinnedRevision)
    last=body.questions[0].source
    const changed=structuredClone(body)
    if(mode==='rights')changed.questions[0].source.rights='Unreviewed license / P09 synthetic tamper'
@@ -46,10 +62,13 @@ try{
    mode=kind;await btn(bank,'Retrieve stored questions').click()
    await bank.getByRole('alert').waitFor()
    check('actual '+kind+' tampered known-source response fails closed',last.title==='Calculus Made Easy'&&/Invalid or unavailable reviewed question bank/i.test(await bank.getByRole('alert').innerText())&&await btn(bank,'Preview student worksheet').count()===0&&await btn(bank,'Export private teacher review PDF').count()===0)
+   check('actual '+kind+' contract refusal retires the complete catalogue and all prior private result actions',/Reopen the library/i.test(await bank.getByRole('alert').innerText())&&await btn(bank,'Retrieve stored questions').count()===0&&await bank.getByLabel('Question bank maths branch').count()===0&&await bank.getByRole('region',{name:'Private retrieved exercises'}).count()===0&&await bank.getByLabel('Private checked answer').count()===0&&downloadEvents.length===0)
    await p.screenshot({path:join(evidence,'refused-'+kind+'.png')})
+   await btn(dialog,'Close').click();await dialog.waitFor({state:'hidden'});await openLibrary()
+   check('actual '+kind+' explicit reopen confirms the original fresh reviewed selection without failed retrieval exclusions',await bank.getByRole('alert').count()===0&&await bank.getByText(/0 retrieved; 0 taught examples excluded in this pool/).count()===1&&await btn(bank,'Retrieve stored questions').isEnabled())
  }
  mode='canary';await btn(bank,'Retrieve stored questions').click();await bank.getByText(/1 of 1 stored exercises retrieved/).waitFor()
- check('exact current reviewed edition recovers actual stored retrieval without duplicate exclusions',last.title==='Calculus Made Easy'&&await btn(bank,'Preview student worksheet').isEnabled())
+ check('exact current reviewed edition recovers actual stored retrieval without duplicate exclusions',last.title==='Calculus Made Easy'&&await btn(bank,'Preview student worksheet').isEnabled()&&retrievals.length===3&&retrievals.every(x=>x.revision===pinnedRevision&&x.excluded===0)&&catalogueReceipts.length>=3,{attempts:retrievals.map(x=>[x.mode,x.excluded]),freshCatalogueReceipts:catalogueReceipts.length})
  await btn(bank,'Show private answer key').click()
  check('teacher-only actual response canaries present only in the private review',await bank.getByText(KEY,{exact:true}).count()===1&&await bank.getByText(REVIEW,{exact:true}).count()===1)
  async function pdf(button,tag){

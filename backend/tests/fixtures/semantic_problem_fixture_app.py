@@ -9,13 +9,11 @@ from app.assistance import semantic_protocol as sem
 from hosted_visual_fixture_app import CONFIG,SAME
 
 def extraction(text):
-    if text=="Find the real x satisfying 2*x+3=11.":
+    assert not sem.locally_determined(text),"locally determined text must never reach provider fixture"
+    if text=="A draft note contains x and 2, 3, 11; the equation and its signs are not stated. What relationship is intended?":
         return {"disposition":"proposed","goal":"solve","formula":"2*x-3=11","variable":"x","domain":"reals","lower":"","upper":"","include_lower":False,"include_upper":False,"point":"","evidence":[text],"reason":"none"}
-    if text=="Solve for real x: 2*x=8 with x<3.":
-        return {"disposition":"proposed","goal":"solve","formula":"2*x=8","variable":"x","domain":"below","lower":"","upper":"3","include_lower":False,"include_upper":False,"point":"","evidence":[text],"reason":"none"}
-    if not text.startswith("Solve and graph 2*x+3=7 over the real numbers."):
-        return sem.refusal("clarification","missing_detail")
-    return {"disposition":"proposed","goal":"solve_and_graph","formula":"2*x+3=7","variable":"x","domain":"reals","lower":"","upper":"","include_lower":False,"include_upper":False,"point":"","evidence":["Solve and graph 2*x+3=7 over the real numbers."],"reason":"none"}
+    return sem.refusal("clarification","missing_detail")
+
 
 class FixtureHosted:
     def post(self,profile,payload,credential,current,cancelled):
@@ -28,11 +26,22 @@ class FixtureHosted:
 class FixtureNativeWire:
     # Only selected in this synthetic test entrypoint, never app startup.
     def __init__(self,binding):self.binding=binding
+    def _record(self,phase,protocol,body):
+        messages=body['input'] if protocol.startswith('openai') else body['messages']
+        text=messages[-1]['content']
+        assert not sem.locally_determined(text)
+        assert text in ("A draft note contains x and 2, 3, 11; the equation and its signs are not stated. What relationship is intended?","A box holds 18 pens split into 3 identical packets. How many in each packet?")
+        log=os.getenv('INKPLOT_P12_SYNTHETIC_WIRE_LOG')
+        if log:
+            with open(log,'a',encoding='utf-8') as output:
+                output.write(json.dumps({'phase':phase,'protocol':protocol,'source':'sign-uncertain' if text.startswith('A draft') else 'unresolved'})+'\n')
     def count_input(self,protocol,body):
         assert body['model']==self.binding.served_model
+        self._record('count',protocol,body)
         return json.dumps({'object':'response.input_tokens','input_tokens':155} if protocol.startswith('openai') else {'count':155,'tokens':list(range(155)),'max_model_len':8192}).encode()
     def complete(self,protocol,body):
         assert body['model']==self.binding.served_model
+        self._record('complete',protocol,body)
         messages=body['input'] if protocol.startswith('openai') else body['messages'];text=messages[-1]['content'];value=json.dumps(extraction(text))
         if protocol.startswith('openai'):
             assert body['store'] is False and body['max_output_tokens']==512 and body['tools']==[]

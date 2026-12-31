@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import {createRequire} from 'node:module'
 import {join} from 'node:path'
-import {mkdir,writeFile} from 'node:fs/promises'
+import {mkdir,readFile,writeFile} from 'node:fs/promises'
 import {spawn} from 'node:child_process'
 import {Stack,apiRequest,FRONTEND_DIR,BACKEND_DIR,REPO_ROOT,sleep} from './lib/stack.mjs'
 const {chromium}=createRequire(join(FRONTEND_DIR,'package.json'))('playwright')
@@ -17,10 +17,11 @@ const check=(name,v)=>{assert(v,name);checks.push(name);console.log('PASS',name)
 const until=async(fn,label)=>{const end=performance.now()+30000;while(performance.now()<end){if(await fn())return;await sleep(50)}throw Error('Missing '+label)}
 const btn=(p,name)=>p.getByRole('button',{name,exact:true})
 const text='Solve and graph 2*x+3=7 over the real numbers.',wrongText='Find the real x satisfying 2*x+3=11.',boundText='Solve for real x: 2*x=8 with x<3.'
+const unresolvedText='A box holds 18 pens split into 3 identical packets. How many in each packet?',unresolvedWrong='A draft note contains x and 2, 3, 11; the equation and its signs are not stated. What relationship is intended?'
 const timeout=setTimeout(async()=>{companion?.kill('SIGTERM');await browser?.close();await stack.stop();process.exit(1)},260000).unref()
 try{
   const env=stack.backendEnv.bind(stack),launch=stack.launch.bind(stack)
-  stack.backendEnv=()=>({...env(),ASSISTANCE_CORE:'1',ASSISTANCE_EXACT:'1',ASSISTANCE_CHECKED:'1',ASSISTANCE_PLOT:'1',ASSISTANCE_PLACE:'1',ASSISTANCE_IMAGE:'1',ASSISTANCE_INK:'1',ASSISTANCE_HOSTED:'1',ASSISTANCE_HOSTED_VISUAL:'1',ASSISTANCE_SAME_HOST_OLLAMA:'1',ASSISTANCE_LOCAL_COMPANION:'1',ASSISTANCE_WORD_PROBLEM:enabled?'1':'0',...(nativeProtocol?{INKPLOT_P12_SYNTHETIC_NATIVE:nativeProtocol,ASSISTANCE_PROVIDER_ACCOUNTING_JSON:JSON.stringify({allow_hosted:true,currency:'XTS',owner_daily_micros:20000,global_daily_micros:200000,total_micros:200000})}:{})})
+  stack.backendEnv=()=>({...env(),ASSISTANCE_CORE:'1',ASSISTANCE_EXACT:'1',ASSISTANCE_CHECKED:'1',ASSISTANCE_PLOT:'1',ASSISTANCE_PLACE:'1',ASSISTANCE_IMAGE:'1',ASSISTANCE_INK:'1',ASSISTANCE_HOSTED:'1',ASSISTANCE_HOSTED_VISUAL:'1',ASSISTANCE_SAME_HOST_OLLAMA:'1',ASSISTANCE_LOCAL_COMPANION:'1',ASSISTANCE_WORD_PROBLEM:enabled?'1':'0',...(nativeProtocol?{INKPLOT_P12_SYNTHETIC_NATIVE:nativeProtocol,INKPLOT_P12_SYNTHETIC_WIRE_LOG:join(stack.runDir,'native-wire.jsonl'),ASSISTANCE_PROVIDER_ACCOUNTING_JSON:JSON.stringify({allow_hosted:true,currency:'XTS',owner_daily_micros:20000,global_daily_micros:200000,total_micros:200000})}:{})})
   stack.launch=(n,c,a,o)=>n==='backend'?launch(n,c,a.map(x=>x==='app.main:app'?'semantic_problem_fixture_app:app':x),{...o,env:{...o.env,PYTHONPATH:join(BACKEND_DIR,'tests','fixtures')}}):launch(n,c,a,o)
   await stack.start({frontendMode:'fastapi'})
   if(enabled){
@@ -31,12 +32,13 @@ class RT:
  def models(self):return [{"name":"fixture:1b","digest":"a"*64,"size_bytes":123000000,"vision":False,"eligible":True,"engine":"ollama","semantic":True}]
  def interpret(self,name,digest,text,cancel):
   if cancel.is_set():raise c.Refusal("recognition cancelled")
-  if text=="Find the real x satisfying 2*x+3=11.":return dict(disposition="proposed",goal="solve",formula="2*x-3=11",variable="x",domain="reals",lower="",upper="",include_lower=False,include_upper=False,point="",evidence=[text],reason="none")
-  if text!="Solve and graph 2*x+3=7 over the real numbers.":return s.refusal("clarification","missing_detail")
-  return dict(disposition="proposed",goal="solve_and_graph",formula="2*x+3=7",variable="x",domain="reals",lower="",upper="",include_lower=False,include_upper=False,point="",evidence=[text],reason="none")
-s=c.State(sys.argv[1],RT());s.code="a"*43
-server=c.Server(s);print("READY",flush=True);server.serve_forever()`
+  assert not s.locally_determined(text),"locally determined text must never reach device fixture"
+  if text=="A draft note contains x and 2, 3, 11; the equation and its signs are not stated. What relationship is intended?":return dict(disposition="proposed",goal="solve",formula="2*x-3=11",variable="x",domain="reals",lower="",upper="",include_lower=False,include_upper=False,point="",evidence=[text],reason="none")
+  return s.refusal("clarification","missing_detail")
+state=c.State(sys.argv[1],RT());state.code="a"*43
+server=c.Server(state);print("READY",flush=True);server.serve_forever()`
     companion=spawn('python3',['-B','-c',fixture,stack.webUrl],{cwd:join(REPO_ROOT,'local-companion'),stdio:['ignore','pipe','pipe']})
+    companion.stderr.on('data',d=>process.stderr.write(d))
     await new Promise((resolve,reject)=>{const t=setTimeout(()=>reject(Error('companion timeout')),10000);companion.once('exit',()=>{clearTimeout(t);reject(Error('companion exited'))});companion.stdout.on('data',d=>{if(d.toString().includes('READY')){clearTimeout(t);resolve()}})})
   }
   browser=await chromium.launch({channel:'chrome',headless:true,args:['--disable-crash-reporter','--disable-breakpad']})
@@ -53,7 +55,7 @@ server=c.Server(s);print("READY",flush=True);server.serve_forever()`
     p.on('pageerror',e=>errors.push(e.message))
     p.on('websocket',ws=>ws.on('framereceived',({payload})=>{if(typeof payload==='string')frames.push(payload)}))
     p.on('request',r=>requests.push({url:r.url(),method:r.method(),body:r.postData(),headers:r.headers()}))
-    p.on('response',r=>{if(r.url().includes('/assistance/v1/')&&r.request().method()==='POST')void r.json().then(v=>{responses.push(v);responseMeta.push({path:new URL(r.url()).pathname.split('/').at(-1),status:r.status(),code:v.detail?.code??null,outcome:v.outcome?.status??null,input_revision:v.input_revision??null})}).catch(()=>{})})
+    p.on('response',r=>{if((r.url().includes('/assistance/v1/')||r.url().endsWith('/v1/interpret'))&&r.request().method()==='POST')void r.json().then(v=>{responses.push(v);responseMeta.push({path:new URL(r.url()).pathname.split('/').at(-1),status:r.status(),code:v.detail?.code??v.error??null,outcome:v.outcome?.status??v.proposal?.disposition??null,input_revision:v.input_revision??null})}).catch(()=>{})})
     await p.addInitScript(token=>localStorage.setItem('math-classroom-auth-token-v1',token),actor.access_token)
     await p.goto(stack.webUrl+'/classroom/'+roomCode)
     await until(()=>frames.some(f=>JSON.parse(f).payload?.joinReady),'room joined')
@@ -107,10 +109,12 @@ server=c.Server(s);print("READY",flush=True);server.serve_forever()`
       await panel.getByLabel('Question text').fill(text)
     }
     const section=panel.getByRole('region',{name:'Word problem interpretation'});await section.waitFor()
-    check(mode+' exact question retained and inference requires consent',await section.getByLabel('Question text').inputValue()===text&&await btn(section,'Interpret question').isDisabled())
-    const consent=section.getByRole('checkbox',{name:/I approve sending/})
-    await consent.check();await section.getByLabel('Question text').fill(text+' ');check(mode+' editing invalidates consent',await btn(section,'Interpret question').isDisabled())
-    await section.getByLabel('Question text').fill(text)
+    const input=section.getByLabel('Question text'),consent=section.getByRole('checkbox',{name:/I approve sending/})
+    check(mode+' exact determined source retains local-first check, no provider controls, consent or traffic',await input.inputValue()===text&&await btn(section,'Check reading').isEnabled()&&await btn(section,'Interpret question').count()===0&&await consent.count()===0&&traffic().length===0)
+    await input.fill(unresolvedText)
+    check(mode+' genuinely unresolved source requires explicit transfer consent',await btn(section,'Interpret question').isDisabled()&&traffic().length===0)
+    await consent.check();await input.fill(unresolvedText+' ');check(mode+' editing invalidates consent',await btn(section,'Interpret question').isDisabled())
+    await input.fill(unresolvedText)
     if(mode==='hosted'){
       let held=false,release
       const pause=new Promise(resolve=>release=resolve)
@@ -120,29 +124,42 @@ server=c.Server(s);print("READY",flush=True);server.serve_forever()`
       },{times:1})
       await consent.check();await btn(section,'Interpret question').click()
       await until(()=>held,'genuine server response held at old request')
-      await section.getByLabel('Question text').fill('Changed question after the previous response')
+      await input.fill('Changed question after the previous response')
       release();await sleep(150)
-      check('late exact server proposal retired after a source edit; consent resets',await section.getByRole('region',{name:'Unconfirmed word-problem reading'}).count()===0&&await btn(section,'Interpret question').isDisabled()&&traffic().length===1)
-      await section.getByLabel('Question text').fill(text)
+      check('late exact server response retired after source edit; consent resets',await section.getByRole('region',{name:'Unconfirmed word-problem reading'}).count()===0&&await btn(section,'Interpret question').isDisabled()&&traffic().length===1)
+      await input.fill(unresolvedText)
     }
     await consent.check();await btn(section,'Interpret question').click()
-    const result=section.getByRole('region',{name:'Unconfirmed word-problem reading'});await result.waitFor()
-    check(mode+' bounded text-only packet and unconfirmed reading, no exact request yet',traffic().length===(mode==='hosted'?2:1)&&JSON.parse(traffic().at(-1).body).text===text&&!traffic()[0].body.includes(owner.access_token)&&!traffic()[0].body.includes('image_base64')&&await btn(result,'Edit in exact maths tools').isDisabled()&&host.requests.every(r=>!r.url.endsWith('/assistance/v1/interpret')))
-    check(mode+' original, proposal, ordered source roles, domain, assumptions and units explicitly visible before confirmation',await result.getByText('Original question',{exact:true}).count()===1&&await result.getByText(text,{exact:true}).count()>=1&&await result.getByText('Verified source roles',{exact:true}).count()===1&&await result.getByText('No unit conversion inferred or certified.',{exact:true}).count()===1&&await result.getByText('Exact ordered expression and constraints match.',{exact:true}).count()===1)
-    check(mode+' prose wraps within the narrow inspector with readable font and review focus',await section.getByLabel('Question text').evaluate(e=>{const css=getComputedStyle(e);return e.scrollWidth<=e.clientWidth+2&&parseFloat(css.fontSize)>=14&&css.whiteSpace==='pre-wrap'})&&await result.evaluate(e=>document.activeElement===e))
+    const model=section.getByRole('region',{name:'Unconfirmed word-problem reading'})
+    try{await model.waitFor()}catch(error){
+      const actual={mode,panel:await section.innerText(),requests:traffic().map(r=>({url:r.url,schema_version:JSON.parse(r.body??'{}').schema_version})),responses:host.responseMeta}
+      await writeFile(join(evidence,mode+'-reader-red.json'),JSON.stringify(actual,null,2));await p.screenshot({path:join(evidence,mode+'-reader-red.png')});console.log('ACTUAL_READER_RED',JSON.stringify(actual));throw error
+    }
+    check(mode+' bounded text-only packet and honest unresolved refusal, no exact request or unsafe editing',traffic().length===(mode==='hosted'?2:1)&&JSON.parse(traffic().at(-1).body).text===unresolvedText&&!traffic()[0].body.includes(owner.access_token)&&!traffic()[0].body.includes('image_base64')&&await btn(model,'Edit in exact maths tools').count()===0&&await btn(model,'Enter formula manually').isEnabled()&&host.requests.every(r=>!r.url.endsWith('/assistance/v1/interpret')))
+    if(mode==='hosted'){
+      const packet=JSON.parse(traffic().at(-1).body)
+      const viewer=await p.request.post(traffic().at(-1).url,{data:packet,headers:{Authorization:'Bearer '+student.access_token}})
+      const outside=await p.request.post(traffic().at(-1).url,{data:packet})
+      check('actual viewer and anonymous raw requests cannot reuse teacher reader admission',viewer.status()===403&&outside.status()===401)
+    }
+    const priorTraffic=traffic().length
+    await input.fill(text);await btn(section,'Check reading').click()
+    const result=section.getByRole('region',{name:'Private built-in reading comparison'});await result.waitFor()
+    check(mode+' original, exact relation, ordered source roles, domain and units visible before comparison',await result.getByText('Original question',{exact:true}).count()===1&&await result.getByText(text,{exact:true}).count()>=1&&await result.getByText('Original quantities and roles',{exact:true}).count()===1&&await result.getByText('2*x+3=7',{exact:true}).count()===1&&await result.getByText('Domain: Real numbers',{exact:true}).count()===1&&await result.getByText('Units: None inferred',{exact:true}).count()===1&&await btn(result,'Edit in exact maths tools').isDisabled()&&traffic().length===priorTraffic)
+    check(mode+' prose wraps within the narrow inspector with readable font and review focus',await input.evaluate(e=>{const css=getComputedStyle(e);return e.scrollWidth<=e.clientWidth+2&&parseFloat(css.fontSize)>=14&&css.whiteSpace==='pre-wrap'})&&await result.evaluate(e=>document.activeElement===e))
     await p.screenshot({path:join(evidence,mode+'-unconfirmed.png')})
     if(mode==='device'){
       await result.getByRole('checkbox',{name:/I reviewed the proposed/}).check()
       check('teacher confirmation is only current input revision',await btn(result,'Edit in exact maths tools').isEnabled())
-      await section.getByLabel('Question text').fill(text+' changed')
-      check('editing a confirmed question retires the entire review and confirmation, no exact request',await result.count()===0&&await btn(section,'Interpret question').isDisabled()&&host.requests.every(r=>!r.url.endsWith('/assistance/v1/interpret')))
-      await section.getByLabel('Question text').fill(text);await sleep(2100);await consent.check();await btn(section,'Interpret question').click();await result.waitFor()
-      check('new reader response requires a fresh explicit comparison, old confirmation not reused',await btn(result,'Edit in exact maths tools').isDisabled())
+      await input.fill(text+' changed')
+      check('editing confirmed question retires entire review and confirmation, no exact request or transfer',await result.count()===0&&host.requests.every(r=>!r.url.endsWith('/assistance/v1/interpret'))&&traffic().length===priorTraffic)
+      await input.fill(text);await btn(section,'Check reading').click();await result.waitFor()
+      check('fresh built-in comparison requires explicit confirmation, old confirmation not reused',await btn(result,'Edit in exact maths tools').isDisabled()&&traffic().length===priorTraffic)
     }
     await result.getByRole('checkbox',{name:/I reviewed the proposed/}).check();await btn(result,'Edit in exact maths tools').click()
     const lineage=panel.locator('details[aria-label="Private question interpretation provenance"]')
     await lineage.locator('summary').click()
-    check(mode+' private source kind, version-bound reader and teacher-reviewed original survive only in current tab',await lineage.getByText(mode==='device'?'Teacher-reviewed image text':'Typed question',{exact:true}).count()===1&&await lineage.getByText(text,{exact:true}).count()===1&&await lineage.getByText('Reader version binding',{exact:true}).count()===1&&await lineage.getByText('Not independently checked yet',{exact:true}).count()===1&&!(await peer.p.locator('body').innerText()).includes(text))
+    check(mode+' private source kind, version-bound reader and teacher-reviewed original survive only in current tab',await lineage.getByText(mode==='device'?'Teacher-reviewed image text':'Typed question',{exact:true}).count()===1&&await lineage.getByText(text,{exact:true}).count()===1&&await lineage.getByText('Reader version binding',{exact:true}).count()===1&&await lineage.getByText('Built-in deterministic reader',{exact:true}).count()===1&&traffic().length===priorTraffic&&await lineage.getByText('Not independently checked yet',{exact:true}).count()===1&&!(await peer.p.locator('body').innerText()).includes(text))
     check(mode+' explicit editable formula and domain; no solve or graph yet',await panel.getByLabel('Private formula').inputValue()==='2*x+3=7'&&await panel.getByLabel('Real domain').inputValue()==='reals'&&await panel.getByRole('region',{name:'Final answer'}).count()===0)
     await btn(panel,'Review interpretation').click();await panel.getByRole('region',{name:'Proposed interpretation'}).waitFor()
     const oldGraphs=await graphs.count(),oldEquations=await equations.count()
@@ -172,7 +189,7 @@ server=c.Server(s);print("READY",flush=True);server.serve_forever()`
       await bp.getByRole('tab',{name:'AI settings'}).click();const bsettings=bp.getByRole('region',{name:'AI settings'})
       await bsettings.getByLabel('Preferred provider mode').selectOption('hosted');await bsettings.getByLabel('Approved hosted profile').selectOption('fixture_reader');await bsettings.getByLabel('Word problem interpretation preference').selectOption('ask')
       await bp.getByRole('tab',{name:'Tools',exact:true}).click();await btn(bpanel,'Interpret word problem').click()
-      const bsection=bpanel.getByRole('region',{name:'Word problem interpretation'}),bconsent=bsection.getByRole('checkbox',{name:/I approve sending/});await bsection.getByLabel('Question text').fill(wrongText);await bconsent.check()
+      const bsection=bpanel.getByRole('region',{name:'Word problem interpretation'}),bconsent=bsection.getByRole('checkbox',{name:/I approve sending/});await bsection.getByLabel('Question text').fill(unresolvedText);await bconsent.check()
       const refusal=bp.waitForResponse(r=>r.url().endsWith('/hosted_word_problem'))
       await btn(bsection,'Interpret question').click();const denied=await refusal;const detail=await denied.json()
       await until(async()=>await btn(bsection,'Interpret question').isDisabled()&&!(await bconsent.isChecked()),'same-owner rate failure clears consent')
@@ -189,7 +206,10 @@ server=c.Server(s);print("READY",flush=True);server.serve_forever()`
       check(mode+' exact checked result retained with no reader, exact or ordinary placement traffic before explicit switch',await panel.locator('.assist-final').textContent()==='2'&&traffic().length===oldTraffic&&host.requests.filter(r=>r.url.endsWith('/assistance/v1/interpret')).length===oldExact&&await graphs.count()===oldGraphs&&await equations.count()===oldEquations)
       await btn(switchDecision,'Switch and start new draft').click()
       const rejected=panel.getByRole('region',{name:'Word problem interpretation'})
-      await rejected.getByLabel('Question text').fill(wrongText);await rejected.getByRole('checkbox',{name:/I approve sending/}).check()
+      await rejected.getByLabel('Question text').fill(wrongText);await btn(rejected,'Check reading').click()
+      const signed=rejected.getByRole('region',{name:'Private built-in reading comparison'});await signed.waitFor()
+      check(mode+' original explicit positive sign is preserved locally, no model transfer',await signed.getByText('2*x+3=11',{exact:true}).count()===1&&traffic().length===oldTraffic)
+      await rejected.getByLabel('Question text').fill(unresolvedWrong);await rejected.getByRole('checkbox',{name:/I approve sending/}).check()
       if(mode==='device')await sleep(2100)
       await btn(rejected,'Interpret question').click();const refusal=rejected.getByRole('region',{name:'Unconfirmed word-problem reading'});await refusal.waitFor()
       check(mode+' actual adapter refuses sign-changed proposal with same magnitudes, no exact or public action',traffic().length===oldTraffic+1&&await btn(refusal,'Edit in exact maths tools').count()===0&&host.requests.filter(r=>r.url.endsWith('/assistance/v1/interpret')).length===oldExact&&await graphs.count()===oldGraphs&&await equations.count()===oldEquations&&!(await refusal.innerText()).includes('2*x-3=11'))
@@ -208,14 +228,14 @@ server=c.Server(s);print("READY",flush=True);server.serve_forever()`
     await p.getByRole('tab',{name:'AI settings'}).click();const settings=p.getByRole('region',{name:'AI settings'})
     await settings.getByLabel('Preferred provider mode').selectOption('hosted');await settings.getByLabel('Approved hosted profile').selectOption('fixture_reader')
     await settings.getByLabel('Word problem interpretation preference').selectOption('ask');await p.getByRole('tab',{name:'Tools',exact:true}).click();await btn(panel,'Interpret word problem').click()
-    const section=panel.getByRole('region',{name:'Word problem interpretation'}),result=section.getByRole('region',{name:'Unconfirmed word-problem reading'})
+    const section=panel.getByRole('region',{name:'Word problem interpretation'}),refused=section.getByRole('region',{name:'Unconfirmed word-problem reading'}),result=section.getByRole('region',{name:'Private built-in reading comparison'})
     const consent=section.getByRole('checkbox',{name:/I approve sending/})
-    await section.getByLabel('Question text').fill(wrongText);await consent.check();await btn(section,'Interpret question').click();await result.waitFor()
-    check('actual hosted adapter refuses sign-changed proposal with same magnitudes and no exact/public action',await btn(result,'Edit in exact maths tools').count()===0&&!(await result.innerText()).includes('2*x-3=11')&&a.requests.every(r=>!r.url.endsWith('/assistance/v1/interpret')))
+    await section.getByLabel('Question text').fill(unresolvedWrong);await consent.check();await btn(section,'Interpret question').click();await refused.waitFor()
+    check('actual hosted adapter refuses sign-changed proposal with same magnitudes and no exact/public action',await btn(refused,'Edit in exact maths tools').count()===0&&!(await refused.innerText()).includes('2*x-3=11')&&a.requests.every(r=>!r.url.endsWith('/assistance/v1/interpret')))
     await section.getByLabel('Question text').fill(boundText)
-    check('changed source immediately clears the prior refusal and consent',await result.count()===0&&await btn(section,'Interpret question').isDisabled())
-    await consent.check();await btn(section,'Interpret question').click();await result.waitFor()
-    check('actual strict-domain proposal preserves 2*x=8 and x<3 without moving the bound into equation',await result.getByText('2*x=8',{exact:true}).count()>=1&&await result.getByText('< 3',{exact:true}).count()===1&&await btn(result,'Edit in exact maths tools').isDisabled())
+    check('changed determined source immediately clears refusal and consent',await refused.count()===0&&await consent.count()===0&&await btn(section,'Interpret question').count()===0)
+    await btn(section,'Check reading').click();await result.waitFor()
+    check('actual locally checked strict-domain proposal preserves 2*x=8 and x<3 without moving bound into equation or new transfer',await result.getByText('2*x=8',{exact:true}).count()>=1&&await result.getByText('Domain: < 3',{exact:true}).count()===1&&await btn(result,'Edit in exact maths tools').isDisabled()&&a.requests.filter(r=>r.url.endsWith('_word_problem')).length===1)
     await result.getByRole('checkbox',{name:/I reviewed the proposed/}).check();await btn(result,'Edit in exact maths tools').click()
     check('strict bound enters new explicitly reviewed math revision only, no calculation',await panel.getByLabel('Private formula').inputValue()==='2*x=8'&&await panel.getByLabel('Real domain').inputValue()==='halfline'&&await panel.getByRole('region',{name:'Final answer'}).count()===0)
     await btn(panel,'Review interpretation').click();await panel.getByRole('region',{name:'Proposed interpretation'}).waitFor()
@@ -253,19 +273,32 @@ server=c.Server(s);print("READY",flush=True);server.serve_forever()`
     await rsettings.getByLabel('Preferred provider mode').selectOption('hosted');await rsettings.getByLabel('Approved hosted profile').selectOption('fixture_reader');await rsettings.getByLabel('Word problem interpretation preference').selectOption('ask')
     await rp.getByRole('tab',{name:'Tools',exact:true}).click();await btn(rpanel,'Interpret word problem').click()
     const rsection=rpanel.getByRole('region',{name:'Word problem interpretation'}),rresult=rsection.getByRole('region',{name:'Unconfirmed word-problem reading'})
-    await rsection.getByLabel('Question text').fill(text);await rsection.getByRole('checkbox',{name:/I approve sending/}).check();await btn(rsection,'Interpret question').click();await rresult.waitFor()
-    await rresult.getByRole('checkbox',{name:/I reviewed the proposed/}).check();assert(await btn(rresult,'Edit in exact maths tools').isEnabled())
+    await rsection.getByLabel('Question text').fill(unresolvedText);await rsection.getByRole('checkbox',{name:/I approve sending/}).check();await btn(rsection,'Interpret question').click();await rresult.waitFor()
+    assert(await btn(rresult,'Edit in exact maths tools').count()===0)
     await rp.getByRole('tab',{name:'AI settings'}).click();await rsettings.getByLabel('Preferred provider mode').selectOption('disabled');await rp.getByRole('tab',{name:'Tools',exact:true}).click()
-    check('changing approved reader retires checked proposal, keeps original question locally, and sends nothing further',await rresult.count()===0&&await rsection.getByLabel('Question text').inputValue()===text&&await btn(rsection,'Interpret question').count()===0&&r.requests.filter(x=>x.url.endsWith('_word_problem')).length===1&&r.requests.every(x=>!x.url.endsWith('/assistance/v1/interpret')))
-    // Once an extraction has been explicitly copied to the exact editor,
-    // its private in-tab lineage still must retire on reader change. This
-    // uses the same account's second actual admission, not a rate reset.
+    check('changing approved reader retires unresolved response, keeps original question locally, and sends nothing further',await rresult.count()===0&&await rsection.getByLabel('Question text').inputValue()===unresolvedText&&await btn(rsection,'Interpret question').count()===0&&r.requests.filter(x=>x.url.endsWith('_word_problem')).length===1&&r.requests.every(x=>!x.url.endsWith('/assistance/v1/interpret')))
     await rp.getByRole('tab',{name:'AI settings'}).click();await rsettings.getByLabel('Preferred provider mode').selectOption('hosted');await rsettings.getByLabel('Approved hosted profile').selectOption('fixture_reader');await rsettings.getByLabel('Word problem interpretation preference').selectOption('ask');await rp.getByRole('tab',{name:'Tools',exact:true}).click()
-    await rsection.getByRole('checkbox',{name:/I approve sending/}).check();await btn(rsection,'Interpret question').click();await rresult.waitFor();await rresult.getByRole('checkbox',{name:/I reviewed the proposed/}).check();await btn(rresult,'Edit in exact maths tools').click()
+    let held=false,release
+    const pause=new Promise(resolve=>release=resolve)
+    await rp.route('**/assistance/v1/hosted_word_problem',async route=>{
+      const response=await route.fetch();held=true;await pause
+      try{await route.fulfill({response})}catch{/* The explicitly cancelled request is obsolete. */}
+    },{times:1})
+    await rsection.getByRole('checkbox',{name:/I approve sending/}).check();await btn(rsection,'Interpret question').click();await until(()=>held,'actual retiring reader response held')
+    await btn(rsection,'Cancel interpretation').click();release();await sleep(150)
+    check('explicit cancel retires admitted reader response and consent without extra transfer or exact action',await rresult.count()===0&&await btn(rsection,'Interpret question').isDisabled()&&r.requests.filter(x=>x.url.endsWith('_word_problem')).length===2&&r.requests.every(x=>!x.url.endsWith('/assistance/v1/interpret')))
+    await rsection.getByLabel('Question text').fill(text);await btn(rsection,'Check reading').click()
+    const builtIn=rsection.getByRole('region',{name:'Private built-in reading comparison'});await builtIn.waitFor()
+    await builtIn.getByRole('checkbox',{name:/I reviewed the proposed/}).check();await btn(builtIn,'Edit in exact maths tools').click()
     const rlineage=rpanel.locator('details[aria-label="Private question interpretation provenance"]');assert(await rlineage.count()===1)
     await rp.getByRole('tab',{name:'AI settings'}).click();await rsettings.getByLabel('Preferred provider mode').selectOption('disabled');await rp.getByRole('tab',{name:'Tools',exact:true}).click()
-    check('reader switch expires accepted private lineage, preserves editable typed copy, no extra transfer or exact request',await rlineage.count()===0&&await rpanel.getByLabel('Private formula').inputValue()==='2*x+3=7'&&r.requests.filter(x=>x.url.endsWith('_word_problem')).length===2&&r.requests.every(x=>!x.url.endsWith('/assistance/v1/interpret')))
+    check('external reader switch cannot retire independent built-in lineage or editable typed copy, no extra transfer or exact request',await rlineage.count()===1&&await rpanel.getByLabel('Private formula').inputValue()==='2*x+3=7'&&r.requests.filter(x=>x.url.endsWith('_word_problem')).length===2&&r.requests.every(x=>!x.url.endsWith('/assistance/v1/interpret')))
     await r.ctx.close()
+  }
+  if(enabled&&nativeProtocol){
+    const wire=(await readFile(join(stack.runDir,'native-wire.jsonl'),'utf8')).trim().split('\n').map(JSON.parse)
+    await writeFile(join(evidence,'native-wire.json'),JSON.stringify(wire,null,2))
+    check('actual synthetic native wire: five admitted requests, one count and one completion each, no local or denied dispatch',wire.length===10&&wire.every((v,i)=>v.protocol===nativeProtocol&&v.phase===(i%2?'complete':'count')&&(i%2===0||wire[i-1].source===v.source))&&wire.filter(v=>v.phase==='complete'&&v.source==='unresolved').length===4&&wire.filter(v=>v.phase==='complete'&&v.source==='sign-uncertain').length===1)
   }
   check('no uncaught JavaScript page errors',errors.length===0)
   await writeFile(join(evidence,'results.json'),JSON.stringify({checks,errors},null,2));console.log(checks.length+' checks PASS')

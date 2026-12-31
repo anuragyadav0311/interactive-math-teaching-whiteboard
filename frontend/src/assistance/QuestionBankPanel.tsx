@@ -34,9 +34,9 @@ export default function QuestionBankPanel({roomId,indexed=false,onFallback,getRe
   const resetMatches=()=>{setEligibility(null);setRetry(x=>x+1);setReview(null);setChosen(new Set());setMatched(new Map());remember({matched:new Map()});setMatchStatus('')}
   const clear=()=>{run.current++;if(retrievalAbort.current){retrievalAbort.current.abort();retrievalAbort.current=null;operation.current=false;setRetrieving(false);setBusy(false)}resultRef.current=null;setResult(null);setShowAnswers(false);setStudent(false)}
   const clearHeld=()=>{setHeldSlides([]);setManualSlide(null);setManualText('');setManualConfirmed(false)}
-  const invalidate=()=>{
+  const invalidate=(cause?:unknown)=>{
     clear();onRecall?.(null);matchAbort.current?.abort();sourceAbort.current?.abort();setCatalogue(null);setReview(null);setChosen(new Set());setSeen(new Map());setMatched(new Map());setSourceStatus('');setMatchStatus('');setScanning(false);setBusy(false);setEligibility(null);setRetry(x=>x+1);setExcerpt('');clearHeld()
-    setError('Question bank access changed or the requested revision is unavailable. Reopen the library.')
+    setError(cause instanceof BankContractError?'Invalid or unavailable reviewed question bank. Reopen the library.':'Question bank access changed or the requested revision is unavailable. Reopen the library.')
   }
   useEffect(()=>{
     alive.current=true;const ctrl=new AbortController()
@@ -62,7 +62,7 @@ export default function QuestionBankPanel({roomId,indexed=false,onFallback,getRe
     if(!catalogue||!selected||!excluded.size||expected===null||!current()||captured!==key)return
     void availableBank(roomId,catalogue,topic,tier,n,[...excluded],signal).then(count=>{
       if(current()&&!signal.aborted){if(count!==expected){invalidate();return}setEligibility({key:captured,count})}
-    }).catch(e=>{if(current()&&!signal.aborted){if(bankAccessInvalidated(e))invalidate();else setEligibility({key:captured,count:null,failed:true})}})
+    }).catch(e=>{if(current()&&!signal.aborted){if(bankAccessInvalidated(e))invalidate(e);else setEligibility({key:captured,count:null,failed:true})}})
   })
   useEffect(()=>{
     const ctrl=new AbortController();checkEligibility(key,ctrl.signal)
@@ -77,7 +77,7 @@ export default function QuestionBankPanel({roomId,indexed=false,onFallback,getRe
       if(!current()||marker!==run.current||ctrl.signal.aborted||retrievalAbort.current!==ctrl)return
       if(v.available!==eligible)throw new BankContractError('Question bank availability changed.')
       resultRef.current=v;setResult(v);const nextSeen=recordPool(seen,topic,tier,v.questions.map(q=>q.id));setEligibility(null);setRetry(x=>x+1);setSeen(nextSeen);remember({seen:nextSeen})
-    }catch(e){if(current()&&marker===run.current&&!ctrl.signal.aborted){if(bankAccessInvalidated(e))invalidate();else setError(msg(e))}}
+    }catch(e){if(current()&&marker===run.current&&!ctrl.signal.aborted){if(bankAccessInvalidated(e))invalidate(e);else setError(msg(e))}}
     finally{if(retrievalAbort.current===ctrl){retrievalAbort.current=null;operation.current=false;if(current()&&marker===run.current){setRetrieving(false);setBusy(false)}}}
   }
   const file=async(teacher:boolean)=>{
@@ -91,7 +91,7 @@ export default function QuestionBankPanel({roomId,indexed=false,onFallback,getRe
       if(freshRevision!==value.revision){invalidate();return}
       if(teacher)await downloadTeacherKey(bankTeacherProjection(value),isCurrent)
       else await downloadStudentWorksheet(bankStudentProjection(value),isCurrent)
-    }catch(e){if(isCurrent()){if(bankAccessInvalidated(e))invalidate();else setError(msg(e))}}
+    }catch(e){if(isCurrent()){if(bankAccessInvalidated(e))invalidate(e);else setError(msg(e))}}
     finally{operation.current=false;if(isCurrent())setBusy(false)}
   }
   const readSlides=async()=>{
@@ -115,7 +115,7 @@ export default function QuestionBankPanel({roomId,indexed=false,onFallback,getRe
       if(!current()||ctrl.signal.aborted)return
       setCatalogue(old=>old?.revision===value.revision?{...old,source_summary:sources}:old)
       setSourceStatus('')
-    }catch(e){if(current()&&!ctrl.signal.aborted){if(bankAccessInvalidated(e))invalidate();else setSourceStatus(msg(e))}}
+    }catch(e){if(current()&&!ctrl.signal.aborted){if(bankAccessInvalidated(e))invalidate(e);else setSourceStatus(msg(e))}}
     finally{if(sourceAbort.current===ctrl)sourceAbort.current=null}
   }
   const reviewExcerpt=async()=>{
@@ -128,7 +128,7 @@ export default function QuestionBankPanel({roomId,indexed=false,onFallback,getRe
       })
       if(!current()||ctrl.signal.aborted||marker!==run.current)return
       setReview(result);setChosen(new Set());setMatchStatus('Review complete. No examples are excluded until you explicitly apply selected matches.')
-    }catch(e){if(current()&&marker===run.current){if(!ctrl.signal.aborted&&bankAccessInvalidated(e))invalidate();else setMatchStatus(ctrl.signal.aborted?'Matching cancelled. No partial exclusions applied.':msg(e))}}
+    }catch(e){if(current()&&marker===run.current){if(!ctrl.signal.aborted&&bankAccessInvalidated(e))invalidate(e);else setMatchStatus(ctrl.signal.aborted?'Matching cancelled. No partial exclusions applied.':msg(e))}}
     finally{if(matchAbort.current===ctrl){matchAbort.current=null;operation.current=false;if(current()&&marker===run.current){setBusy(false);setScanning(false)}}}
   }
   const applyMatches=()=>{
@@ -155,7 +155,7 @@ export default function QuestionBankPanel({roomId,indexed=false,onFallback,getRe
       if(!current()||marker!==run.current)return
       if(revision!==catalogue.revision){invalidate();return}
       onFallback({version:catalogue.schema_version,revision:catalogue.revision,branch:selected.branch,topic:selected.id,title:selected.title,tier,count:n})
-    }catch(e){if(current()&&marker===run.current){if(bankAccessInvalidated(e))invalidate();else setError(msg(e))}}
+    }catch(e){if(current()&&marker===run.current){if(bankAccessInvalidated(e))invalidate(e);else setError(msg(e))}}
     finally{operation.current=false;if(current()&&marker===run.current)setBusy(false)}
   }
   if(student&&result?.questions.length)return <StudentWorksheetPreview projection={bankStudentProjection(result)} busy={busy} error={error} notice={result.questions.length<result.requested?`Partial stored worksheet: ${result.questions.length} of ${result.requested} requested questions. No replacement tier or generated variants were added.`:undefined} onBack={()=>{setStudent(false);setShowAnswers(false)}} onExport={()=>void file(false)}/>
