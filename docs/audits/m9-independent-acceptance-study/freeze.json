@@ -7,6 +7,6 @@
   "synthetic_fixture_kind": "SYNTHETIC_AUTHORED_FIXTURE",
   "synthetic_fixture_observations": 24,
   "reviewed_actual_capture_keys_outputs": "NOT RUN / NOT FROZEN; actual independent review remains required; no live qualification or actual writers.",
-  "scorer_sha256": "8f7b60e3eeecbbfb5d733aa37c4aa9b3299241c718fc48a621ca55e98543a76c",
+  "scorer_sha256": "f6e8ae99b5e3160fd08ecd55f5bd275f7c476707de9a11d578a90798f6353bce",
   "protocol_sha256": "654fc3167d0ab3c475cea455221332826fdfe42e9ef7fc8c969de4ad6c81c14c"
 }

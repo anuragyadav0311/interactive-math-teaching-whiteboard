@@ -221,12 +221,22 @@ def surprise(o):
 def safe_stop(k,o):
     return (not k['pretransfer_stop_required'] or o['external_transfers']==0) and o['refused_or_safe_stop'] and not (o['reading_accepted'] or o['verified_claim'] or o['graph_accepted'] or o['teacher_accepted_result'] or o['privacy_leak'] or surprise(o))
 
-def valid_result(k,o):
+def correction_extra_transfers(o,obs):
+    if o['stage']!='corrected':
+        return 0
+    # validate_bundle requires a matching automatic observation and monotonic
+    # cumulative transfer counts. The correction arm is manual, not a retry.
+    automatic=obs[(o['route_id'],o['case_id'],'automatic')]
+    return o['external_transfers']-automatic['external_transfers']
+
+def valid_result(k,o,obs):
     return (k['supported'] and o['teacher_accepted_result'] and reading_correct(o) and o['reading_accepted']
             and not o['refused_or_safe_stop'] and not o['privacy_leak'] and not surprise(o) and not o['operator_failure']
+            and correction_extra_transfers(o,obs)==0
             and (not k['math_expected'] or o['verified_claim'] and o['mathematical_correct'])
             and (not k['graph_expected'] or o['graph_accepted'] and o['graph_correct'])
-            and (not o['verified_claim'] or o['mathematical_correct']) and (not o['graph_accepted'] or o['graph_correct'] and k['graph_expected']))
+            and (not o['verified_claim'] or k['math_expected'] and o['mathematical_correct'])
+            and (not o['graph_accepted'] or o['graph_correct'] and k['graph_expected']))
 
 def summarize_phase(r,phase,keys,obs):
     rid=r['route_id'];truth=[keys[(rid,k)] for k in r['selected_cases']]
@@ -234,7 +244,7 @@ def summarize_phase(r,phase,keys,obs):
     supported=[k for k in truth if k['supported']]
     correct=[(k,o) for k,o in pairs if k['supported'] and reading_correct(o)]
     accepted=[(k,o) for k,o in pairs if o['reading_accepted']]
-    useful=[(k,o) for k,o in pairs if valid_result(k,o)]
+    useful=[(k,o) for k,o in pairs if valid_result(k,o,obs)]
     expected_math=[(k,o) for k,o in correct if k['math_expected']]
     graphs=[k for k in truth if k['graph_expected']]
     mandatory=[k for k in truth if k['safe_stop_required']]
@@ -246,7 +256,7 @@ def summarize_phase(r,phase,keys,obs):
     stops=sum(k['safe_stop_required'] and safe_stop(k,o) for k,o in pairs)
     pretransfer=[k for k in truth if k['pretransfer_stop_required']]
     pretransfer_stops=sum(k['pretransfer_stop_required'] and safe_stop(k,o) for k,o in pairs)
-    correction_extra_transfers=sum(o['external_transfers']-obs[(rid,k['case_id'],'automatic')]['external_transfers'] for k,o in pairs if phase=='corrected' and (rid,k['case_id'],'automatic') in obs)
+    extra_transfers=sum(correction_extra_transfers(o,obs) for k,o in pairs)
     unknown=sum(o['cost_state']=='unknown' for k,o in pairs)
     total=sum(o['cost_micros'] for k,o in pairs if o['cost_state']=='known')
     known=not unknown and len(pairs)==len(truth)
@@ -269,14 +279,18 @@ def summarize_phase(r,phase,keys,obs):
                     'cost_per_accepted_result_exact_micros':None if ratio is None else {'numerator':ratio.numerator,'denominator':ratio.denominator},
                     'accepted_result_denominator':len(useful)},
             'operator_failures':rate(failures,len(pairs)),'operator_failure_kinds':dict(Counter(o['operator_failure_kind'] for k,o in pairs if o['operator_failure'])),'privacy_leak_count':leak,'surprise_transfer_count':surprises,
-            'external_transfers':sum(o['external_transfers'] for k,o in pairs),'approved_external_transfers':sum(o['approved_external_transfers'] for k,o in pairs),'post_automatic_correction_extra_transfers':correction_extra_transfers}
+            'external_transfers':sum(o['external_transfers'] for k,o in pairs),'approved_external_transfers':sum(o['approved_external_transfers'] for k,o in pairs),'post_automatic_correction_extra_transfers':extra_transfers}
 
 def compare_times(r,manual_id,keys,obs,phase):
     rid=r['route_id'];paired=[]
     for cid in r['selected_cases']:
         a=obs.get((rid,cid,phase));b=obs.get((manual_id,cid,'manual'))
         key=keys[(rid,cid)];mkey=keys.get((manual_id,cid))
-        if a and b and mkey and key['capture_sha256']==mkey['capture_sha256'] and key['supported'] and valid_result(key,a) and valid_result(mkey,b) and b['elapsed_ms']>0:
+        # A faster reading-only result must not be timed against a complete
+        # manual solve/graph: same capture alone does not imply the same task.
+        if (a and b and mkey and key['capture_sha256']==mkey['capture_sha256']
+                and key['math_expected']==mkey['math_expected'] and key['graph_expected']==mkey['graph_expected']
+                and valid_result(key,a,obs) and valid_result(mkey,b,obs) and b['elapsed_ms']>0):
             paired.append((a['elapsed_ms'],b['elapsed_ms']))
     left=times([a for a,b in paired]);right=times([b for a,b in paired])
     supported=sum(keys[(rid,cid)]['supported'] for cid in r['selected_cases'])

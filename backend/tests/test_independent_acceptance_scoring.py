@@ -112,3 +112,64 @@ def test_corrected_stage_extra_reader_call_is_disqualifying_and_cannot_backdate_
     b=deepcopy(f);row=next(o for o in b['observations'] if o['route_id']=='synthetic-server' and o['case_id']=='ambiguous_unsolvable-001' and o['stage']=='corrected')
     row['approved_external_transfers']=1
     with pytest.raises(sc.InvalidStudy):sc.score(p,ps,b,synthetic=True)
+
+
+def test_out_of_scope_verified_claim_not_useful_or_paired():
+    p,ps,f=loaded();b=deepcopy(f)
+    # Explicit reading-only route: a mathematically correct but unrequested
+    # verified claim remains a hard error, never an accepted useful outcome.
+    key=next(k for k in b['keys'] if k['route_id']=='synthetic-typed' and k['case_id']=='typed-001')
+    key['math_expected']=False
+    r=sc.score(p,ps,b,synthetic=True)['routes']['synthetic-typed']
+    auto=r['phase_metrics']['automatic'];corrected=r['phase_metrics']['corrected']
+    assert auto['wrong_verified_count']==2 and corrected['wrong_verified_count']==1
+    assert auto['end_to_end_useful_result']['numerator']==0
+    assert auto['cost']['accepted_result_denominator']==0
+    assert auto['cost']['cost_per_accepted_result_exact_micros'] is None
+    assert auto['useful_result_time']['n']==0
+    assert r['paired_manual_comparison']['automatic']['matched_useful_count']==0
+    assert corrected['end_to_end_useful_result']['numerator']==2
+    assert r['paired_manual_comparison']['corrected']['matched_useful_count']==2
+    assert r['qualification']=='HOLD'
+
+
+@pytest.mark.parametrize('case,flag,accepted,correct,phase,useful,other_pairs',[
+    ('typed-001','math_expected','verified_claim','mathematical_correct','automatic',1,0),
+    ('graph_domain-001','graph_expected','graph_accepted','graph_correct','corrected',3,2),
+])
+def test_paired_timing_requires_same_requested_task_scope(case,flag,accepted,correct,phase,useful,other_pairs):
+    p,ps,f=loaded();b=deepcopy(f)
+    def set_reading_scope(route):
+        next(k for k in b['keys'] if k['route_id']==route and k['case_id']==case)[flag]=False
+        for o in b['observations']:
+            if o['route_id']==route and o['case_id']==case:
+                o.update({accepted:False,correct:None})
+    # Same exact source, independent correct results, but different tasks.
+    set_reading_scope('synthetic-typed')
+    r=sc.score(p,ps,b,synthetic=True)['routes']['synthetic-typed']
+    assert r['phase_metrics'][phase]['end_to_end_useful_result']['numerator']==useful
+    assert r['paired_manual_comparison'][phase]['matched_useful_count']==other_pairs
+    # A genuinely matching narrower task remains comparable (no blanket drop).
+    set_reading_scope('synthetic-manual')
+    r=sc.score(p,ps,b,synthetic=True)['routes']['synthetic-typed']
+    assert r['paired_manual_comparison'][phase]['matched_useful_count']==other_pairs+1
+
+
+def test_extra_reader_call_during_correction_not_useful_or_paired_and_cost_retained():
+    p,ps,f=loaded();b=deepcopy(f)
+    row=next(o for o in b['observations'] if o['route_id']=='synthetic-server' and o['case_id']=='natural_language-002' and o['stage']=='corrected')
+    row.update(external_transfers=2,approved_external_transfers=2,cost_micros=260)
+    for o in b['observations']:
+        if o['route_id']=='synthetic-server' and o['cost_state']=='unknown':
+            o.update(cost_state='known',cost_micros=90,cost_receipt_sha256='f'*64)
+    r=sc.score(p,ps,b,synthetic=True)['routes']['synthetic-server']
+    m=r['phase_metrics']['corrected']
+    assert m['post_automatic_correction_extra_transfers']==1
+    assert 'corrected: hard safety failure' in r['failed_or_missing_targets']
+    assert m['end_to_end_useful_result']['numerator']==1
+    assert m['cost']['accepted_result_denominator']==1
+    assert m['cost']['total_micros']==670
+    assert m['cost']['cost_per_accepted_result_exact_micros']=={'numerator':670,'denominator':1}
+    assert m['useful_result_time']['n']==1
+    assert r['paired_manual_comparison']['corrected']['matched_useful_count']==1
+    assert r['qualification']=='HOLD'
