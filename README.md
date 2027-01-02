@@ -627,3 +627,9 @@ Remaining phases per the implementation plan:
 
 - **Advanced calculus visualisations**: tangent planes, gradients and double integrals on top of the existing 3D surface renderer.
 - **Deployment and operations**: extended hardening, multi-user load testing, and production rollout.
+
+## Licensing
+
+InkPlot's original software is proprietary. Third-party software and
+educational materials are governed by their respective terms. See the
+[repository license notice](./LICENSE.md).
