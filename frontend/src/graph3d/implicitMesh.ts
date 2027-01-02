@@ -2,6 +2,7 @@ import { evaluateIn, type Node } from '../graph/expr.ts'
 import { inspectBox } from '../graph/interval.ts'
 import type { EvaluationBudget, Vec3 } from './evaluate.ts'
 import type { SceneRange3 } from './spec.ts'
+import { GRAPH3D_LIMITS } from './limits.ts'
 
 // Six tetrahedra around the same cube diagonal. Adjacent cubes split their
 // common face the same way, including when its four corners alternate in sign.
@@ -24,7 +25,7 @@ interface MeshOptions {
 export function sampleImplicitMesh(field: Node, options: MeshOptions) {
   const { domain, bindings, budget, maxVertices, maxTriangles } = options
   // Clamp even for direct render callers and uncommitted editor drafts.
-  const n = Math.max(2, Math.min(40, Math.round(options.resolution)))
+  const n = Math.max(2, Math.min(GRAPH3D_LIMITS.maxImplicitResolution, Math.round(options.resolution)))
   const positions: number[] = []
   const indices: number[] = []
   let limited = false

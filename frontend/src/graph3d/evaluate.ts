@@ -1,5 +1,6 @@
 /** Bounded 3D geometry from the shared safe AST. This module is renderer-independent. */
 import { evaluateIn, parseExpression, type Node } from '../graph/expr.ts'
+import { ExpressionError } from '../graph/errors.ts'
 import { isAffinePlane } from './validationMath.ts'
 import { inspectBox, type Range } from '../graph/interval.ts'
 import { GRAPH3D_LIMITS, OBJECT_VARIABLES, type Object3DKind } from './limits.ts'
@@ -67,6 +68,23 @@ export function compileExpression(
   kind: Object3DKind,
   parameters: readonly string[] = [],
 ): CompiledExpression {
+  if (kind === 'implicit-surface') {
+    if (raw.length > GRAPH3D_LIMITS.maxExpressionChars) {
+      throw new ExpressionError({ code: 'EXPRESSION_TOO_LONG', message: `Use at most ${GRAPH3D_LIMITS.maxExpressionChars} characters.` })
+    }
+    const sides = raw.split('=')
+    if (sides.length !== 2 || !sides.every(side => side.trim())) {
+      throw new ExpressionError({ code: 'UNEXPECTED_TOKEN', message: 'Enter two expressions separated by one equals sign.' })
+    }
+    const [left, right] = sides.map(side => parseExpression(side, parameters, { variables: OBJECT_VARIABLES[kind] }))
+    return {
+      ast: { t: 'bin', op: '-', a: left.ast, b: right.ast },
+      sexpr: `(- ${left.sexpr} ${right.sexpr})`,
+      variables: [...new Set([...left.variables, ...right.variables])],
+      nodeCount: left.nodeCount + right.nodeCount + 1,
+      depth: Math.max(left.depth, right.depth) + 1,
+    }
+  }
   const parsed = parseExpression(raw, parameters, { variables: OBJECT_VARIABLES[kind] })
   return {
     ast: parsed.ast,

@@ -23,6 +23,7 @@ import {
   sampleSurface,
 } from './evaluate.ts'
 import { isAffinePlane } from './validationMath.ts'
+import { sampleImplicitMesh } from './implicitMesh.ts'
 import { GRAPH3D_LIMITS, type Object3DKind } from './limits.ts'
 import { autoRange } from './autoRange.ts'
 import type { ViewWindow } from './camera.ts'
@@ -75,6 +76,7 @@ export interface BuiltScene {
    * what tolerance, and whether anything was refused or left incomplete.
    */
   constructionReadouts: ConstructionReadout[]
+  implicitNotices: string[]
   /** Evaluate one field at approximate x/y coordinates from a mesh hit. */
   heightAt: (objectId: string, x: number, y: number) => number | null
 }
@@ -92,6 +94,7 @@ function parameterBindings(
 function expressionsFor(object: SceneObject): Array<[string, string]> {
   switch (object.kind) {
     case 'surface':
+    case 'implicit-surface':
     case 'plane':
       return [['expression', object.expression]]
     case 'curve':
@@ -133,6 +136,7 @@ export function buildScene(definition: SceneDefinition, options: BuildOptions = 
   const objects: RenderObject[] = []
   const errors: SceneStats['errors'] = []
   const emptyObjectIds: string[] = []
+  const implicitNotices: string[] = []
   let budgetExceeded = false
   const issues = new Set<GeometryIssue>()
   const fields = new Map<string, ReturnType<typeof compileExpression>['ast']>()
@@ -200,6 +204,23 @@ export function buildScene(definition: SceneDefinition, options: BuildOptions = 
         resolution: geometry.resolution,
       })
       record(geometry.positions.length / 3, geometry.triangles)
+    } else if (object.kind === 'implicit-surface') {
+      const resolution = Math.max(GRAPH3D_LIMITS.minImplicitResolution, Math.round(object.resolution * scale))
+      const mesh = sampleImplicitMesh(compiled.get('expression')!.ast, {
+        ...roomForGeometry(), domain: object.domain, resolution, bindings: parametersByName, budget,
+      })
+      budgetExceeded ||= mesh.budgetExceeded
+      const name = object.label || 'Implicit surface'
+      if (mesh.budgetExceeded) implicitNotices.push(`${name}: the mesh reached the rendering limit.`)
+      if (mesh.touchesBoundary) implicitNotices.push(`${name}: the surface reaches the sampling bounds.`)
+      if (mesh.skippedCells) implicitNotices.push(`${name}: some regions were undefined or too fine to sample.`)
+      if (!mesh.indices.length) {
+        emptyObjectIds.push(object.id)
+        if (!mesh.budgetExceeded) implicitNotices.push(`${name}: no surface was resolved within these bounds.`)
+        continue
+      }
+      objects.push({ kind: object.kind, id: object.id, positions: mesh.positions, indices: mesh.indices, style: object.style, resolution })
+      record(mesh.positions.length / 3, mesh.indices.length / 3)
     } else if (object.kind === 'curve') {
       const components = [
         compiled.get('x')!.ast,
@@ -348,6 +369,7 @@ export function buildScene(definition: SceneDefinition, options: BuildOptions = 
     },
     slices,
     constructionReadouts: construction.readouts,
+    implicitNotices,
     heightAt: (objectId, x, y) => {
       const field = fields.get(objectId)
       if (!field) return null

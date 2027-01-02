@@ -4574,6 +4574,20 @@ body .welcome-screen-decor-hint {
   align-items: center;
 }
 
+.graph3d-implicit-notice {
+  position: absolute;
+  z-index: 1;
+  inset-inline: 8px;
+  inset-block-end: 8px;
+  padding: 5px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
 .graph-prefixed-expression > .graph-field-label,
 .graph-prefixed-expression > .graph-field-error {
   grid-column: 1 / -1;

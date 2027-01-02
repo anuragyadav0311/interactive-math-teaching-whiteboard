@@ -12,7 +12,8 @@ export function summariseScene(spec: Scene3DSpec): string {
   if (spec.title?.trim()) return spec.title.trim()
   const counts = new Map<string, number>()
   for (const object of spec.definition.objects) {
-    counts.set(object.kind, (counts.get(object.kind) ?? 0) + 1)
+    const kind = object.kind === 'implicit-surface' ? 'implicit surface' : object.kind
+    counts.set(kind, (counts.get(kind) ?? 0) + 1)
   }
   const parts = [...counts.entries()].map(([kind, count]) =>
     count === 1 ? kind : `${count} ${kind}s`,

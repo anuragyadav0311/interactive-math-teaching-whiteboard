@@ -34,6 +34,7 @@ import {
 } from '../../graph3d/editorModel.ts'
 import {
   DEFAULT_SCENE_CAMERA,
+  isSampledSurface,
   validateScene,
   type Scene3DSpec,
   type SceneCamera,
@@ -218,15 +219,18 @@ function Graph3DEditorForm({
 
   const objects = draft.definition.objects
   const objectCount = objects.length
-  const surfaceCount = objects.filter((object) => object.kind === 'surface').length
+  const surfaceCount = objects.filter((object) => isSampledSurface(object.kind)).length
 
   const canAddKind = (kind: Object3DKind) =>
     objectCount < GRAPH3D_LIMITS.maxObjectsPerScene &&
-    (kind !== 'surface' || surfaceCount < GRAPH3D_LIMITS.maxSurfacesPerScene)
+    (!isSampledSurface(kind) || surfaceCount < GRAPH3D_LIMITS.maxSurfacesPerScene)
 
   const addKind = (kind: Object3DKind) => {
     if (!canAddKind(kind)) return
-    setDraft((current) => addObject(current, kind))
+    setDraft((current) => {
+      const next = addObject(current, kind)
+      return kind === 'implicit-surface' && !current.definition.objects.length ? setRangeMode(next, 'auto') : next
+    })
     setMode('editor')
     setPickerOpen(false)
   }
@@ -237,6 +241,7 @@ function Graph3DEditorForm({
       ...current,
       definition: {
         ...current.definition,
+        ...(template.kind === 'implicit-surface' && !current.definition.objects.length ? { rangeMode: 'auto' as const } : {}),
         objects: [...current.definition.objects, template.build(current.definition.objects.length)],
       },
     }))
@@ -247,7 +252,7 @@ function Graph3DEditorForm({
   const requestKindChange = (object: SceneObject, kind: Object3DKind) => {
     setKindMenuFor(null)
     if (object.kind === kind) return
-    if (kind === 'surface' && surfaceCount >= GRAPH3D_LIMITS.maxSurfacesPerScene) return
+    if (isSampledSurface(kind) && !isSampledSurface(object.kind) && surfaceCount >= GRAPH3D_LIMITS.maxSurfacesPerScene) return
     if (objectHasContent(object)) {
       setPendingKind({ objectId: object.id, kind })
       return
@@ -330,7 +335,7 @@ function Graph3DEditorForm({
                 onClick={() => addKind(card.kind)}
                 disabled={!canAddKind(card.kind)}
               >
-                <KindArt art={card.kind === 'surface' ? 'surface' : card.kind} />
+                <KindArt art={card.kind} />
                 <span className="editor-choice-name">{card.label}</span>
                 <span className="editor-choice-formula">{card.formula}</span>
                 <span className="editor-choice-hint">{card.description}</span>
@@ -456,7 +461,7 @@ function Graph3DEditorForm({
                       onClick={() => addKind(card.kind)}
                       disabled={!canAddKind(card.kind)}
                     >
-                      <KindArt art={card.kind === 'surface' ? 'surface' : card.kind} />
+                      <KindArt art={card.kind} />
                       <span className="editor-choice-name">{card.label}</span>
                       <span className="editor-choice-formula">{card.formula}</span>
                     </button>
@@ -546,44 +551,23 @@ function Graph3DEditorForm({
 
             {objects.map((object, index) => {
               const base = `scene.definition.objects.${index}`
-              if (object.kind === 'surface' || object.kind === 'plane') {
+              if ('domain' in object) {
+                const name = `${KIND_LABEL[object.kind].toLowerCase()} ${index + 1}`
                 return (
                   <div className="graph-field-row" key={object.id}>
                     <span className="graph-field-label">
                       {object.label || `${KIND_LABEL[object.kind]} ${index + 1}`}
                     </span>
-                    <NumberField
-                      label={`x minimum for ${KIND_LABEL[object.kind].toLowerCase()} ${index + 1}`}
-                      compact
-                      value={object.domain.x.min}
-                      onChange={(value) =>
-                        setDraft(setSurfaceDomain(draft, object.id, 'x', { ...object.domain.x, min: value }))
-                      }
-                    />
-                    <NumberField
-                      label={`x maximum for ${KIND_LABEL[object.kind].toLowerCase()} ${index + 1}`}
-                      compact
-                      value={object.domain.x.max}
-                      onChange={(value) =>
-                        setDraft(setSurfaceDomain(draft, object.id, 'x', { ...object.domain.x, max: value }))
-                      }
-                    />
-                    <NumberField
-                      label={`y minimum for ${KIND_LABEL[object.kind].toLowerCase()} ${index + 1}`}
-                      compact
-                      value={object.domain.y.min}
-                      onChange={(value) =>
-                        setDraft(setSurfaceDomain(draft, object.id, 'y', { ...object.domain.y, min: value }))
-                      }
-                    />
-                    <NumberField
-                      label={`y maximum for ${KIND_LABEL[object.kind].toLowerCase()} ${index + 1}`}
-                      compact
-                      value={object.domain.y.max}
-                      onChange={(value) =>
-                        setDraft(setSurfaceDomain(draft, object.id, 'y', { ...object.domain.y, max: value }))
-                      }
-                    />
+                    {(['x', 'y', 'z'] as const).map(axis => {
+                      const interval = axis === 'z' ? object.kind === 'implicit-surface' && object.domain.z : object.domain[axis]
+                      return interval && (['min', 'max'] as const).map(bound => (
+                        <NumberField key={`${axis}-${bound}`} compact
+                          label={`${axis} ${bound === 'min' ? 'minimum' : 'maximum'} for ${name}`}
+                          value={interval[bound]}
+                          onChange={(value) => setDraft(setSurfaceDomain(draft, object.id, axis, { ...interval, [bound]: value }))}
+                        />
+                      ))
+                    })}
                     {errorsAt(`${base}.domain`).length > 0 ? (
                       <p className="graph-field-error" role="alert">
                         {errorsAt(`${base}.domain`)[0].message}
@@ -695,18 +679,19 @@ function Graph3DEditorForm({
 
           <EditorSection title="Sampling quality" hint="How finely surfaces and curves are drawn">
             <p className="graph-type-note">
-              64 is a good lesson default; use 96 or more for a close-up.
+              A higher resolution can reveal finer detail. Implicit surfaces use a 3D grid and allow 8–40 samples per axis.
             </p>
             {objects.map((object, index) => {
               const base = `scene.definition.objects.${index}`
-              if (object.kind === 'surface') {
+              if (object.kind === 'surface' || object.kind === 'implicit-surface') {
+                const name = `${KIND_LABEL[object.kind]} ${index + 1}`
                 return (
                   <div className="graph-field-row" key={object.id}>
                     <span className="graph-field-label">
-                      {object.label || `Surface ${index + 1}`} · resolution
+                      {object.label || name} · resolution
                     </span>
                     <NumberField
-                      label={`Resolution for surface ${index + 1}`}
+                      label={`Resolution for ${name.toLowerCase()}`}
                       compact
                       value={object.resolution}
                       onChange={(value) => setDraft(setSampling(draft, object.id, value))}
@@ -871,7 +856,7 @@ function Graph3DEditorForm({
               <Graph3DCanvas
                 priority
                 ref={canvasRef}
-                definition={{ ...shownDefinition, camera }}
+                definition={shownDefinition}
                 camera={camera}
                 onCameraChange={(next) => setCamera(next)}
                 onPick={() => {}}
@@ -1023,7 +1008,8 @@ function ObjectCard({
               type="button"
               className="graph-template-chip"
               onClick={() => onRequestKindChange(card.kind)}
-              disabled={card.kind === 'surface' && objects.filter((entry) => entry.kind === 'surface').length >= GRAPH3D_LIMITS.maxSurfacesPerScene}
+              disabled={isSampledSurface(card.kind) && !isSampledSurface(object.kind) &&
+                objects.filter(entry => isSampledSurface(entry.kind)).length >= GRAPH3D_LIMITS.maxSurfacesPerScene}
             >
               {card.label}
             </button>
@@ -1054,10 +1040,10 @@ function ObjectCard({
         </div>
       ) : null}
 
-      {object.kind === 'surface' || object.kind === 'plane' ? (
+      {'expression' in object ? (
         <ExpressionField
-          label={`Expression for ${name} (${hint})`}
-          prefix="z ="
+          label={object.kind === 'implicit-surface' ? `Equation for ${name} (${hint})` : `Expression for ${name} (${hint})`}
+          prefix={object.kind === 'implicit-surface' ? undefined : 'z ='}
           value={object.expression}
           onChange={(value) => onChange(setObjectExpression(draft, object.id, 'expression', value))}
           errors={expressionErrors}
@@ -1106,12 +1092,13 @@ function ObjectCard({
       ) : null}
 
       <p className="graph-field-hint">
-        {object.kind === 'point' ? 'Three constants locate the point.' : object.kind === 'surface' || object.kind === 'plane'
+        {object.kind === 'implicit-surface' ? `Approximate mesh · x ${formatInterval(object.domain.x)}, y ${formatInterval(object.domain.y)}, z ${formatInterval(object.domain.z)}`
+          : object.kind === 'point' ? 'Three constants locate the point.' : 'domain' in object
           ? `Domain x ${formatInterval(object.domain.x)}, y ${formatInterval(object.domain.y)}`
           : `t ${formatInterval(object.tRange)} · ${object.samples} samples`}
       </p>
 
-      {object.kind === 'surface' ? (
+      {isSampledSurface(object.kind) ? (
         <details className="editor-section">
           <summary className="editor-section-summary">
             <span className="editor-section-title">Surface style</span>
@@ -1205,11 +1192,12 @@ function ExpressionField({
 }
 
 /** Small drawings for the object picker — shape first, name second. */
-type ChoiceArt = 'surface' | 'bowl' | 'wave' | 'curve' | 'helix' | 'point' | 'plane'
+type ChoiceArt = Object3DKind | 'bowl' | 'wave' | 'helix'
 
 /** A template is a named shape, so it gets that shape's drawing. */
 const TEMPLATE_ART: Record<string, ChoiceArt> = {
   paraboloid: 'bowl',
+  sphere: 'implicit-surface',
   wave: 'wave',
   helix: 'helix',
   plane: 'plane',
@@ -1221,6 +1209,15 @@ const TEMPLATE_ART: Record<string, ChoiceArt> = {
  * picture, which asked the reader to trust the label instead of the shape.
  */
 function KindArt({ art }: { art: ChoiceArt }) {
+  if (art === 'implicit-surface') {
+    return <svg className="editor-choice-art" viewBox="0 0 200 56" aria-hidden="true" focusable="false">
+      <g fill="none" stroke="currentColor">
+        <circle cx="100" cy="28" r="23" />
+        <ellipse cx="100" cy="28" rx="10" ry="23" opacity="0.5" />
+        <ellipse cx="100" cy="28" rx="23" ry="8" opacity="0.5" />
+      </g>
+    </svg>
+  }
   if (art === 'bowl') {
     return (
       <svg className="editor-choice-art" viewBox="0 0 200 56" aria-hidden="true" focusable="false">

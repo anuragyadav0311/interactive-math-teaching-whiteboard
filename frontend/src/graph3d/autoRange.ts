@@ -57,6 +57,7 @@ export function autoRange(definition: SceneDefinition, objects: readonly RenderO
   const xs: number[] = []
   const ys: number[] = []
   const zs: number[] = []
+  let implicitLow = Infinity, implicitHigh = -Infinity
 
   for (const object of definition.objects) {
     if (!object.visible) continue
@@ -67,7 +68,23 @@ export function autoRange(definition: SceneDefinition, objects: readonly RenderO
   }
 
   for (const object of objects) {
-    if (object.kind === 'surface') {
+    if (object.kind === 'implicit-surface') {
+      // Keep the whole mesh in the auto viewport, including the extrema that a
+      // percentile range tuned for unbounded height fields might discard.
+      const { positions, indices } = object
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity
+      for (const index of indices) {
+        const x = positions[index * 3], y = positions[index * 3 + 1], z = positions[index * 3 + 2]
+        minX = Math.min(minX, x); maxX = Math.max(maxX, x)
+        minY = Math.min(minY, y); maxY = Math.max(maxY, y)
+        minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z)
+      }
+      xs.push(minX, maxX)
+      ys.push(minY, maxY)
+      implicitLow = Math.min(implicitLow, minZ)
+      implicitHigh = Math.max(implicitHigh, maxZ)
+      zs.push(minZ, maxZ)
+    } else if (object.kind === 'surface') {
       const positions = object.positions
       const vertices = positions.length / 3
       const step = vertices > STRIDE_ABOVE ? Math.ceil(vertices / MAX_SAMPLES) : 1
@@ -107,8 +124,8 @@ export function autoRange(definition: SceneDefinition, objects: readonly RenderO
   if (sorted.length === 0) {
     z = definition.range.z
   } else {
-    const low = percentile(sorted, AUTO_TRIM)
-    const high = percentile(sorted, 1 - AUTO_TRIM)
+    const low = Math.min(implicitLow, percentile(sorted, AUTO_TRIM))
+    const high = Math.max(implicitHigh, percentile(sorted, 1 - AUTO_TRIM))
     // A pad of 5% keeps a flat surface off the box walls.
     const pad = Math.max((high - low) * 0.05, 0.5)
     z = { min: niceBound(low - pad, 'min'), max: niceBound(high + pad, 'max') }

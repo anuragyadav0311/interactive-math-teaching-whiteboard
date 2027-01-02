@@ -32,6 +32,9 @@ export const GRAPH3D_LIMITS = {
   minResolution: 8,
   maxResolution: 192,
   defaultResolution: 64,
+  minImplicitResolution: 8,
+  maxImplicitResolution: 40,
+  defaultImplicitResolution: 24,
   minCurveSamples: 8,
   maxCurveSamples: 2000,
 
@@ -79,6 +82,7 @@ export const GRAPH3D_LIMITS = {
  */
 export const OBJECT_VARIABLES = {
   surface: ['x', 'y'],
+  'implicit-surface': ['x', 'y', 'z'],
   curve: ['t'],
   point: [],
   plane: ['x', 'y'],

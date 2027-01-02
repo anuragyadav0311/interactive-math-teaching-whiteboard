@@ -25,6 +25,10 @@ export interface RenderSurface {
   resolution: number
 }
 
+interface RenderImplicitSurface extends Omit<RenderSurface, 'kind'> {
+  kind: 'implicit-surface'
+}
+
 export interface RenderCurve {
   kind: 'curve'
   id: string
@@ -48,7 +52,7 @@ export interface RenderPlane {
   style: ObjectStyle
 }
 
-export type RenderObject = RenderSurface | RenderCurve | RenderPoint | RenderPlane
+export type RenderObject = RenderSurface | RenderImplicitSurface | RenderCurve | RenderPoint | RenderPlane
 
 export interface RenderScene {
   objects: RenderObject[]
