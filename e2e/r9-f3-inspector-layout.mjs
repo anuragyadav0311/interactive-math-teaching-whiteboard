@@ -106,11 +106,15 @@ try{
         await comment.click()
         const commentFocused=await measure(p,theme+'-'+label+'-comment-focus');await snap(p,theme+'-'+label+'-comment-focus')
         check(theme+' '+label+' real private comment is fully reachable and hit-testable after scrolling',commentFocused.focus.hit&&commentFocused.focus.inside&&commentFocused.focus.inBody)
-        // Safari/macOS's standard full-control keyboard navigation is Option-Tab,
-        // as the existing pinned WebKit workspace and product-page tests use.
-        await p.keyboard.press(engine==='webkit'&&process.platform==='darwin'?'Alt+Tab':'Tab')
-        const focused=await measure(p,theme+'-'+label+'-long-keyboard');await snap(p,theme+'-'+label+'-long-keyboard')
-        check(theme+' '+label+' real Tab lands on reachable visible recheck action',focused.focus.label==='Check my reading'&&focused.focus.hit&&focused.focus.inside&&fit(focused)&&pane(focused))
+        // The teacher comment follows the recheck buttons. Traverse them in
+        // reverse DOM order using actual keyboard input (Option on macOS WebKit).
+        const previousControl=engine==='webkit'&&process.platform==='darwin'?'Alt+Shift+Tab':'Shift+Tab'
+        for(const action of ['Check graph','Check calculation','Check my reading']){
+          await p.keyboard.press(previousControl)
+          const focused=await measure(p,theme+'-'+label+'-keyboard-'+action)
+          check(theme+' '+label+' reverse Tab reaches '+action,focused.focus.label===action&&focused.focus.hit&&focused.focus.inside&&focused.focus.inBody&&fit(focused)&&pane(focused))
+        }
+        await snap(p,theme+'-'+label+'-long-keyboard')
         await p.keyboard.press('Space')
         await dialog.getByRole('heading',{name:'Correct the mathematical reading'}).waitFor()
         check(theme+' '+label+' focused recheck remains interactive without sending provider data',!privateWrites.some(path=>/hosted|reader|provider/.test(path)))
