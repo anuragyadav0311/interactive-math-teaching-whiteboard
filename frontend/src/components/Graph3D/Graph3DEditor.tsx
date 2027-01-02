@@ -1057,6 +1057,7 @@ function ObjectCard({
       {object.kind === 'surface' || object.kind === 'plane' ? (
         <ExpressionField
           label={`Expression for ${name} (${hint})`}
+          prefix="z ="
           value={object.expression}
           onChange={(value) => onChange(setObjectExpression(draft, object.id, 'expression', value))}
           errors={expressionErrors}
@@ -1162,28 +1163,33 @@ function formatInterval(interval: { min: number; max: number }): string {
 
 function ExpressionField({
   label,
+  prefix,
   value,
   onChange,
   errors,
 }: {
   label: string
+  prefix?: string
   value: string
   onChange: (value: string) => void
   errors: ReturnType<typeof validateScene>
 }) {
   const id = useId()
   const errorId = `${id}-error`
+  const prefixId = `${id}-prefix`
+  const description = [prefix && prefixId, errors.length > 0 && errorId].filter(Boolean).join(' ')
   return (
-    <div className="graph-curve-main">
+    <div className={prefix ? 'graph-curve-main graph-prefixed-expression' : 'graph-curve-main'}>
       <label className="graph-field-label" htmlFor={id}>
         {label}
       </label>
+      {prefix ? <span className="graph-expression-prefix" id={prefixId}>{prefix}</span> : null}
       <input
         id={id}
         className={errors.length > 0 ? 'graph-text-input has-error' : 'graph-text-input'}
         value={value}
         aria-invalid={errors.length > 0}
-        aria-describedby={errors.length > 0 ? errorId : undefined}
+        aria-describedby={description || undefined}
         spellCheck={false}
         autoComplete="off"
         autoCapitalize="off"

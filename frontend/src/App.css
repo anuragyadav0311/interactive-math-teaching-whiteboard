@@ -4568,13 +4568,18 @@ body .welcome-screen-decor-hint {
   color: var(--text-muted);
 }
 
-.graph-expression-input {
-  display: flex;
+.graph-prefixed-expression {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
   align-items: center;
-  gap: 4px;
 }
 
-.graph-y-prefix {
+.graph-prefixed-expression > .graph-field-label,
+.graph-prefixed-expression > .graph-field-error {
+  grid-column: 1 / -1;
+}
+
+.graph-expression-prefix {
   font-family: ui-monospace, SFMono-Regular, monospace;
   font-size: 0.85rem;
   color: var(--text-muted);

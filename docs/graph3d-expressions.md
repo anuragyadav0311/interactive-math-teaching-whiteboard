@@ -48,6 +48,11 @@ last week, which is not a trade this batch was willing to make.
 
 ## 2. What may be typed
 
+The Surface and Plane fields show `z =` beside the input. Enter either
+`x^2 + y^2` or the full surface equation `z = x^2 + y^2`. InkPlot stores the
+right-hand expression in the scene. The input represents a single height for
+each `(x, y)`. A plane uses an affine expression such as `z = 2*x - y + 1`.
+
 ### Operators
 
 `+` `-` `*` `/` `^`

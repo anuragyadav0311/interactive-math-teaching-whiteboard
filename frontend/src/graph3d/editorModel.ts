@@ -270,11 +270,9 @@ export function setObjectExpression(
       ...scene.definition,
       objects: scene.definition.objects.map((object) => {
         if (object.id !== objectId) return object
-        if (object.kind === 'surface' && field === 'expression') {
-          return { ...object, expression: value }
-        }
-        if (object.kind === 'plane' && field === 'expression') {
-          return { ...object, expression: value }
+        if ((object.kind === 'surface' || object.kind === 'plane') && field === 'expression') {
+          // The editor accepts the full height equation. A scene stores its right-hand side.
+          return { ...object, expression: value.replace(/^\s*z\s*=\s*/, '') }
         }
         if (object.kind === 'curve' || object.kind === 'point') {
           if (field === 'x' || field === 'y' || field === 'z') {

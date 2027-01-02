@@ -65,6 +65,21 @@ describe('identity', () => {
     expect(after.meta).toEqual(before.meta)
   })
 
+  it.each([
+    ['surface', 'x^2 + y^2'],
+    ['plane', '2*x - y + 1'],
+  ] as const)('stores the right-hand expression when entering a %s equation', (kind, expression) => {
+    const before = scene()
+    const object = createObject(kind, 0)
+    before.definition.objects = [object]
+    const after = setObjectExpression(before, object.id, 'expression', ` z = ${expression}`)
+    expect(after.definition.objects[0]).toMatchObject({ id: object.id, expression })
+    expect(validateScene(after)).toEqual([])
+
+    const implicit = setObjectExpression(after, object.id, 'expression', 'x^2 + y^2 + z^2 = 1')
+    expect(validateScene(implicit).some(error => error.path.endsWith('.expression'))).toBe(true)
+  })
+
   it('does not mutate the scene it was given', () => {
     const before = scene()
     const snapshot = structuredClone(before)
