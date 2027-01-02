@@ -77,6 +77,22 @@ class TestAccepts:
     def test_a_minimal_scene(self) -> None:
         assert validate_scene_spec(scene()) == []
 
+    @pytest.mark.parametrize("equation", ["x^2 + y^2 + z^2 = 1", "x^4+y^4+z^4=16", "x^2+y^2=z^2", "z=sin(x)*cos(y)"])
+    def test_implicit_equations_use_three_coordinates(self, equation: str) -> None:
+        obj = surface(kind="implicit-surface", expression=equation, resolution=24)
+        obj["domain"]["z"] = {"min": -2, "max": 2}
+        assert validate_scene_spec(with_objects(obj)) == []
+
+    @pytest.mark.parametrize(("equation", "error"), [
+        ("x+y+z", "UNEXPECTED_TOKEN"), ("x=y=z", "UNEXPECTED_TOKEN"),
+        ("z=", "UNEXPECTED_TOKEN"), ("z=t", "UNDECLARED_PARAMETER"),
+        ("z=1/0", "EMPTY_SURFACE"),
+    ])
+    def test_invalid_implicit_equations_are_refused(self, equation: str, error: str) -> None:
+        obj = surface(kind="implicit-surface", expression=equation, resolution=24)
+        obj["domain"]["z"] = {"min": -2, "max": 2}
+        assert error in codes(with_objects(obj))
+
     def test_every_object_kind_together(self) -> None:
         spec = scene()
         spec["definition"]["objects"] = [
