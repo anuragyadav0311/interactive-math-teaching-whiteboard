@@ -120,9 +120,9 @@ Use an external call, such as Google Meet, alongside the shared board.
 
 ## Prerequisites
 
-- **Node.js** (18+ or 20+ recommended) & **npm**
-- **Python** 3.12+
-- **Docker & Docker Compose** *(optional — needed only if running PostgreSQL + backend via containers; local Python uses SQLite automatically if `DATABASE_URL` is unset)*
+- **Node.js** 22.12 or newer in the 22.x line, 24.x, or 26+ with npm. CI uses Node 22.
+- **Python** 3.12 is the CI and production baseline.
+- **Docker with Compose** for the PostgreSQL and Nginx configurations. The local Python setup uses SQLite by default.
 
 > **Dependency pinning.** The frontend installs `@excalidraw/excalidraw` at the
 > exact version `0.18.1` from the public npm registry — no local archive or
@@ -137,8 +137,8 @@ Use an external call, such as Google Meet, alongside the shared board.
 | Requirement | Why |
 | --- | --- |
 | **WebGL 2** for 3D cards | The renderer is Three.js on a WebGL context. A browser without WebGL still shows 2D graphs, equations and the board; a 3D card reports itself unavailable instead of failing silently. |
-| A current evergreen browser | Tested on Chrome 158. The app uses `<dialog>`, `ResizeObserver`, `structuredClone` and CSS `inset`. |
-| No `eval`-permissive CSP needed | The expression path never generates code; `security/csp.ts` asserts the bundle contains no `eval(` or `new Function`. |
+| A current browser | Automated browser checks cover Chromium and managed WebKit. The app uses `<dialog>`, `ResizeObserver`, and `structuredClone`. |
+| Content Security Policy | The supported frontend policy permits WebAssembly for the image pipeline and blocks JavaScript string evaluation. See [security configuration](docs/security.md). |
 
 A 3D card degrades rather than breaks: without WebGL the card shows "3D view unavailable on this device" and the rest of the lesson — including the equation, parameters and range in its accessible description — is unaffected.
 
@@ -152,14 +152,13 @@ Measured on this machine and asserted in `graph3d/performance.test.ts` (loose bo
 | Three 96² surfaces | 120 ms |
 | A parameter change (same as any rebuild) | 40 ms |
 | Idle 3D card | **0 frames** — the renderer draws on demand |
-| First 3D card | +137 KB gzip, lazy chunk |
-| Entry chunk growth for 3D | ~6 KB gzip; no Three.js in it |
+| 3D viewer | Lazy-loaded when the classroom needs it |
 
 GPU-side measurements (frame times, picking latency, resolution sweep) are in [docs/m8-1-security-and-performance.md](./docs/m8-1-security-and-performance.md) and were taken with a pipeline flush — `render()` alone reports submit time and is ~58× too optimistic.
 
 ## Installation & Running
 
-### Option 1: Local Development (SQLite + Python + Vite) — Fastest
+### Option 1: Local development with SQLite
 
 1. **Start the Backend (`http://localhost:8000`)**
 
@@ -180,7 +179,7 @@ GPU-side measurements (frame times, picking latency, resolution sweep) are in [d
 
    ```bash
    cd frontend
-   npm install
+   npm ci
    npm run dev -- --host 127.0.0.1 --port 5173
    ```
 
@@ -237,7 +236,7 @@ VITE_INKPLOT_ASSISTANCE_UI=1
 Restart both development servers, create or open a room you host, and click
 **AI tools** beside **Add graph**. Try `(x^2 - 1)/(x - 1)` with **Simplify**,
 variable `x`, and **All real numbers**. Choose **Review interpretation**, then
-**Simplify**. The checked result is `x + 1` with `x != 1` excluded.
+**Simplify**. The checked result is `x + 1` with `x = 1` excluded.
 
 Both local settings files are ignored by Git. See [`.env.example`](.env.example)
 for optional features and the [provider settings guide](docs/assistance-provider-settings.md)
@@ -254,19 +253,21 @@ The same steps run everywhere; only the virtualenv's executable path differs.
 | Create the venv | `python3 -m venv .venv` | `py -3.12 -m venv .venv` |
 | Install locked dependencies | `.venv/bin/pip install --require-hashes -r requirements.lock` | `.venv\Scripts\pip install --require-hashes -r requirements.lock` |
 | Run the API | `.venv/bin/uvicorn app.main:app --reload` | `.venv\Scripts\uvicorn app.main:app --reload` |
-| Run the frontend | `npm run dev` | `npm run dev` |
+| Install and run the frontend | `npm ci`, then `npm run dev` | `npm ci`, then `npm run dev` |
 
 A first start creates `backend/mathclass_dev.db`, applies every migration and then serves. Later starts verify the recorded revision and change nothing, so stopping and restarting the API is safe and repeatable. `GET /health` reports the process; `GET /health/ready` answers `503` until the database is reachable and at this build's revision (`DB_AUTO_MIGRATE` defaults to on in development, off in production).
 
-**Existing development databases.** A database created by an older local build upgrades in place; accounts, rooms and lessons are preserved. One older variant declares `lessons.updated_at` as TIMESTAMP where the model says DATETIME. SQLite gives both declarations the same storage class and returns the value unchanged, so startup accepts it rather than rebuilding the table (that rebuild would cascade into lesson files). A genuine schema difference is still refused. Recover without destroying data:
+**Existing development databases.** Preserve a backup before migrating a database from an older checkout. The migrator recognizes supported schemas and upgrades them while preserving their records. For example, it accepts both SQLite date-time column spellings used by past InkPlot builds. Run these commands from `backend/` with the same settings as the API:
 
 ```bash
-cp backend/mathclass_dev.db backend/mathclass_dev.db.bak   # keep the original
-cd backend && .venv/bin/python -m app.cli check-schema      # names the drift, changes nothing
-cd backend && .venv/bin/python -m app.cli migrate           # forward, repeat-safe
+.venv/bin/python -m app.cli check-schema
+.venv/bin/python -m app.cli migrate
 ```
 
-A file that predates every supported revision is refused by name. Keep it, start a new database (`DATABASE_URL=sqlite:///./mathclass_new.db`), and move its rows into PostgreSQL with `python -m app.cli migrate-sqlite --source <old-file>` when you need them; never delete a database you did not just create.
+If migration reports an unsupported schema, keep the original database and set
+`DATABASE_URL=sqlite:///./mathclass_new.db` to start a fresh local workspace.
+`migrate-sqlite` requires a source already at this build's schema revision. An
+unsupported database needs a separate recovery path before it can be transferred.
 
 **Email in development.** `EMAIL_DELIVERY_MODE=console` (the development default) prints verification links to the API log and sends nothing off the machine. It does not relax verification: the account still needs a verified address wherever the product requires one, exactly as in production. Set `EMAIL_DELIVERY_MODE=disabled` to refuse mail entirely.
 
@@ -302,7 +303,7 @@ Open the frontend at its LAN address before creating an invitation link. The lin
 
    ```bash
    cd frontend
-   npm install
+   npm ci
    npm run dev
    ```
 
@@ -356,7 +357,7 @@ The shipped proxy logs only fixed route categories, status, elapsed time and edg
 | Backend | `SMTP_USE_STARTTLS` | `true` unless `SMTP_USE_TLS` | Upgrade an existing connection (usually port 587) |
 | Backend | `SMTP_TIMEOUT_SECONDS` | `10` | Relay timeout, 1–120 seconds |
 | Backend | `SMTP_ALLOW_PLAINTEXT` | `false` | Permit an unencrypted relay. Development and test only; refused in production |
-| Frontend | `VITE_API_URL` | `http://localhost:8000` | Backend HTTP/WS base URL |
+| Frontend | `VITE_API_URL` | `http://localhost:8000` in development, same origin in a build | Backend HTTP and WebSocket base URL |
 | Frontend | `VITE_INVITE_ORIGIN` | Browser's current origin | Optional absolute HTTP(S) frontend origin for room invitations. Supply only the scheme, host, and optional port. |
 | Frontend | `VITE_CSP` | unset | Set to `1` to inject the SPA Content-Security-Policy into the production build (see [docs/security.md](./docs/security.md)) |
 
@@ -477,9 +478,9 @@ student account: what you may do is decided by your membership of a room.
 
 1. Any signed-in account can create a room, and creating it makes them the host.
    `room_code` (`MATH-1234`) is a label, **not** a credential.
-2. `Share` issues a fresh invitation link. The token is 32 random bytes, stored
-   only as a SHA-256 hash, valid for `INVITATION_TTL_HOURS` (default 24).
-   Issuing a new link revokes the previous one; `Revoke` kills them all.
+2. **Invite** lets the host share the current invitation. The token is stored
+   as a hash and expires after `INVITATION_TTL_HOURS` (24 by default).
+   The host can explicitly replace or revoke it from the room menu.
 3. Someone opening the link lands in the **waiting room**. They cannot read the
    board, roster, or equations until admitted.
 4. The host admits or denies. Denied participants leave the queue **and stay
@@ -556,9 +557,9 @@ Full detail, including the threat model and known limitations, is in
 
 ## Testing & Verification
 
-Both halves are verified from a clean checkout. CI
-([`.github/workflows/ci.yml`](./.github/workflows/ci.yml)) runs exactly these
-commands and needs no repository secrets or local files.
+These are the local checks for the app. [CI](.github/workflows/ci.yml) also runs
+PostgreSQL, maths diagnostics and holdouts, compiled browser flows, and deployment
+checks with disposable fixtures.
 
 ### Backend
 
@@ -566,7 +567,7 @@ commands and needs no repository secrets or local files.
 cd backend
 python3 -m venv .venv
 .venv/bin/pip install --require-hashes -r requirements.lock
-.venv/bin/pytest -v
+.venv/bin/python -m pytest -v --db-engine=sqlite
 ```
 
 `--require-hashes` verifies every downloaded artifact against
@@ -580,12 +581,25 @@ variables are required.
 cd frontend
 npm ci          # strict install from package-lock.json
 npm run lint    # oxlint
-npm test        # vitest (WebSocket handshake and client behaviour)
+npm test        # Vitest
 npm run build   # tsc -b && vite build
 ```
 
 `npm ci` refuses to run when `package.json` and `package-lock.json` disagree, so
 a stale lockfile fails loudly instead of being silently regenerated.
+
+### Browser
+
+Run from the repository root after installing the backend and frontend dependencies:
+
+```bash
+node e2e/run.mjs
+node e2e/r9-notation-authoring.mjs
+```
+
+The second script checks the AI formula keypad, notation review, and graph editing.
+The checks start isolated local servers and use disposable classrooms. See the
+[browser test guide](e2e/README.md) for Chrome/Chromium and PDF verification tools.
 
 ### Dependency management
 
@@ -613,7 +627,7 @@ available.
 
 ## API & WebSocket Endpoints
 
-- **Health**: `GET /health`
+- **Health**: `GET /health` for liveness, `GET /health/ready` for database and schema readiness.
 - **Auth**: `POST /auth/register`, `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`
 - **Email verification**: `POST /auth/email/verification` (send a link to the
   caller's own address), `POST /auth/email/verify` (redeem `{"token": "…"}`; the
@@ -653,8 +667,8 @@ available.
 
 ## Development workflow
 
-- **Branches.** `experimental` is the working branch; `main` holds released
-  history. Feature and fix work lands on `experimental`.
+- **Branches.** Keep feature and fix work on focused branches. `main` holds
+  changes selected for integration.
 - **Commit messages.** [Conventional Commits](https://www.conventionalcommits.org/):
   `type(scope): what changed`. The subject states what the commit does
   (`feat(graphs): export graphs to PDF`, not `feat(m7.1): finish the milestone`);
