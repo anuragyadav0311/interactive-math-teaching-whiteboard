@@ -24,6 +24,7 @@ import {sameVisualInk} from './visualSource.ts'
 import type {ReviewedInkIdentity} from './PrivateVisualEditor.tsx'
 import { createGraphRevealIntent,type GraphRevealIntent } from './graphRevealIntent.ts'
 import { deferPrivateFormulaFocus } from './privateFormulaFocus.ts'
+import { FormulaKeypad } from './FormulaKeypad.tsx'
 import AISettingsPanel from './AISettingsPanel.tsx'
 import { initialProviderPreferences,effectiveReader,type ProviderPreferences } from './providerPreferences.ts'
 import type { LocalSettingsState } from './LocalCompanionSettings.tsx'
@@ -536,6 +537,7 @@ export default function MathAssistWorkspace(props:Props){
             {correction.original.operation!==form.operation||correction.original.variables!==form.variables?<p className="workspace-inspector-note">Original: {operationLabels[correction.original.operation]} · {correction.original.variables||'No variables'}; edited: {operationLabels[form.operation]} · {form.variables||'No variables'}</p>:null}
           </>:null}
           <label>Private formula<textarea ref={textarea} value={form.text} onChange={e=>patch({text:e.target.value})} aria-invalid={Boolean(ambiguousMathSpan(form.text))} maxLength={2000} rows={3} placeholder="e.g. x^2 - 5*x + 6 = 0" spellCheck={false} autoComplete="off" autoCorrect="off" autoCapitalize="off"/></label>
+          <FormulaKeypad inputRef={textarea} onChange={text=>patch({text})} disabled={busy}/>
           {notationIssues.filter(v=>v.label==='Private formula').map(({label,raw,span})=><p className="workspace-inspector-note" role="alert" key={label}>{notationMessage} Review <mark>{raw.slice(span.start,span.end)}</mark> in the original formula.</p>)}
           <div className="assist-input-grid"><label>Operation<select aria-label="Operation" value={form.operation} onChange={e=>patch({operation:e.target.value as WorkspaceOperation})}>
             {availableOperations(capabilities).map(o=><option key={o} value={o}>{operationLabels[o]}</option>)}

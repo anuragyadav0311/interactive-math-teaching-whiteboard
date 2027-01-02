@@ -19,6 +19,13 @@
 .assist-input-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;min-width:0}
 .assist-input-grid>label{min-width:0}
 .assist-form{container-type:inline-size}
+.assist-formula-keypad{border:1px solid var(--border);border-radius:var(--radius-sm);padding:0 8px;background:var(--surface)}
+.assist-formula-keypad[open]{padding-block-end:8px}
+.assist-keypad-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;min-width:0}
+.assist-keypad-key{min-width:0;min-height:44px;padding:4px 0;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface-muted);color:var(--text);font:600 var(--text-base)/1.2 var(--font-stack);cursor:pointer}
+.assist-keypad-key:hover:not(:disabled){background:var(--surface-muted-2)}
+.assist-keypad-key:focus-visible{outline:2px solid var(--focus-ring);outline-offset:-2px}
+.assist-keypad-key:disabled{opacity:.52;cursor:not-allowed}
 @container (max-width:230px){.assist-input-grid{grid-template-columns:minmax(0,1fr)}}
 .assist-angle-optional>summary{min-height:44px;display:list-item;padding-block:10px;box-sizing:border-box;cursor:pointer}
 .assist-source.assist-visual-source{border:0;border-block-start:1px solid var(--border);border-radius:0;background:transparent;padding:var(--space-2) 0 0;gap:var(--space-2)}
