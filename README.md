@@ -1,14 +1,14 @@
-# Interactive Mathematics Teaching Whiteboard
+# InkPlot
 
-A **general-purpose real-time collaborative mathematics workspace**, built with **React**, **TypeScript**, **Excalidraw**, **MathLive**, **KaTeX**, **Three.js** and **FastAPI**. It combines a shared whiteboard with live equation editing, versioned 2D and 3D graphs, cross-sections, non-destructive participant pointing, and durable lessons.
+InkPlot is a live collaborative whiteboard for teaching and working through mathematics. Use it to draw together, write equations, explore interactive 2D and 3D graphs, save lessons, and export the board to PDF.
 
-It is not only a classroom tool. A room is a workspace for anyone working on mathematics together — a tutorial, a study group, a research conversation, a homework session with one other person. Accounts are role-neutral: any signed-in account can host a room, and authority belongs to the room rather than to the account. Nothing in the product requires a teacher and a student to exist. Calls are handled outside the app; this is the shared board.
+Any signed-in account can host a room for a class, tutorial, or study group. The host controls admission, writing, and highlighting for that room. The app uses React, TypeScript, Excalidraw, MathLive, KaTeX, Three.js, and FastAPI.
 
 ---
 
 ## Features
 
-[Current feature and keyboard inventory](docs/current-feature-inventory.md).
+[Local setup](#installation--running) · [Enable AI tools locally](#enable-ai-tools-locally) · [Feature and keyboard inventory](docs/current-feature-inventory.md)
 
 ### Collaborative Whiteboard & Accounts
 - **Embedded 2D Excalidraw Board** (`frontend/src/components/Whiteboard/ExcalidrawWrapper.tsx`): Freehand drawing, shapes, arrows, text, pan/zoom, undo/redo, and automatic view-only locking when write permission is disabled.
@@ -16,6 +16,7 @@ It is not only a classroom tool. A room is a workspace for anyone working on mat
 - **Home** (`/`): explore a parabola and its integral directly on the page using the plot or keyboard-accessible slider, then create or join a room. The classroom and its drawing/3D engines load on entry to a room, not on Home.
 - **Rooms & invitations** (`/dashboard`, `/join/:token`): open an active room directly from its row, search hosted or joined rooms, see waiting requests, or revisit a saved board. A room host can share the current invitation or intentionally replace or revoke it from the room menu. Reopening Invite does not change the link. A room code is a label, never a credential.
 - **Real-Time WebSocket Sync & Presence** (`/ws/rooms/{room_id}`): Live Excalidraw scene snapshots and incremental updates (`BOARD_SNAPSHOT`, `BOARD_UPDATE`), live online/offline member indicators (`USER_PRESENCE`), and real-time permission broadcasts (`PERMISSION_CHANGED`). See [docs/websocket-events.md](./docs/websocket-events.md).
+- **Saved lessons and PDF export**: Reopen saved whiteboards from the dashboard. The host can export the whole board or current view, including equations, graphs, and durable annotations. See [lesson storage](docs/lessons.md).
 
 ### Room Moderation & Permissions
 - **Waiting Room Flow**: joining participants wait on a dedicated waiting room screen until the host admits them individually (`admit`) or in bulk (`Admit All`).
@@ -46,17 +47,29 @@ It is not only a classroom tool. A room is a workspace for anyone working on mat
 
 ### Interactive 3D Graphing (M8)
 - **Surfaces, curves, points and planes as board objects** (`frontend/src/components/Graph3D/`): `z = f(x, y)`, parametric curves `(x(t), y(t), z(t))`, fixed points, and planes. A `scene-3d` is a **versioned specification** in the same lesson collection as a 2D graph, dispatched by kind — never a screenshot, never a stored mesh. See [docs/graph3d-expressions.md](./docs/graph3d-expressions.md).
+- **Implicit surfaces**: Plot an equation such as `x^2 + y^2 + z^2 = 1` as one object. The 3D editor includes a Sphere example and controls for its sampling box and mesh resolution. See [implicit equation syntax and limits](docs/graph3d-expressions.md#2-what-may-be-typed).
 - **One grammar, explicit variable sets** (`frontend/src/graph/expr.ts`, `backend/app/graphs/parser.py`): the same restricted parser that draws `y = f(x)` and `x = f(y)` draws `z = f(x, y)` and `x(t)`. Still no `eval`, `new Function`, `exec` or attribute access anywhere in the path, asserted by AST-walking tests on both sides.
-- **Renderer: Three.js directly** (`docs/adr/008-3d-renderer.md`), chosen on measured evidence over MathBox and Plotly. Lazy-loaded as its own 137 KB chunk, so a lesson without a 3D card downloads none of it; the renderer draws on demand and an idle card draws zero frames.
+- **Three.js renderer**: The 3D engine loads on demand and renders when the scene or view changes. See [renderer design](docs/adr/008-3d-renderer.md).
 - **Camera** (`graph3d/camera.ts`): orbit, pan, zoom, reset, top/front/side/isometric presets, and perspective or orthographic projection. The camera is per-client view state; a host may share theirs with the room, and a participant follows until they take control.
-- **Cross-sections** (`graph3d/crossSection.ts`): `x = c` and `y = c` are computed exactly; `z = c` is a marching-squares level set that reports itself as an approximation. The curve is drawn in the scene and, when a slice exists, as a flat view beside it — labelled with the two axes it keeps and the one it drops.
+- **Cross-sections and 3D calculus**: Explore axis slices and approximate level sets, and add supported constructions such as double integrals, volumes, surfaces of revolution, and tangent planes. See [3D views and constructions](docs/graph3d-views.md).
 - **Coordinate picking**: a raycast against the rendered geometry returns a point on the surface, re-evaluated at the hit so it sits on the mathematics rather than on a triangle. Clicking empty space produces nothing.
 - **Collaboration and persistence**: `GRAPH_CREATED` / `GRAPH_UPDATED` / `GRAPH_DELETED` / `GRAPH_CAMERA_PUSH` with per-graph revisions and `STALE_GRAPH` rebasing. See [docs/graph3d-sync.md](./docs/graph3d-sync.md).
 - **PDF export includes 3D scenes**: a real render at print resolution from the scene's spec and the exporting user's camera, with the equation, parameter values and range printed beneath it. A scene that cannot be drawn is reported by name rather than silently dropped.
 
-### Calls (handled outside the app)
-- Rooms use **Google Meet** for voice and video. This application does not provide audio, video, or WebRTC calling.
-- The server no longer accepts media events: `AUDIO_STATE`, `HOST_MUTE_USER`, `HOST_MUTE_ALL`, `RTC_OFFER`, `RTC_ANSWER`, and `RTC_ICE_CANDIDATE` are rejected with `UNSUPPORTED_EVENT`, and `BOARD_SNAPSHOT` no longer carries `audioStates`. See [docs/websocket-events.md](./docs/websocket-events.md).
+### Private maths assistance
+
+The **AI tools** button opens a private workspace for the host of an active room when assistance is enabled.
+
+- Type a formula or use the **Scientific keypad** below it for operators, powers, roots, constants, logs, and trig functions. Review the formula, operation, and domain before running the check.
+- Solve supported real equations, simplify, evaluate, differentiate, find critical points, and preview 2D or 3D graphs. InkPlot uses exact algebra and SymPy for checked calculations, with no model connection required.
+- Use the built-in word-problem reader for supported wording, or review a formula manually. Review and confirm separately before adding an answer, graph, or selected steps to the shared board.
+- Optional features include private image and ink review, stroke smoothing, reviewed typeset copies, practice generation, and a textbook question library. **AI settings** manages optional readers and per-request approval. Reader availability depends on the deployment configuration.
+
+See [local setup](#enable-ai-tools-locally), the [AI tools guide](docs/assistance-ai-tools-hub.md), and the [support matrix](docs/assistance-m9-support.md).
+
+### Voice and video
+
+Use an external call, such as Google Meet, alongside the shared board.
 
 ---
 
@@ -66,41 +79,51 @@ It is not only a classroom tool. A room is a workspace for anyone working on mat
 .
 ├── backend/
 │   ├── app/
+│   │   ├── assistance/    # Private maths, graph previews, readers, practice
 │   │   ├── auth/          # JWT auth dependencies, security, /auth routes
 │   │   ├── core/          # Env settings (DATABASE_URL, JWT, CORS)
 │   │   ├── database/      # SQLAlchemy models & session management
 │   │   ├── equations/     # LaTeX validation (/equations/validate)
+│   │   ├── graphs/        # Math grammar and graph validation
+│   │   ├── graph3d/       # 3D graph validation
+│   │   ├── lessons/       # Lesson versions, files, autosave, and archives
 │   │   ├── permissions/   # Room permission helpers & schemas
 │   │   ├── rooms/         # Room CRUD, join, waiting room, moderation routes
 │   │   ├── websocket/     # WebSocket connection manager & event router
 │   │   └── main.py        # FastAPI app entrypoint & router wiring
-│   ├── tests/             # Pytest suite (auth, rooms, WS, highlights, equations, media removal)
+│   ├── alembic/           # SQLite and PostgreSQL migrations
+│   ├── tests/             # Backend pytest suites
 │   ├── Dockerfile
-│   └── requirements.txt
+│   └── requirements.lock # Hashed Python dependencies
 ├── frontend/
 │   ├── src/
+│   │   ├── assistance/   # Private tools and reader settings
 │   │   ├── components/
 │   │   │   ├── Classroom/ # Header, Roster, PermissionPanel, RoomCard, Dialogs
 │   │   │   ├── Equation/  # EquationEditor (MathLive), EquationRenderer (KaTeX), EquationBoardLayer
 │   │   │   └── Whiteboard/# ExcalidrawWrapper, HighlightOverlay, whiteboardSync
+│   │   ├── graph/         # 2D graphs and calculus
+│   │   ├── graph3d/       # 3D graphs and calculus
 │   │   ├── pages/         # Home, Dashboard, Login, ClassroomPage
 │   │   ├── router/        # Client-side router & links
 │   │   ├── services/      # REST API clients, WebSocket client
 │   │   ├── store/         # Classroom context & state management
 │   │   └── types/         # TypeScript board & classroom models
 │   └── package.json
-├── docs/
-│   └── websocket-events.md
-└── docker-compose.yml
+├── local-companion/       # Optional reader on the host's device
+├── e2e/                   # Isolated browser and deployment checks
+├── docs/                  # Product, protocol, and deployment guides
+├── docker-compose.yml     # Development API and PostgreSQL
+└── docker-compose.prod.yml
 ```
 
 ---
 
 ## Prerequisites
 
-- **Node.js** (18+ or 20+ recommended) & **npm**
-- **Python** 3.12+
-- **Docker & Docker Compose** *(optional — needed only if running PostgreSQL + backend via containers; local Python uses SQLite automatically if `DATABASE_URL` is unset)*
+- **Node.js** 22.12 or newer in the 22.x line, 24.x, or 26+ with npm. CI uses Node 22.
+- **Python** 3.12 is the CI and production baseline.
+- **Docker with Compose** for the PostgreSQL and Nginx configurations. The local Python setup uses SQLite by default.
 
 > **Dependency pinning.** The frontend installs `@excalidraw/excalidraw` at the
 > exact version `0.18.1` from the public npm registry — no local archive or
@@ -115,8 +138,8 @@ It is not only a classroom tool. A room is a workspace for anyone working on mat
 | Requirement | Why |
 | --- | --- |
 | **WebGL 2** for 3D cards | The renderer is Three.js on a WebGL context. A browser without WebGL still shows 2D graphs, equations and the board; a 3D card reports itself unavailable instead of failing silently. |
-| A current evergreen browser | Tested on Chrome 158. The app uses `<dialog>`, `ResizeObserver`, `structuredClone` and CSS `inset`. |
-| No `eval`-permissive CSP needed | The expression path never generates code; `security/csp.ts` asserts the bundle contains no `eval(` or `new Function`. |
+| A current browser | Automated browser checks cover Chromium and managed WebKit. The app uses `<dialog>`, `ResizeObserver`, and `structuredClone`. |
+| Content Security Policy | The supported frontend policy permits WebAssembly for the image pipeline and blocks JavaScript string evaluation. See [security configuration](docs/security.md). |
 
 A 3D card degrades rather than breaks: without WebGL the card shows "3D view unavailable on this device" and the rest of the lesson — including the equation, parameters and range in its accessible description — is unaffected.
 
@@ -130,14 +153,13 @@ Measured on this machine and asserted in `graph3d/performance.test.ts` (loose bo
 | Three 96² surfaces | 120 ms |
 | A parameter change (same as any rebuild) | 40 ms |
 | Idle 3D card | **0 frames** — the renderer draws on demand |
-| First 3D card | +137 KB gzip, lazy chunk |
-| Entry chunk growth for 3D | ~6 KB gzip; no Three.js in it |
+| 3D viewer | Lazy-loaded when the classroom needs it |
 
 GPU-side measurements (frame times, picking latency, resolution sweep) are in [docs/m8-1-security-and-performance.md](./docs/m8-1-security-and-performance.md) and were taken with a pipeline flush — `render()` alone reports submit time and is ~58× too optimistic.
 
 ## Installation & Running
 
-### Option 1: Local Development (SQLite + Python + Vite) — Fastest
+### Option 1: Local development with SQLite
 
 1. **Start the Backend (`http://localhost:8000`)**
 
@@ -158,7 +180,7 @@ GPU-side measurements (frame times, picking latency, resolution sweep) are in [d
 
    ```bash
    cd frontend
-   npm install
+   npm ci
    npm run dev -- --host 127.0.0.1 --port 5173
    ```
 
@@ -191,6 +213,36 @@ GPU-side measurements (frame times, picking latency, resolution sweep) are in [d
    browser; set `VITE_INVITE_ORIGIN=http://localhost:5173` when you need links
    to always carry that canonical origin.
 
+### Enable AI tools locally
+
+A fresh checkout starts with maths assistance off. To try the built-in tools,
+add these settings to `backend/.env.local`:
+
+```dotenv
+ASSISTANCE_CORE=1
+ASSISTANCE_EXACT=1
+ASSISTANCE_CHECKED=1
+ASSISTANCE_PLOT=1
+ASSISTANCE_RECHECK=1
+ASSISTANCE_PLACE=1
+ASSISTANCE_WORD_PROBLEM=1
+```
+
+Add this setting to `frontend/.env.development.local`:
+
+```dotenv
+VITE_INKPLOT_ASSISTANCE_UI=1
+```
+
+Restart both development servers, create or open a room you host, and click
+**AI tools** beside **Add graph**. Try `(x^2 - 1)/(x - 1)` with **Simplify**,
+variable `x`, and **All real numbers**. Choose **Review interpretation**, then
+**Simplify**. The checked result is `x + 1` with `x = 1` excluded.
+
+Both local settings files are ignored by Git. See [`.env.example`](.env.example)
+for optional features and the [provider settings guide](docs/assistance-provider-settings.md)
+for reader configuration.
+
 ---
 
 ### Local startup on macOS, Linux and Windows
@@ -202,19 +254,21 @@ The same steps run everywhere; only the virtualenv's executable path differs.
 | Create the venv | `python3 -m venv .venv` | `py -3.12 -m venv .venv` |
 | Install locked dependencies | `.venv/bin/pip install --require-hashes -r requirements.lock` | `.venv\Scripts\pip install --require-hashes -r requirements.lock` |
 | Run the API | `.venv/bin/uvicorn app.main:app --reload` | `.venv\Scripts\uvicorn app.main:app --reload` |
-| Run the frontend | `npm run dev` | `npm run dev` |
+| Install and run the frontend | `npm ci`, then `npm run dev` | `npm ci`, then `npm run dev` |
 
 A first start creates `backend/mathclass_dev.db`, applies every migration and then serves. Later starts verify the recorded revision and change nothing, so stopping and restarting the API is safe and repeatable. `GET /health` reports the process; `GET /health/ready` answers `503` until the database is reachable and at this build's revision (`DB_AUTO_MIGRATE` defaults to on in development, off in production).
 
-**Existing development databases.** A database created by an older local build upgrades in place; accounts, rooms and lessons are preserved. One older variant declares `lessons.updated_at` as TIMESTAMP where the model says DATETIME. SQLite gives both declarations the same storage class and returns the value unchanged, so startup accepts it rather than rebuilding the table (that rebuild would cascade into lesson files). A genuine schema difference is still refused. Recover without destroying data:
+**Existing development databases.** Preserve a backup before migrating a database from an older checkout. The migrator recognizes supported schemas and upgrades them while preserving their records. For example, it accepts both SQLite date-time column spellings used by past InkPlot builds. Run these commands from `backend/` with the same settings as the API:
 
 ```bash
-cp backend/mathclass_dev.db backend/mathclass_dev.db.bak   # keep the original
-cd backend && .venv/bin/python -m app.cli check-schema      # names the drift, changes nothing
-cd backend && .venv/bin/python -m app.cli migrate           # forward, repeat-safe
+.venv/bin/python -m app.cli check-schema
+.venv/bin/python -m app.cli migrate
 ```
 
-A file that predates every supported revision is refused by name. Keep it, start a new database (`DATABASE_URL=sqlite:///./mathclass_new.db`), and move its rows into PostgreSQL with `python -m app.cli migrate-sqlite --source <old-file>` when you need them; never delete a database you did not just create.
+If migration reports an unsupported schema, keep the original database and set
+`DATABASE_URL=sqlite:///./mathclass_new.db` to start a fresh local workspace.
+`migrate-sqlite` requires a source already at this build's schema revision. An
+unsupported database needs a separate recovery path before it can be transferred.
 
 **Email in development.** `EMAIL_DELIVERY_MODE=console` (the development default) prints verification links to the API log and sends nothing off the machine. It does not relax verification: the account still needs a verified address wherever the product requires one, exactly as in production. Set `EMAIL_DELIVERY_MODE=disabled` to refuse mail entirely.
 
@@ -250,7 +304,7 @@ Open the frontend at its LAN address before creating an invitation link. The lin
 
    ```bash
    cd frontend
-   npm install
+   npm ci
    npm run dev
    ```
 
@@ -304,7 +358,7 @@ The shipped proxy logs only fixed route categories, status, elapsed time and edg
 | Backend | `SMTP_USE_STARTTLS` | `true` unless `SMTP_USE_TLS` | Upgrade an existing connection (usually port 587) |
 | Backend | `SMTP_TIMEOUT_SECONDS` | `10` | Relay timeout, 1–120 seconds |
 | Backend | `SMTP_ALLOW_PLAINTEXT` | `false` | Permit an unencrypted relay. Development and test only; refused in production |
-| Frontend | `VITE_API_URL` | `http://localhost:8000` | Backend HTTP/WS base URL |
+| Frontend | `VITE_API_URL` | `http://localhost:8000` in development, same origin in a build | Backend HTTP and WebSocket base URL |
 | Frontend | `VITE_INVITE_ORIGIN` | Browser's current origin | Optional absolute HTTP(S) frontend origin for room invitations. Supply only the scheme, host, and optional port. |
 | Frontend | `VITE_CSP` | unset | Set to `1` to inject the SPA Content-Security-Policy into the production build (see [docs/security.md](./docs/security.md)) |
 
@@ -425,9 +479,9 @@ student account: what you may do is decided by your membership of a room.
 
 1. Any signed-in account can create a room, and creating it makes them the host.
    `room_code` (`MATH-1234`) is a label, **not** a credential.
-2. `Share` issues a fresh invitation link. The token is 32 random bytes, stored
-   only as a SHA-256 hash, valid for `INVITATION_TTL_HOURS` (default 24).
-   Issuing a new link revokes the previous one; `Revoke` kills them all.
+2. **Invite** lets the host share the current invitation. The token is stored
+   as a hash and expires after `INVITATION_TTL_HOURS` (24 by default).
+   The host can explicitly replace or revoke it from the room menu.
 3. Someone opening the link lands in the **waiting room**. They cannot read the
    board, roster, or equations until admitted.
 4. The host admits or denies. Denied participants leave the queue **and stay
@@ -504,9 +558,9 @@ Full detail, including the threat model and known limitations, is in
 
 ## Testing & Verification
 
-Both halves are verified from a clean checkout. CI
-([`.github/workflows/ci.yml`](./.github/workflows/ci.yml)) runs exactly these
-commands and needs no repository secrets or local files.
+These are the local checks for the app. [CI](.github/workflows/ci.yml) also runs
+PostgreSQL, maths diagnostics and holdouts, compiled browser flows, and deployment
+checks with disposable fixtures.
 
 ### Backend
 
@@ -514,7 +568,7 @@ commands and needs no repository secrets or local files.
 cd backend
 python3 -m venv .venv
 .venv/bin/pip install --require-hashes -r requirements.lock
-.venv/bin/pytest -v
+.venv/bin/python -m pytest -v --db-engine=sqlite
 ```
 
 `--require-hashes` verifies every downloaded artifact against
@@ -528,12 +582,27 @@ variables are required.
 cd frontend
 npm ci          # strict install from package-lock.json
 npm run lint    # oxlint
-npm test        # vitest (WebSocket handshake and client behaviour)
+npm test        # Vitest
 npm run build   # tsc -b && vite build
 ```
 
 `npm ci` refuses to run when `package.json` and `package-lock.json` disagree, so
 a stale lockfile fails loudly instead of being silently regenerated.
+
+### Browser
+
+Run from the repository root after installing the backend and frontend dependencies:
+
+```bash
+node e2e/run.mjs
+node e2e/r9-notation-authoring.mjs
+node e2e/implicit-surfaces.mjs
+```
+
+The focused scripts cover the AI formula keypad, notation review, and implicit
+surface authoring, synchronization, and export.
+The checks start isolated local servers and use disposable classrooms. See the
+[browser test guide](e2e/README.md) for Chrome/Chromium and PDF verification tools.
 
 ### Dependency management
 
@@ -561,7 +630,7 @@ available.
 
 ## API & WebSocket Endpoints
 
-- **Health**: `GET /health`
+- **Health**: `GET /health` for liveness, `GET /health/ready` for database and schema readiness.
 - **Auth**: `POST /auth/register`, `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`
 - **Email verification**: `POST /auth/email/verification` (send a link to the
   caller's own address), `POST /auth/email/verify` (redeem `{"token": "…"}`; the
@@ -601,8 +670,8 @@ available.
 
 ## Development workflow
 
-- **Branches.** `experimental` is the working branch; `main` holds released
-  history. Feature and fix work lands on `experimental`.
+- **Branches.** Keep feature and fix work on focused branches. `main` holds
+  changes selected for integration.
 - **Commit messages.** [Conventional Commits](https://www.conventionalcommits.org/):
   `type(scope): what changed`. The subject states what the commit does
   (`feat(graphs): export graphs to PDF`, not `feat(m7.1): finish the milestone`);
@@ -615,18 +684,9 @@ available.
 
 ## Roadmap
 
-See [interactive-math-teaching-platform-implementation-plan_1.md](./interactive-math-teaching-platform-implementation-plan_1.md) for upcoming phases:
-
-**Shipped:** M1–M6 (accounts, whiteboard collaboration, moderation, equations, highlights, durable lessons, PDF export), **M7 (interactive 2D Cartesian graphing)**, and three pre-M8 batches: role-neutral accounts with general room hosting — any account can host a room, and there is no teacher/student role ([docs/pre-m8.2-role-neutral-accounts.md](./docs/pre-m8.2-role-neutral-accounts.md)); verified email ownership with an optional per-room domain restriction ([docs/pre-m8.3-email-verification-and-domain-policy.md](./docs/pre-m8.3-email-verification-and-domain-policy.md)); and continuous graph navigation, coordinate inspection and durable graph annotations ([docs/graphs.md](./docs/graphs.md)).
-
-**M8 (interactive 3D graphing) is complete**, including the follow-up batches M8.U1–U5: shared drawing tools across board, 2D and 3D; and typed 2D and 3D calculus constructions (definite integrals, area between curves, inequalities, tangent and secant lines, volumes under and between surfaces, highlighted surface patches and volumes of revolution). See `docs/graph3d-views.md` for the 3D model and its remaining limitations, which are stated there rather than implied.
-
-**Not started:** AI-assisted graph generation and production deployment. M7 deliberately covers only 2D `y = f(x)` — see `docs/graphs.md` §9 for the exact boundary, which also lists what is intentionally *not* stored (highlighter and laser marks). Durable graph and 3D annotations, including 3D surface and view marks, now appear in the PDF (M8.C4).
-
-Remaining phases per the implementation plan:
-
-- **Advanced calculus visualisations**: tangent planes, gradients and double integrals on top of the existing 3D surface renderer.
-- **Deployment and operations**: extended hardening, multi-user load testing, and production rollout.
+- **M1–M8** cover accounts, room collaboration, saved lessons, PDF export, and interactive 2D and 3D maths.
+- **M9** implements private maths assistance behind feature flags. Classroom and device acceptance, live reader qualification, and the independent study remain open. See the [M9 verification record](docs/audits/m9-hardening-local-verification.md).
+- The [master roadmap](interactive-math-whiteboard-master-roadmap-v2.md) tracks later milestones.
 
 ## Licensing
 

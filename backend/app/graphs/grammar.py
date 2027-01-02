@@ -74,6 +74,7 @@ DEFAULT_VARIABLES: tuple[str, ...] = (INDEPENDENT_VARIABLE,)
 # server and the documentation all quote the same lists.
 VARIABLES_2D: tuple[str, ...] = ("x",)
 VARIABLES_SURFACE: tuple[str, ...] = ("x", "y")
+VARIABLES_IMPLICIT_SURFACE: tuple[str, ...] = ("x", "y", "z")
 VARIABLES_CURVE: tuple[str, ...] = ("t",)
 VARIABLES_POINT: tuple[str, ...] = ()
 

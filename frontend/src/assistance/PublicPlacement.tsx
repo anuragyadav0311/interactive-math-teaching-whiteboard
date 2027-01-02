@@ -233,7 +233,7 @@ export function PublicPlacement(props:Props){
   if(!graph&&!exact)return null
   return <section className="assist-reading assist-placement" aria-label="Share checked content">
     <h3>Share to classroom</h3>
-    <p className="workspace-inspector-note">Only reviewed, confirmed ordinary board objects become public. No private draft, proof, teacher comment or hidden answer is included. Graph only includes the curves or surfaces and their domain restrictions; answer markers and constructions stay private.</p>
+    <p className="workspace-inspector-note">Preview each item before adding it to the shared board.</p>
     {guide?<div role="status" className="assist-note" aria-label="Guided solution progress">
       {guide.stage==='graph'?<><strong>1 of 2 · Review graph</strong><p>Confirm the exact graph. A fresh answer preview will open automatically below it; you will confirm that separately.</p></>:guide.stage==='answer'?<><strong>2 of 2 · Graph acknowledged live; review answer</strong><p>The checked answer is not public yet. Confirm its exact location below the graph after reviewing it. Existing content may move the proposed answer farther down.</p></>:<><strong>Graph and answer both acknowledged live</strong><p>These were two confirmed ordinary insertions, not one atomic action. Each follows normal classroom autosave.</p></>}
     </div>:null}
@@ -246,9 +246,8 @@ export function PublicPlacement(props:Props){
       <div className="assist-actions">
       {graph?<button disabled={busy||completed.includes('graph')} className="workspace-inspector-action" onClick={()=>void start('graph')}>Add graph</button>:null}
       {exact?<button disabled={busy||completed.includes('answer')} className="workspace-inspector-action" onClick={()=>void start('answer')}>Add answer</button>:null}
-      {exact?<button disabled={busy} className="workspace-inspector-action" onClick={()=>void privatePdf()}>Save private worksheet PDF</button>:null}
     </div>
-    {exact?<p className="workspace-inspector-note">A private worksheet PDF downloads the complete checked content to this device only; it is never shared with the room.</p>:null}
+    {exact?<button disabled={busy} className="workspace-inspector-action" onClick={()=>void privatePdf()}>Save private worksheet PDF</button>:null}
     {steps.length?<fieldset className="assist-step-selection"><legend>Choose steps to share (optional)</legend>{steps.map((s,i)=><label key={i} className="assist-check"><input type="checkbox" checked={sharedSteps.includes(i)||chosen.includes(i)} disabled={busy||sharedSteps.includes(i)} onChange={e=>setChosen(c=>e.target.checked?[...c,i]:c.filter(n=>n!==i))}/>Step {i+1}: {s.explanation}</label>)}
       <button disabled={busy||!chosen.length} className="workspace-inspector-action" onClick={()=>void start('steps')}>Add selected steps</button></fieldset>:null}</>:null}
     {pending?<div className="assist-public-review" role="region" aria-label="Exact public preview">

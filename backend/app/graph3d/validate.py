@@ -294,7 +294,7 @@ def validate_scene_spec(
             )
         )
 
-    surfaces = sum(1 for item in definition.objects if item.kind == "surface")
+    surfaces = sum(1 for item in definition.objects if item.kind in ("surface", "implicit-surface"))
     if surfaces > limits.GRAPH3D_MAX_SURFACES_PER_SCENE:
         errors.append(
             GraphError(
@@ -323,7 +323,39 @@ def validate_scene_spec(
             )
         seen_objects.add(item.id)
 
-        if item.kind in ("surface", "plane"):
+        if item.kind == "implicit-surface":
+            domain = {}
+            for axis in ("x", "y", "z"):
+                interval = getattr(item.domain, axis)
+                domain[axis] = (interval.min, interval.max)
+                errors.extend(_check_interval(
+                    interval, prefix=_path(object_path, ("domain",)), name=axis,
+                    min_width=limits.GRAPH3D_MIN_RANGE_WIDTH,
+                    max_width=limits.GRAPH3D_MAX_RANGE_WIDTH,
+                ))
+            sides = item.expression.split("=")
+            if len(sides) != 2 or not all(side.strip() for side in sides):
+                errors.append(GraphError(
+                    code="UNEXPECTED_TOKEN",
+                    message="Enter two expressions separated by one equals sign.",
+                    path=_path(object_path, ("expression",)),
+                ))
+                continue
+            for side in sides:
+                ast, problem = _parse(
+                    side, kind=item.kind, parameters=frozenset(bindings),
+                    prefix=object_path, field="expression",
+                )
+                if problem is not None:
+                    errors.append(problem)
+                elif ast is not None and proved_undefined(ast, domain):
+                    errors.append(GraphError(
+                        code="EMPTY_SURFACE",
+                        message="One side of this equation is undefined throughout the sampling box.",
+                        path=_path(object_path, ("expression",)),
+                    ))
+
+        elif item.kind in ("surface", "plane"):
             errors.extend(
                 _check_interval(
                     item.domain.x,

@@ -57,6 +57,8 @@ const LIGHT_PRINT = graphPrintPalette(false)
 /** The equation a printed page should show for one object. */
 function definitionOf(object: SceneObject): string {
   switch (object.kind) {
+    case 'implicit-surface':
+      return `${object.expression} (approximate surface)`
     case 'surface':
       return `z = ${object.expression}`
     case 'plane':
@@ -89,6 +91,14 @@ function captionData(spec: Scene3DSpec) {
   const {x,y,z}=spec.definition.range
   const range=`x ∈ [${formatValue(x.min)}, ${formatValue(x.max)}], y ∈ [${formatValue(y.min)}, ${formatValue(y.max)}], z ∈ [${formatValue(z.min)}, ${formatValue(z.max)}]`
   const details=(spec.definition.slices??[]).filter(slice=>slice.visible).map(slice=>`slice ${slice.axis} = ${formatValue(slice.value)}`)
+  for (const object of visible) {
+    if (object.kind !== 'implicit-surface') continue
+    const intervals = (['x', 'y', 'z'] as const).map(axis => {
+      const { min, max } = object.domain[axis]
+      return `${axis} ∈ [${formatValue(min)}, ${formatValue(max)}]`
+    })
+    details.push(`${object.label || 'Implicit surface'} sampling bounds: ${intervals.join(', ')}`)
+  }
   details.push(...constructionLines(spec))
   return {equations,parameters,range,details}
 }

@@ -15,13 +15,14 @@
 import { CURVE_COLORS } from '../graph/spec.ts'
 import type { RangeMode } from '../types/graph.ts'
 import { GRAPH3D_LIMITS, OBJECT_VARIABLES, type Object3DKind } from './limits.ts'
-import { DEFAULT_SCENE_AXES, DEFAULT_SCENE_CAMERA, newScene3DId, type Scene3DSpec, type SceneInterval, type SceneObject, type ScenePlacement } from './spec.ts'
+import { DEFAULT_SCENE_AXES, DEFAULT_SCENE_CAMERA, isSampledSurface, newScene3DId, type Scene3DSpec, type SceneInterval, type SceneObject, type ScenePlacement } from './spec.ts'
 
-export const OBJECT_KINDS: readonly Object3DKind[] = ['surface', 'curve', 'point', 'plane']
+export const OBJECT_KINDS: readonly Object3DKind[] = ['surface', 'implicit-surface', 'curve', 'point', 'plane']
 
 /** A short human name for a kind, used in buttons and labels. */
 export const KIND_LABEL: Record<Object3DKind, string> = {
   surface: 'Surface',
+  'implicit-surface': 'Implicit surface',
   curve: 'Curve',
   point: 'Point',
   plane: 'Plane',
@@ -30,6 +31,7 @@ export const KIND_LABEL: Record<Object3DKind, string> = {
 /** What each kind is written as, shown as the field's hint. */
 export const KIND_HINT: Record<Object3DKind, string> = {
   surface: 'z = f(x, y)',
+  'implicit-surface': 'x^2 + y^2 + z^2 = 1',
   curve: 'x(t), y(t), z(t)',
   point: '(x, y, z)',
   plane: 'z = ax + by + c',
@@ -51,6 +53,7 @@ function nextColour(scene: Scene3DSpec): string {
  * added — an object that arrives undefined everywhere is refused by the server and
  * looks like a bug.
  */
+export function createObject<Kind extends Object3DKind>(kind: Kind, index: number): Extract<SceneObject, { kind: Kind }>
 export function createObject(kind: Object3DKind, index: number): SceneObject {
   const id = newObjectId(kind, index)
   const style = {
@@ -73,6 +76,12 @@ export function createObject(kind: Object3DKind, index: number): SceneObject {
       }
     case 'plane':
       return { id, kind: 'plane', expression: '2x - 3y + 1', domain, visible: true, style }
+    case 'implicit-surface':
+      return {
+        id, kind, expression: 'x^2 + y^2 + z^2 = 1',
+        domain: { ...domain, z: { min: -2, max: 2 } },
+        resolution: GRAPH3D_LIMITS.defaultImplicitResolution, visible: true, style,
+      }
     case 'curve':
       return {
         id,
@@ -138,6 +147,7 @@ export function duplicateObject(scene: Scene3DSpec, objectId: string): Scene3DSp
   const index = objects.findIndex((object) => object.id === objectId)
   if (index < 0) return scene
   const source = objects[index]
+  if (isSampledSurface(source.kind) && objects.filter(item => isSampledSurface(item.kind)).length >= GRAPH3D_LIMITS.maxSurfacesPerScene) return scene
   const copy: SceneObject = {
     ...structuredClone(source),
     id: newObjectId(source.kind, objects.length),
@@ -183,6 +193,11 @@ export function objectHasContent(object: SceneObject): boolean {
     return object.expression !== base.expression || object.domain.x.min !== base.domain.x.min ||
       object.domain.x.max !== base.domain.x.max || object.domain.y.min !== base.domain.y.min ||
       object.domain.y.max !== base.domain.y.max || object.resolution !== base.resolution
+  }
+  if (object.kind === 'implicit-surface' && base.kind === 'implicit-surface') {
+    return object.expression !== base.expression || object.resolution !== base.resolution ||
+      (['x', 'y', 'z'] as const).some(axis => object.domain[axis].min !== base.domain[axis].min ||
+        object.domain[axis].max !== base.domain[axis].max)
   }
   if (object.kind === 'plane' && base.kind === 'plane') {
     return object.expression !== base.expression || object.domain.x.min !== base.domain.x.min ||
@@ -270,10 +285,11 @@ export function setObjectExpression(
       ...scene.definition,
       objects: scene.definition.objects.map((object) => {
         if (object.id !== objectId) return object
-        if (object.kind === 'surface' && field === 'expression') {
-          return { ...object, expression: value }
+        if ((object.kind === 'surface' || object.kind === 'plane') && field === 'expression') {
+          // The editor accepts the full height equation. A scene stores its right-hand side.
+          return { ...object, expression: value.replace(/^\s*z\s*=\s*/, '') }
         }
-        if (object.kind === 'plane' && field === 'expression') {
+        if (object.kind === 'implicit-surface' && field === 'expression') {
           return { ...object, expression: value }
         }
         if (object.kind === 'curve' || object.kind === 'point') {
@@ -306,7 +322,7 @@ export function setObjectStyle(
 export function setSurfaceDomain(
   scene: Scene3DSpec,
   objectId: string,
-  axis: 'x' | 'y',
+  axis: 'x' | 'y' | 'z',
   interval: SceneInterval,
 ): Scene3DSpec {
   return {
@@ -315,8 +331,11 @@ export function setSurfaceDomain(
       ...scene.definition,
       objects: scene.definition.objects.map((object) => {
         if (object.id !== objectId) return object
-        if (object.kind !== 'surface' && object.kind !== 'plane') return object
-        return { ...object, domain: { ...object.domain, [axis]: interval } }
+        if (object.kind === 'implicit-surface') return { ...object, domain: { ...object.domain, [axis]: interval } }
+        if (axis !== 'z' && (object.kind === 'surface' || object.kind === 'plane')) {
+          return { ...object, domain: { ...object.domain, [axis]: interval } }
+        }
+        return object
       }),
     },
   }
@@ -368,6 +387,10 @@ export function setSampling(
               ),
             ),
           }
+        }
+        if (object.kind === 'implicit-surface') {
+          return { ...object, resolution: Math.round(Math.max(GRAPH3D_LIMITS.minImplicitResolution,
+            Math.min(GRAPH3D_LIMITS.maxImplicitResolution, value))) }
         }
         return object
       }),

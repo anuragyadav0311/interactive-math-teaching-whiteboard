@@ -298,7 +298,7 @@ export class ThreeSceneRenderer {
   }
 
   private addObject(object: RenderObject, range: SceneRange3): void {
-    if (object.kind === 'surface') {
+    if (object.kind === 'surface' || object.kind === 'implicit-surface') {
       const geometry = new THREE.BufferGeometry()
       geometry.setAttribute('position', new THREE.BufferAttribute(object.positions, 3))
       geometry.setIndex(new THREE.BufferAttribute(object.indices, 1))
@@ -320,7 +320,7 @@ export class ThreeSceneRenderer {
       const mesh = new THREE.Mesh(geometry, material)
       mesh.name = object.id
       this.pickables.push(mesh)
-      this.objectIdOf.set(mesh, { id: object.id, kind: 'surface' })
+      this.objectIdOf.set(mesh, { id: object.id, kind: object.kind })
       this.content.add(mesh)
       return
     }

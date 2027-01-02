@@ -20,13 +20,19 @@ export interface ObjectKindCard {
   description: string
 }
 
-/** The four object kinds, in the order the picker shows them. */
+/** Object kinds in the order the picker shows them. */
 export const OBJECT_KIND_CARDS: readonly ObjectKindCard[] = [
   {
     kind: 'surface',
     label: 'Surface',
     formula: 'z = f(x, y)',
     description: 'A shape whose height is a formula, like a bowl or a wave.',
+  },
+  {
+    kind: 'implicit-surface',
+    label: 'Implicit surface',
+    formula: 'x^2 + y^2 + z^2 = 1',
+    description: 'An equation in x, y and z, such as a sphere.',
   },
   {
     kind: 'curve',
@@ -67,6 +73,13 @@ export const SCENE_TEMPLATES: readonly SceneTemplate[] = [
     description: 'z = x² + y²',
     kind: 'surface',
     build: (index) => ({ ...createObject('surface', index), label: 'Paraboloid' }),
+  },
+  {
+    id: 'sphere',
+    label: 'Sphere',
+    description: 'x² + y² + z² = 1',
+    kind: 'implicit-surface',
+    build: (index) => ({ ...createObject('implicit-surface', index), label: 'Sphere' }),
   },
   {
     id: 'wave',

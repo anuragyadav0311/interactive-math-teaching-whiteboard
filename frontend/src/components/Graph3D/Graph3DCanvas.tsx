@@ -633,7 +633,7 @@ function Graph3DViewport({
     const height = isField ? built.heightAt(hit.objectId, x, y) : hit.point.z
     if (height === null) return null
     const point = { x, y, z: height }
-    if (hit.kind === 'surface') return { ...surfacePoint(point), point }
+    if (hit.kind === 'surface' || hit.kind === 'implicit-surface') return { ...surfacePoint(point), point }
     const label = hit.kind === 'plane' ? 'Plane sample' : hit.kind === 'point' ? 'Point'
       : hit.objectId.startsWith('slice:') ? 'Cross-section' : 'Curve'
     return {
@@ -955,6 +955,9 @@ function Graph3DViewport({
       onContextMenu={(event) => event.preventDefault()}
     >
       {status === 'ready' && annotationViewport && renderAnnotations?.(annotationViewport)}
+      {status === 'ready' && built.implicitNotices.length > 0 && (
+        <div className="graph3d-implicit-notice" role="status">{built.implicitNotices.join(' ')}</div>
+      )}
       {status === 'loading' && <div className="graph3d-placeholder">Preparing 3D view…</div>}
       {status === 'error' && (
         <div className="graph3d-placeholder graph3d-error">

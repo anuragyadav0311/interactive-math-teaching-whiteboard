@@ -4568,13 +4568,32 @@ body .welcome-screen-decor-hint {
   color: var(--text-muted);
 }
 
-.graph-expression-input {
-  display: flex;
+.graph-prefixed-expression {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
   align-items: center;
-  gap: 4px;
 }
 
-.graph-y-prefix {
+.graph3d-implicit-notice {
+  position: absolute;
+  z-index: 1;
+  inset-inline: 8px;
+  inset-block-end: 8px;
+  padding: 5px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
+.graph-prefixed-expression > .graph-field-label,
+.graph-prefixed-expression > .graph-field-error {
+  grid-column: 1 / -1;
+}
+
+.graph-expression-prefix {
   font-family: ui-monospace, SFMono-Regular, monospace;
   font-size: 0.85rem;
   color: var(--text-muted);

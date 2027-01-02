@@ -101,7 +101,18 @@ export interface PlaneObject extends ObjectBase {
   domain: PlanarInterval
 }
 
-export type SceneObject = SurfaceObject | CurveObject | PointObject | PlaneObject
+export interface ImplicitSurfaceObject extends ObjectBase {
+  kind: 'implicit-surface'
+  expression: string
+  domain: SceneRange3
+  resolution: number
+}
+
+export type SceneObject = SurfaceObject | ImplicitSurfaceObject | CurveObject | PointObject | PlaneObject
+
+export function isSampledSurface(kind: string): boolean {
+  return kind === 'surface' || kind === 'implicit-surface'
+}
 
 export interface SceneCamera {
   position: [number, number, number]
@@ -282,6 +293,7 @@ function checkInterval(
 function expressionsOf(object: SceneObject): Array<[string, string]> {
   switch (object.kind) {
     case 'surface':
+    case 'implicit-surface':
     case 'plane':
       return [['expression', object.expression]]
     case 'curve':
@@ -405,7 +417,7 @@ export function validateScene(raw: unknown): SceneValidationError[] {
       ),
     )
   }
-  if (objects.filter((object) => object.kind === 'surface').length > GRAPH3D_LIMITS.maxSurfacesPerScene) {
+  if (objects.filter((object) => isSampledSurface(object.kind)).length > GRAPH3D_LIMITS.maxSurfacesPerScene) {
     errors.push(
       problem(
         'TOO_MANY_SURFACES',
@@ -434,9 +446,17 @@ export function validateScene(raw: unknown): SceneValidationError[] {
       errors.push(problem('INVALID_FIELD', 'Colour must be #rrggbb.', `${path}.style.color`))
     }
 
-    if (object.kind === 'surface' || object.kind === 'plane') {
+    if ('domain' in object) {
       errors.push(...checkInterval(object.domain?.x, `${path}.domain.x`, 'x'))
       errors.push(...checkInterval(object.domain?.y, `${path}.domain.y`, 'y'))
+    }
+    if (object.kind === 'implicit-surface') {
+      errors.push(...checkInterval(object.domain?.z, `${path}.domain.z`, 'z'))
+      if (!Number.isInteger(object.resolution) || object.resolution < GRAPH3D_LIMITS.minImplicitResolution ||
+          object.resolution > GRAPH3D_LIMITS.maxImplicitResolution) {
+        errors.push(problem('OUT_OF_RANGE',
+          `Resolution must be between ${GRAPH3D_LIMITS.minImplicitResolution} and ${GRAPH3D_LIMITS.maxImplicitResolution}.`, `${path}.resolution`))
+      }
     }
     if (object.kind === 'curve') {
       errors.push(...checkInterval(object.tRange, `${path}.tRange`, 'tRange'))
@@ -493,6 +513,12 @@ export function validateScene(raw: unknown): SceneValidationError[] {
           x: [object.domain.x.min, object.domain.x.max], y: [object.domain.y.min, object.domain.y.max],
         })) {
           errors.push(problem('EMPTY_SURFACE', 'This surface has no defined value on its domain.', `${path}.expression`))
+        }
+        if (object.kind === 'implicit-surface' && object.domain?.x && object.domain?.y && object.domain?.z && provedUndefined(ast, {
+          x: [object.domain.x.min, object.domain.x.max], y: [object.domain.y.min, object.domain.y.max],
+          z: [object.domain.z.min, object.domain.z.max],
+        })) {
+          errors.push(problem('EMPTY_SURFACE', 'One side of this equation is undefined throughout the sampling box.', `${path}.expression`))
         }
       } catch (error) {
         if (error instanceof ExpressionError) {

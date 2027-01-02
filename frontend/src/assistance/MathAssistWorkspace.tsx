@@ -24,6 +24,7 @@ import {sameVisualInk} from './visualSource.ts'
 import type {ReviewedInkIdentity} from './PrivateVisualEditor.tsx'
 import { createGraphRevealIntent,type GraphRevealIntent } from './graphRevealIntent.ts'
 import { deferPrivateFormulaFocus } from './privateFormulaFocus.ts'
+import { FormulaKeypad } from './FormulaKeypad.tsx'
 import AISettingsPanel from './AISettingsPanel.tsx'
 import { initialProviderPreferences,effectiveReader,type ProviderPreferences } from './providerPreferences.ts'
 import type { LocalSettingsState } from './LocalCompanionSettings.tsx'
@@ -456,7 +457,7 @@ export default function MathAssistWorkspace(props:Props){
   const beginSemantic=()=>{if(!valid())return;requestTool('word problem interpretation',()=>{if(!valid())return;const text=detached||visualReviewed||!selection.items.length&&!selection.visual?form.text:'';retire();setSemanticSourceKind('typed');setSemanticText(text)},reviewedWork)}
   const selectedVisual=Boolean(!detached&&selection.visual&&!visualReviewed)
   const anglesRelevant=Boolean(form.angles)||/\b(?:sin|cos|tan|sec|csc|cot|asin|acos|atan|arcsin|arccos|arctan)\b/i.test(form.text)
-  const angleSelect=<label>Angle units (if applicable)<select aria-label="Angle units" value={form.angles} onChange={e=>patch({angles:e.target.value as WorkspaceForm['angles']})}><option value="">Not specified</option><option value="radians">Radians</option><option value="degrees">Degrees (requires conversion)</option></select></label>
+  const angleSelect=<label>Angle units<select aria-label="Angle units" value={form.angles} onChange={e=>patch({angles:e.target.value as WorkspaceForm['angles']})}><option value="">Not specified</option><option value="radians">Radians</option><option value="degrees">Degrees (requires conversion)</option></select></label>
   const visualSource=(capabilities.image||capabilities.ink)&&!busy?<section ref={visualSection} tabIndex={-1} className="assist-source assist-visual-source" aria-label="Private image or ink sources">
           {visualReviewed?<p className="workspace-inspector-note">Visual reading reviewed. Private image bytes have been released; only your copied formula remains.</p>:<h3>Image or ink</h3>}
           {!detached&&selection.visual?<button type="button" className="workspace-inspector-action" onClick={()=>startVisual('selected')}>{visualReviewed?'Review selected source again':selection.visual.kind==='image'?'Review selected image':'Review selected ink'}</button>:null}
@@ -478,26 +479,26 @@ export default function MathAssistWorkspace(props:Props){
       e.stopPropagation()
       if(e.key==='Escape'&&!reviewOpen){e.preventDefault();if(pendingTool)cancelSwitch();else props.onClose()}
     }}>
-      <p className="assist-privacy"><Icon name="eyeOff" size={16}/><span><strong>Teacher draft.</strong> {privateSharingGuidance}</span></p>
-      {pendingTool?<section className="assist-note" aria-label="Confirm tool switch" data-private-tool-switch="true"><strong>Start {pendingTool.label}?</strong><p>This replaces your current private draft or checked result. Nothing is shared. Cancel to keep your work.</p><div className="assist-actions"><button ref={switchCancel} className="workspace-inspector-action" onClick={cancelSwitch}>Keep current draft</button><button className="workspace-inspector-action is-primary" onClick={()=>{const pending=pendingTool;setPendingTool(null);switchOrigin.current=null;if(valid()&&pending.generation===generation.current)pending.action()}}>Switch and start new draft</button></div></section>:null}
+      <p className="assist-privacy"><Icon name="eyeOff" size={16}/><span>{privateSharingGuidance}</span></p>
+      {pendingTool?<section className="assist-note" aria-label="Confirm tool switch" data-private-tool-switch="true"><strong>Start {pendingTool.label}?</strong><p>Switching clears this private draft or result.</p><div className="assist-actions"><button ref={switchCancel} className="workspace-inspector-action" onClick={cancelSwitch}>Keep current draft</button><button className="workspace-inspector-action is-primary" onClick={()=>{const pending=pendingTool;setPendingTool(null);switchOrigin.current=null;if(valid()&&pending.generation===generation.current)pending.action()}}>Switch and start new draft</button></div></section>:null}
       {!visualMode&&!tidyMode&&!reviewOpen&&!stale&&semanticText===null?<section className="assist-hub" aria-label="AI tools navigation">
         {!busy?<div className="assist-hub-actions">
 
           <button ref={hubFocus} type="button" className="assist-hub-tool" onClick={()=>goTo(textarea.current??reviewFocus.current??typedAlternative.current??visualSection.current)}>
-            <Icon name="graph" size={19}/><span>{capabilities.checked&&capabilities.plot?'Solve & graph tools':capabilities.checked?'Solve & check tools':'Graph tools'}</span><Icon name="chevronDown" className="assist-hub-chevron"/>
+            <Icon name="graph" size={19}/><span>{capabilities.checked&&capabilities.plot?'Solve & graph tools':capabilities.checked?'Solve & check tools':'Graph tools'}</span>
           </button>
-          {capabilities.word_problem?<button type="button" className="assist-hub-tool" onClick={beginSemantic}><Icon name="info" size={16}/><span>Interpret word problem</span><Icon name="chevronDown" className="assist-hub-chevron"/></button>:null}
+          {capabilities.word_problem?<button type="button" className="assist-hub-tool" onClick={beginSemantic}><Icon name="info" size={16}/><span>Interpret word problem</span></button>:null}
           {props.practiceAvailable?<button type="button" className="assist-hub-tool" onClick={beginPractice}>
-            <Icon name="practiceStudy" size={16}/><span>Practice questions</span><Icon name="chevronDown" className="assist-hub-chevron"/>
+            <Icon name="practiceStudy" size={16}/><span>Practice questions</span>
           </button>:null}
           {capabilities.image||capabilities.ink?<button type="button" className="assist-hub-tool" onClick={()=>goTo(visualSection.current)}>
-            <Icon name="pen" size={19}/><span>{capabilities.image&&capabilities.ink?'Image & ink':capabilities.image?'Image review':'Ink tools'}</span><Icon name="chevronDown" className="assist-hub-chevron"/>
+            <Icon name="pen" size={19}/><span>{capabilities.image&&capabilities.ink?'Image & ink':capabilities.image?'Image review':'Ink tools'}</span>
           </button>:null}
         </div>:null}
-        <div className="assist-availability" role="status">
+        {reader.kind||capabilities.image||capabilities.ink?<div className="assist-availability" role="status">
           <p className="assist-hub-status"><Icon name="info" size={16}/><strong>{reader.label}.</strong></p>
-          <p className="assist-hub-status">{!reader.kind?'Manual entry is available.':!reader.anySupported?'No enabled reading matches this reader.':reader.anyOffered?'Enabled readings require approval.':'Automatic reading off by preference.'}</p>
-        </div>
+          {reader.kind?<p className="assist-hub-status">{!reader.anySupported?'No enabled reading matches this reader.':reader.anyOffered?'Enabled readings require approval.':'Automatic reading off by preference.'}</p>:null}
+        </div>:null}
         {hubNotice?<p role="status" className="workspace-inspector-note">{hubNotice}</p>:null}
       </section>:null}
       {stale?<div role="alert" className="assist-note"><strong>Source changed</strong><p>The selection was changed, edited or removed. Reselect it on the board and open AI tools again, or start with new typed input.</p><button className="workspace-inspector-action" onClick={useTyped}>Start with typed input</button><button className="workspace-inspector-action" onClick={props.onClose}>Close and reselect</button></div>:<>
@@ -536,6 +537,7 @@ export default function MathAssistWorkspace(props:Props){
             {correction.original.operation!==form.operation||correction.original.variables!==form.variables?<p className="workspace-inspector-note">Original: {operationLabels[correction.original.operation]} · {correction.original.variables||'No variables'}; edited: {operationLabels[form.operation]} · {form.variables||'No variables'}</p>:null}
           </>:null}
           <label>Private formula<textarea ref={textarea} value={form.text} onChange={e=>patch({text:e.target.value})} aria-invalid={Boolean(ambiguousMathSpan(form.text))} maxLength={2000} rows={3} placeholder="e.g. x^2 - 5*x + 6 = 0" spellCheck={false} autoComplete="off" autoCorrect="off" autoCapitalize="off"/></label>
+          <FormulaKeypad inputRef={textarea} onChange={text=>patch({text})} disabled={busy}/>
           {notationIssues.filter(v=>v.label==='Private formula').map(({label,raw,span})=><p className="workspace-inspector-note" role="alert" key={label}>{notationMessage} Review <mark>{raw.slice(span.start,span.end)}</mark> in the original formula.</p>)}
           <div className="assist-input-grid"><label>Operation<select aria-label="Operation" value={form.operation} onChange={e=>patch({operation:e.target.value as WorkspaceOperation})}>
             {availableOperations(capabilities).map(o=><option key={o} value={o}>{operationLabels[o]}</option>)}
@@ -551,7 +553,6 @@ export default function MathAssistWorkspace(props:Props){
           {!ready?<button className="workspace-inspector-action is-primary" disabled={busy||notationIssues.length>0} onClick={()=>void prepare()}>{correction?'Review corrected reading':prepared?'Retry interpretation':'Review interpretation'}</button>:null}
           {correction?<button className="workspace-inspector-action" disabled={busy} onClick={()=>{retire();setForm(initialForm(capabilities));focusFormula()}}>Discard correction and start again</button>:null}
           {!anglesRelevant?<details className="assist-reader-details assist-angle-optional"><summary>Optional angle units</summary>{angleSelect}</details>:null}
-          <p className="workspace-inspector-note">Use explicit equations and real domains. {capabilities.word_problem?'For a written question, choose Interpret word problem.':'Enter or correct the formula yourself.'}</p>
         </section>:null}
         {expired?<p className="assist-note" role="status">Private draft expired. Review the input again to continue.</p>:null}
         {message?<p className="assist-note" role="status">{message}</p>:null}
@@ -578,13 +579,12 @@ export default function MathAssistWorkspace(props:Props){
         {capabilities.recheck&&currentReview&&!recheckInterrupted?<RevisionNotice review={currentReview}/>:null}
         {(recheckInterrupted||!busy&&!correction&&currentReview&&['ambiguous','disagreement'].includes(currentReview.disposition))?<button className="workspace-inspector-action is-primary" onClick={()=>{retire();focusFormula()}}>Start new private review</button>:null}
         {capabilities.recheck&&!busy&&!correction&&!recheckInterrupted&&latestSnapshot()?<section className="assist-reading" aria-label="Private recheck options">
-          <h3>Review or recheck</h3><p className="workspace-inspector-note">Choose a separate private source, calculation or graph check. A disagreement or unsupported check is unconfirmed; no classroom object changes or publication.</p>
-          <label>Teacher comment (optional)<textarea className="assist-teacher-comment" value={teacherComment} onChange={e=>setTeacherComment(e.target.value)} maxLength={160} rows={2}/></label>
-          <p className="workspace-inspector-note">Your comment is a private note, never an instruction that can override mathematical evidence.</p><div className="assist-actions">
+          <h3>Check again</h3><div className="assist-actions">
             <button className="workspace-inspector-action" onClick={startCorrection}>Check my reading</button>
             {calculationRecheckAllowed?<button className="workspace-inspector-action" onClick={()=>void recheck('calculation')}>Check calculation</button>:null}
             {plot?.outcome.status==='plot_only'?<button className="workspace-inspector-action" onClick={()=>void recheck('graph')}>Check graph</button>:null}
           </div>
+          <label>Teacher comment (optional)<textarea className="assist-teacher-comment" value={teacherComment} onChange={e=>setTeacherComment(e.target.value)} maxLength={160} rows={2}/></label>
         </section>:null}
         {capabilities.recheck&&historical?<details className="assist-reading" aria-label="Previous private result, historical only"><summary>Previous result (historical only)</summary><p className="workspace-inspector-note">Superseded private evidence for comparison. This is not the current answer or graph and cannot be shared.</p><ul>{historical.lines.map((line,i)=><li key={i}>{line}</li>)}</ul></details>:null}
         {capabilities.recheck&&history.length?<details className="assist-reading assist-revision-history"><summary>Private revision history ({history.length})</summary><ol>

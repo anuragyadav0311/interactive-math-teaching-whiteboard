@@ -88,6 +88,15 @@ class SurfaceObject(_ObjectBase):
     resolution: int
 
 
+class ImplicitSurfaceObject(_ObjectBase):
+    """An equation in x, y and z sampled within its own volume."""
+
+    kind: Literal["implicit-surface"]
+    expression: str = Field(min_length=1, max_length=512)
+    domain: SceneRange3
+    resolution: int = Field(ge=8, le=40)
+
+
 class CurveObject(_ObjectBase):
     """A parametric curve: three expressions in ``t``, plus the interval of ``t``."""
 
@@ -117,7 +126,7 @@ class PlaneObject(_ObjectBase):
 
 
 SceneObject = Annotated[
-    Union[SurfaceObject, CurveObject, PointObject, PlaneObject],
+    Union[SurfaceObject, ImplicitSurfaceObject, CurveObject, PointObject, PlaneObject],
     Field(discriminator="kind"),
 ]
 
@@ -338,6 +347,7 @@ def spec_envelope(raw: Any) -> tuple[str | None, int | None, str | None]:
 def variables_for_kind(kind: str) -> tuple[str, ...]:
     from app.graphs.grammar import (
         VARIABLES_CURVE,
+        VARIABLES_IMPLICIT_SURFACE,
         VARIABLES_POINT,
         VARIABLES_SURFACE,
     )
@@ -346,6 +356,8 @@ def variables_for_kind(kind: str) -> tuple[str, ...]:
         return VARIABLES_SURFACE
     if kind == "plane":
         return VARIABLES_SURFACE
+    if kind == "implicit-surface":
+        return VARIABLES_IMPLICIT_SURFACE
     if kind == "curve":
         return VARIABLES_CURVE
     if kind == "point":

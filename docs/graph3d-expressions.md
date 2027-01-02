@@ -10,7 +10,7 @@ mathematics.
 
 ---
 
-## 1. One grammar, four variable sets
+## 1. One grammar with a variable set for each object type
 
 There is **one** parser — `frontend/src/graph/expr.ts` and its Python mirror
 `backend/app/graphs/parser.py`. M8.3 did not add a second one; it taught the
@@ -19,6 +19,7 @@ existing one which names count as coordinates.
 | Object kind | Variables in scope | Written as |
 | --- | --- | --- |
 | `surface` | `x`, `y` | `z = f(x, y)` |
+| `implicit-surface` | `x`, `y`, `z` | `x^2 + y^2 + z^2 = 1` |
 | `plane` | `x`, `y` | `z = ax + by + c` |
 | `curve` | `t` | `x(t), y(t), z(t)` — three expressions |
 | `point` | *(none)* | `(x, y, z)` — three expressions, each constant |
@@ -47,6 +48,25 @@ last week, which is not a trade this batch was willing to make.
 ---
 
 ## 2. What may be typed
+
+The Surface and Plane fields show `z =` beside the input. Enter either
+`x^2 + y^2` or the full surface equation `z = x^2 + y^2`. InkPlot stores the
+right-hand expression in the scene. The input represents a single height for
+each `(x, y)`. A plane uses an affine expression such as `z = 2*x - y + 1`.
+
+Choose **Implicit surface** or the **Sphere** example to enter an equation in
+`x`, `y`, and `z`, with one `=` between its two sides. For example, use
+`x^2 + y^2 + z^2 = 9` and set the sampling bounds to `-4` through `4` on all three
+axes under **Domain and range** to draw a sphere of radius 3. A new implicit
+scene uses Auto view. The object's sampling box controls where the mesh exists.
+
+InkPlot samples the difference between the equation's two sides and triangulates
+sign changes within the 3D box. The mesh is approximate. Use **Sampling quality**
+to adjust the resolution from 8 to 40 samples per axis. Tight bounds can cut off
+the surface. Thin features and zeros where the difference touches zero without
+changing sign can be missed, and undefined or discontinuous cells may be left open.
+The equation, bounds, resolution, and style are saved with the scene and used
+to rebuild the mesh for classmates and PDF export.
 
 ### Operators
 
