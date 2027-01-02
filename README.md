@@ -47,6 +47,7 @@ Any signed-in account can host a room for a class, tutorial, or study group. The
 
 ### Interactive 3D Graphing (M8)
 - **Surfaces, curves, points and planes as board objects** (`frontend/src/components/Graph3D/`): `z = f(x, y)`, parametric curves `(x(t), y(t), z(t))`, fixed points, and planes. A `scene-3d` is a **versioned specification** in the same lesson collection as a 2D graph, dispatched by kind — never a screenshot, never a stored mesh. See [docs/graph3d-expressions.md](./docs/graph3d-expressions.md).
+- **Implicit surfaces**: Plot an equation such as `x^2 + y^2 + z^2 = 1` as one object. The 3D editor includes a Sphere example and controls for its sampling box and mesh resolution. See [implicit equation syntax and limits](docs/graph3d-expressions.md#2-what-may-be-typed).
 - **One grammar, explicit variable sets** (`frontend/src/graph/expr.ts`, `backend/app/graphs/parser.py`): the same restricted parser that draws `y = f(x)` and `x = f(y)` draws `z = f(x, y)` and `x(t)`. Still no `eval`, `new Function`, `exec` or attribute access anywhere in the path, asserted by AST-walking tests on both sides.
 - **Three.js renderer**: The 3D engine loads on demand and renders when the scene or view changes. See [renderer design](docs/adr/008-3d-renderer.md).
 - **Camera** (`graph3d/camera.ts`): orbit, pan, zoom, reset, top/front/side/isometric presets, and perspective or orthographic projection. The camera is per-client view state; a host may share theirs with the room, and a participant follows until they take control.
@@ -595,9 +596,11 @@ Run from the repository root after installing the backend and frontend dependenc
 ```bash
 node e2e/run.mjs
 node e2e/r9-notation-authoring.mjs
+node e2e/implicit-surfaces.mjs
 ```
 
-The second script checks the AI formula keypad, notation review, and graph editing.
+The focused scripts cover the AI formula keypad, notation review, and implicit
+surface authoring, synchronization, and export.
 The checks start isolated local servers and use disposable classrooms. See the
 [browser test guide](e2e/README.md) for Chrome/Chromium and PDF verification tools.
 
