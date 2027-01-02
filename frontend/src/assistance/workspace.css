@@ -8,7 +8,6 @@
 .assist-hub-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-2);min-width:0}
 .assist-hub-tool{display:grid;grid-template-columns:18px minmax(0,1fr);align-items:center;gap:6px;width:100%;min-width:0;min-height:44px;padding:8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface);color:var(--text);font:600 var(--text-base)/1.3 var(--font-stack);text-align:start;cursor:pointer;overflow-wrap:anywhere}
 .assist-hub-tool>.icon{color:var(--accent-text)}
-.assist-hub-tool>.assist-hub-chevron{display:none}
 .assist-hub-tool:hover{background:var(--surface-muted-2)}
 .assist-workspace .assist-hub-tool:focus-visible{outline:2px solid var(--focus-ring);outline-offset:-3px;box-shadow:none;z-index:1}
 @container (max-width:280px){.assist-hub-actions{grid-template-columns:minmax(0,1fr)}}
@@ -246,7 +245,6 @@
 /* Opt-in private tools and dedicated settings; no ordinary board layout change. */
 .assist-tab-surface[hidden]{display:none!important}
 .assist-settings{display:grid;gap:12px;min-width:0}
-.assist-settings-heading{display:grid;gap:5px}
 .assist-settings-disconnected{display:flex;align-items:flex-start;gap:8px;padding:10px;border-radius:var(--radius-md);background:var(--surface-muted);color:var(--text);font-size:var(--text-sm)}
 .assist-settings-disconnected>.icon{flex:none;color:var(--accent-text);margin-block-start:2px}
 .assist-settings-disconnected strong{display:block;font-size:var(--text-base);margin-bottom:4px}
