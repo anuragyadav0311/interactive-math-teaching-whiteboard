@@ -66,8 +66,11 @@ try{
     const preview=priv.locator('[data-private-preview]'),svg=preview.locator('.graph-canvas-svg'),circle=preview.locator('svg[aria-label="Private mathematical point markers"] circle').first()
     await svg.scrollIntoViewIfNeeded();const box=await svg.boundingBox(),old=await circle.getAttribute('cx');assert(box)
     await p.mouse.move(box.x+box.width*.35,box.y+box.height*.45);await p.mouse.wheel(0,-240);await until(async()=>await circle.getAttribute('cx')!==old,'local graph pan')
-    await priv.getByLabel('Teacher comment (optional)').fill(comment)
-    check('three independent actions and private note expressly cannot override verifier',await btn(priv,'Check my reading').isEnabled()&&await btn(priv,'Check calculation').isEnabled()&&await btn(priv,'Check graph').isEnabled()&&await priv.getByText(/never an instruction that can override/).count()===1)
+    const commentField=priv.getByLabel('Teacher comment (optional)'),guidance=priv.getByText(/never an instruction that can override/)
+    await commentField.fill(comment)
+    check('three independent actions and private note expressly cannot override verifier',await btn(priv,'Check my reading').isEnabled()&&await btn(priv,'Check calculation').isEnabled()&&await btn(priv,'Check graph').isEnabled()&&await guidance.count()===1&&await guidance.isVisible())
+    const helpId=await guidance.getAttribute('id')
+    check('the private note guidance is associated with the actual comment field',Boolean(helpId)&&(await commentField.getAttribute('aria-describedby'))===helpId)
     let releaseGraph,graphStartedResolve
     const graphBlocked=new Promise(r=>{releaseGraph=r}),graphStarted=new Promise(r=>{graphStartedResolve=r})
     await p.route('**/assistance/v1/recheck',async route=>{const response=await route.fetch();graphStartedResolve();await graphBlocked;await route.fulfill({response})},{times:1})

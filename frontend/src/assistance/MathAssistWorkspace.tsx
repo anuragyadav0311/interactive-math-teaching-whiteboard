@@ -1,7 +1,7 @@
 import {type QuestionLineage,type QuestionSourceKind,currentQuestionLineage,questionReadingChanged,sourceUnitsForForm} from './questionLineage.ts'
 import { privateSharingGuidance } from './privateSharingGuidance.ts'
 import { ambiguousMathSpan,notationMessage } from '../graph/notation.ts'
-import { lazy,Suspense,useCallback,useEffect,useRef,useState } from 'react'
+import { lazy,Suspense,useCallback,useEffect,useId,useRef,useState } from 'react'
 import { algebraicRootDisplay } from './algebraicRootDisplay.ts'
 import { createPortal } from 'react-dom'
 import { InspectorFrame } from '../components/Inspector/InspectorFrame.tsx'
@@ -168,6 +168,7 @@ export default function MathAssistWorkspace(props:Props){
   const [plot,setPlot]=useState<DraftSnapshot|null>(null)
   const [correction,setCorrection]=useState<{target:DraftSnapshot;original:WorkspaceForm;request:InterpretRequest}|null>(null)
   const [teacherComment,setTeacherComment]=useState('')
+  const recheckCommentHelp=useId()
   const [recheckInterrupted,setRecheckInterrupted]=useState(false)
   const reviewSubmitting=useRef(false)
   const [historical,setHistorical]=useState<HistoricalResult|null>(null)
@@ -584,7 +585,8 @@ export default function MathAssistWorkspace(props:Props){
             {calculationRecheckAllowed?<button className="workspace-inspector-action" onClick={()=>void recheck('calculation')}>Check calculation</button>:null}
             {plot?.outcome.status==='plot_only'?<button className="workspace-inspector-action" onClick={()=>void recheck('graph')}>Check graph</button>:null}
           </div>
-          <label>Teacher comment (optional)<textarea className="assist-teacher-comment" value={teacherComment} onChange={e=>setTeacherComment(e.target.value)} maxLength={160} rows={2}/></label>
+          <label>Teacher comment (optional)<textarea className="assist-teacher-comment" aria-describedby={recheckCommentHelp} value={teacherComment} onChange={e=>setTeacherComment(e.target.value)} maxLength={160} rows={2}/></label>
+          <p id={recheckCommentHelp} className="workspace-inspector-note">Your comment is a private note, never an instruction that can override mathematical evidence.</p>
         </section>:null}
         {capabilities.recheck&&historical?<details className="assist-reading" aria-label="Previous private result, historical only"><summary>Previous result (historical only)</summary><p className="workspace-inspector-note">Superseded private evidence for comparison. This is not the current answer or graph and cannot be shared.</p><ul>{historical.lines.map((line,i)=><li key={i}>{line}</li>)}</ul></details>:null}
         {capabilities.recheck&&history.length?<details className="assist-reading assist-revision-history"><summary>Private revision history ({history.length})</summary><ol>
