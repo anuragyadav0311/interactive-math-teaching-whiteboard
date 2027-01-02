@@ -325,8 +325,9 @@ def validate_scene_spec(
 
         if item.kind == "implicit-surface":
             domain = {}
-            for axis in ("x", "y", "z"):
-                interval = getattr(item.domain, axis)
+            for axis, interval in (
+                ("x", item.domain.x), ("y", item.domain.y), ("z", item.domain.z),
+            ):
                 domain[axis] = (interval.min, interval.max)
                 errors.extend(_check_interval(
                     interval, prefix=_path(object_path, ("domain",)), name=axis,

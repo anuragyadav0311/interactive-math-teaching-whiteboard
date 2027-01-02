@@ -61,10 +61,12 @@ export async function runSurfaceComparisonReadouts({ stack, browser }) {
     await page.getByText('Live', { exact: true }).waitFor()
     await page.getByRole('button', { name: 'Add graph', exact: true }).click()
     await page.locator('.add-graph-option').filter({ hasText: '3D scene' }).click()
-    await editor.locator('.editor-choice').filter({ hasText: 'Surface' }).first().click()
+    await editor.getByRole('button', {
+      name: 'Surface z = f(x, y) A shape whose height is a formula, like a bowl or a wave.', exact: true,
+    }).click()
     await fields.nth(0).fill('1')
     await editor.getByRole('button', { name: 'Add another object' }).click()
-    await editor.locator('.editor-subpicker .editor-choice').filter({ hasText: 'Surface' }).click()
+    await editor.getByRole('button', { name: 'Surface z = f(x, y)', exact: true }).click()
     await fields.nth(1).fill('3')
     await editor.getByRole('button', { name: 'Add to board', exact: true }).click()
     await editor.waitFor({ state: 'hidden' })
